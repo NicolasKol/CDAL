@@ -1,0 +1,133 @@
+{
+  "symbols": [
+    {
+      "id": 1540,
+      "name": "ItemValue::SubtractAmountChecked",
+      "kind": "code",
+      "description": "The successful negative-adjustment path in ItemValue::AdjustAmount (1103), at `sub rdx,r9; jmp` before its amount store. RBX points to the value object, RDX is its old qword at +0x10, and R9 is the positive magnitude of the requested decrease. The native signed range check has already passed. This path is shared by inventory operations and does not identify a player or distinguish consumption from transfer. Zeroing R9 preserves the old amount on this path and changes the subtraction flags; it is not identical to Infinite Items' unsigned comparison at the later store for a decrease that wraps from nonnegative to negative. Offline disassembly and unique matching store signature checked on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. See bsx/lua/recipes/r3-stacks.md. Used by Infinite Items (byte pattern; from CDAL's research records, commit f34ba283).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 53 10 4C 89 D8 41 C7 03 00 00 00 00",
+          "ops": ["add -49", "expect 4C 29 CA EB 2C"],
+          "source": "r3-stacks: uniquely matched game-image success store on all seven builds; checked preceding negative-amount subtraction and its branch on each image."
+        },
+        {"pattern": "4C 01 C9 48 39 CA 7D 09 44 8B 15 ?? ?? ?? ?? EB ?? 4C 29 CA EB ?? 48 8B 05 ?? ?? ?? ?? 4C 29 C0", "ops": ["add 0x11"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The inventory call sites at 0xDC6F774 (3663) and 0xD5CF46F (3732) pass a slot from a 0xC8-byte-stride array in RCX and the signed adjustment in R8. The callee loads the old amount from [RCX+0x10] into RDX, negates the negative delta into R9 and takes signed jge when RDX is at least INT64_MIN + R9, reaching sub rdx,r9 and the jump to the amount store at [RBX+0x10].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1541,
+      "name": "InventoryInfo::DefaultSlotCount",
+      "kind": "offset",
+      "description": "Signed 16-bit default slot count read from the InventoryInfo row by InventoryBucket::AdjustExpansion (1005). Offset +0x48 on 2976 and +0x10 on the six later checked builds. The lookup feeding this read is a capacity-bounded cache of borrowed row pointers; an offset does not establish row lifetime, ownership or atomic mutation. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. See bsx/lua/recipes/r3-stacks.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. The default slot count is read at InventoryInfo row +0xE (was +0x10) in the relocated body of the adjust-expansion function (thunk 0x275AB20 jumps to 0xD6C5AB0): movsx ebx, word ptr [rcx+0xE].",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "0F BF 47 16 0F BF 59 ?? 48 8B 0D ?? ?? ?? ?? 01 C3 01 F3 E8",
+          "ops": [
+            "read u8 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function matched from 1.0.0.3732 by its body; checked by test-sig on both builds)"
+        },
+        {
+          "pattern": "48 8D 4F 10 0F BF 58 10 0F BF 47 16 03 DD 03 D8 E8 ?? ?? ?? ??",
+          "ops": [
+            "read u8 7"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly (same operation on the same fields; see the patch-day evidence)"
+        },
+        {
+          "pattern": "74 ?? 44 0F B7 C5 48 8D 54 24 60 48 8B C8 E8",
+          "ops": [
+            "add 14",
+            "call",
+            "add 79",
+            "expect 0F BF 40 ??",
+            "read u8 3"
+          ],
+          "source": "r3-stacks: unique caller and 2976 default-slot load checked in the authorized game image."
+        },
+        {
+          "pattern": "74 ?? 44 0F B7 C5 48 8D 54 24 60 48 8B C8 E8",
+          "ops": [
+            "add 14",
+            "call",
+            "add 77",
+            "expect 0F BF 58 ??",
+            "read u8 3"
+          ],
+          "source": "r3-stacks: unique caller and 3392/3424/3446/3460/3462/3479 default-slot load checked in the authorized game images."
+        },
+        {
+          "pattern": "0F BF 58 ?? 0F BF 47 16 03 DD 03 D8 E8 ?? ?? ?? ?? 0F B7 4F 14",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "0F BF 58 ?? 0F BF 47 16 03 DD 03 D8 E8 ?? ?? ?? ?? 0F B7 4F 14 0F BF 50 ?? 3B DA 66 0F 4C D3",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 5, "how": "In both builds the InventoryInfo loader's Korean _defaultSlotCount error follows a two-byte read into [RDI+0x10]. The expansion routine at 0x266D900 (3663) and 0x266FDB0 (3732), called from the inventory expansion load path, sign-extends word [RAX+0x10] from the row lookup and adds the signed requested delta and the bucket's existing expansion.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1542,
+      "name": "InventoryInfo::MaxSlotCount",
+      "kind": "offset",
+      "description": "Signed 16-bit maximum slot count read from the InventoryInfo row by InventoryBucket::AdjustExpansion (1005). Offset +0x4A on 2976 and +0x14 on the six later checked builds. This is not the live bucket capacity, and the borrowed row does not establish ownership or atomic mutation. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. See bsx/lua/recipes/r3-stacks.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. The maximum slot count is read at InventoryInfo row +0x12 (was +0x14) in the relocated body 0xD6C5AB0: movsx eax, word ptr [rcx+0x12].",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "0F BF 41 ?? 39 C3 66 0F 4C C3 48 8B 5C 24 ?? 66 2B 47 14",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function matched from 1.0.0.3732 by its body; checked by test-sig on both builds)"
+        },
+        {
+          "pattern": "74 ?? 44 0F B7 C5 48 8D 54 24 60 48 8B C8 E8",
+          "ops": [
+            "add 14",
+            "call",
+            "add 96",
+            "expect 0F BF 50 ??",
+            "read u8 3"
+          ],
+          "source": "r3-stacks: unique caller and 2976 maximum-slot load checked in the authorized game image."
+        },
+        {
+          "pattern": "74 ?? 44 0F B7 C5 48 8D 54 24 60 48 8B C8 E8",
+          "ops": [
+            "add 14",
+            "call",
+            "add 98",
+            "expect 0F BF 50 ??",
+            "read u8 3"
+          ],
+          "source": "r3-stacks: unique caller and 3392/3424/3446/3460/3462/3479 maximum-slot load checked in the authorized game images."
+        },
+        {
+          "pattern": "0F BF 50 ?? 3B DA 66 0F 4C D3 48 8B 5C 24 ?? 66 2B D1 66 01 6F 16",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "0F BF 58 ?? 0F BF 47 16 03 DD 03 D8 E8 ?? ?? ?? ?? 0F B7 4F 14 0F BF 50 ?? 3B DA 66 0F 4C D3",
+          "ops": [
+            "read u8 0x18"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "In both builds the InventoryInfo loader's Korean _maxSlotCount error follows a two-byte read into [RDI+0x14]. The expansion routine at 0x266D900 (3663) and 0x266FDB0 (3732) sign-extends word [RAX+0x14] from the row lookup and takes the signed minimum of that limit and the requested new capacity before updating the bucket.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

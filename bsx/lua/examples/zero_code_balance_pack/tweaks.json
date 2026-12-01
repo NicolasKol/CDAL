@@ -1,0 +1,33 @@
+{
+  "schema_version": 2,
+  "description": "Data-only balance preset adjusting potion stack limits, resource costs, parry window, and equipment wear with zero Lua code.",
+  "items": {
+    "1980": {
+      "name": "Consumable Stack Sample",
+      "max_stack": 999
+    }
+  },
+  "gameplay": {
+    "stamina_cost_scale": 0.65,
+    "mp_cost_scale": 0.75,
+    "craft_cost_scale": 0.5,
+    "gather_multiplier": 2,
+    "ammo_saving": true
+  },
+  "hooks": [
+    {
+      "channel": "on_parry_window",
+      "mult": 1.35,
+      "add": 0.0,
+      "priority": 0,
+      "enabled": true
+    },
+    {
+      "channel": "on_durability_wear",
+      "mult": 0.5,
+      "add": 0.0,
+      "priority": 0,
+      "enabled": true
+    }
+  ]
+}

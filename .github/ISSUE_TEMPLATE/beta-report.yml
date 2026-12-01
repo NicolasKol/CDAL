@@ -1,0 +1,37 @@
+name: Bug report
+description: Something went wrong with CDAL or a mod that uses it
+labels: ["bug"]
+body:
+  - type: input
+    id: game
+    attributes:
+      label: Game version
+      description: From the main menu, e.g. 2.03.02. Say if the game patched recently.
+    validations:
+      required: true
+  - type: input
+    id: cdal
+    attributes:
+      label: CDAL release
+      description: The zip you installed, e.g. CDAL-v0.8.0.zip, plus any CDAL-data-<build>.zip.
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Mods in bin64
+      description: The .asi and .dll files in bin64, and the mod manager you use, if any.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened. For a crash, the time it happened.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Drag in the zip that "Collect report.cmd" in bin64\CDAL saved on your Desktop (see docs/guides/REPORTING.md). Without the tool, drop in CDAL/hooks.log, any cdal-report.json, and the log of the mod that misbehaved.

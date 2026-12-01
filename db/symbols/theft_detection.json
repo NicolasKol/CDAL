@@ -1,0 +1,675 @@
+{
+  "symbols": [
+    {
+      "id": 720,
+      "name": "Wanted::CheckCrimeTarget",
+      "kind": "function",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460; no in-game validation. Descriptive name for a broad crime-target predicate (2976 RVA 0x25D8570). RCX is a CommonWantedActorComponent-family object, RDX and R8 are actor/context inputs, R9 is forwarded to a prerequisite, and the fifth byte selector is at entry RSP+0x28. Returns bool in AL. The full argument semantics are not established, so no callable prototype is supplied. It invokes native crime-block, actor-category, ownership, relationship, status, region and scoped-lookup paths, including lock acquisition/release. Nine direct call instructions were checked on each image; the caller set is not proven theft-only. A false result is not a theft-only detection refusal. Do not force zero, bypass the native chain, call from FRAME, or infer controlled-player identity from a nonnull component. No safe single-site theft_detection policy is established. Preserve all native state and cleanup; docs/research/THEFT_DETECTION.md. Same function as InteractionOwnership::CheckTakeOrSteal (668).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 55 41 54 41 55 41 56 41 57 48 8B EC 48 81 EC ?? ?? ?? ?? 49 8B F0 4C 8B F2 4C 8B E9 0F B6 7D ?? 40 88 7C 24 ?? E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 48 8B 86 ?? ?? ?? ?? 0F B6 48 ?? 45 33 E4",
+          "ops": [],
+          "source": "CDAL d11 stealth mapping: unique full executable-section scans on all five supplied images and body/caller disassembly, retained before the 3424 input was removed. See docs/research/THEFT_DETECTION.md; research only."
+        },
+        {
+          "pattern": "rtti .?AVConditionData_IsCrimeTarget@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "find_in_func 48 8B 48 68 C6 44 24 ?? 07 4C 8D 0D ?? ?? ?? ?? 4D 8B C4 48 8B D3 48 8B 89 20 01 00 00 E8 ?? ?? ?? ??",
+            "add 0x1D",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 55 41 54 41 55 41 56 41 57"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "ConditionData_IsCrimeTarget slot 21 is one of nine direct callers on each build. It loads the wanted component into RCX through the actor’s +0x68 and +0x120 fields and passes selector 7 as argument five, and the callee forwards R9 and the byte from entry RSP+0x28 to its prerequisite before checking actor category, ownership, status and relationships through native scopes and returning a boolean in AL.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 721,
+      "name": "Detection::EvaluateTarget",
+      "kind": "function",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460; no in-game validation. Descriptive name for the target-acquisition predicate hooked by Crimson Stealth Overhaul (2976 RVA 0x20B6D60). RCX is the observing detect component, whose owner is at +8; R8 is the candidate actor, not automatically the controlled player. EDX/R9 and several stack arguments participate; their complete contract is not supplied, so there is no prototype. Reads actor/component eligibility, status, native scopes, Wanted::EvaluateState and a relationship predicate; native virtual slots and status members differ between 2976 and later builds. A zero override suppresses wider target acquisition, not only witnessed theft, and does not remove existing awareness/target records. Observation anchor only; do not call from Lua, substitute a player pointer, skip native cleanup or infer FRAME affinity. See docs/research/THEFT_DETECTION.md. Used by Crimson Stealth Overhaul (byte pattern; from CDAL's research records, commit 06052f6b).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 ?? 89 50 ?? 48 89 48 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D 68 ?? 48 81 EC ?? ?? ?? ?? C5 F8 29 70 ?? 4D 8B E9 4D 8B F0 48 8B F9 49 8B 00 49 8B C8 FF 90 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 48 8B 47 ?? 48 8B 48 ??",
+          "ops": [],
+          "source": "CDAL d11 stealth mapping: unique full executable-section scans on all five supplied images and body/caller disassembly, retained before the 3424 input was removed. See docs/research/THEFT_DETECTION.md; research only."
+        },
+        {
+          "pattern": "rtti .?AVCommonDetectActorComponent@pa@@",
+          "ops": [
+            "ptr 0x148",
+            "find_in_func 49 8B CE E8 ?? ?? ?? ?? C7 45 ?? 00 00 00 00",
+            "add 3",
+            "rip 1 5",
+            "find_in_func 4D 8B CD 4D 8B C6 33 D2 49 8B CF E8 ?? ?? ?? ?? 0F B6 F0",
+            "add 0xB",
+            "rip 1 5",
+            "expect 48 8B C4 48 89 58 ?? 89 50 ?? 48 89 48 ?? 55 56 57 41 54 41 55 41 56 41 57"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "CommonDetectActorComponent slot 41 calls a candidate-list wrapper that passes the observing component in RCX and a candidate actor in R8 to this function. The function reads the observer owner at +8, consumes EDX, R9 and stack inputs, checks candidate eligibility and status, and calls the wanted record evaluator and a relationship predicate under native scopes.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 722,
+      "name": "Wanted::StateRecords",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460; no in-game validation. Borrowed record-array pointer member at +0x40 in the object passed to Wanted::EvaluateState (174). Dereference once only while native ownership and read synchronization are established. Elements have stride 0x38 on these five images; StateRecordCount (723) is the adjacent u32 length. This is the crime-state list; it does not name a faction-price-list field. Its pointers and records must not escape the native observation/copy boundary or survive save/load. Bounded SEH copies do not acquire native references or locks; no FRAME-time read permission is supplied. See docs/research/THEFT_DETECTION.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 48 8B 41 ?? 45 33 D2 8B 49 ?? 48 8B DA 4C 6B D9 38 41 B0 07 4C 03 D8 49 3B C3 74 ?? 48 83 78 ?? 00 75 ?? 83 78 ?? 00 74 ?? 80 78 ?? 00 74 ?? EB ?? 48 39 58 ?? 72 ?? 44 0F B6 48 ?? 41 80 F9 01 75 ?? 4C 03 50 ?? EB ??",
+          "ops": [
+            "add 5",
+            "expect 48 8B 41 40",
+            "read u8 3"
+          ],
+          "source": "CDAL d11 stealth mapping: unique full executable-section scans on all five supplied images and body/caller disassembly, retained before the 3424 input was removed. See docs/research/THEFT_DETECTION.md; research only."
+        },
+        {
+          "pattern": "48 8B 41 ?? 45 33 D2 8B 49 48 48 8B DA 4C 6B D9 38 41 B0 07",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVCommonDetectActorComponent@pa@@",
+          "ops": [
+            "ptr 0x148",
+            "find_in_func 49 8B CE E8 ?? ?? ?? ?? C7 45 ?? 00 00 00 00",
+            "add 3",
+            "rip 1 5",
+            "find_in_func 4D 8B CD 4D 8B C6 33 D2 49 8B CF E8 ?? ?? ?? ?? 0F B6 F0",
+            "add 0xB",
+            "rip 1 5",
+            "expect 48 8B C4 48 89 58 ?? 89 50 ?? 48 89 48 ?? 55 56 57 41 54 41 55 41 56 41 57",
+            "find_in_func 48 8D 14 18 48 8B 4F 68 48 8B 89 20 01 00 00 E8 ?? ?? ?? ?? 88 45 ??",
+            "add 0xF",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 48 8B 41 ?? 45 33 D2 8B 49 ?? 48 8B DA 4C 6B D9 38 41 B0 07",
+            "read u8 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The detection path reaches the wanted evaluator at 0x2864AE0 / 0x2867240. It loads the first record pointer with MOV RAX,[RCX+0x40] and walks the array in 0x38-byte steps.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 723,
+      "name": "Wanted::StateRecordCount",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460; no in-game validation. Unsigned 32-bit element count at +0x48 paired with Wanted::StateRecords (722). EvaluateState multiplies it by the 0x38-byte native record stride. A future copied read must reject excessive counts, multiplication/span overflow, unavailable ownership and changed roots; an empty count is not by itself a current player identity or safe-read witness. Do not treat this as the bounty-price count, capacity or writable state. See docs/research/THEFT_DETECTION.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 48 8B 41 ?? 45 33 D2 8B 49 ?? 48 8B DA 4C 6B D9 38 41 B0 07 4C 03 D8 49 3B C3 74 ?? 48 83 78 ?? 00 75 ?? 83 78 ?? 00 74 ?? 80 78 ?? 00 74 ?? EB ?? 48 39 58 ?? 72 ?? 44 0F B6 48 ?? 41 80 F9 01 75 ?? 4C 03 50 ?? EB ??",
+          "ops": [
+            "add 12",
+            "expect 8B 49 48",
+            "read u8 2"
+          ],
+          "source": "CDAL d11 stealth mapping: unique full executable-section scans on all five supplied images and body/caller disassembly, retained before the 3424 input was removed. See docs/research/THEFT_DETECTION.md; research only."
+        },
+        {
+          "pattern": "8B 49 ?? 48 8B DA 4C 6B D9 38 41 B0 07 4C 03 D8 49 3B C3 74 ??",
+          "ops": [
+            "read u8 2"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVCommonDetectActorComponent@pa@@",
+          "ops": [
+            "ptr 0x148",
+            "find_in_func 49 8B CE E8 ?? ?? ?? ?? C7 45 ?? 00 00 00 00",
+            "add 3",
+            "rip 1 5",
+            "find_in_func 4D 8B CD 4D 8B C6 33 D2 49 8B CF E8 ?? ?? ?? ?? 0F B6 F0",
+            "add 0xB",
+            "rip 1 5",
+            "expect 48 8B C4 48 89 58 ?? 89 50 ?? 48 89 48 ?? 55 56 57 41 54 41 55 41 56 41 57",
+            "find_in_func 48 8D 14 18 48 8B 4F 68 48 8B 89 20 01 00 00 E8 ?? ?? ?? ?? 88 45 ??",
+            "add 0xF",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 48 8B 41 ?? 45 33 D2 8B 49 ?? 48 8B DA 4C 6B D9 38 41 B0 07",
+            "read u8 0xE"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The wanted evaluator at 0x2864AE0 / 0x2867240 loads a dword with MOV ECX,[RCX+0x48]. It multiplies that count by 0x38 and adds the result to the pointer loaded from +0x40 to form the end of the record array.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 724,
+      "name": "Wanted::TypeOneThreshold",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460; no in-game validation. Address of the signed 32-bit global scalar loaded with MOVSXD by Wanted::EvaluateState after its record walk. Read the dword at the resolved address; it is not a pointer slot. The evaluator sums active type-1 record amounts (qword +0x20), uses a signed strict-greater comparison against this sign-extended threshold and then promotes the result to at least type 1, with 7 as the no-crime sentinel. Equality does not promote. This scalar is not the player bounty, a WantedInfo row, or a supported setting. Writer ownership, lifetime and gameplay units are not established; observation only, never patch it for theft suppression. See docs/research/THEFT_DETECTION.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 48 8B 41 ?? 45 33 D2 8B 49 ?? 48 8B DA 4C 6B D9 38 41 B0 07 4C 03 D8 49 3B C3 74 ?? 48 83 78 ?? 00 75 ?? 83 78 ?? 00 74 ?? 80 78 ?? 00 74 ?? EB ?? 48 39 58 ?? 72 ?? 44 0F B6 48 ?? 41 80 F9 01 75 ?? 4C 03 50 ?? EB ??",
+          "ops": [
+            "add 0x77",
+            "expect 48 63 05 ?? ?? ?? ??",
+            "rip 3 7"
+          ],
+          "source": "CDAL d11 stealth mapping: unique full executable-section scans on all five supplied images and body/caller disassembly, retained before the 3424 input was removed. See docs/research/THEFT_DETECTION.md; research only."
+        },
+        {
+          "pattern": "48 63 05 ?? ?? ?? ?? 4C 3B D0 7E ?? 41 80 F8 07 75 ?? B0 01",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVCommonDetectActorComponent@pa@@",
+          "ops": [
+            "ptr 0x148",
+            "find_in_func 49 8B CE E8 ?? ?? ?? ?? C7 45 ?? 00 00 00 00",
+            "add 3",
+            "rip 1 5",
+            "find_in_func 4D 8B CD 4D 8B C6 33 D2 49 8B CF E8 ?? ?? ?? ?? 0F B6 F0",
+            "add 0xB",
+            "rip 1 5",
+            "expect 48 8B C4 48 89 58 ?? 89 50 ?? 48 89 48 ?? 55 56 57 41 54 41 55 41 56 41 57",
+            "find_in_func 48 8D 14 18 48 8B 4F 68 48 8B 89 20 01 00 00 E8 ?? ?? ?? ?? 88 45 ??",
+            "add 0xF",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 48 8B 41 ?? 45 33 D2 8B 49 ?? 48 8B DA 4C 6B D9 38 41 B0 07",
+            "find_in_func 48 83 C0 38 49 3B C3 75 ?? 48 63 05 ?? ?? ?? ?? 4C 3B D0 7E ?? 41 80 F8 07",
+            "add 9",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "After summing qwords at +0x20 in active type-1 records, the wanted evaluator sign-extends this RIP-relative dword with MOVSXD. Its signed JLE skips promotion at or below the threshold, and the greater-than path promotes the result to at least type 1, treating 7 as the sentinel.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1033,
+      "name": "ConditionData_WantedCrime::Evaluate",
+      "kind": "function",
+      "description": "Condition evaluator in the primary RTTI vtable of pa::ConditionData_WantedCrime, slot 21 on 2976/3392/3424/3446/3460/3462/3479. RCX is the condition and RDX a context whose +0x828 member reaches an actor. The body checks that object, takes native scopes, reads an actor-related 16-bit value, calls another native helper and compares its result with the condition byte at +0x18. It returns AL 0, 1 or 2; the individual result meanings and the exact wanted/crime predicate are not established. This observation does not establish a theft-only policy or authorize changes to crime state. No in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 18 57 48 83 EC 40 48 8B F1 48 8B 9A 28 08 00 00 48 8B 03 48 8B CB FF 90 78 01 00 00 84 C0 75 12 B0 02 48 8B 5C 24 50",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 2)"
+        },
+        {"pattern": "rtti .?AVConditionData_WantedCrime@pa@@", "ops": ["ptr 0xA8", "expect 48 89 5C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 48 8B F1 48 8B 9A 28 08 00 00"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Primary RTTI slot 21 of pa::ConditionData_WantedCrime reads the actor from RDX+0x828 and obtains the actor-related u16 under a native scope. It calls a helper and compares AL with the condition byte at RCX-entry+0x18, returning 0 or 1 on comparison and 2 on the early failure paths.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1067,
+      "name": "Detection::CheckSpatialCandidate",
+      "kind": "function",
+      "description": "Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is a context, RDX an object, R8 a candidate record and R9B a selector. A byte at entry RSP+0x28 and pointers at +0x30/+0x38/+0x40 are also used. The last pointer supplies a record with float values at +0x28/+0x2C/+0x30; the body subtracts corresponding candidate values at +0x0C/+0x10/+0x14, writes the square root of the sum of the squared +0x0C and +0x14 coordinate differences to that record, then makes conditional checks. On acceptance it copies a byte from the record to the +0x30 output and writes 1 through the +0x38 output; AL reports acceptance. Detection context is inferred from the path through RTTI-backed CommonDetectActorComponent slot 41 on every checked build. Exact policy, object identity, field meanings and thread are unestablished.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "bool",
+        "arguments": [
+          {
+            "name": "context",
+            "type": "ptr"
+          },
+          {
+            "name": "object",
+            "type": "ptr"
+          },
+          {
+            "name": "candidate",
+            "type": "ptr"
+          },
+          {
+            "name": "selector",
+            "type": "u8"
+          },
+          {
+            "name": "option",
+            "type": "u8"
+          },
+          {
+            "name": "byte_out",
+            "type": "out-pointer"
+          },
+          {
+            "name": "accepted_out",
+            "type": "out-pointer"
+          },
+          {
+            "name": "distance_record",
+            "type": "out-pointer"
+          }
+        ],
+        "stack_argument_count": 4,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 56 57 41 54 41 56 41 57 48 81 EC 80 00 00 00 C5 F8 29 74 24 70 45 0F B6 ?? 49 8B ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w8)"
+        },
+        {
+          "pattern": "rtti .?AVCommonDetectActorComponent@pa@@",
+          "ops": [
+            "ptr 0x148",
+            "find_in_func 49 8B CE E8 ?? ?? ?? ?? C7 45 ?? 00 00 00 00",
+            "add 3",
+            "rip 1 5",
+            "find_in_func C6 44 24 ?? 00 41 B1 01 4D 8B C5 E8 ?? ?? ?? ?? 48 8B 7C 24 ??",
+            "add 0xB",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "The list wrapper reached from CommonDetectActorComponent slot 41 calls this body with R9B as a selector and four stack arguments. It subtracts the R8 record floats at +0x0C/+0x10/+0x14 from the last stack record’s +0x28/+0x2C/+0x30, stores the horizontal square-root distance, and on acceptance copies the record byte at +4 and writes 1 through the two output pointers.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1068,
+      "name": "Detection::DispatchTimedDescriptors",
+      "kind": "function",
+      "description": "Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is a detection-related component, DL a selector and R8, R9 and the pointer at entry RSP+0x28 point to two-qword descriptors. The function copies the descriptors, obtains ID 333 clock time with a TLS-dependent adjustment, invokes the component virtual at +0x148 with the time, selector and copies, then builds three pointer/count records from the original descriptors and passes them to another helper. RTTI-backed CommonDetectActorComponent slot 42 calls this on all seven builds; the client detection component and FindDetectTargetTask also call it on 3462/3479. Detection is inferred from those callers; the descriptor contents, complete side effects, return and thread are unestablished.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "4C 8B DC 49 89 5B 08 49 89 6B 10 49 89 73 18 49 89 7B 20 41 54 41 56 41 57 48 83 EC 60 48 8B 01 0F B6 F2 48 8B AC 24 A0 00 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w8)"
+        },
+        {
+          "pattern": "rtti .?AVCommonDetectActorComponent@pa@@",
+          "ops": [
+            "ptr 0x150",
+            "find_in_func 48 8D 44 24 ?? 48 89 44 24 ?? 4C 8D 4C 24 ?? 4C 8D 44 24 ?? E8 ?? ?? ?? ?? 90",
+            "add 0x14",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "CommonDetectActorComponent slot 42, ClientDetectActorComponent slot 42 and FindDetectTargetTask slot 3 call this body. It copies the two-qword descriptors from R8, R9 and entry RSP+0x28, invokes the component virtual at +0x148 with the DL selector and TLS-adjusted clock time, then passes three rebuilt pointer/count pairs to another helper.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1069,
+      "name": "Targeting::PropagateTargetRecords",
+      "kind": "function",
+      "description": "Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is an actor-associated component, RDX points to a list descriptor containing a record pointer and a dword count, and R8B/R9B are byte inputs. The function acquires native read scopes and, on an eligible path, passes a copy of the descriptor to a helper; if R9B differs from 9 it can walk the 0x14-byte records, resolve actor scopes and pass derived records to other components. ID 305 releases a scope on that path. RTTI-backed CommonTargetActorComponent slot 40 calls it on 3392/3424/3446/3460/3462/3479; 2976 has the matching body and actor-component path. Targeting is inferred from these callers; record meanings, complete side effects, return and thread remain unknown.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 44 88 44 24 18 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 D9 48 81 EC A0 00 00 00 45 0F B6 E1 41 0F B6 F8",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w8)"
+        },
+        {
+          "pattern": "rtti .?AVCommonTargetActorComponent@pa@@",
+          "ops": [
+            "ptr 0x140",
+            "find_in_func 41 B1 0A 45 33 C0 48 8D 54 24 ?? 49 8B CD E8 ?? ?? ?? ??",
+            "add 0xE",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "CommonTargetActorComponent slot 40 passes the component in RCX, a pointer/count descriptor in RDX and byte selectors in R8B/R9B. The callee takes native read scopes, passes a descriptor copy to a helper, and when R9B differs from 9 it can resolve actor scopes while walking 0x14-byte records and forwarding derived records.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3451,
+      "name": "Actor::GetWantedPrice",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "The wanted-price (bounty) lookup ConditionData_CheckWantedPrice::Evaluate calls; also called by the AI arrest-target path. RCX is the actor, DX a 16-bit selector (a table row key the caller works out from the region). It turns the selector into a row, chooses an entry for the actor, takes the actor's read lock (ID 319) and searches the wanted component at [[actor+0x68]+0x120]: records at +0x30, u32 count at +0x38, stride 0x40. It returns the qword at record+0x30 of the record whose dword +0x28 matches, in RAX, or 0 when the selector, row or record is missing, so 0 alone does not tell no bounty from missing context. Read on 1.0.0.3576 (0x19417D0) and 1.0.0.3663 (0x19A7120); the record walk is the same on both (the faction-price wrapper in THEFT_DETECTION.md). The selector's meaning, the currency unit and the calling thread are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. moved to 0x1A3DFD0 on 1.0.0.3840; body unchanged, table lookups are now by value with the manager in RCX",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 43 30 8B 4B 38 48 C1 E1 06 48 03 C8 48 3B C1 74 ?? 39 50 28 74 ?? 48 83 C0 40 48 3B C1 75 ?? EB ?? 48 8B 78 30 48 8B 4C 24 40 48 8B 11 4C 8B 42 20 B2 01 41 FF D0 48 8B C7 48 8B 5C 24 30",
+          "ops": [
+            "func_start"
+          ],
+          "source": "enclosing function of the stat-hash loop (cmp [rax+0x28],edx; add rax,0x40) that returns [rax+0x30], same body as old 0x19A8D90 (old sig 0 tail 48 8B 78 30 48 8B 4C 24 ..)"
+        },
+        {
+          "pattern": "39 50 28 74 ?? 48 83 C0 40 48 3B C1 75 ?? EB ?? 48 8B 78 30 48 8B 4C 24 ?? 48 8B 11",
+          "ops": [
+            "add -0x90",
+            "expect 48 89 5C 24 ?? 48 89 74 24 ?? 57 48 83 EC ??"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B D9 48 8D 4C 24 40 E8 ?? ?? ?? ?? 48 8D 4C 24 40 E8 ?? ?? ?? ?? 48 8B D3 48 8B C8 E8 ?? ?? ?? ?? 48 8B F0 48 85 C0 75 10 48 8B 5C 24 30 48 8B 74 24 38 48 83 C4 20 5F C3 48 8D 53 08 33 FF 48 85 DB 48 0F 44 D7 48 8B 12 48 8D 4C 24 40 E8 ?? ?? ?? ?? 90 48 8B 43 68 48 8B 98 20 01 00 00 48 8D 4E 02 E8 ?? ?? ?? ?? 8B 50 08 48 8B 43 30 8B 4B 38 48 C1 E1 06 48 03 C8 48 3B C1 74 16",
+          "ops": [
+            "expect 48 89 5C 24 08 48 89 74 24 10"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called from ConditionData_CheckWantedPrice slot 21 (Evaluate) with the actor and a 16-bit selector; takes [[actor+0x68]+0x120], walks records (stride 0x40, count at +0x38) matching dword +0x28, returns qword +0x30 else 0. A sibling at 0x19a8e60 has the same prologue but a different loop tail, so the signature runs through the loop head.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3455,
+      "name": "Wanted::IsPositionInsideBoundary",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "The wanted-boundary test ConditionData_IsInWantedBoundary::Evaluate calls (protected code; on 1.0.0.3663 the jump stub at 0x2865320 also leads here). RCX is a wanted component, RDX points to float coordinates (x at +0, z at +8). It returns AL 0 when the state byte +0x18 is 0. Otherwise the base radius is the float at ID 3456 (30.0) when the state is 1 and the byte at +0x60 is 1, 2 or 3, else the float at ID 3457 (50.0); when the state is 1 it adds the u32 at +0x88 times the float at ID 3458 (20.0). It returns AL 1 when (centerX-x)^2 + (centerZ-z)^2 < radius^2, with the center at +0x1C (x) and +0x24 (z); height is ignored. Read on 1.0.0.3576 (0xDC3BE30) and 1.0.0.3663 (0xE1F6FC0). What +0x60 and +0x88 mean, the units and the calling thread are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "44 0F B6 41 18 45 84 C0 75 ?? 30 C0 C3 41 80 F8 01 75 ?? 0F B6 41 60 44 38 C0",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "44 0F B6 41 18 45 84 C0 75 03 30 C0 C3 41 80 F8 01 75 1A 0F B6 41 60 44 38 C0 74 07 2C 02 44 38 C0 77 0A C5 FA 10 2D ?? ?? ?? ?? EB 0E C5 FA 10 2D ?? ?? ?? ?? 41 80 F8 01 75 1F 8B 81 88 00 00 00 85 C0 74 15 C5 F8 57 C0 C4 E1 FA 2A C0 C5 FA 59 0D ?? ?? ?? ?? C5 D2 58 E9 C5 FA 10 41 1C C5 FA 10 49 24 C5 FA 5C 22 C5 F2 5C 52 08 C5 EA 59 DA C5 DA 59 C4 C5 E2 58 E0 C5 D2 59 CD C5 F8 2F CC",
+          "ops": [
+            "expect 44 0F B6 41 18 45 84 C0"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called from the protected body behind ConditionData_IsInWantedBoundary slot 21 (jump stub at 0x24ABAD0 to 0xccd3070, call at 0xccd318c): state byte +0x18, byte +0x60 in 1..3, u32 +0x88, centre +0x1c/+0x24, squared-distance compare, seta al.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3456,
+      "name": "Wanted::BoundaryRadiusTypes1To3",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Address of a float (no dereference), 30.0 on 1.0.0.3576 and 1.0.0.3663: the base radius Wanted::IsPositionInsideBoundary uses when the wanted state is 1 and the byte at component+0x60 is 1, 2 or 3. A pa::GlobalVariableFloat initializer writes it (0x23CE53 on 1.0.0.3663), and client wanted-component code also reads it. Its setting name, the units and what else a change affects are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "44 0F B6 41 18 45 84 C0 75 ?? 30 C0 C3 41 80 F8 01 75 ?? 0F B6 41 60 44 38 C0",
+          "ops": [
+            "add 0x23",
+            "expect C5 FA 10 2D ?? ?? ?? ??",
+            "rip 4 8"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "44 0F B6 41 18 45 84 C0 75 03 30 C0 C3 41 80 F8 01 75 1A 0F B6 41 60 44 38 C0 74 07 2C 02 44 38 C0 77 0A C5 FA 10 2D ?? ?? ?? ?? EB 0E C5 FA 10 2D ?? ?? ?? ?? 41 80 F8 01 75 1F 8B 81 88 00 00 00 85 C0 74 15 C5 F8 57 C0 C4 E1 FA 2A C0 C5 FA 59 0D ?? ?? ?? ?? C5 D2 58 E9 C5 FA 10 41 1C C5 FA 10 49 24 C5 FA 5C 22 C5 F2 5C 52 08 C5 EA 59 DA C5 DA 59 C4 C5 E2 58 E0 C5 D2 59 CD C5 F8 2F CC",
+          "ops": [
+            "add 0x23",
+            "rip 4 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): First vmovss rip-load in IsPositionInsideBoundary, used when state==1 and byte +0x60 is 1..3.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3457,
+      "name": "Wanted::BoundaryRadiusDefault",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Address of a float (no dereference), 50.0 on 1.0.0.3576 and 1.0.0.3663: the base radius Wanted::IsPositionInsideBoundary uses in every other active case. A pa::GlobalVariableFloat initializer writes it (0x23CF53 on 1.0.0.3663), and client wanted-component code also reads it. Its setting name, the units and what else a change affects are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "44 0F B6 41 18 45 84 C0 75 ?? 30 C0 C3 41 80 F8 01 75 ?? 0F B6 41 60 44 38 C0",
+          "ops": [
+            "add 0x2D",
+            "expect C5 FA 10 2D ?? ?? ?? ??",
+            "rip 4 8"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "44 0F B6 41 18 45 84 C0 75 03 30 C0 C3 41 80 F8 01 75 1A 0F B6 41 60 44 38 C0 74 07 2C 02 44 38 C0 77 0A C5 FA 10 2D ?? ?? ?? ?? EB 0E C5 FA 10 2D ?? ?? ?? ?? 41 80 F8 01 75 1F 8B 81 88 00 00 00 85 C0 74 15 C5 F8 57 C0 C4 E1 FA 2A C0 C5 FA 59 0D ?? ?? ?? ?? C5 D2 58 E9 C5 FA 10 41 1C C5 FA 10 49 24 C5 FA 5C 22 C5 F2 5C 52 08 C5 EA 59 DA C5 DA 59 C4 C5 E2 58 E0 C5 D2 59 CD C5 F8 2F CC",
+          "ops": [
+            "add 0x2D",
+            "rip 4 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Second vmovss rip-load: the default base radius in every other active case.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3458,
+      "name": "Wanted::BoundaryRadiusPerCount",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Address of a float (no dereference), 20.0 on 1.0.0.3576 and 1.0.0.3663. When the wanted state is 1, Wanted::IsPositionInsideBoundary converts the u32 at component+0x88 to float, multiplies it by this value and adds it to the base radius. A pa::GlobalVariableFloat initializer writes it (0x23D053 on 1.0.0.3663), and client wanted-component code also reads it. What +0x88 counts, the units and what else a change affects are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "44 0F B6 41 18 45 84 C0 75 ?? 30 C0 C3 41 80 F8 01 75 ?? 0F B6 41 60 44 38 C0",
+          "ops": [
+            "add 0x4E",
+            "expect C5 FA 59 0D ?? ?? ?? ??",
+            "rip 4 8"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "44 0F B6 41 18 45 84 C0 75 03 30 C0 C3 41 80 F8 01 75 1A 0F B6 41 60 44 38 C0 74 07 2C 02 44 38 C0 77 0A C5 FA 10 2D ?? ?? ?? ?? EB 0E C5 FA 10 2D ?? ?? ?? ?? 41 80 F8 01 75 1F 8B 81 88 00 00 00 85 C0 74 15 C5 F8 57 C0 C4 E1 FA 2A C0 C5 FA 59 0D ?? ?? ?? ?? C5 D2 58 E9 C5 FA 10 41 1C C5 FA 10 49 24 C5 FA 5C 22 C5 F2 5C 52 08 C5 EA 59 DA C5 DA 59 C4 C5 E2 58 E0 C5 D2 59 CD C5 F8 2F CC",
+          "ops": [
+            "add 0x4E",
+            "rip 4 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): vmulss rip operand multiplying the u32 at +0x88 (converted to float) before it is added to the base radius when state==1.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3459,
+      "name": "Wanted::BoundaryDistanceCompare",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "The `vcomiss xmm1, xmm4` (C5 F8 2F CC) inside Wanted::IsPositionInsideBoundary that decides inside or outside; the next instructions are `seta al` and `ret`. At this instruction XMM1's low float is the radius squared, XMM4's the horizontal distance squared and XMM5's the radius; RCX is still the wanted component and RDX the position pointer. Same bytes and registers on 1.0.0.3576 and 1.0.0.3663. Whether changing the result is safe, and the calling thread, are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "44 0F B6 41 18 45 84 C0 75 ?? 30 C0 C3 41 80 F8 01 75 ?? 0F B6 41 60 44 38 C0",
+          "ops": [
+            "add 0x7D",
+            "expect C5 F8 2F CC 0F 97 D0"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "44 0F B6 41 18 45 84 C0 75 03 30 C0 C3 41 80 F8 01 75 1A 0F B6 41 60 44 38 C0 74 07 2C 02 44 38 C0 77 0A C5 FA 10 2D ?? ?? ?? ?? EB 0E C5 FA 10 2D ?? ?? ?? ?? 41 80 F8 01 75 1F 8B 81 88 00 00 00 85 C0 74 15 C5 F8 57 C0 C4 E1 FA 2A C0 C5 FA 59 0D ?? ?? ?? ?? C5 D2 58 E9 C5 FA 10 41 1C C5 FA 10 49 24 C5 FA 5C 22 C5 F2 5C 52 08 C5 EA 59 DA C5 DA 59 C4 C5 E2 58 E0 C5 D2 59 CD C5 F8 2F CC",
+          "ops": [
+            "add 0x7D",
+            "expect C5 F8 2F CC"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): The vcomiss xmm1,xmm4 (C5 F8 2F CC) followed by seta al; ret in IsPositionInsideBoundary.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3465,
+      "name": "Wanted::SeriousCrimeThreshold",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Address of a signed 32-bit value (no dereference), 500 on 1.0.0.3576 and 1.0.0.3663; an initializer writes it (0x1D3C3B on 1.0.0.3663). It is the threshold ConditionData_CheckSeriousCrime::Evaluate (ID 3177) compares Actor::GetSeriousCrimeValue (ID 3178) with, and the AI price conditions (IDs 3461 and 3462) use it the same way (amount at least the threshold); the wanted-price to level table also uses it as its first step. It is not ID 724 (Wanted::TypeOneThreshold, 300). The setting name, the unit and what else a change affects are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVAICondition_CheckEnoughCurrentWantedPrice@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "add 0x89",
+            "expect 48 63 0D ?? ?? ?? ??",
+            "rip 3 7"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8B CB E8 ?? ?? ?? ?? 48 63 0D ?? ?? ?? ?? 48 3B C1 0F 9C C0 48 8B 5C 24 50 48 83 C4 40 5F C3",
+          "ops": [
+            "add 8",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): ConditionData_CheckSeriousCrime slot 21 calls the serious-crime-value function and compares it signed (setl) with movsxd of this global.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3647,
+      "name": "DetectInfoManager::sInstance",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Address of the global pointer slot for the RTTI-identified DetectInfoManager. Dereference the resolved address once to obtain the manager. Slot 2 publishes RCX into this global; slot 3 clears it. It identifies detection definitions, not an actor's live detection state. Not established: initialization/reload lifetime, concurrent access rules, stable row ownership, and compatibility of manager internals across builds. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVDetectInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVDetectInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): vtable slot 2 of DetectInfoManager is mov [rip+x],rcx; ret (publishes RCX into this global); slot 3 clears it.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3648,
+      "name": "DetectReactionInfoManager::sInstance",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Address of the global DetectReactionInfoManager pointer slot; dereference once. Slot 2 publishes the manager pointer, and slot 3 clears it. This manager owns reaction definitions, separately from DetectInfoManager's detection definitions. Not established: reload synchronization, row lifetime, safe external lookup, or permission to modify definitions. Internal layouts and accessor calling conventions differ between builds. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVDetectReactionInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVDetectReactionInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): vtable slot 2 of DetectReactionInfoManager is mov [rip+x],rcx; ret (publishes RCX into this global); slot 3 clears it.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3649,
+      "name": "Wanted::CurrentState",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Byte offset of the current wanted-state field in the wanted component reached through [actor+0x68]+0x120. Read one byte at component+0x18 under the appropriate native ownership and synchronization. This is a state discriminator, separate from the crime-record evaluation, price amount and wanted level. Not established: complete enum labels, transition ownership, actor identity, thread, lifetime, and safe unsynchronized reads or writes. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_WantedState@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "find_in_func 48 8B 43 68 48 8B 88 20 01 00 00 0F B6 47 18 38 41 ?? 0F 95 C3",
+            "read u8 17"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663; moved to find_in_func by cdal migrate-signatures, checked on 3 builds"
+        },
+        {
+          "pattern": "44 0F B6 41 18 45 84 C0 75 03 30 C0 C3 41 80 F8 01 75 1A 0F B6 41 60 44 38 C0 74 07 2C 02 44 38 C0 77 0A C5 FA 10 2D ?? ?? ?? ?? EB 0E C5 FA 10 2D ?? ?? ?? ?? 41 80 F8 01 75 1F 8B 81 88 00 00 00 85 C0 74 15 C5 F8 57 C0 C4 E1 FA 2A C0 C5 FA 59 0D ?? ?? ?? ?? C5 D2 58 E9 C5 FA 10 41 1C C5 FA 10 49 24 C5 FA 5C 22 C5 F2 5C 52 08 C5 EA 59 DA C5 DA 59 C4 C5 E2 58 E0 C5 D2 59 CD C5 F8 2F CC",
+          "ops": [
+            "read u8 4"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): First instruction of IsPositionInsideBoundary reads byte [rcx+0x18] of the wanted component and tests 0 / 1.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3650,
+      "name": "Wanted::SelectPriceInfoRow",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the wanted-record owner; RDX points to a writable 16-bit output; R8D is the record key; R9B is the crime-type selector. Searches the array at owner+0x30, count u32 at +0x38, stride 0x40, matching record+0x28 against R8D. Converts the matched qword amount at record+0x30 into a level using signed comparisons against five sign-extended global i32 thresholds. Looks up the (crime type, level) pair in WantedInfoManager. Writes the selected u16 row handle and returns the output pointer in RAX. Missing selection, invalid handle or an amount below the first threshold triggers a level-1 fallback; failure leaves 0xFFFF. It does not return a WantedInfo row pointer. Not established: calling thread, record-key domain, amount units, safe replacement handles, and synchronization for independent calls. The selector itself acquires no lock. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 74 24 ?? 57 48 83 EC ?? 48 8B 41 30 48 8B FA 44 8B 51 38 33 D2 49 C1 E2 06 41 0F B6 F1",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 74 24 20 57 48 83 EC 20 48 8B 41 30 48 8B FA 44 8B 51 38 33 D2 49 C1 E2 06 41 0F B6 F1 4C 03 D0 49 3B C2 74 15 44 39 40 28 74 0B 48 83 C0 40 49 3B C2 75 F1 EB 04 48 8B 50 30 48 63 05 ?? ?? ?? ?? 48 89 5C 24 38 48 3B D0 0F 8C",
+          "ops": [
+            "expect 48 89 74 24 20 57"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Array at rcx+0x30 (count +0x38, stride 0x40) matched on dword +0x28 against R8D; the qword +0x30 is compared with five global i32 thresholds (movsxd) giving a level 1..5, then (R9B crime type, level) is looked up in the WantedInfoManager map (global +0x50) and the u16 is written through RDX; fallback to level 1 and 0xFFFF on failure; returns RDX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3651,
+      "name": "WantedInfoManager::sInstance",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Global pointer slot for pa::WantedInfoManager; dereference once. Slot 2 publishes RCX, slot 3 clears the slot. Holds wanted definitions, not an actor’s accumulated bounty. Its crime-type/level lookup map is at +0x50 on 3663 and +0x68 on 3576. Not established: lifetime, initialization readiness, synchronization and safe external traversal; map offset changed between builds. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVWantedInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ??",
+            "rip 3 7"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVWantedInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): vtable slot 2 of WantedInfoManager publishes RCX into this global, slot 3 clears it; SelectPriceInfoRow loads it and uses +0x50 as the lookup map.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

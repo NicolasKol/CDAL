@@ -1,0 +1,17 @@
+[package]
+name = "cdal-studio-cli"
+description = "CDAL Studio on the command line: the same checks as the app, with --json for AI agents and CI"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "cdal-studio"
+path = "src/main.rs"
+
+[dependencies]
+cdal-studio-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true

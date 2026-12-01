@@ -1,0 +1,173 @@
+{
+  "symbols": [
+    {
+      "id": 1894,
+      "name": "QuestGaugeInfo::sInstance",
+      "kind": "data",
+      "description": "Dereference once to obtain the manager; its +0x08 is the checked entry bound and +0x58 points to a qword array of cached definition pointers on all seven builds. The helper may load a missing definition and can return a fallback, so a cached entry, its ownership and its lifetime are not guaranteed by this ID. On 2976 the helper receives a pointer to the u16 key; on later checked builds it uses EDX as the key. Other callers on each game image read a u16 list at the returned row's +0x68 with count +0x70, and 1545 checks its byte at +0x84; see offset ID 1895. These observations do not establish row lifetime or permit a native call or forced gauge. See bsx/lua/recipes/r3-stacks.md. On 1.0.0.3663 the manager layout changed, as for ItemInfoManager (92) and CharacterInfoManager (52): the u32 row count is at +0x28 and the rows are 0x18-byte entries at +0x20, with the row pointer at entry +0x08 (null until the native lookup loads the row). The +0x08 count and +0x58 row-pointer array above are for 1.0.0.3576 and earlier. Whether the helper takes the key by pointer on 1.0.0.3663, and the row offsets +0x68/+0x70/+0x84, are not re-checked. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. On 1.0.0.3840 the lookup helper is a manager method (rcx = this, edx = key; count at +0x20), called with mov rcx,[global]; value moved to 0x73F7920.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "0F B7 96 E8 02 00 00 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 4C 8B 0D ?? ?? ?? ?? 48 85 C0 4C 0F 45 C8 41 8B D5 45 8B 41 ?? 45 85 C0 74",
+          "ops": [
+            "add 7",
+            "rip 3 7"
+          ],
+          "source": "written from the game's code alone on 1.0.0.3840 (disassembly checked against 1.0.0.3732); the manager global is loaded right before the (now manager-method) lookup call; the global is the one stored by the QuestGaugeInfo manager constructor at 0x1915FF0 and the rtti signature agrees"
+        },
+        {
+          "pattern": "48 8B DA 48 8B F9 E8 ?? ?? ?? ?? 80 B8 84 00 00 00 00 75 ?? 0F B7 47 4A C5 F0 57 C9",
+          "ops": [
+            "add 6",
+            "call",
+            "add 4",
+            "expect 44 0F B7 01 48 8B 0D",
+            "add 4",
+            "rip 3 7"
+          ],
+          "source": "Codex proposal (pass 3), 1.0.0.3663, checked by disassembly (same operation; see the patch-day evidence)"
+        },
+        {
+          "pattern": "C5 F8 2F F0 77 ?? 48 8D 8D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 78 38 8B 40 40 48 8D 34 47 48 3B FE 74 ?? 0F B7 17 49 8B CD E8 ?? ?? ?? ??",
+          "ops": [
+            "add 13",
+            "call",
+            "expect 48 89 5C 24 10 48 89 6C 24 18 56 57 41 56 48 83 EC 50 0F B7 39",
+            "add 21",
+            "rip 3 7"
+          ],
+          "source": "2976 ratio/list caller: unique instruction sequence, checked lookup prologue and RIP-relative manager load."
+        },
+        {
+          "pattern": "C5 78 2F C0 77 ?? 41 0F B7 D4 E8 ?? ?? ?? ?? 48 8B 70 38 8B 40 40 4C 8D 34 46 49 3B F6 74 ?? 4C 8B 7D 70 0F B7 16 49 8B CF E8 ?? ?? ?? ??",
+          "ops": [
+            "add 10",
+            "call",
+            "expect 4C 8B DC 49 89 5B 08 49 89 6B 18 56 57 41 56 48 83 EC 60 8B FA",
+            "add 21",
+            "rip 3 7"
+          ],
+          "source": "3392-3479 ratio/list caller: unique instruction sequence, checked lookup prologue and RIP-relative manager load."
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 57 48 83 EC ?? 48 8B DA 48 8B F9 E8 ?? ?? ?? ?? 80 B8 84 00 00 00 00 75 ?? 0F B7 47 4A",
+          "ops": [
+            "add 0x10",
+            "call",
+            "add 8",
+            "expect 48 8B 0D ?? ?? ?? ??",
+            "rip 3 7"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVQuestGaugeInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 5, "how": "On both builds, RTTI identifies the pa::QuestGaugeInfoManager vtable, whose slot 4 passes the game string \"questgaugeinfo\" to its loader and whose slot 2 stores RCX in this global. The lookup (0x6BC660 on 3663, 0x6BC9D0 on 3732) takes a pointer to a u16 key in RCX, loads the manager once from the global, checks its u32 bound at +0x28 and indexes the array at +0x20 at 0x18-byte stride, using entry +0x08 for the cached row with a load path and fallback.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1895,
+      "name": "QuestGaugeInfo::RelatedKeys",
+      "kind": "offset",
+      "description": "Pointer member of a questgaugeinfo definition row, followed by a u32 count at +0x70. Native callers on all seven checked builds load this pointer and compare u16 entries at two-byte stride against a key. The list's precise native identity, ownership, stability and lifetime across an enclosing call are not established. The source field is a pointer, not the list itself; no game call or mutation is authorized. See bsx/lua/recipes/r3-stacks.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. On 1.0.0.3840 the row's related-key list pointer is at +0x60 (was +0x68); the row layout lost 8 bytes.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 4C 8B 0D ?? ?? ?? ?? 48 85 C0 4C 0F 45 C8 41 8B D5 45 8B 41 ?? 45 85 C0 74 ?? 4D 8B 49 ?? 44 0F B7 55 ??",
+          "ops": [
+            "read u8 0x22"
+          ],
+          "source": "written from the game's code alone on 1.0.0.3840 (disassembly checked against 1.0.0.3732); the list-pointer load mov r9,[r9+0x60] after the count test, then the u16 compare loop"
+        },
+        {
+          "pattern": "44 8B 40 70 45 85 C0 74 ?? 4C 8B 48 ?? 44 0F B7 55 ?? 0F 1F 40 00 0F 1F 84 00 00 00 00 00",
+          "ops": [
+            "add 9",
+            "expect 4C 8B 48 ??",
+            "read u8 3"
+          ],
+          "source": "Codex proposal (pass 3), 1.0.0.3663, checked by disassembly (same operation; see the patch-day evidence)"
+        },
+        {
+          "pattern": "44 8B 40 70 45 85 C0 74 ?? 4C 8B 48 ?? 44 0F B7 55 6F 0F 1F 40 00 66 0F 1F 84 00 00 00 00 00 41 0F B7 0C 51 44 3B D1 0F 84 ?? ?? ?? ?? FF C2 41 3B D0 72 ??",
+          "ops": [
+            "add 9",
+            "expect 4C 8B 48 ??",
+            "read u8 3"
+          ],
+          "source": "2976 natural definition lookup caller: count, list pointer and u16 membership loop checked."
+        },
+        {
+          "pattern": "44 8B 40 70 45 85 C0 74 ?? 4C 8B 48 ?? 44 0F B7 55 77 8B C2 41 0F B7 0C 41 44 3B D1 74 ?? FF C2 41 3B D0 72 ?? 0F B7 BE E8 02 00 00 C7 86 E8 02 00 00 FF FF FF FF",
+          "ops": [
+            "add 9",
+            "expect 4C 8B 48 ??",
+            "read u8 3"
+          ],
+          "source": "3392-3479 natural definition lookup caller: count, list pointer and u16 membership loop checked."
+        },
+        {
+          "pattern": "49 8B CD E8 ?? ?? ?? ?? 33 D2 44 8B 40 70 45 85 C0 74 2A 4C 8B 48 ?? 44 0F B7 55 ??",
+          "ops": [
+            "read u8 0x16"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "49 8B CD E8 ?? ?? ?? ?? 33 D2 44 8B 40 ?? 45 85 C0 74 ?? 4C 8B 48 ?? 44 0F B7 55 ??",
+          "ops": [
+            "read u8 0x16"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 5, "how": "The questgaugeinfo lookup returns the row in RAX to the calls at 0x6AFD6B on 3663 and 0x6B00DB on 3732. Each caller reads the qword at [RAX+0x68] into R9, then compares a u16 key against word entries at [R9+RDX*2].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3156,
+      "name": "QuestGaugeInfo::RelatedKeyCount",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Unsigned 32-bit count at +0x70 in a questgaugeinfo definition row: the number of u16 entries in the list that QuestGaugeInfo::RelatedKeys (1895) points to. The natural definition lookup caller loads it (`mov r8d, [rax+0x70]`), skips the loop when it is zero, then loads the list pointer from +0x68 and compares u16 entries at a two-byte stride. The row and list are borrowed; their lifetime and stability across an enclosing call are not established. Read only; no game call or mutation is authorized. No in-game validation. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. On 1.0.0.3840 the related-key count is at +0x68 (was +0x70).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527, 1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 4C 8B 0D ?? ?? ?? ?? 48 85 C0 4C 0F 45 C8 41 8B D5 45 8B 41 ?? 45 85 C0 74 ?? 4D 8B 49 ?? 44 0F B7 55 ??",
+          "ops": [
+            "read u8 0x19"
+          ],
+          "source": "written from the game's code alone on 1.0.0.3840 (disassembly checked against 1.0.0.3732); the count load mov r8d,[r9+0x68] before test r8d,r8d, guarding the u16 compare loop"
+        },
+        {
+          "pattern": "44 8B 40 ?? 45 85 C0 74 ?? 4C 8B 48 68 44 0F B7 55 ??",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "Codex static review for BSX Lua (l7c), checked by Claude on all nine images: one match each, and the same site's list-pointer load reads 0x68, the stored value of 1895, on every build."
+        },
+        {
+          "pattern": "44 8B 40 ?? 45 85 C0 74 ?? 4C 8B 48 68 44 0F B7 55 ?? 0F 1F 40 00",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "49 8B CD E8 ?? ?? ?? ?? 33 D2 44 8B 40 ?? 45 85 C0 74 ?? 4C 8B 48 ?? 44 0F B7 55 ??",
+          "ops": [
+            "read u8 0xD"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The questgaugeinfo lookup returns the row in RAX to the calls at 0x6AFD6B on 3663 and 0x6B00DB on 3732. Each caller loads [RAX+0x70] into R8D, skips the u16 loop if the count is zero and uses an unsigned JB comparison of the incremented index against R8D to bound the loop.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

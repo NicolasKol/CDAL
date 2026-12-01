@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "id": "holy_orbit_ward",
+  "name": "Holy Orbit Ward",
+  "element": "Holy",
+  "cooldown": 1.2,
+  "mp_cost": 22,
+  "damage_mult": 0.0,
+  "heal_mult": 1.25,
+  "sfx": "heal",
+  "cast": {
+    "layers": [
+      {
+        "terms": ["holy_shield", "holy", "shield", "aura"],
+        "prefer_level": true,
+        "socket_prefs": ["spine", "bip01_spine1", "hand_r"],
+        "offset": { "x": 0.0, "y": 0.1, "z": 0.0 },
+        "rot": { "rx": 0.0, "ry": 0.0, "rz": 0.0 },
+        "scale": 1.15,
+        "duration": 4.0
+      },
+      {
+        "terms": ["holy_shield", "heal", "holy", "buff"],
+        "prefer_level": true,
+        "socket_prefs": ["hand_l", "weapon_l", "hand_r"],
+        "offset": { "x": 0.0, "y": 0.05, "z": 0.0 },
+        "quat": { "qx": 0.0, "qy": 0.38268, "qz": 0.0, "qw": 0.92388 },
+        "scale": { "x": 0.8, "y": 0.9, "z": 0.8 },
+        "duration": 4.0
+      }
+    ]
+  },
+  "motion": {
+    "mode": "orbit",
+    "terms": ["holy_shield_aura", "holy_shield", "holy", "aura"],
+    "prefer_level": true,
+    "count": 3,
+    "radius": 1.6,
+    "orbit_speed": 2.4,
+    "height": 1.2,
+    "duration": 4.5,
+    "scale": 0.95
+  },
+  "triggers": [{ "type": "hotkey", "default": "alt+5" }, { "type": "low_hp" }]
+}

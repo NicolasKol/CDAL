@@ -1,0 +1,245 @@
+{
+  "symbols": [
+    {
+      "id": 3958,
+      "name": "Actor::TestGroggy",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX actor; Boolean result in AL/EAX. Obtains status through actor+0x68 -> +0x20 and takes a native read scope. Requires signed counter status+0x340 > 0, then calls the status predicate at 0x19323C0 / 0x18CCAD0. That predicate rejects dead byte +0x293, requires a positive lower-bound result and compares the time-dependent current stat value with that lower bound. Not established: thread/lifetime, safe reentrant locking, numeric stat identity on 3663, or complete animation/CC coverage. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_CheckGroggy@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0xB",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "40 53 48 83 EC 20 48 8B 41 68 48 8B 58 20 48 8B 43 08 48 8D 50 08 33 C9 48 85 C0 48 0F 44 D1 48 8B 12 48 8D 4C 24 30 E8 ?? ?? ?? ?? 90 83 BB 40 03 00 00 00",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called by slot 21 (Evaluate) of ConditionData_CheckGroggy with the actor at context+0x828; status via +0x68/+0x20, requires dword +0x340>0, then calls a status predicate.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3959,
+      "name": "CommonAddCritiacalRateByMaterialKeyBuffProcessor::Apply",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX processor; RDX i32 result; R8 removal record; R9 addition record; argument six actor. Requires resolved data type 0x73. Under owner scopes, obtains the separate stat container through actor+0x68 -> +0x20 -> +0x18; passes data u32 +0x90 as the material key and signed qword +0x98 as a negative/positive contribution. Returns the result pointer, writing zero on completion or the native type error. Not established: rate units, probability calculation, applicable material categories, thread/lifetime or safe calls. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonAddCritiacalRateByMaterialKeyBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 20 57 41 56 41"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVCommonAddCritiacalRateByMaterialKeyBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 48 89 6C 24 10 48 89"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 2 (Apply): data type byte +8 == 0x73, passes u32 +0x90 and qword +0x98 to the stat-container helper.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3960,
+      "name": "CommonAddDamageBonusFromComboBuffProcessor::Apply",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX processor; RDX i32 result; R8 removal record; R9 addition record; argument six actor. Requires resolved type 0x6C. Under owner scopes, subtracts/adds data dword +0x90 from/to dword +0xE8 in the actor’s separate stat container. Writes zero on completion and returns the result pointer; type mismatch writes the native error. Not established: units, overflow policy, final damage formula, thread/lifetime or safe independent mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonAddDamageBonusFromComboBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 20 57 41 56 41"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVCommonAddDamageBonusFromComboBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 48 89 6C 24 10 48 89"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 2 (Apply): type 0x6C, subtracts/adds dword +0x90 to dword +0xE8 of the stat container.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3961,
+      "name": "CommonStatusActorComponent::UpdateGroggyContribution",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX status actor component, DL add/remove mode, R8W selector, R9D associated value. Under an owner scope, increments or decrements dword +0x340. For selector !=0xFFFF, adds or removes an eight-byte (u16 selector at +0, u32 value at +4) record in vector +0x348/count +0x350. After releasing the scope, performs conditional native skill/buff follow-up processing. No meaningful scalar return is established. Not established: balanced external ownership, underflow protection, full follow-up semantics, thread or safe direct calls. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonUseGroggyBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x46",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 20 66 44 89 44 24 18 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 70 45 8B F1",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called by CommonUseGroggyBuffProcessor::Apply (DL=0 remove, 1 add, R8W selector, R9D value); inc/dec dword +0x340, record vector at +0x348.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3962,
+      "name": "CommonTribeAdditionalDamageRateBuffProcessor::Apply",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX processor; RDX i32 result; R8 removal record; R9 addition record; argument six actor. Requires resolved type 0x69. Passes data u16 +0x90 and negative/positive signed qword +0x98 to the actor’s separate stat container contribution helper. Writes zero on completion and returns the result pointer; type mismatch writes the native error. Not established: rate units, final damage consumers, thread/lifetime or safe standalone calls. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonTribeAdditionalDamageRateBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B 74 24"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVCommonTribeAdditionalDamageRateBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 48 89 74 24 10 57 48"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 2 (Apply): type 0x69, passes u16 +0x90 and qword +0x98 to the contribution helper.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3963,
+      "name": "CommonUseGroggyBuffProcessor::Apply",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX processor; RDX writable i32 result; R8 nullable record to remove; R9 nullable record to add; argument six actor. Resolves each record through ID 1150 and requires data type byte +8 == 0x71. Passes data u16 +0x90 and i32 +0x94 to the actor’s status component, with DL=0 for removal and DL=1 for addition. Writes zero on completion and returns the result pointer in RAX; a type mismatch writes the native error value. Not established: thread, actor/record lifetime, safe standalone invocation, or visible stagger coverage. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonUseGroggyBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B 74 24"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVCommonUseGroggyBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 48 89 74 24 10 57 48"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 2 (Apply): type byte 0x71, calls the status component with DL=0 remove / DL=1 add and u16 +0x90, i32 +0x94.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3964,
+      "name": "CommonVaryDefenceValueBuffProcessor::Apply",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX processor; RDX i32 result; R8 removal record; R9 addition record; argument six actor. Resolves records through ID 1150 and requires type 0x1D. Under native owner scopes, passes a pointer to data u32 +0x90, negative/positive data i32 +0x94, and a record-derived u16 selector to the defense helper. The selector defaults to 0xFFFF; record category 0x25 selects word +0x104. Writes zero on completion and returns RDX through RAX; type failures write the native error. Not established: meaning of each mask bit, selector ownership, thread/lifetime, or safe direct calls. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonVaryDefenceValueBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 20 57 41 54 41"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVCommonVaryDefenceValueBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 48 89 6C 24 10 48 89"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 2 (Apply): type 0x1D, selector defaults 0xFFFF, category 0x25 selects word +0x104, passes +0x90/+0x94 to the defence helper.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3965,
+      "name": "StatusComponent::AddMaterialCriticalRate",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX separate stat container; EDX material key; R8 signed i64 delta; no stack arguments read. Operates on 16-byte records in the vector at container +0xF0, count +0xF8: u32 key at record +0, i64 accumulated contribution at +8. Adds to matching records; removes a record when its sum becomes exactly zero by moving the last record over it. Appends when no key matched, including a missing-key zero delta. Return is not consumed. Not established: units, uniqueness invariant for existing keys, synchronization beyond the caller’s scope, or safe direct calls. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonAddCritiacalRateByMaterialKeyBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x81",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 83 EC 38 4C 8B D1 45 33 C9 32 C9 4D 8B D8",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called by the critical-rate processor (container, EDX key, R8 delta); scans 16-byte records in vector +0xF0/count +0xF8, adds at +8, removes at zero, else appends.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3966,
+      "name": "StatusComponent::ComboDamageBonus",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Dword accumulator in the separate stat container, reached through actor+0x68 -> +0x20 -> +0x18. The combo-damage processor subtracts removed contributions and adds new ones under native owner scopes. Not established: final damage formula, display scale, snapshot synchronization or safe direct writes. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonAddDamageBonusFromComboBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x77",
+            "expect 29 82 ?? ?? ?? ??",
+            "read u32 2"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "8B 83 90 00 00 00 29 82 E8 00 00 00",
+          "ops": [
+            "read u32 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): The combo-damage processor does sub/add dword [stat container+0xE8] with data +0x90.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

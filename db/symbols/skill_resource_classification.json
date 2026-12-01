@@ -1,0 +1,101 @@
+{
+  "symbols": [
+    {
+      "id": 1571,
+      "name": "SkillInfo::ApplyType",
+      "kind": "offset",
+      "description": "Byte member named _applyType by the SkillInfo parser, at 0x34 on 2976 and 0x11 on 3392/3424/3446/3460/3462/3479. The inspected Stamina Master mod treats value 1 as its mounted-skill classification when modifying shared resource definitions. That byte is not proof of actor ownership or that a particular mounted gameplay action reaches a selected row. The parser and its named failure diagnostic are checked offline on all seven builds; no in-game validation. See bsx/lua/recipes/r4-stamina.md. Used by Stamina Master (byte pattern; from CDAL's research records, commit 7c6bdc01). On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _applyType at +D there. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976/1.0.0.3392/1.0.0.3424/1.0.0.3446/1.0.0.3460/1.0.0.3462/1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B 03 48 8D 57 34 41 B8 01 00 00 00 48 8B CB FF 50 08 84 C0 75 0C 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 36 48 8B CB E8 ?? ?? ?? ??",
+          "ops": [
+            "read u8 6"
+          ],
+          "source": "g4-stamina: unique named SkillInfo parser and subsequent field on 2976."
+        },
+        {
+          "pattern": "48 8D 57 11 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 12 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 13 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 14 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 16 48 8B CB E8",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "g4-stamina: unique named SkillInfo parser and consecutive fields on 3392 through 3479."
+        },
+        {
+          "pattern": "48 8D 97 D8 00 00 00 48 8B 03 41 B8 08 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 0D",
+          "ops": [
+            "add -0x2CD",
+            "expect 48 8D 57 ?? 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 0D",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "str SkillInfo의 _applyType를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x17",
+            "expect 48 8D 57",
+            "read u8 3"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the _applyType read before SkillInfo's failure message, on 1.0.0.3732 and 1.0.0.3840"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The SkillInfo reader passes the row field to the reader (lea rdx, [reg+N]) just before the failure message that names _applyType; the signature starts from that message's one use.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 1572,
+      "name": "SkillInfo::sTable",
+      "kind": "data",
+      "description": "Address of the qword pointer to the SkillInfo definition table, reached by a unique call to the lookup from StatusComponent::ApplySkillResources. Dereference once. The lookup compares a compact index with the u32 capacity at table+0x08 and reads the cached row pointer array at table+0x58; missing rows can be loaded by the native lookup. The table and rows are borrowed and may change, and this ID does not establish exclusive write access, initialization timing, stable generation or safe restoration. The 2976 lookup takes a pointer to a u16 selector; later checked builds take the selector in EDX. The complete lookup prototype and a safe Lua call are not established. Checked offline on all seven builds; no in-game validation. See bsx/lua/recipes/r4-stamina.md. On 1.0.0.3663 the manager layout changed, as for ItemInfoManager (92) and CharacterInfoManager (52): the u32 row count is at +0x28 and the rows are 0x18-byte entries at +0x20, with the row pointer at entry +0x08 (null until the native lookup loads the row). The +0x08 count and +0x58 row-pointer array above are for 1.0.0.3576 and earlier. Its keyed hash lookup moved too: the fields at +0x68/+0x6C on 1.0.0.3576 are at +0x50/+0x54 on 1.0.0.3663. Whether its lookup takes the selector by pointer on 1.0.0.3663, as several other row lookups now do, is not re-checked. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. On 1.0.0.3840 the manager's vtable has 13 slots instead of 14 (the last one is gone, PF-074); slot 2 still stores RCX into this global and slot 3 clears it, and a second signature from a caller that loads the global for the table lookup gives the same address. The definition-table layout changed with it: the u32 row count is at +0x20, the entry array at +0x18, and each entry is 0x30 bytes with the row pointer at entry +0x20. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976/1.0.0.3392/1.0.0.3424/1.0.0.3446/1.0.0.3460/1.0.0.3462/1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 0F B6 50 12 0F B7 5E F0 48 8B 05 ?? ?? ?? ?? 48 8B 4D ?? 80 39 00 48 0F 45 05",
+          "ops": [
+            "call",
+            "add 8",
+            "rip 3 7"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked: the same number of code references to the global as on 1.0.0.3576"
+        },
+        {
+          "pattern": "48 8B 8D A8 0C 00 00 E8 ?? ?? ?? ?? 0F B6 88 E5 00 00 00 48 8D 45 10 48 89 44 24 50 C6 44 24 48 00 88 4C 24 40 C6 44 24 38 0E",
+          "ops": [
+            "add 7",
+            "call",
+            "add 0x15",
+            "rip 3 7"
+          ],
+          "source": "g4-stamina: unique resource-consumer call to the SkillInfo lookup and its table-slot load on 2976."
+        },
+        {
+          "pattern": "48 8B 85 D8 18 00 00 0F B7 10 E8 ?? ?? ?? ?? 0F B6 50 12 0F B7 5E F0 48 8B 05 ?? ?? ?? ?? 48 8B 4D 80 80 39 00 48 0F 45 05",
+          "ops": [
+            "add 10",
+            "call",
+            "add 0x15",
+            "rip 3 7"
+          ],
+          "source": "g4-stamina: unique resource-consumer call to the SkillInfo lookup and its table-slot load on 3392 through 3479."
+        },
+        {
+          "pattern": "rtti .?AVSkillInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "8B 15 ?? ?? ?? ?? 48 8B 02 48 89 5C 24",
+          "ops": [
+            "rip 2 6"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): a caller that loads the manager global before the table lookup"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "On both builds, pa::SkillInfoManager vtable slot 2 (+0x10) stores RCX directly in this qword, and the driver-resource call sites at 0xEC757F8 (3663) and 0xE511D86 (3732) pass the lookup result's named _useDriverResourceStatList field at row+0xC8 to the resource-list routine. The lookup loads the qword once, bounds the u16 selector at [RCX] against table+0x28, and reads the row pointer at +0x08 of the indexed 0x18-byte entry in the array at table+0x20, reaching the SkillInfo parser through the loader on a cache miss.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

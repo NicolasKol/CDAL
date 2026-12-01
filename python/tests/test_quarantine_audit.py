@@ -1,0 +1,273 @@
+"""Patch Day v2, PR 1: quarantined IDs, fail-closed .cdal files, --no-hooked, match metadata, the structured
+rechecked_builds/contract fields and the audit's new blockers."""
+
+import json
+import sys
+
+import pytest
+
+from cdal_tools import audit, binfmt, cli, fixture, layout, pe, sourcedb
+from cdal_tools.pattern import Pattern, parse_ops, resolve, resolve_signature
+
+
+def _db(tmp_path, symbols, builds):
+    root = tmp_path / "db"
+    (root / "symbols").mkdir(parents=True)
+    (root / "builds").mkdir()
+    (root / "symbols" / "t.json").write_text(json.dumps({"symbols": symbols}), encoding="utf-8")
+    for b in builds:
+        (root / "builds" / f"{b['build']}.json").write_text(json.dumps(b), encoding="utf-8")
+    lock = {"ids": {str(s["id"]): {"name": s["name"], "kind": s["kind"]} for s in symbols}}
+    (root / "ids.lock.json").write_text(json.dumps(lock), encoding="utf-8")
+    return root
+
+
+SYMS = [{"id": i, "name": f"T::F{i}", "kind": "function",
+         "signatures": [{"pattern": "40 53 48 83 EC 20 8B D9", "ops": []}]} for i in (1, 2, 3, 4)]
+
+
+def _build(**meta):
+    return {"build": "b1", "pe_timestamp": "0x1", "size_of_image": "0x10000",
+            "values": {"1": {"value": "0x1300", "status": "resolved"}}, **meta}
+
+
+def _errors(tmp_path, **meta):
+    return sourcedb.validate(sourcedb.load(_db(tmp_path, SYMS, [_build(**meta)])))
+
+
+# --- quarantined -------------------------------------------------------------------------------------------
+
+def test_a_valid_quarantine_passes(tmp_path):
+    assert _errors(tmp_path, quarantined={"2": "suggestion not checked yet", "3": "vtable grew"}) == []
+
+
+@pytest.mark.parametrize("q, words", [
+    ({"3": "x", "2": "y"}, "numeric order"),
+    ({"two": "x"}, "numeric"),
+    ({"1": "has a value"}, "without a stored value"),
+    ({"99": "unknown"}, "active ID"),
+    ({"2": ""}, "non-empty string"),
+    ({"2": 5}, "non-empty string"),
+    ([2], "object of ID number"),
+])
+def test_a_bad_quarantine_is_refused(tmp_path, q, words):
+    errs = _errors(tmp_path, quarantined=q)
+    assert any(words in e for e in errs), errs
+
+
+def test_quarantine_is_distinct_from_held_and_unavailable(tmp_path):
+    assert any("bsx_held or unavailable" in e for e in _errors(tmp_path, bsx_held=[2], quarantined={"2": "x"}))
+    (tmp_path / "x").mkdir()
+    assert any("bsx_held or unavailable" in e
+               for e in _errors(tmp_path / "x", unavailable={"2": "removed"}, quarantined={"2": "x"}))
+
+
+def test_missing_reason_and_words(tmp_path):
+    db = sourcedb.load(_db(tmp_path, SYMS, [_build(quarantined={"2": "x"}, bsx_held=[3])]))
+    b = db.builds[0]
+    assert [sourcedb.missing_reason(b, i) for i in (1, 2, 3, 4)] == [None, "quarantined", "held", "not-found"]
+    assert sourcedb.MISSING_WORDS["quarantined"] == "quarantined (under review)"
+    assert "quarantined" in sourcedb.MISSING_REASONS
+
+
+def test_a_resolve_that_stores_a_value_releases_the_quarantine(tmp_path):
+    db = sourcedb.load(_db(tmp_path, SYMS, [_build(quarantined={"2": "x", "3": "y"})]))
+    path = cli._write_build(db, "b1", 1, 0x10000, {1: 0x1300, 2: 0x1300}, {})
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    assert doc["quarantined"] == {"3": "y"}
+    path = cli._write_build(sourcedb.load(db.root), "b1", 1, 0x10000, {1: 0x1300, 2: 0x1300, 3: 0x1300}, {})
+    assert "quarantined" not in json.loads(path.read_text(encoding="utf-8"))
+
+
+# --- fail-closed .cdal files ------------------------------------------------------------------------------
+
+def test_a_builds_file_withholds_signatures_and_the_signatures_file_keeps_them(tmp_path):
+    db = sourcedb.load(_db(tmp_path, SYMS, [_build(quarantined={"2": "x"}, bsx_held=[3],
+                                                    unavailable={"4": "changed-meaning"})]))
+    out = tmp_path / "out"
+    sourcedb.compile_all(db, out)
+    exact = {e.id: e for e in binfmt.read((out / "cdal-b1.cdal").read_bytes()).entries}
+    scan = {e.id: e for e in binfmt.read((out / "cdal-signatures.cdal").read_bytes()).entries}
+    assert [len(exact[i].sigs) for i in (1, 2, 3, 4)] == [1, 0, 0, 0]
+    assert [len(scan[i].sigs) for i in (1, 2, 3, 4)] == [1, 1, 1, 1]
+    assert exact[1].status == "resolved" and exact[2].status == "missing"
+
+
+# --- --no-hooked and match metadata -----------------------------------------------------------------------
+
+def test_no_hooked_skips_matches_behind_a_hook_jump():
+    body = bytes(range(0x10, 0x40))  # 48 distinct bytes
+    tokens = " ".join(f"{b:02X}" for b in body)
+    pat = Pattern.parse(tokens)
+    hooked = bytes([0xE9, 0, 0, 0, 0]) + body[5:]  # another mod's jmp over the first five bytes
+    img = pe.Image(b"\xCC" * 64 + hooked + b"\xCC" * 64, 0, 0x200)
+    assert resolve(img, pat, []).hooked
+    r = resolve(img, pat, [], allow_hooked=False)
+    assert not r.ok and r.error == "pattern not found"
+    assert resolve_signature(img, tokens, [], allow_hooked=False).error == "pattern not found"
+
+
+def test_resolve_writes_match_metadata(tmp_path):
+    root = tmp_path / "db"
+    (root / "symbols").mkdir(parents=True)
+    (root / "builds").mkdir()
+    syms = [{"id": eid, "name": name, "kind": kind,
+             "signatures": [{"pattern": pat, "ops": ops, **({"index": idx} if idx is not None else {})}]}
+            for eid, name, kind, pat, ops, idx, _ in fixture.SYMBOLS]
+    (root / "symbols" / "test.json").write_text(json.dumps({"symbols": syms}))
+    assert cli.main(["--db", str(root), "lock"]) == 0
+    img = tmp_path / "fixture.exe"
+    img.write_bytes(fixture.build_image())
+    meta = tmp_path / "meta.json"
+    cli.main(["--db", str(root), "resolve", str(img), "--no-hooked", "--match-meta", str(meta)])
+    doc = json.loads(meta.read_text(encoding="utf-8"))
+    assert doc["hooked_search"] is False
+    good = {s[0]: s[6] for s in fixture.SYMBOLS if s[6] is not None}
+    for sid, v in good.items():
+        m = doc["ids"][str(sid)]
+        assert m["signatures"] == 1 and m["matched"] == [0] and int(m["values"]["0"], 0) == v
+
+
+# --- rechecked_builds and contract ------------------------------------------------------------------------
+
+def _sym(**extra):
+    return [{"id": 1, "name": "T::F1", "kind": "function", "signatures": [], **extra}]
+
+
+@pytest.mark.parametrize("extra, words", [
+    ({"rechecked_builds": ["1.0.0.3840", "1.0.0.3732"]}, "sorted by build number"),
+    ({"rechecked_builds": ["1.0.0.3732", "1.0.0.3732"]}, "unique"),
+    ({"rechecked_builds": "1.0.0.3840"}, "list of build names"),
+    ({"contract": {"offsets": ["0x30", "0x28"]}}, "numeric order"),
+    ({"contract": {"offsets": ["48"]}}, "hex strings"),
+    ({"contract": {"arg_regs": ["rbx"]}}, "registers from"),
+    ({"contract": {"ret_reg": "rbx"}}, "ret_reg must be"),
+    ({"contract": {"size": 4}}, "some of"),
+])
+def test_bad_structured_fields_are_refused(tmp_path, extra, words):
+    errs = sourcedb.validate(sourcedb.load(_db(tmp_path, _sym(**extra), [])))
+    assert any(words in e for e in errs), errs
+
+
+def test_good_structured_fields_pass_and_are_used(tmp_path):
+    extra = {"rechecked_builds": ["1.0.0.3732", "1.0.0.3840"],
+             "contract": {"offsets": ["0x28", "0x30"], "arg_regs": ["rcx", "rdx"], "ret_reg": "al"}}
+    db = sourcedb.load(_db(tmp_path, _sym(**extra), []))
+    assert sourcedb.validate(db) == []
+    s = db.symbols[0]
+    assert audit.rechecked(s, "1.0.0.3840") and not audit.rechecked(s, "1.0.0.3900")
+    assert layout.contract_offsets(s) == [0x28, 0x30]
+
+
+def test_an_argument_register_written_before_it_is_read_is_found():
+    md = pytest.importorskip("capstone") and __import__("cdal_tools.request", fromlist=["_disassembler"])._disassembler()
+    # mov edx, 1; mov rax, rcx; ret   (RDX overwritten: not an argument any more; RCX read first)
+    img = pe.Image(bytes.fromhex("BA01000000488BC1C3"), 0, 0x100)
+    assert audit.clobbered_arguments(md, img, 0, ["rcx", "rdx"]) == ["rdx"]
+    # xor edx, edx is a write, not a read of EDX
+    img = pe.Image(bytes.fromhex("33D2488BC1C3"), 0, 0x100)
+    assert audit.clobbered_arguments(md, img, 0, ["rdx"]) == ["rdx"]
+    # mov [rsp+10h], rdx; mov edx, 1: read first, so it is an argument
+    img = pe.Image(bytes.fromhex("4889542410BA01000000C3"), 0, 0x100)
+    assert audit.clobbered_arguments(md, img, 0, ["rdx"]) == []
+
+
+# --- the audit's signature checks -------------------------------------------------------------------------
+
+class _B:
+    def __init__(self, values):
+        self.values = {k: sourcedb.BuildValue(v) for k, v in values.items()}
+        self.build = "old"
+
+
+def _sig_db(signatures):
+    return sourcedb.SourceDB(None, [sourcedb.Symbol(7, "T::Slot", "function", signatures=signatures)], [], {})
+
+
+def test_a_slot_signature_alone_in_a_grown_vtable_blocks(monkeypatch):
+    rtti = sourcedb.Signature("rtti .?AVC@pa@@", ["ptr 0x7a8"])
+    byte = sourcedb.Signature("48 89 5C 24 10 57", [])
+    db = _sig_db([byte, rtti])
+    monkeypatch.setattr(audit, "_vtable_sizes", lambda img: {".?AVC@pa@@": img.n})
+    # unchanged code: the dropped-signature check stays quiet, the vtable check runs anyway (near copies)
+    monkeypatch.setattr(audit, "_code_changed", lambda *a: False)
+    monkeypatch.setattr(audit, "_View", lambda img, md: None)
+    old, new = type("I", (), {"n": 282})(), type("I", (), {"n": 330})()
+    meta = {"ids": {"7": {"signatures": 2, "matched": [1], "values": {"1": "0x3B8F80"}}}}
+    found = audit.signature_findings(db, {7: 0x3B8F80}, new, _B({7: 0x232FD70}), old, meta)
+    assert len(found) == 1 and "grew (282 -> 330 slots) and no non-RTTI signature corroborated" in found[0].why[0]
+    # a byte signature that agrees corroborates the slot
+    meta["ids"]["7"] = {"signatures": 2, "matched": [0, 1], "values": {"0": "0x23FFE40", "1": "0x23FFE40"}}
+    assert audit.signature_findings(db, {7: 0x23FFE40}, new, _B({7: 0x232FD70}), old, meta) == []
+    # the same vtable size: nothing to say
+    same = type("I", (), {"n": 282})()
+    meta["ids"]["7"] = {"signatures": 2, "matched": [1], "values": {"1": "0x3B8F80"}}
+    assert audit.signature_findings(db, {7: 0x3B8F80}, same, _B({7: 0x232FD70}), old, meta) == []
+
+
+def test_an_id_left_with_one_unguarded_signature_blocks(monkeypatch):
+    a, b = sourcedb.Signature("48 89 5C 24 10 57", []), sourcedb.Signature("40 53 48 83 EC 20", [])
+    db = _sig_db([a, b])
+    monkeypatch.setattr(audit, "_View", lambda img, md: None)
+    changed = [True]
+    monkeypatch.setattr(audit, "_code_changed", lambda *a: changed[0])
+    calls = []
+
+    def fake(img, pattern, ops, index=None, allow_hooked=True):
+        calls.append(allow_hooked)
+        return type("R", (), {"ok": True, "value": 0x100})()
+
+    monkeypatch.setattr("cdal_tools.pattern.resolve_signature", fake)
+    meta = {"ids": {"7": {"signatures": 2, "matched": [0], "values": {"0": "0x200"}}}}
+    found = audit.signature_findings(db, {7: 0x200}, object(), _B({7: 0x100}), object(), meta)
+    assert found[0].why == ["signature count dropped from 2 to 1 unguarded signature"]
+    assert calls and not any(calls)  # the previous build is clean: no hooked search
+    # the previous build's match data saves resolving there
+    calls.clear()
+    prev_meta = {"ids": {"7": {"signatures": 2, "matched": [0, 1], "values": {"0": "0x100", "1": "0x100"}}}}
+    found = audit.signature_findings(db, {7: 0x200}, object(), _B({7: 0x100}), object(), meta,
+                                     prev_match_meta=prev_meta)
+    assert found[0].why == ["signature count dropped from 2 to 1 unguarded signature"] and not calls
+    # unchanged code (or code the protector only rewrote): no finding for a function ID
+    changed[0] = False
+    assert audit.signature_findings(db, {7: 0x200}, object(), _B({7: 0x100}), object(), meta) == []
+    # a data ID has no code to compare: the count alone decides
+    data = sourcedb.SourceDB(None, [sourcedb.Symbol(7, "T::Global", "data", signatures=[a, b])], [], {})
+    assert audit.signature_findings(data, {7: 0x200}, object(), _B({7: 0x100}), object(), meta)
+    changed[0] = True
+    # an `expect` guards the one left
+    db = _sig_db([sourcedb.Signature("48 89 5C 24 10 57", ["expect 48 89"]), b])
+    assert audit.signature_findings(db, {7: 0x200}, object(), _B({7: 0x100}), object(), meta) == []
+
+
+@pytest.mark.parametrize("pattern, ops, guarded", [
+    ("48 89 5C 24 08 57 48 83 EC 20 8B FA 48 8B D9", [], True),            # 15 fixed bytes, lands on them
+    ("48 89 5C 24 08 57 48 83 EC 20 8B FA 48 8B D9", ["add 7"], True),     # inside the pattern
+    ("48 89 5C 24 08 57 48 83 EC 20 8B FA 48 8B D9", ["add 0x40"], False),  # past it
+    ("48 89 5C 24 08 57 48 83 EC 20 8B ??", [], False),                    # 11 fixed bytes
+    ("48 89 5C 24 08 57", ["expect 48 89"], True),                         # short, but checked
+    ("E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 48 85 C0 48 0F 45 C8 38 59 53", ["rip 1 5"], False),  # call target unchecked
+    ("E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 48 85 C0", ["call", "expect 48 89 5C 24"], True),
+    ("rtti .?AVC@pa@@", ["ptr 0x78"], False),
+    ("rtti .?AVC@pa@@", ["ptr 0x78", "expect 48 89 5C 24 ?? 57"], True),
+    ("rtti .?AVC@pa@@", ["ptr 0x78", "expect 48 89", "add 3", "call"], False),  # expect before the last jump
+    ("str some text", ["add 7"], True),
+])
+def test_what_counts_as_a_guarded_signature(pattern, ops, guarded):
+    assert audit._guarded(sourcedb.Signature(pattern, ops)) is guarded
+
+
+def test_signature_checks_without_match_metadata_and_a_missing_numpy_block(tmp_path, monkeypatch):
+    pytest.importorskip("capstone")
+    ref, new = tmp_path / "ref.exe", tmp_path / "new.exe"
+    ref.write_bytes(fixture.build_image())
+    new.write_bytes(fixture.build_image())
+    img = pe.load_image(new)
+    db = sourcedb.SourceDB(None, [], [], {})
+    prev = _B({})
+    res = audit.audit(db, {}, img, prev, pe.load_image(ref), log=lambda s: None, signature_checks=True)
+    assert res.incomplete == ["no signature match data: run `cdal resolve --match-meta` and pass it to the audit"]
+    assert res.blockers == 1 and "**The audit is incomplete**" in audit.markdown("new", res)
+    monkeypatch.setitem(sys.modules, "numpy", None)
+    res = audit.audit(db, {}, img, prev, pe.load_image(ref), log=lambda s: None, second_opinion=True)
+    assert res.incomplete and "numpy" in res.incomplete[0] and res.blockers == 1

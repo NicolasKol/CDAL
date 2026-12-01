@@ -1,0 +1,51 @@
+{
+  "symbols": [
+    {
+      "id": 1136,
+      "name": "pa::gameClientScript::MiniGamePhaseData_SeotdaDeal::Slot2",
+      "kind": "function",
+      "description": "Slot 2 of the primary RTTI vtable for pa::gameClientScript::MiniGamePhaseData_SeotdaDeal; Slot2 is an address-contract name, not a recovered native method name. RCX points to the phase object, whose +8 member supplies the state object. The body branches on that object's state, selects an entry using a generated number and references the game's seotdadeck and gimmick_minigame_seotda_deal/fake strings. It hashes names through Hash::Bytes32 (1020) and releases a client actor scope (305). The phase interpretation is supported by RTTI and strings; exact state meanings, invocation timing, remaining inputs and return are not established. The vtable points at this entry on each checked image; a direct caller was not identified. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVMiniGamePhaseData_SeotdaDeal@gameClientScript@pa@@",
+          "ops": [
+            "ptr 16"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w4)"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 10 F8 FF FF 48 81 EC F0 08 00 00 48 8B D9 45 33 FF 44 89 7C 24 58",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w4)"
+        },
+        {"pattern": "rtti .?AVMiniGamePhaseData_SeotdaDeal@gameClientScript@pa@@", "ops": ["ptr 0x10", "expect 48 89 5C 24 ?? 48 89 4C 24 ?? 55 56 57 41 54 41 55 41 56 41 57"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "On both builds the primary SeotdaDeal RTTI vtable entry at +0x10 points to the exception-table function start, where the body loads the state from [RCX+8] and branches on its byte at +0x151. The body draws records using a generated number, passes seotdadeck (RCX, EDX=10) and the name formatted from gimmick_minigame_seotda_deal%# or gimmick_minigame_seotda_deal%#_fake to the same 32-bit byte hash, and releases a stack-held scope.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1354,
+      "name": "pa::gameClientScript::MiniGamePhaseData_SeotdaDeal::DrawSelection",
+      "kind": "code",
+      "description": "Two-byte mov ecx,edx on one state branch of MiniGamePhaseData_SeotdaDeal::Slot2 (1136). R14 points to a source collection whose +0 member is an array of 0x10-byte records and whose +8 member is the count in EBX; RDI points to the selected destination container. When the count is nonzero, EDX is the remainder of a generated number divided by that count; the zero-count branch sets EDX to zero. The following code copies four record bytes and a reference-counted pointer, removes the selected source entry and appends it to the destination, repeating until the destination reaches two entries. A mid hook here can observe or redirect this one selection, subject to the source bounds and native object lifetime. The individual record fields, player/opponent destination, other state branches and a safe result-forcing policy are not established. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "8B CA 48 03 C9 49 8B 06 44 0F B6 2C C8 44 88 6C 24 68 44 0F B6 44 C8 01 44 88 85 40 08 00 00 44 88 44 24 69 44 0F B6 44 C8 02 44 88 85 48 08 00 00 44 88 44 24 6A",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w6)"
+        },
+        {
+          "pattern": "rtti .?AVMiniGamePhaseData_SeotdaDeal@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func F7 F3 8B CA 48 03 C9 49 8B 06 44 0F B6 2C C8",
+            "add 0x2"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "The two-byte mov ecx, edx (8B CA) at SeotdaDeal slot 2 +0x142 joins the zero-count path and the path where EDX holds the generated remainder from div ebx, with EBX loaded from [R14+8]. The loop indexes the [R14] array with a 0x10-byte stride, copies four bytes and a reference-counted pointer, calls the removal helper with RCX=R14 and EDX as the selected index, and appends to RDI until [RDI+0x10] reaches two.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

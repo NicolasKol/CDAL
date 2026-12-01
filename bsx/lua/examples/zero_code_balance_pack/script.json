@@ -1,0 +1,9 @@
+{
+  "name": "Zero-Code Balance Pack",
+  "version": "1.0.0",
+  "author": "BSX Example",
+  "lua_api": 5,
+  "data_only": true,
+  "changes": true,
+  "uses": ["server_commands"]
+}

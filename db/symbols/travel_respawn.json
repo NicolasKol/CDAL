@@ -1,0 +1,103 @@
+{
+  "symbols": [
+    {
+      "id": 3927,
+      "name": "AI::CheckCheckpointMembership",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX points to a controller holder; [RCX] is the controller. R8 is the checkpoint condition: byte +8 selects last-only versus any-entry evaluation, pointer +0x10 is the allowed u32-key array, dword +0x18 its count. RDX is saved but otherwise unused. Controller members +0x460/+0x468 hold its checkpoint-array pointer/count. Nonzero condition byte tests only the last stack entry, rejecting zero. Zero condition byte tests all entries. AL=0 when a tested key belongs to the allowed array; otherwise 1. Not established: checkpoint-key enumeration, stack mutation ownership, thread and safe external invocation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVAICondition_CheckCheckPoint@pa@@",
+          "ops": [
+            "ptr 8",
+            "add 7",
+            "expect E9 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 18 48 89 54 24 10 56 57 41 56 48 83 EC 20 48 8B F1 49 8B 78 10 41 8B 58 18 48 8B 01 48 8B 48 08 45 33 F6 48 8D 51 08 45 38 70 08 74 7B",
+          "ops": [
+            "expect 48 89 5C 24 08 48 89 6C 24 18"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Target of the AICondition_CheckCheckPoint vtable slot-1 stub: [RCX] is the controller, R8 the condition (byte +8, ptr +0x10, dword +0x18); reads controller +0x468 count / +0x460 array; last entry only when the byte is set, else all entries; AL 0 when a key is in the allowed array.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3928,
+      "name": "Character::IsInstantlyDeadable",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is an actor; AL is a Boolean. Returns false for actor kind byte [[actor+0x88]+1] == 1. Otherwise resolves CharacterInfo using status row +0x30. Returns true exactly when CharacterInfo u16 playerIndex at +0x94 is zero and byte characterTier at +0x56 is 0–3; other values return false. This identifies the decoded body called by the condition. Not established: tier enum labels, actor-kind enum label, lookup loading side effects, thread and safe external invocation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the body is the same check (actor kind byte [[actor+0x88]+1]==1 returns false) but CharacterInfo is now resolved through a native lookup keyed by the u16 at [[actor+0x68]+0x20]+0x30; playerIndex u16 is at +0x92 and characterTier byte at +0x52 (tiers 0-5 jump table).",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_IsInstantlyDeadable@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "expect E9 ?? ?? ?? ??",
+            "rip 1 5",
+            "add 0xB",
+            "expect E8",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone on 1.0.0.3840 (RTTI vtable slot, checked on 1.0.0.3732 and 1.0.0.3840 with test-sig)"
+        },
+        {
+          "pattern": "rtti .?AVConditionData_IsInstantlyDeadable@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "expect E9 ?? ?? ?? ??",
+            "rip 1 5",
+            "add 0xB",
+            "expect E8 ?? ?? ?? ?? 34 01",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 83 EC 28 48 8B 81 88 00 00 00 80 78 01 01 74 3E 48 8B 41 68 48 8B 48 20 48 83 C1 30 E8 ?? ?? ?? ?? 66 83 B8 94 00 00 00 00 75 23 0F B6 40 56 83 F8 05 77 1A",
+          "ops": [
+            "expect 48 83 EC 28 48 8B 81"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Target of ConditionData_IsInstantlyDeadable slot 21 stub: byte [[actor+0x88]+1]==1 gives false; row at +0x30 via [[actor+0x68]+0x20]; u16 +0x94 must be 0 and byte +0x56 goes through a 0..5 jump table.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3929,
+      "name": "FieldReviveInfoManager::sInstance",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Global pointer slot for the RTTI-identified FieldReviveInfoManager; dereference once to obtain the manager. Primary vtable slot 2 publishes RCX into it; slot 3 clears it. A native lookup uses manager +0x20 as an array of 0x18-byte cache entries and +0x28 as its u32 count, with row pointer at entry +8. Missing rows may be loaded. Not established: initialization/teardown timing, synchronization, row lifetime and save-specific availability. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. Same: vtable slot 2 stores RCX into the global; the slot now gives 0x74004C0 on 1.0.0.3840.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVFieldReviveInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVFieldReviveInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): vtable slot 2 of FieldReviveInfoManager is mov [rip+x],rcx; ret (publishes RCX into this global); slot 3 clears it.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

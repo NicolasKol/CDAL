@@ -1,0 +1,37 @@
+{
+  "symbols": [
+    {
+      "id": 1566,
+      "name": "MountDisplay::CurrentComparison",
+      "kind": "code",
+      "description": "Comparison in a native actor-value display routine. The instruction loads the display object's current field from [R14+0x230] into R10. The next instruction compares it with RDX on 2976 and RCX on 3392/3424/3446/3460/3462/3479; the following comparison reads the maximum at [R14+0x238]. The older Real infinite Horse Stamina mod fingerprinted and changed this separate presentation record; this address does not establish a native stamina refill, horse ownership, calling thread, or gameplay effect. Checked offline on all seven builds; no in-game validation. See bsx/lua/recipes/r4-stamina.md. Used by Real infinite Horse Stamina with optional LvL5 Speed for all Horses (byte pattern; from CDAL's research records, commit 7c6bdc01).",
+      "seen_in": "1.0.0.2976/1.0.0.3392/1.0.0.3424/1.0.0.3446/1.0.0.3460/1.0.0.3462/1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "4D 8B 96 30 02 00 00 49 3B D2 75 ?? 49 3B 8E 38 02 00 00 0F 84 ?? ?? ?? ??",
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: same site instruction, surrounding code 0.72 alike, described offsets present on both builds"
+        },
+        {
+          "pattern": "4D 8B 96 30 02 00 00 49 3B D2 75 09 49 3B 8E 38 02 00 00 74 7B",
+          "source": "g4-stamina: unique checked display comparison in 2976; see recipe and seven-image witnesses."
+        },
+        {
+          "pattern": "4D 8B 96 30 02 00 00 49 3B CA 75 0D 4D 3B AE 38 02 00 00 0F 84 80 00 00 00",
+          "source": "g4-stamina: unique checked display comparison in 3392 through 3479; see recipe and seven-image witnesses."
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlCommon_CustomStatusGuage@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x88",
+            "add 0x58",
+            "expect E8",
+            "rip 1 5",
+            "find_in_func 4D 8B 96 30 02 00 00 49 3B D2 75 ?? 49 3B 8E 38 02 00 00"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "On both builds, slot 17 of pa::uiCommonScript::UIGamePlayControlCommon_CustomStatusGuage calls the routine at slot-function +0x58, passing the display object from [RDI+0xC8] in RCX, which the callee saves in R14. At callee +0xAF9, MOV loads [R14+0x230] into R10, CMP compares it with the saved current value in RDX, and the next comparison checks the saved maximum in RCX against [R14+0x238], bypassing the display update at vtable offset +0x538 if both are unchanged.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

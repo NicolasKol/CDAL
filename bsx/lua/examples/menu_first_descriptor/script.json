@@ -1,0 +1,12 @@
+{
+  "name": "Menu First Descriptor",
+  "version": "1.0.0",
+  "lua_api": 3,
+  "native": true,
+  "needs_ids": [
+    "UiControlManager::GetMenuTimeScale",
+    "UIGamePlayControl::Phase",
+    "UiControlDescriptor::RequestedTimeScale",
+    "UiControl::DescriptorLink"
+  ]
+}

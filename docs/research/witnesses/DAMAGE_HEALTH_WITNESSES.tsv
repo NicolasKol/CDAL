@@ -1,0 +1,338 @@
+build	claim	rva	bytes	instruction_or_expected	status
+2976	ID 690 unique recipe -> 0xa0	0x17AE0DA	66 3b 99 a0 00 00 00	cmp bx, word ptr [rcx + 0xa0]	checked offline
+2976	ID 691 unique recipe -> 0x20	0xC7E79C8	4c 8b 4e 20	mov r9, qword ptr [rsi + 0x20]	checked offline
+2976	ID 692 unique recipe -> 0x4ab780	0x4B0A45	4c 8d 4d 30	lea r9, [rbp + 0x30]	checked offline
+2976	ID 693 unique recipe -> 0x4ab310	0x4AB310	48 8b c4	mov rax, rsp	checked offline
+2976	ID 694 unique recipe -> 0x4ab160	0x4AB160	40 53	push rbx	checked offline
+2976	ID 695 unique recipe -> 0xabcde0	0xABCDE0	48 89 5c 24 08	mov qword ptr [rsp + 8], rbx	checked offline
+2976	skin_life_copy	0x4ABBC3	49 8b 46 40	mov rax, qword ptr [r14 + 0x40]	checked offline
+2976	skin_life_copy	0x4ABBC7	48 89 83 80 00 00 00	mov qword ptr [rbx + 0x80], rax	checked offline
+2976	skin_life_copy	0x4ABCDE	8b 7d 40	mov edi, dword ptr [rbp + 0x40]	checked offline
+2976	skin_capacity	0x4AB7BE	45 3b c2	cmp r8d, r10d	checked offline
+2976	skin_capacity	0x4AB7F6	45 3b c2	cmp r8d, r10d	checked offline
+2976	ground_lifetime_fields	0xABD2B9	c5 fa 10 43 54	vmovss xmm0, dword ptr [rbx + 0x54]	checked offline
+2976	ground_lifetime_fields	0xABD344	c5 fa 10 43 54	vmovss xmm0, dword ptr [rbx + 0x54]	checked offline
+2976	ground_lifetime_names	0xABD2D4	48 8d 15 4d d9 b0 04	lea rdx, [rip + 0x4b0d94d]	checked offline
+2976	ground_lifetime_names	0xABD35F	48 8d 15 aa d8 b0 04	lea rdx, [rip + 0x4b0d8aa]	checked offline
+2976	skin_elapsed	0x4AB39F	c4 c1 42 58 88 bc 00 00 00	vaddss xmm1, xmm7, dword ptr [r8 + 0xbc]	checked offline
+2976	skin_elapsed	0x4AB3A8	c4 c1 7a 11 88 bc 00 00 00	vmovss dword ptr [r8 + 0xbc], xmm1	checked offline
+2976	skin_elapsed	0x4AB3C3	49 8b 88 80 00 00 00	mov rcx, qword ptr [r8 + 0x80]	checked offline
+2976	skin_color_calls	0x4AB45D	e8 fe fc ff ff	call 0x4ab160	checked offline
+2976	skin_color_calls	0x4AB4BD	e8 9e fc ff ff	call 0x4ab160	checked offline
+2976	controlled_members	0x8B44FA	48 8b 79 50	mov rdi, qword ptr [rcx + 0x50]	checked offline
+2976	controlled_members	0x8B4514	ff 90 c0 00 00 00	call qword ptr [rax + 0xc0]	checked offline
+2976	hp_branch	0x17AE0DA	66 3b 99 a0 00 00 00	cmp bx, word ptr [rcx + 0xa0]	checked offline
+2976	stat_bounds	0xC7E79AC	48 8b 46 28	mov rax, qword ptr [rsi + 0x28]	checked offline
+2976	stat_bounds	0xC7E79C8	4c 8b 4e 20	mov r9, qword ptr [rsi + 0x20]	checked offline
+2976	stat_bounds	0xC7E79CC	4c 03 4e 18	add r9, qword ptr [rsi + 0x18]	checked offline
+2976	stat_bounds	0xC7E79FB	48 83 78 20 00	cmp qword ptr [rax + 0x20], 0	checked offline
+2976	stat_bounds	0xC7E7A09	48 39 46 28	cmp qword ptr [rsi + 0x28], rax	checked offline
+2976	stat_bounds	0xC7E7A14	48 8b 40 20	mov rax, qword ptr [rax + 0x20]	checked offline
+2976	scope_304	0x8AE009	75 30	jne 0x8ae03b	checked offline
+2976	scope_304	0x8AE078	75 e9	jne 0x8ae063	checked offline
+2976	scope_304	0x8AE082	ff 50 18	call qword ptr [rax + 0x18]	checked offline
+2976	scope_304	0x8AE0A6	ff 50 38	call qword ptr [rax + 0x38]	checked offline
+2976	scope_304	0x8AE0B4	75 ea	jne 0x8ae0a0	checked offline
+2976	scope_304	0x8AE0BC	e8 cf 61 bb ff	call 0x464290	checked offline
+2976	scope_304	0x8AE0F9	ff 90 c0 00 00 00	call qword ptr [rax + 0xc0]	checked offline
+2976	scope_304	0x8AE141	ff 50 20	call qword ptr [rax + 0x20]	checked offline
+2976	scope_304	0x8AE14E	ff 50 20	call qword ptr [rax + 0x20]	checked offline
+2976	scope_319	0x393E36	75 eb	jne 0x393e23	checked offline
+2976	scope_319	0x393E40	ff 50 18	call qword ptr [rax + 0x18]	checked offline
+2976	scope_319	0x393E5D	ff 50 38	call qword ptr [rax + 0x38]	checked offline
+2976	scope_319	0x393E69	75 ec	jne 0x393e57	checked offline
+2976	hit_record	0x45103F	48 8b 71 08	mov rsi, qword ptr [rcx + 8]	checked offline
+2976	hit_record	0x451043	44 8b 02	mov r8d, dword ptr [rdx]	checked offline
+2976	hit_record	0x4510EB	8b 53 20	mov edx, dword ptr [rbx + 0x20]	checked offline
+2976	hit_record	0x4511A9	4c 89 44 24 28	mov qword ptr [rsp + 0x28], r8	checked offline
+2976	hit_record	0x4511AE	48 89 7c 24 20	mov qword ptr [rsp + 0x20], rdi	checked offline
+2976	hit_record	0x451214	8b 53 20	mov edx, dword ptr [rbx + 0x20]	checked offline
+2976	hit_record	0x451249	48 8d 4a 08	lea rcx, [rdx + 8]	checked offline
+2976	hit_record	0x451261	44 8b 43 20	mov r8d, dword ptr [rbx + 0x20]	checked offline
+2976	hit_record	0x451273	88 44 24 28	mov byte ptr [rsp + 0x28], al	checked offline
+2976	hit_record	0x45127B	88 44 24 20	mov byte ptr [rsp + 0x20], al	checked offline
+2976	hit_record	0x4512CD	8b 53 20	mov edx, dword ptr [rbx + 0x20]	checked offline
+2976	hit_record	0x4512F9	48 8d 7a 08	lea rdi, [rdx + 8]	checked offline
+2976	hit_call	0xB59496	e8 85 7b 8f ff	call 0x451020	checked offline
+2976	hp_scope_value	0x17AC10C	e8 df 7c be fe	call 0x393df0	checked offline
+2976	hp_scope_value	0x17AC120	e8 4b 15 00 00	call 0x17ad670	checked offline
+2976	hp_scope_value	0x17AC1F5	e8 76 14 00 00	call 0x17ad670	checked offline
+2976	hp_scope_value	0x17AC2B4	e8 07 1a 00 00	call 0x17adcc0	checked offline
+2976	hp_scope_value	0x17AC2C4	e8 f7 19 00 00	call 0x17adcc0	checked offline
+2976	hp_scope_value	0x17AC2F7	e8 c4 19 00 00	call 0x17adcc0	checked offline
+2976	hp_scope_value	0x17AC355	e8 66 19 00 00	call 0x17adcc0	checked offline
+2976	hp_scope_value	0x17AC365	e8 56 19 00 00	call 0x17adcc0	checked offline
+2976	hp_scope_value	0x17AC654	e8 97 77 be fe	call 0x393df0	checked offline
+2976	hp_scope_value	0x17AC900	e8 eb 74 be fe	call 0x393df0	checked offline
+2976	3190 fixed-RVA gate rejected	0xFF5C10	8d bb 78 01 00 00 e9 b9 f9 ff ff 48 8b 83 68 01	expected 48 89 5c 24 20 44 89 44 24 18 48 89 54 24 10 48	checked offline
+2976	3190 fixed-RVA gate rejected	0x9E70640	23 14 24 48 8d a4 24 08 00 00 00 49 83 f2 ff 4c	expected 48 89 5c 24 08 48 89 6c 24 10 48 89 74 24 18 48	checked offline
+2976	3190 fixed-RVA gate rejected	0x2E630E0	8d 05 7a f4 cf 02 48 89 01 48 8d 05 50 28 c0 03	expected 48 89 5c 24 08 57 48 83 ec 20 48 8b d9 48 8b fa	checked offline
+2976	3190 fixed-RVA gate rejected	0x2E631B0	01 90 48 8d 8b a8 00 00 00 48 8d 41 02 48 3b c8	expected 48 89 74 24 10 57 48 83 ec 20 4c 8b 11 48 8b f2	checked offline
+3392	ID 690 unique recipe -> 0xa0	0x18E072A	66 3b 99 a0 00 00 00	cmp bx, word ptr [rcx + 0xa0]	checked offline
+3392	ID 691 unique recipe -> 0x20	0xB79BC58	4c 8b 4e 20	mov r9, qword ptr [rsi + 0x20]	checked offline
+3392	ID 692 unique recipe -> 0x556930	0x55BE85	4c 8d 4d 30	lea r9, [rbp + 0x30]	checked offline
+3392	ID 693 unique recipe -> 0x5564c0	0x5564C0	48 8b c4	mov rax, rsp	checked offline
+3392	ID 694 unique recipe -> 0x556310	0x556310	40 53	push rbx	checked offline
+3392	ID 695 unique recipe -> 0xbc8140	0xBC8140	48 89 5c 24 08	mov qword ptr [rsp + 8], rbx	checked offline
+3392	skin_life_copy	0x556B1C	48 89 5d 40	mov qword ptr [rbp + 0x40], rbx	checked offline
+3392	skin_life_copy	0x556D21	48 8b 46 40	mov rax, qword ptr [rsi + 0x40]	checked offline
+3392	skin_life_copy	0x556D25	48 89 83 80 00 00 00	mov qword ptr [rbx + 0x80], rax	checked offline
+3392	skin_capacity	0x55696E	45 3b c2	cmp r8d, r10d	checked offline
+3392	skin_capacity	0x5569A4	45 3b c2	cmp r8d, r10d	checked offline
+3392	ground_lifetime_fields	0xBC8619	c5 fa 10 43 54	vmovss xmm0, dword ptr [rbx + 0x54]	checked offline
+3392	ground_lifetime_fields	0xBC86A4	c5 fa 10 43 54	vmovss xmm0, dword ptr [rbx + 0x54]	checked offline
+3392	ground_lifetime_names	0xBC8634	48 8d 15 85 16 d8 04	lea rdx, [rip + 0x4d81685]	checked offline
+3392	ground_lifetime_names	0xBC86BF	48 8d 15 12 16 d8 04	lea rdx, [rip + 0x4d81612]	checked offline
+3392	skin_elapsed	0x55654F	c4 c1 42 58 88 bc 00 00 00	vaddss xmm1, xmm7, dword ptr [r8 + 0xbc]	checked offline
+3392	skin_elapsed	0x556558	c4 c1 7a 11 88 bc 00 00 00	vmovss dword ptr [r8 + 0xbc], xmm1	checked offline
+3392	skin_elapsed	0x556573	49 8b 88 80 00 00 00	mov rcx, qword ptr [r8 + 0x80]	checked offline
+3392	skin_color_calls	0x55660D	e8 fe fc ff ff	call 0x556310	checked offline
+3392	skin_color_calls	0x55666D	e8 9e fc ff ff	call 0x556310	checked offline
+3392	controlled_members	0x99C1DA	48 8b 79 50	mov rdi, qword ptr [rcx + 0x50]	checked offline
+3392	controlled_members	0x99C1F4	ff 90 c0 00 00 00	call qword ptr [rax + 0xc0]	checked offline
+3392	hp_branch	0x18E072A	66 3b 99 a0 00 00 00	cmp bx, word ptr [rcx + 0xa0]	checked offline
+3392	stat_bounds	0xB79BC3C	48 8b 46 28	mov rax, qword ptr [rsi + 0x28]	checked offline
+3392	stat_bounds	0xB79BC58	4c 8b 4e 20	mov r9, qword ptr [rsi + 0x20]	checked offline
+3392	stat_bounds	0xB79BC5C	4c 03 4e 18	add r9, qword ptr [rsi + 0x18]	checked offline
+3392	stat_bounds	0xB79BCA1	48 39 46 28	cmp qword ptr [rsi + 0x28], rax	checked offline
+3392	scope_304	0x995149	75 30	jne 0x99517b	checked offline
+3392	scope_304	0x9951B8	75 e9	jne 0x9951a3	checked offline
+3392	scope_304	0x9951C2	ff 50 18	call qword ptr [rax + 0x18]	checked offline
+3392	scope_304	0x9951E6	ff 50 38	call qword ptr [rax + 0x38]	checked offline
+3392	scope_304	0x9951F4	75 ea	jne 0x9951e0	checked offline
+3392	scope_304	0x9951FC	e8 2f 32 b7 ff	call 0x508430	checked offline
+3392	scope_304	0x995239	ff 90 c0 00 00 00	call qword ptr [rax + 0xc0]	checked offline
+3392	scope_304	0x995281	ff 50 20	call qword ptr [rax + 0x20]	checked offline
+3392	scope_304	0x99528E	ff 50 20	call qword ptr [rax + 0x20]	checked offline
+3392	scope_319	0x3E3586	75 eb	jne 0x3e3573	checked offline
+3392	scope_319	0x3E3590	ff 50 18	call qword ptr [rax + 0x18]	checked offline
+3392	scope_319	0x3E35AD	ff 50 38	call qword ptr [rax + 0x38]	checked offline
+3392	scope_319	0x3E35B9	75 ec	jne 0x3e35a7	checked offline
+3392	hit_record	0x4F48CA	48 89 7c 24 20	mov qword ptr [rsp + 0x20], rdi	checked offline
+3392	hit_record	0x4F48ED	48 8b 71 08	mov rsi, qword ptr [rcx + 8]	checked offline
+3392	hit_record	0x4F48F1	44 8b 02	mov r8d, dword ptr [rdx]	checked offline
+3392	hit_record	0x4F4999	8b 53 20	mov edx, dword ptr [rbx + 0x20]	checked offline
+3392	hit_record	0x4F4A47	4c 89 44 24 28	mov qword ptr [rsp + 0x28], r8	checked offline
+3392	hit_record	0x4F4A4C	48 89 7c 24 20	mov qword ptr [rsp + 0x20], rdi	checked offline
+3392	hit_record	0x4F4AB2	8b 53 20	mov edx, dword ptr [rbx + 0x20]	checked offline
+3392	hit_record	0x4F4AE7	48 8d 4a 08	lea rcx, [rdx + 8]	checked offline
+3392	hit_record	0x4F4AFF	44 8b 43 20	mov r8d, dword ptr [rbx + 0x20]	checked offline
+3392	hit_record	0x4F4B11	88 44 24 28	mov byte ptr [rsp + 0x28], al	checked offline
+3392	hit_record	0x4F4B19	88 44 24 20	mov byte ptr [rsp + 0x20], al	checked offline
+3392	hit_record	0x4F4B6C	8b 53 20	mov edx, dword ptr [rbx + 0x20]	checked offline
+3392	hit_call	0xC63736	e8 85 11 89 ff	call 0x4f48c0	checked offline
+3392	hp_scope_value	0x18DE7D2	e8 69 4d b0 fe	call 0x3e3540	checked offline
+3392	hp_scope_value	0x18DE7E7	e8 84 15 00 00	call 0x18dfd70	checked offline
+3392	hp_scope_value	0x18DE8C0	e8 ab 14 00 00	call 0x18dfd70	checked offline
+3392	hp_scope_value	0x18DE981	e8 9a 19 00 00	call 0x18e0320	checked offline
+3392	hp_scope_value	0x18DE991	e8 8a 19 00 00	call 0x18e0320	checked offline
+3392	hp_scope_value	0x18DE9D2	e8 49 19 00 00	call 0x18e0320	checked offline
+3392	hp_scope_value	0x18DEA26	e8 f5 18 00 00	call 0x18e0320	checked offline
+3392	hp_scope_value	0x18DEA3D	e8 de 18 00 00	call 0x18e0320	checked offline
+3392	hp_scope_value	0x18DEDB4	e8 87 47 b0 fe	call 0x3e3540	checked offline
+3392	hp_scope_value	0x18DF05D	e8 de 44 b0 fe	call 0x3e3540	checked offline
+3392	3190 fixed-RVA gate rejected	0xFF5C10	8b 00 48 8b 08 48 85 c9 74 0c 80 39 00 74 07 e8	expected 48 89 5c 24 20 44 89 44 24 18 48 89 54 24 10 48	checked offline
+3392	3190 fixed-RVA gate rejected	0x9E70640	24 08 00 00 00 49 c7 c4 b9 86 0f a2 4e 8d 24 24	expected 48 89 5c 24 08 48 89 6c 24 10 48 89 74 24 18 48	checked offline
+3392	3190 fixed-RVA gate rejected	0x2E630E0	49 0f 45 f5 e8 87 07 79 fe 48 03 f0 41 b6 06 44	expected 48 89 5c 24 08 57 48 83 ec 20 48 8b d9 48 8b fa	checked offline
+3392	3190 fixed-RVA gate rejected	0x2E631B0	04 f0 ff 4b 0c c6 85 70 01 00 00 00 48 8d 4d 90	expected 48 89 74 24 10 57 48 83 ec 20 4c 8b 11 48 8b f2	checked offline
+3424	ID 690 unique recipe -> 0xa0	0x18E198A	66 3b 99 a0 00 00 00	cmp bx, word ptr [rcx + 0xa0]	checked offline
+3424	ID 691 unique recipe -> 0x20	0xB8DBE38	4c 8b 4e 20	mov r9, qword ptr [rsi + 0x20]	checked offline
+3424	ID 692 unique recipe -> 0x5571c0	0x55C715	4c 8d 4d 30	lea r9, [rbp + 0x30]	checked offline
+3424	ID 693 unique recipe -> 0x556d50	0x556D50	48 8b c4	mov rax, rsp	checked offline
+3424	ID 694 unique recipe -> 0x556ba0	0x556BA0	40 53	push rbx	checked offline
+3424	ID 695 unique recipe -> 0xbc8940	0xBC8940	48 89 5c 24 08	mov qword ptr [rsp + 8], rbx	checked offline
+3424	skin_life_copy	0x5573AC	48 89 5d 40	mov qword ptr [rbp + 0x40], rbx	checked offline
+3424	skin_life_copy	0x5575B1	48 8b 46 40	mov rax, qword ptr [rsi + 0x40]	checked offline
+3424	skin_life_copy	0x5575B5	48 89 83 80 00 00 00	mov qword ptr [rbx + 0x80], rax	checked offline
+3424	skin_capacity	0x5571FE	45 3b c2	cmp r8d, r10d	checked offline
+3424	skin_capacity	0x557234	45 3b c2	cmp r8d, r10d	checked offline
+3424	ground_lifetime_fields	0xBC8E19	c5 fa 10 43 54	vmovss xmm0, dword ptr [rbx + 0x54]	checked offline
+3424	ground_lifetime_fields	0xBC8EA4	c5 fa 10 43 54	vmovss xmm0, dword ptr [rbx + 0x54]	checked offline
+3424	ground_lifetime_names	0xBC8E34	48 8d 15 75 2e d8 04	lea rdx, [rip + 0x4d82e75]	checked offline
+3424	ground_lifetime_names	0xBC8EBF	48 8d 15 02 2e d8 04	lea rdx, [rip + 0x4d82e02]	checked offline
+3424	skin_elapsed	0x556DDF	c4 c1 42 58 88 bc 00 00 00	vaddss xmm1, xmm7, dword ptr [r8 + 0xbc]	checked offline
+3424	skin_elapsed	0x556DE8	c4 c1 7a 11 88 bc 00 00 00	vmovss dword ptr [r8 + 0xbc], xmm1	checked offline
+3424	skin_elapsed	0x556E03	49 8b 88 80 00 00 00	mov rcx, qword ptr [r8 + 0x80]	checked offline
+3424	skin_color_calls	0x556E9D	e8 fe fc ff ff	call 0x556ba0	checked offline
+3424	skin_color_calls	0x556EFD	e8 9e fc ff ff	call 0x556ba0	checked offline
+3424	controlled_members	0x99CA0A	48 8b 79 50	mov rdi, qword ptr [rcx + 0x50]	checked offline
+3424	controlled_members	0x99CA24	ff 90 c0 00 00 00	call qword ptr [rax + 0xc0]	checked offline
+3424	hp_branch	0x18E198A	66 3b 99 a0 00 00 00	cmp bx, word ptr [rcx + 0xa0]	checked offline
+3424	stat_bounds	0xB8DBE1C	48 8b 46 28	mov rax, qword ptr [rsi + 0x28]	checked offline
+3424	stat_bounds	0xB8DBE38	4c 8b 4e 20	mov r9, qword ptr [rsi + 0x20]	checked offline
+3424	stat_bounds	0xB8DBE3C	4c 03 4e 18	add r9, qword ptr [rsi + 0x18]	checked offline
+3424	stat_bounds	0xB8DBE87	48 39 46 28	cmp qword ptr [rsi + 0x28], rax	checked offline
+3424	scope_304	0x995979	75 30	jne 0x9959ab	checked offline
+3424	scope_304	0x9959E8	75 e9	jne 0x9959d3	checked offline
+3424	scope_304	0x9959F2	ff 50 18	call qword ptr [rax + 0x18]	checked offline
+3424	scope_304	0x995A16	ff 50 38	call qword ptr [rax + 0x38]	checked offline
+3424	scope_304	0x995A24	75 ea	jne 0x995a10	checked offline
+3424	scope_304	0x995A2C	e8 ff 2c b7 ff	call 0x508730	checked offline
+3424	scope_304	0x995A69	ff 90 c0 00 00 00	call qword ptr [rax + 0xc0]	checked offline
+3424	scope_304	0x995AB1	ff 50 20	call qword ptr [rax + 0x20]	checked offline
+3424	scope_304	0x995ABE	ff 50 20	call qword ptr [rax + 0x20]	checked offline
+3424	scope_319	0x3E3686	75 eb	jne 0x3e3673	checked offline
+3424	scope_319	0x3E3690	ff 50 18	call qword ptr [rax + 0x18]	checked offline
+3424	scope_319	0x3E36AD	ff 50 38	call qword ptr [rax + 0x38]	checked offline
+3424	scope_319	0x3E36B9	75 ec	jne 0x3e36a7	checked offline
+3424	hit_record	0x4F4BCA	48 89 7c 24 20	mov qword ptr [rsp + 0x20], rdi	checked offline
+3424	hit_record	0x4F4BED	48 8b 71 08	mov rsi, qword ptr [rcx + 8]	checked offline
+3424	hit_record	0x4F4BF1	44 8b 02	mov r8d, dword ptr [rdx]	checked offline
+3424	hit_record	0x4F4C99	8b 53 20	mov edx, dword ptr [rbx + 0x20]	checked offline
+3424	hit_record	0x4F4D47	4c 89 44 24 28	mov qword ptr [rsp + 0x28], r8	checked offline
+3424	hit_record	0x4F4D4C	48 89 7c 24 20	mov qword ptr [rsp + 0x20], rdi	checked offline
+3424	hit_record	0x4F4DB2	8b 53 20	mov edx, dword ptr [rbx + 0x20]	checked offline
+3424	hit_record	0x4F4DE7	48 8d 4a 08	lea rcx, [rdx + 8]	checked offline
+3424	hit_record	0x4F4DFF	44 8b 43 20	mov r8d, dword ptr [rbx + 0x20]	checked offline
+3424	hit_record	0x4F4E11	88 44 24 28	mov byte ptr [rsp + 0x28], al	checked offline
+3424	hit_record	0x4F4E19	88 44 24 20	mov byte ptr [rsp + 0x20], al	checked offline
+3424	hit_record	0x4F4E6C	8b 53 20	mov edx, dword ptr [rbx + 0x20]	checked offline
+3424	hit_call	0xC63F36	e8 85 0c 89 ff	call 0x4f4bc0	checked offline
+3424	hp_scope_value	0x18DFA32	e8 09 3c b0 fe	call 0x3e3640	checked offline
+3424	hp_scope_value	0x18DFA47	e8 84 15 00 00	call 0x18e0fd0	checked offline
+3424	hp_scope_value	0x18DFB20	e8 ab 14 00 00	call 0x18e0fd0	checked offline
+3424	hp_scope_value	0x18DFBE1	e8 9a 19 00 00	call 0x18e1580	checked offline
+3424	hp_scope_value	0x18DFBF1	e8 8a 19 00 00	call 0x18e1580	checked offline
+3424	hp_scope_value	0x18DFC32	e8 49 19 00 00	call 0x18e1580	checked offline
+3424	hp_scope_value	0x18DFC86	e8 f5 18 00 00	call 0x18e1580	checked offline
+3424	hp_scope_value	0x18DFC9D	e8 de 18 00 00	call 0x18e1580	checked offline
+3424	hp_scope_value	0x18E0014	e8 27 36 b0 fe	call 0x3e3640	checked offline
+3424	hp_scope_value	0x18E02BD	e8 7e 33 b0 fe	call 0x3e3640	checked offline
+3424	3190 fixed-RVA gate rejected	0xFF5C10	40 53 48 83 ec 20 8b 02 48 8b da 3b 05 c7 cb 11	expected 48 89 5c 24 20 44 89 44 24 18 48 89 54 24 10 48	checked offline
+3424	3190 fixed-RVA gate rejected	0x9E70640	9d 4c 0f 42 c1 41 ff e0 01 9c 53 48 f7 d3 b9 2f	expected 48 89 5c 24 08 48 89 6c 24 10 48 89 74 24 18 48	checked offline
+3424	3190 fixed-RVA gate rejected	0x2E630E0	d8 e8 da fb 7a fe 48 8d 55 88 49 8b 8d a0 00 00	expected 48 89 5c 24 08 57 48 83 ec 20 48 8b d9 48 8b fa	checked offline
+3424	3190 fixed-RVA gate rejected	0x2E631B0	89 45 a8 e9 63 04 00 00 3b fb 75 12 48 8b 4d b0	expected 48 89 74 24 10 57 48 83 ec 20 4c 8b 11 48 8b f2	checked offline
+3446	ID 690 unique recipe -> 0xa0	0x18E255A	66 3b 99 a0 00 00 00	cmp bx, word ptr [rcx + 0xa0]	checked offline
+3446	ID 691 unique recipe -> 0x20	0xB763FE8	4c 8b 4e 20	mov r9, qword ptr [rsi + 0x20]	checked offline
+3446	ID 692 unique recipe -> 0x557230	0x55C785	4c 8d 4d 30	lea r9, [rbp + 0x30]	checked offline
+3446	ID 693 unique recipe -> 0x556dc0	0x556DC0	48 8b c4	mov rax, rsp	checked offline
+3446	ID 694 unique recipe -> 0x556c10	0x556C10	40 53	push rbx	checked offline
+3446	ID 695 unique recipe -> 0xbc8a00	0xBC8A00	48 89 5c 24 08	mov qword ptr [rsp + 8], rbx	checked offline
+3446	skin_life_copy	0x55741C	48 89 5d 40	mov qword ptr [rbp + 0x40], rbx	checked offline
+3446	skin_life_copy	0x557621	48 8b 46 40	mov rax, qword ptr [rsi + 0x40]	checked offline
+3446	skin_life_copy	0x557625	48 89 83 80 00 00 00	mov qword ptr [rbx + 0x80], rax	checked offline
+3446	skin_capacity	0x55726E	45 3b c2	cmp r8d, r10d	checked offline
+3446	skin_capacity	0x5572A4	45 3b c2	cmp r8d, r10d	checked offline
+3446	ground_lifetime_fields	0xBC8ED9	c5 fa 10 43 54	vmovss xmm0, dword ptr [rbx + 0x54]	checked offline
+3446	ground_lifetime_fields	0xBC8F64	c5 fa 10 43 54	vmovss xmm0, dword ptr [rbx + 0x54]	checked offline
+3446	ground_lifetime_names	0xBC8EF4	48 8d 15 45 4e d8 04	lea rdx, [rip + 0x4d84e45]	checked offline
+3446	ground_lifetime_names	0xBC8F7F	48 8d 15 d2 4d d8 04	lea rdx, [rip + 0x4d84dd2]	checked offline
+3446	skin_elapsed	0x556E4F	c4 c1 42 58 88 bc 00 00 00	vaddss xmm1, xmm7, dword ptr [r8 + 0xbc]	checked offline
+3446	skin_elapsed	0x556E58	c4 c1 7a 11 88 bc 00 00 00	vmovss dword ptr [r8 + 0xbc], xmm1	checked offline
+3446	skin_elapsed	0x556E73	49 8b 88 80 00 00 00	mov rcx, qword ptr [r8 + 0x80]	checked offline
+3446	skin_color_calls	0x556F0D	e8 fe fc ff ff	call 0x556c10	checked offline
+3446	skin_color_calls	0x556F6D	e8 9e fc ff ff	call 0x556c10	checked offline
+3446	controlled_members	0x99CACA	48 8b 79 50	mov rdi, qword ptr [rcx + 0x50]	checked offline
+3446	controlled_members	0x99CAE4	ff 90 c0 00 00 00	call qword ptr [rax + 0xc0]	checked offline
+3446	hp_branch	0x18E255A	66 3b 99 a0 00 00 00	cmp bx, word ptr [rcx + 0xa0]	checked offline
+3446	stat_bounds	0xB763FCC	48 8b 46 28	mov rax, qword ptr [rsi + 0x28]	checked offline
+3446	stat_bounds	0xB763FE8	4c 8b 4e 20	mov r9, qword ptr [rsi + 0x20]	checked offline
+3446	stat_bounds	0xB763FEC	4c 03 4e 18	add r9, qword ptr [rsi + 0x18]	checked offline
+3446	stat_bounds	0xB764026	48 39 46 28	cmp qword ptr [rsi + 0x28], rax	checked offline
+3446	scope_304	0x995A39	75 30	jne 0x995a6b	checked offline
+3446	scope_304	0x995AA8	75 e9	jne 0x995a93	checked offline
+3446	scope_304	0x995AB2	ff 50 18	call qword ptr [rax + 0x18]	checked offline
+3446	scope_304	0x995AD6	ff 50 38	call qword ptr [rax + 0x38]	checked offline
+3446	scope_304	0x995AE4	75 ea	jne 0x995ad0	checked offline
+3446	scope_304	0x995AEC	e8 af 2c b7 ff	call 0x5087a0	checked offline
+3446	scope_304	0x995B29	ff 90 c0 00 00 00	call qword ptr [rax + 0xc0]	checked offline
+3446	scope_304	0x995B71	ff 50 20	call qword ptr [rax + 0x20]	checked offline
+3446	scope_304	0x995B7E	ff 50 20	call qword ptr [rax + 0x20]	checked offline
+3446	scope_319	0x3E36C6	75 eb	jne 0x3e36b3	checked offline
+3446	scope_319	0x3E36D0	ff 50 18	call qword ptr [rax + 0x18]	checked offline
+3446	scope_319	0x3E36ED	ff 50 38	call qword ptr [rax + 0x38]	checked offline
+3446	scope_319	0x3E36F9	75 ec	jne 0x3e36e7	checked offline
+3446	hit_record	0x4F4C3A	48 89 7c 24 20	mov qword ptr [rsp + 0x20], rdi	checked offline
+3446	hit_record	0x4F4C5D	48 8b 71 08	mov rsi, qword ptr [rcx + 8]	checked offline
+3446	hit_record	0x4F4C61	44 8b 02	mov r8d, dword ptr [rdx]	checked offline
+3446	hit_record	0x4F4D09	8b 53 20	mov edx, dword ptr [rbx + 0x20]	checked offline
+3446	hit_record	0x4F4DB7	4c 89 44 24 28	mov qword ptr [rsp + 0x28], r8	checked offline
+3446	hit_record	0x4F4DBC	48 89 7c 24 20	mov qword ptr [rsp + 0x20], rdi	checked offline
+3446	hit_record	0x4F4E22	8b 53 20	mov edx, dword ptr [rbx + 0x20]	checked offline
+3446	hit_record	0x4F4E57	48 8d 4a 08	lea rcx, [rdx + 8]	checked offline
+3446	hit_record	0x4F4E6F	44 8b 43 20	mov r8d, dword ptr [rbx + 0x20]	checked offline
+3446	hit_record	0x4F4E81	88 44 24 28	mov byte ptr [rsp + 0x28], al	checked offline
+3446	hit_record	0x4F4E89	88 44 24 20	mov byte ptr [rsp + 0x20], al	checked offline
+3446	hit_record	0x4F4EDC	8b 53 20	mov edx, dword ptr [rbx + 0x20]	checked offline
+3446	hit_call	0xC63FF6	e8 35 0c 89 ff	call 0x4f4c30	checked offline
+3446	hp_scope_value	0x18E0602	e8 79 30 b0 fe	call 0x3e3680	checked offline
+3446	hp_scope_value	0x18E0617	e8 84 15 00 00	call 0x18e1ba0	checked offline
+3446	hp_scope_value	0x18E06F0	e8 ab 14 00 00	call 0x18e1ba0	checked offline
+3446	hp_scope_value	0x18E07B1	e8 9a 19 00 00	call 0x18e2150	checked offline
+3446	hp_scope_value	0x18E07C1	e8 8a 19 00 00	call 0x18e2150	checked offline
+3446	hp_scope_value	0x18E0802	e8 49 19 00 00	call 0x18e2150	checked offline
+3446	hp_scope_value	0x18E0856	e8 f5 18 00 00	call 0x18e2150	checked offline
+3446	hp_scope_value	0x18E086D	e8 de 18 00 00	call 0x18e2150	checked offline
+3446	hp_scope_value	0x18E0BE4	e8 97 2a b0 fe	call 0x3e3680	checked offline
+3446	hp_scope_value	0x18E0E8D	e8 ee 27 b0 fe	call 0x3e3680	checked offline
+3446	3190 fixed-RVA gate rejected	0xFF5C10	83 c4 20 5b c3 cc cc cc cc cc cc cc cc cc cc cc	expected 48 89 5c 24 20 44 89 44 24 18 48 89 54 24 10 48	checked offline
+3446	3190 fixed-RVA gate rejected	0x9E70640	48 81 c7 99 31 aa 1d 4c 8b bf 67 ce 55 e2 5f 9d	expected 48 89 5c 24 08 48 89 6c 24 10 48 89 74 24 18 48	checked offline
+3446	3190 fixed-RVA gate rejected	0x2E630E0	80 cd d7 0f 88 36 88 70 02 0f 8d 97 ea 36 02 c2	expected 48 89 5c 24 08 57 48 83 ec 20 48 8b d9 48 8b fa	checked offline
+3446	3190 fixed-RVA gate rejected	0x2E631B0	3b d8 0f 83 22 bb 22 02 d6 0f 8c 8a fa 24 02 e9	expected 48 89 74 24 10 57 48 83 ec 20 4c 8b 11 48 8b f2	checked offline
+3460	ID 690 unique recipe -> 0xa0	0x18E566A	66 3b 99 a0 00 00 00	cmp bx, word ptr [rcx + 0xa0]	checked offline
+3460	ID 691 unique recipe -> 0x20	0xB5B0CC8	4c 8b 4e 20	mov r9, qword ptr [rsi + 0x20]	checked offline
+3460	ID 692 unique recipe -> 0x557bf0	0x55D145	4c 8d 4d 30	lea r9, [rbp + 0x30]	checked offline
+3460	ID 693 unique recipe -> 0x557780	0x557780	48 8b c4	mov rax, rsp	checked offline
+3460	ID 694 unique recipe -> 0x5575d0	0x5575D0	40 53	push rbx	checked offline
+3460	ID 695 unique recipe -> 0xbc9990	0xBC9990	48 89 5c 24 08	mov qword ptr [rsp + 8], rbx	checked offline
+3460	skin_life_copy	0x557DDC	48 89 5d 40	mov qword ptr [rbp + 0x40], rbx	checked offline
+3460	skin_life_copy	0x557FE1	48 8b 46 40	mov rax, qword ptr [rsi + 0x40]	checked offline
+3460	skin_life_copy	0x557FE5	48 89 83 80 00 00 00	mov qword ptr [rbx + 0x80], rax	checked offline
+3460	skin_capacity	0x557C2E	45 3b c2	cmp r8d, r10d	checked offline
+3460	skin_capacity	0x557C64	45 3b c2	cmp r8d, r10d	checked offline
+3460	ground_lifetime_fields	0xBC9E69	c5 fa 10 43 54	vmovss xmm0, dword ptr [rbx + 0x54]	checked offline
+3460	ground_lifetime_fields	0xBC9EF4	c5 fa 10 43 54	vmovss xmm0, dword ptr [rbx + 0x54]	checked offline
+3460	ground_lifetime_names	0xBC9E84	48 8d 15 95 7e d8 04	lea rdx, [rip + 0x4d87e95]	checked offline
+3460	ground_lifetime_names	0xBC9F0F	48 8d 15 22 7e d8 04	lea rdx, [rip + 0x4d87e22]	checked offline
+3460	skin_elapsed	0x55780F	c4 c1 42 58 88 bc 00 00 00	vaddss xmm1, xmm7, dword ptr [r8 + 0xbc]	checked offline
+3460	skin_elapsed	0x557818	c4 c1 7a 11 88 bc 00 00 00	vmovss dword ptr [r8 + 0xbc], xmm1	checked offline
+3460	skin_elapsed	0x557833	49 8b 88 80 00 00 00	mov rcx, qword ptr [r8 + 0x80]	checked offline
+3460	skin_color_calls	0x5578CD	e8 fe fc ff ff	call 0x5575d0	checked offline
+3460	skin_color_calls	0x55792D	e8 9e fc ff ff	call 0x5575d0	checked offline
+3460	controlled_members	0x99D61A	48 8b 79 50	mov rdi, qword ptr [rcx + 0x50]	checked offline
+3460	controlled_members	0x99D634	ff 90 c0 00 00 00	call qword ptr [rax + 0xc0]	checked offline
+3460	hp_branch	0x18E566A	66 3b 99 a0 00 00 00	cmp bx, word ptr [rcx + 0xa0]	checked offline
+3460	stat_bounds	0xB5B0CAC	48 8b 46 28	mov rax, qword ptr [rsi + 0x28]	checked offline
+3460	stat_bounds	0xB5B0CC8	4c 8b 4e 20	mov r9, qword ptr [rsi + 0x20]	checked offline
+3460	stat_bounds	0xB5B0CCC	4c 03 4e 18	add r9, qword ptr [rsi + 0x18]	checked offline
+3460	stat_bounds	0xB5B0D11	48 39 46 28	cmp qword ptr [rsi + 0x28], rax	checked offline
+3460	scope_304	0x996589	75 30	jne 0x9965bb	checked offline
+3460	scope_304	0x9965F8	75 e9	jne 0x9965e3	checked offline
+3460	scope_304	0x996602	ff 50 18	call qword ptr [rax + 0x18]	checked offline
+3460	scope_304	0x996626	ff 50 38	call qword ptr [rax + 0x38]	checked offline
+3460	scope_304	0x996634	75 ea	jne 0x996620	checked offline
+3460	scope_304	0x99663C	e8 1f 2b b7 ff	call 0x509160	checked offline
+3460	scope_304	0x996679	ff 90 c0 00 00 00	call qword ptr [rax + 0xc0]	checked offline
+3460	scope_304	0x9966C1	ff 50 20	call qword ptr [rax + 0x20]	checked offline
+3460	scope_304	0x9966CE	ff 50 20	call qword ptr [rax + 0x20]	checked offline
+3460	scope_319	0x3E3B46	75 eb	jne 0x3e3b33	checked offline
+3460	scope_319	0x3E3B50	ff 50 18	call qword ptr [rax + 0x18]	checked offline
+3460	scope_319	0x3E3B6D	ff 50 38	call qword ptr [rax + 0x38]	checked offline
+3460	scope_319	0x3E3B79	75 ec	jne 0x3e3b67	checked offline
+3460	hit_record	0x4F55FA	48 89 7c 24 20	mov qword ptr [rsp + 0x20], rdi	checked offline
+3460	hit_record	0x4F561D	48 8b 71 08	mov rsi, qword ptr [rcx + 8]	checked offline
+3460	hit_record	0x4F5621	44 8b 02	mov r8d, dword ptr [rdx]	checked offline
+3460	hit_record	0x4F56C9	8b 53 20	mov edx, dword ptr [rbx + 0x20]	checked offline
+3460	hit_record	0x4F5777	4c 89 44 24 28	mov qword ptr [rsp + 0x28], r8	checked offline
+3460	hit_record	0x4F577C	48 89 7c 24 20	mov qword ptr [rsp + 0x20], rdi	checked offline
+3460	hit_record	0x4F57E2	8b 53 20	mov edx, dword ptr [rbx + 0x20]	checked offline
+3460	hit_record	0x4F5817	48 8d 4a 08	lea rcx, [rdx + 8]	checked offline
+3460	hit_record	0x4F582F	44 8b 43 20	mov r8d, dword ptr [rbx + 0x20]	checked offline
+3460	hit_record	0x4F5841	88 44 24 28	mov byte ptr [rsp + 0x28], al	checked offline
+3460	hit_record	0x4F5849	88 44 24 20	mov byte ptr [rsp + 0x20], al	checked offline
+3460	hit_record	0x4F589C	8b 53 20	mov edx, dword ptr [rbx + 0x20]	checked offline
+3460	hit_call	0xC65326	e8 c5 02 89 ff	call 0x4f55f0	checked offline
+3460	hp_scope_value	0x18E3712	e8 e9 03 b0 fe	call 0x3e3b00	checked offline
+3460	hp_scope_value	0x18E3727	e8 84 15 00 00	call 0x18e4cb0	checked offline
+3460	hp_scope_value	0x18E3800	e8 ab 14 00 00	call 0x18e4cb0	checked offline
+3460	hp_scope_value	0x18E38C1	e8 9a 19 00 00	call 0x18e5260	checked offline
+3460	hp_scope_value	0x18E38D1	e8 8a 19 00 00	call 0x18e5260	checked offline
+3460	hp_scope_value	0x18E3912	e8 49 19 00 00	call 0x18e5260	checked offline
+3460	hp_scope_value	0x18E3966	e8 f5 18 00 00	call 0x18e5260	checked offline
+3460	hp_scope_value	0x18E397D	e8 de 18 00 00	call 0x18e5260	checked offline
+3460	hp_scope_value	0x18E3CF4	e8 07 fe af fe	call 0x3e3b00	checked offline
+3460	hp_scope_value	0x18E3F9D	e8 5e fb af fe	call 0x3e3b00	checked offline
+3460	3190 fixed-RVA gate rejected	0xFF5C10	54 24 48 48 89 7c 24 50 66 c7 44 24 58 00 00 8b	expected 48 89 5c 24 20 44 89 44 24 18 48 89 54 24 10 48	checked offline
+3460	3190 fixed-RVA gate rejected	0x9E70640	54 48 83 c4 f8 4c 89 0c 24 41 51 41 b9 9e 59 46	expected 48 89 5c 24 08 48 89 6c 24 10 48 89 74 24 18 48	checked offline
+3460	3190 fixed-RVA gate rejected	0x2E630E0	0f bf 48 0e c5 f8 57 c0 c5 fa 2a c1 c4 c1 7a 59	expected 48 89 5c 24 08 57 48 83 ec 20 48 8b d9 48 8b fa	checked offline
+3460	3190 fixed-RVA gate rejected	0x2E631B0	48 80 7e 4a 00 75 10 f0 0f c1 7e 10 66 03 7e 48	expected 48 89 74 24 10 57 48 83 ec 20 4c 8b 11 48 8b f2	checked offline

@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: CDAL & BSX Hub
+    url: https://cdal-dev.github.io/status/
+    about: Guides, searchable BSX Lua API reference, examples, game build status, and enrolled mods
+  - name: CDAL Discord
+    url: https://discord.gg/Ucyp39ayUX
+    about: Patch announcements (#updates), mod status board (#mod-status), mod enrollment, and community help

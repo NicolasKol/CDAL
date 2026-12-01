@@ -1,0 +1,335 @@
+# Parses the PowerShell scripts on Windows PowerShell 5.1, the shell they run in, and runs the
+# players' report tool and data updater on a fake game folder.
+name: Scripts
+
+on:
+  push:
+    branches: [main]
+    paths: ["tools/*.ps1", "tools/*.cmd", "command-center/*.ps1", "tests/powershell/*.ps1", ".github/workflows/scripts.yml"]
+  pull_request:
+    paths: ["tools/*.ps1", "tools/*.cmd", "command-center/*.ps1", "tests/powershell/*.ps1", ".github/workflows/scripts.yml"]
+
+permissions:
+  contents: read
+  pull-requests: read  # the data updater reads the patch-day pull requests for its "not out yet" status
+
+concurrency:
+  group: scripts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parse:
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted", "cdal"]') || 'windows-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse
+        shell: powershell
+        run: |
+          $bad = 0
+          foreach ($f in @(Get-ChildItem tools -Filter *.ps1) + @(Get-ChildItem command-center -Filter *.ps1 -ErrorAction SilentlyContinue)) {   # command-center/ is only in the work repository
+            $tokens = $null; $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            $rel = Resolve-Path -Relative $f.FullName
+            foreach ($e in $errors) { Write-Host "::error file=$rel,line=$($e.Extent.StartLineNumber)::$($e.Message)"; $bad++ }
+            if (-not $errors) { Write-Host "ok  $($f.Name)" }
+          }
+          exit $bad
+      - name: Analyze
+        shell: powershell
+        run: |
+          # The runner image may already have it; the gallery download fails now and then.
+          for ($i = 1; -not (Get-Module -ListAvailable PSScriptAnalyzer) -and $i -le 3; $i++) {
+            try { Install-Module PSScriptAnalyzer -Force -Scope CurrentUser -ErrorAction Stop } catch { Start-Sleep 10 }
+          }
+          if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) {
+            Write-Host "::warning::PSScriptAnalyzer could not be installed; only the parse check ran"
+            exit 0
+          }
+          $r = @(Invoke-ScriptAnalyzer -Path tools -Severity Error) + @(if (Test-Path command-center) { Invoke-ScriptAnalyzer -Path command-center -Severity Error })
+          $r | Format-Table -AutoSize | Out-String | Write-Host
+          exit @($r).Count
+
+      - name: Patch-day failure paths (mocked)
+        shell: powershell
+        run: |
+          & tests/powershell/patchday.Tests.ps1 -OutDir (Join-Path $env:RUNNER_TEMP 'patchday-tests')
+
+  report-tool:
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted", "cdal"]') || 'windows-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: What changed
+        # This job runs only when one of its own files changed (python/cdal_tools/ci_scope.py --match).
+        id: scope
+        shell: powershell
+        run: python -m cdal_tools.ci_scope --base "$env:BASE" --match "tools/cdal-diagnostics.ps1;tools/Collect report.cmd;.github/workflows/scripts.yml"
+        env:
+          PYTHONPATH: python
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      - name: Collect a report from a fake game folder
+        if: steps.scope.outputs.run == 'true'
+        shell: powershell
+        env:
+          PYTHONPATH: python
+        run: |
+          $ErrorActionPreference = "Stop"
+          # Spaces in the path on purpose: Steam libraries and the game folder have them.
+          $game = Join-Path $env:RUNNER_TEMP "Steam Library\steamapps\common\Crimson Desert"
+          $bin = Join-Path $game "bin64"
+          New-Item -ItemType Directory -Force "$bin\CDAL", "$bin\FakeMod", "$game\meta", "$game\0000", "$game\dmmsa" | Out-Null
+          Copy-Item C:\Windows\System32\notepad.exe "$bin\CrimsonDesert.exe"
+          Copy-Item C:\Windows\System32\notepad.exe "$bin\Fake.asi"
+          python -m cdal_tools compile -o "$bin\CDAL"
+          if ($LASTEXITCODE) { exit 1 }
+          # Three game runs: an old crash kept in CDAL\runs (the default: the newest that went wrong), a clean run
+          # after it, and the current one, which exited cleanly. Hook lines are worded as cdal.dll writes them.
+          $crashRun = "20261026-200000-1111"
+          $cleanRun = "20261027-090000-2222"
+          $crashNote = "crash-20261026-200500-1111.txt"
+          $kept = "$bin\CDAL\runs\$crashRun"
+          New-Item -ItemType Directory -Force $kept, "$bin\CDAL\runs\$cleanRun", "$bin\CDAL\runs\not-a-run", "$bin\CDAL\backup\v0.0.1", "$bin\BSX" | Out-Null
+          Set-Content "$kept\hooks.log" @(
+            "2026-10-26 20:00:00  session start: cdal.dll 0.7.6 (C API 6), game build 1.0.0.3663 (database matches exactly), pid 1111",
+            "2026-10-26 20:00:01  note: exe+0x1000 was already hooked outside CDAL by x.asi; chaining on top of it",
+            # An older cdal.dll named Windows itself when a mod hooked a user32.dll export (PF-027): not a mod.
+            "2026-10-26 20:00:01  note: 0x7FF939664100 was already hooked outside CDAL by win32u.dll; chaining on top of it",
+            "2026-10-26 20:00:02  refused function hook on id 44 for FakeMod: id 44 (Travel::QueueCall2) has no address on build 1.0.0.3663",
+            "2026-10-26 20:00:02  Fake.asi: require failed on 1.0.0.3663: Travel::QueueCall2: pattern not found",
+            "2026-10-26 20:00:03  refused function hook at exe+0x3000 for FakeMod: overlaps the function hook at exe+0x3000 by OtherMod(0)",
+            "2026-10-26 20:00:04  refused mid hook at exe+0x4000 for FakeMod: the instruction at exe+0x4000 can't be relocated",
+            "2026-10-26 20:05:00  note written: $crashNote")
+          Set-Content "$kept\$crashNote" @(
+            "CDAL crash note",
+            "Crash: access violation at exe+0x2000",
+            "Hooks and patches placed through CDAL ('<<' marks a suspect):",
+            "  function hook exe+0x1FF0 (Fake)",
+            "     << the crash is 0x10 bytes after this hooked site",
+            "     FakeMod (priority 0, code in Fake.asi)  << on the crashed stack")
+          Copy-Item "$kept\$crashNote" "$bin\CDAL\$crashNote"
+          # Hang and exit notes name only module files; paths in them on purpose, to check they are redacted.
+          $hangNote = "hang-20261026-200400-1111.txt"
+          $exitNote = "exit-20261026-200600-1111.txt"
+          Set-Content "$kept\$hangNote" @("CDAL hang note", "Hang: the game's window has not answered Windows for about 60 s.", "  at C:\Users\$env:USERNAME\mods\x.asi+0x10", "",
+            "Mods and other DLLs on the stuck thread's stack (nearest first, game and Windows left out):", "  HangMod.asi (stuck here, 2 return addresses)", "  cdal.dll (3 return addresses)", "",
+            "Hooks and patches placed through CDAL ('<<' marks a hook whose own function is on the stuck thread's stack):", "  function exe+0x5000", "     HangMod (priority 0, code in HangMod.asi)")
+          Set-Content "$kept\$exitNote" @("CDAL exit note", "Closed by: C:\Users\$env:USERNAME\mods\y.asi")
+          # cdal.dll writes only file names; a user path is in the run on purpose, to check that it is redacted.
+          Set-Content "$kept\session.json" ('{"cdal_session": 1, "cdal": "0.7.6", "c_api": 6, "hooks_api": 2, "build": "1.0.0.3663", "build_matched": true, "pid": 1111, ' +
+            '"started": "2026-10-26 20:00:00", "updated": "2026-10-26 20:05:00", "state": "crashed", "hooks": 2, "refused": 1, ' +
+            '"modules": [{"file": "Fake.asi", "owners": ["FakeMod"], "hooks": 2, "refused": 1}, {"file": "C:\\Users\\' + $env:USERNAME + '\\x.asi", "owners": [], "hooks": 0, "refused": 0}], ' +
+            '"foreign_hooks": ["x.asi", "win32u.dll"], "notes": ["' + $crashNote + '", "' + $hangNote + '", "' + $exitNote + '"], ' +
+            '"features": [{"module": "Fake.asi", "owner": "FakeMod", "feature": "Fast travel", "state": "off", "reason": "missing on 1.0.0.3663: Travel::QueueCall2: pattern not found"}]}')
+          Set-Content "$kept\run.json" ('{"cdal_run": 1, "folder": "' + $crashRun + '", "started": "2026-10-26 20:00:00", "pid": 1111, "state": "crashed", "ended": "crashed", "failed": true, ' +
+            '"kept": "2026-10-27 09:00:00", "hooks_log": "hooks.log", "bsx_log": "copied", "notes": ["' + $crashNote + '", "' + $hangNote + '", "' + $exitNote + '"], "notes_missing": []}')
+          Set-Content "$kept\bsx.log" @("20:00:00.100 info  bsx.log of the crash run", "20:00:00.200 warn  a second copy of BSX was loaded (C:\Users\$env:USERNAME\Desktop\BSX.asi); it stays idle")
+          Set-Content "$kept\binaries.json" ('{"cdal_binaries": 1, "hashed": "2026-10-27 09:00:00", "run_started": "2026-10-26 20:00:00", "files": [' +
+            '{"file": "Fake.asi", "role": "module", "size": 3, "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "version": "", "modified": "2026-10-20 10:00:00", "changed_since_run": false}, ' +
+            '{"file": "win32u.dll", "role": "module", "size": 3, "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "version": "", "modified": "2026-10-20 10:00:00", "changed_since_run": false}, ' +
+            '{"file": "x.asi", "role": "module", "found": false}]}')
+          Set-Content "$bin\CDAL\runs\$cleanRun\session.json" '{"cdal_session": 1, "cdal": "0.7.6", "build": "1.0.0.3663", "build_matched": true, "pid": 2222, "started": "2026-10-27 09:00:00", "state": "exited", "hooks": 2, "refused": 0, "modules": [], "foreign_hooks": [], "notes": []}'
+          Set-Content "$bin\CDAL\runs\$cleanRun\run.json" '{"cdal_run": 1, "folder": "20261027-090000-2222", "started": "2026-10-27 09:00:00", "pid": 2222, "state": "exited", "ended": "exited", "failed": false}'
+          # A newer run that only ended uncleanly (a kill, no note): it went wrong, but the crash says more.
+          $uncleanRun = "20261027-100000-3333"
+          New-Item -ItemType Directory -Force "$bin\CDAL\runs\$uncleanRun" | Out-Null
+          Set-Content "$bin\CDAL\runs\$uncleanRun\session.json" '{"cdal_session": 1, "cdal": "0.7.6", "build": "1.0.0.3663", "build_matched": true, "pid": 3333, "started": "2026-10-27 10:00:00", "state": "running", "hooks": 2, "refused": 0, "modules": [], "foreign_hooks": [], "notes": []}'
+          Set-Content "$bin\CDAL\runs\$uncleanRun\run.json" '{"cdal_run": 1, "folder": "20261027-100000-3333", "started": "2026-10-27 10:00:00", "pid": 3333, "state": "running", "ended": "unclean exit (still running at the next start)", "failed": true, "notes": []}'
+          # The current run, in the live files: its hooks.log part starts at its own session start line.
+          Set-Content "$bin\CDAL\hooks.log" @(
+            "2026-10-27 09:00:00  session start: cdal.dll 0.7.6 (C API 6), game build 1.0.0.3663 (database matches exactly), pid 2222",
+            "2026-10-27 12:00:00  session start: cdal.dll 0.7.6 (C API 6), game build 1.0.0.3663 (database matches exactly), pid 4242; the last session is in session-prev.json",
+            "2026-10-27 12:00:00  run history: the last session (exited) is kept in runs\$cleanRun")
+          Set-Content "$bin\CDAL\session.json" ('{"cdal_session": 1, "cdal": "0.7.6", "c_api": 6, "hooks_api": 2, "build": "1.0.0.3663", "build_matched": true, "pid": 4242, ' +
+            '"started": "2026-10-27 12:00:00", "updated": "2026-10-27 12:05:00", "state": "exited", "hooks": 2, "refused": 0, ' +
+            '"modules": [{"file": "Fake.asi", "owners": ["FakeMod"], "hooks": 2, "refused": 0}], "foreign_hooks": [], "notes": []}')
+          Set-Content "$bin\CDAL\session-prev.json" '{"cdal_session": 1, "cdal": "0.7.6", "build": "1.0.0.3663", "build_matched": true, "pid": 2222, "started": "2026-10-27 09:00:00", "state": "exited", "hooks": 2, "refused": 0, "modules": [], "foreign_hooks": [], "notes": []}'
+          Set-Content "$bin\BSX\bsx.log" "12:00:00.100 info  bsx.log of the current run"
+          Set-Content "$bin\BSX\bsx.ini" "[BSX]"
+          # The updater's backup of the release before: not a mod, not an extra cdal.dll.
+          Copy-Item C:\Windows\System32\notepad.exe "$bin\CDAL\backup\v0.0.1\BSX.asi"
+          Copy-Item C:\Windows\System32\notepad.exe "$bin\CDAL\backup\v0.0.1\cdal.dll"
+          Set-Content "$bin\FakeMod\fake.log" "profile $env:USERPROFILE\AppData\Local\Foo on $env:COMPUTERNAME (share \\$env:COMPUTERNAME\games), steam 76561198000000000, mail a.b@example.com, game $game"
+          # Another mod's settings with credentials in them: the report keeps the keys and drops the values.
+          Set-Content "$bin\FakeMod\fake.ini" @("[Discord]", "BotToken = abc123secretvalue", "Hotkey=F5")
+          Set-Content "$bin\FakeMod\fake.json" '{"apiKey": "k-9876543210", "password":"hunter2pass", "webhook": "https://discord.com/api/webhooks/1/xyz", "note": "ghp_abcdefghijklmnopqrstuvwxyz0123"}'
+          [IO.File]::WriteAllBytes("$game\meta\0.papgt", [byte[]](1, 2, 3))
+          # A fake %LOCALAPPDATA%: the game's saves, logs and crash reporter, and Windows' CrashDumps.
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP "LocalAppData"
+          $pa = Join-Path $env:LOCALAPPDATA "Pearl Abyss"
+          New-Item -ItemType Directory -Force "$pa\CD\save\4104623\slot0", "$pa\log", "$pa\DumpCache\reports", "$env:LOCALAPPDATA\CrashDumps" | Out-Null
+          Set-Content "$pa\CD\save\4104623\slot0\save.save" "SAVE"
+          Set-Content "$pa\CD\save\4104623\slot0\old.dmp" "SAVE-DMP"
+          Set-Content "$pa\log\Launcher_2026_10_27_13_01_00_1234.log" "GameVersion 2.03.02`nSessionUid: 9f8e7d6c5b4a`nsaveRootPath $pa\CD\save\4104623"
+          Set-Content "$pa\DumpCache\reports\abc.dmp" "DUMP"
+          Set-Content "$pa\DumpCache\last_crash" "2026-10-26T19:31:06Z"
+          Set-Content "$env:LOCALAPPDATA\CrashDumps\CrimsonDesert.exe.123.dmp" "DUMP"
+          Set-Content "$env:LOCALAPPDATA\CrashDumps\CrimsonDesertModWorkbench.exe.9.dmp" "OTHER"
+          Set-Content "$bin\sentry.dll" "not a mod"
+          Set-Content "$bin\winmm.dll" "stands in for the ASI loader"  # unsigned, unlike a copy of a Windows file
+          $out = Join-Path $env:RUNNER_TEMP "report out"
+          if (Test-Path $out) { Remove-Item -Recurse -Force $out }
+          New-Item -ItemType Directory -Force $out | Out-Null
+
+          & "tools\Collect report.cmd" -GameDir $game -OutDir $out -NoPrompt -NoBrowser -IncludeDumps
+          if ($LASTEXITCODE) { throw "the report tool exited with $LASTEXITCODE" }
+
+          $zip = @(Get-ChildItem $out -Filter "CDAL-report-*.zip")
+          if ($zip.Count -ne 1) { throw "expected one zip in $out" }
+          $x = Join-Path $out "x"
+          Expand-Archive $zip[0].FullName $x
+          if ((Get-Content -Raw (Join-Path $x "bin64\FakeMod\fake.ini")) -notmatch "(?m)^Hotkey=F5") { throw "a plain setting was redacted" }
+          # The default run is the newest that went wrong (the crash), not the newest: its own files are in run\.
+          $r = "run\$crashRun"
+          foreach ($f in "summary.md", "diagnostics.json", "bin64-files.csv", "bin64\FakeMod\fake.log", "bin64\BSX\bsx.ini",
+                         "$r\session.json", "$r\run.json", "$r\hooks.log", "$r\bsx.log", "$r\binaries.json", "$r\$crashNote", "$r\$hangNote", "$r\$exitNote",
+                         "game-logs\Launcher_2026_10_27_13_01_00_1234.log") {
+            if (-not (Test-Path (Join-Path $x $f))) { throw "missing from the zip: $f" }
+          }
+          # Everything about the run comes from its folder: no other run, no live session files, no backup.
+          foreach ($f in "bin64\CDAL\runs", "bin64\CDAL\backup", "bin64\CDAL\hooks.log", "bin64\CDAL\session.json", "bin64\CDAL\$crashNote", "bin64\BSX\bsx.log", "run\$cleanRun", "run\$uncleanRun", "run\current") {
+            if (Test-Path (Join-Path $x $f)) { throw "in the zip although another run was chosen: $f" }
+          }
+          if ((Get-Content -Raw (Join-Path $x "$r\bsx.log")) -notmatch "bsx.log of the crash run") { throw "the run's bsx.log is not its own" }
+          # Only the game's two crash dumps: no saves, nothing from a save folder, no other program's dump.
+          $dumps = @(Get-ChildItem (Join-Path $x "crash-dumps") -File | ForEach-Object { $_.Name -replace '^\d{8}-\d{6}-', '' } | Sort-Object)
+          if (($dumps -join ",") -ne "abc.dmp,CrimsonDesert.exe.123.dmp") { throw "wrong crash dumps: $($dumps -join ', ')" }
+          if (Get-ChildItem $x -Recurse -File | Where-Object { $_.Extension -eq ".save" }) { throw "a save file was collected" }
+          $all = (Get-ChildItem $x -Recurse -File | ForEach-Object { Get-Content -Raw $_.FullName }) -join "`n"
+          # A PC name that is a plain word (HOME) is only replaced in network paths; see the tool.
+          $pc = if ($env:COMPUTERNAME -match '^[A-Za-z]+$') { "\\$env:COMPUTERNAME" } else { $env:COMPUTERNAME }
+          foreach ($secret in $env:USERNAME, $pc, "76561198000000000", "a.b@example.com", $game, "4104623", "9f8e7d6c5b4a",
+                              "abc123secretvalue", "k-9876543210", "hunter2pass", "webhooks/1/xyz", "ghp_abcdefghijklmnopqrstuvwxyz0123") {
+            if ($all.IndexOf($secret, [StringComparison]::OrdinalIgnoreCase) -ge 0) { throw "not redacted: $secret" }
+          }
+          $json = Get-Content -Raw (Join-Path $x "diagnostics.json") | ConvertFrom-Json
+          if (-not ($json.mods | Where-Object { $_.file -eq "Fake.asi" })) { throw "Fake.asi is not in the mod list" }
+          if ($json.mods | Where-Object { $_.file -eq "sentry.dll" }) { throw "the game's sentry.dll is listed as a mod" }
+          if ($json.mods | Where-Object { $_.file -like "CDAL\backup\*" }) { throw "the updater's backup is listed as mods" }
+          if ($json.cdal.backups[0].release -ne "v0.0.1" -or $json.cdal.backups[0].files -notcontains "BSX.asi") { throw "the backup is not listed: $($json.cdal.backups | ConvertTo-Json -Compress)" }
+          if ($json.cdal.extra_copies.Count) { throw "the backup's cdal.dll counts as an extra copy" }
+          if ($json.asi_loaders -isnot [array] -or $json.asi_loaders[0] -ne "winmm.dll") { throw "asi_loaders should be a list with winmm.dll: $($json.asi_loaders | ConvertTo-Json -Compress)" }
+          if ($json.crash_reporter_last_crash -ne "2026-10-26T19:31:06Z") { throw "crash_reporter_last_crash should be a plain string" }
+          if ((Get-Item (Join-Path $x "diagnostics.json")).Length -gt 1MB) { throw "diagnostics.json is over 1 MB" }
+          if ($json.game_folder.extra_folders -notcontains "dmmsa") { throw "dmmsa is not in extra_folders" }
+          if ((@($json.runs | ForEach-Object { "$($_.name)=$($_.failed)" }) -join ",") -ne "current=False,$uncleanRun=True,$cleanRun=False,$crashRun=True") { throw "wrong run list: $($json.runs | ConvertTo-Json -Compress)" }
+          if ($json.run.name -ne $crashRun) { throw "the report is about $($json.run.name), not the newest run with a crash, hang or note" }
+          $hp = $json.run.hook_problems
+          if ($hp.missing_ids.Count -ne 2 -or $hp.refused_hooks.Count -ne 2 -or $hp.outside_hooks.Count -ne 1) { throw "wrong hook problems: $($hp | ConvertTo-Json -Compress -Depth 4)" }
+          if ((@($hp.refused_hooks | ForEach-Object { $_.kind }) -join ",") -ne "conflict,can't be hooked") { throw "refused hooks of the wrong kind: $($hp.refused_hooks | ConvertTo-Json -Compress)" }
+          if ((@($hp.outside_modules) -join ",") -ne "x.asi") { throw "wrong outside modules: $($hp.outside_modules -join ',')" }
+          if (-not ($json.run.modules | Where-Object { $_.file -eq "Fake.asi" -and $_.owners -contains "FakeMod" })) { throw "Fake.asi and its owner are not in the run" }
+          $summary = Get-Content -Raw (Join-Path $x "summary.md")
+          if ($summary -notmatch "Game run in this report:\*\* $crashRun`: crashed, started 2026-10-26 20:00:00, cdal\.dll 0\.7\.6 on build 1\.0\.0\.3663, 2 hook\(s\) from 1 module\(s\), 1 refused, notes: $crashNote") { throw "the chosen run is not in the summary" }
+          if ($summary -notmatch "CDAL wrote a hang note, $hangNote" -or $summary -notmatch "CDAL wrote an exit note, $exitNote") { throw "the run's hang and exit notes are not in the summary" }
+          if ($summary -notmatch "Missing IDs: 2 time\(s\)") { throw "the missing IDs are not in the summary" }
+          if ($summary -notmatch "Refused hooks: CDAL refused 2 hook\(s\) or patch\(es\): 1 because another mod already hooks that place, 1 because the place can't be hooked") { throw "the refused hooks are not in the summary" }
+          if ($summary -notmatch "Outside hooks: another mod hooked or patched game code without CDAL \(x\.asi\)") { throw "the outside hooks are not in the summary" }
+          if ($summary -notmatch "\[conflict\] [^\r\n]*overlaps the function hook") { throw "the conflict is not listed under refused hooks" }
+          if ($summary -notmatch "Suspects: function hook exe\+0x1FF0 \(Fake\) << the crash is 0x10 bytes") { throw "the crash note's hooked site is not a suspect in the summary" }
+          if ($summary -notmatch "FakeMod \(priority 0, code in Fake\.asi\)  << on the crashed stack") { throw "the crash note's mod on the stack is not a suspect in the summary" }
+          if ($summary -match "Suspects: Hooks and patches") { throw "the crash note's heading is listed as a suspect" }
+          if ($summary -notmatch "CDAL wrote a hang note, $hangNote \([^\r\n]*\)\. Suspects: on the stuck thread: HangMod\.asi \(stuck here, 2 return addresses\)") { throw "the hang note's suspects are not the mods on the stuck thread" }
+          if ($summary -match "on the stuck thread: cdal\.dll") { throw "cdal.dll (the mid hook dispatcher) is listed as a suspect" }
+          if ($summary -match "'<<' marks") { throw "a note's heading is listed as a suspect" }
+          if ($summary -match "win32u") { throw "a Windows DLL is treated as a mod: $(([regex]::Matches($summary, '[^\r\n]*win32u[^\r\n]*') | ForEach-Object { $_.Value }) -join ' / ')" }
+          if ($summary -notmatch "Since that run, Fake\.asi has changed \(sha256 ba7816bf8f01 then") { throw "the changed mod since the run is not in the summary" }
+          if ($summary -notmatch "! $crashRun`: crashed, started 2026-10-26 20:00:00  <- this report") { throw "the run list does not mark the chosen failed run" }
+          if ($summary -notmatch "CDAL backup:\*\* CDAL\\backup\\v0\.0\.1") { throw "the backup is not in the summary" }
+          $summary
+
+          # -Run picks another run: the current one, from the live files. An unknown run stops the tool.
+          $out2 = Join-Path $env:RUNNER_TEMP "report out 2"
+          if (Test-Path $out2) { Remove-Item -Recurse -Force $out2 }
+          New-Item -ItemType Directory -Force $out2 | Out-Null
+          & "tools\Collect report.cmd" -GameDir $game -OutDir $out2 -NoPrompt -NoBrowser -NoDumps -Run current
+          if ($LASTEXITCODE) { throw "the report tool with -Run current exited with $LASTEXITCODE" }
+          $x2 = Join-Path $out2 "x"
+          Expand-Archive (Get-ChildItem $out2 -Filter "CDAL-report-*.zip")[0].FullName $x2
+          foreach ($f in "run\current\session.json", "run\current\hooks.log", "run\current\bsx.log", "bin64\CDAL\hooks.log", "bin64\CDAL\session.json") {
+            if (-not (Test-Path (Join-Path $x2 $f))) { throw "missing from the -Run current zip: $f" }
+          }
+          if ((Get-Content -Raw (Join-Path $x2 "run\current\hooks.log")) -notmatch "^[^\r\n]*session start: [^\r\n]*pid 4242") { throw "the current run's hooks.log part doesn't start at its session start line" }
+          if ((Get-Content -Raw (Join-Path $x2 "run\current\hooks.log")) -match "pid 1111") { throw "the current run's hooks.log part has an older run in it" }
+          $summary2 = Get-Content -Raw (Join-Path $x2 "summary.md")
+          if ($summary2 -notmatch "Game run in this report:\*\* current: exited") { throw "-Run current did not pick the current run" }
+          & "tools\Collect report.cmd" -GameDir $game -OutDir $out2 -NoPrompt -NoBrowser -NoDumps -Run "..\nosuch"
+          if ($LASTEXITCODE -ne 3) { throw "an unknown -Run should stop the tool with 3, not $LASTEXITCODE" }
+          & tests/powershell/diagnostics.Tests.ps1 -OutDir (Join-Path $env:RUNNER_TEMP "diag-tests")
+          if ($LASTEXITCODE) { throw "diagnostics.Tests.ps1 exited with $LASTEXITCODE" }
+          exit 0  # the step would otherwise end with that expected 3
+
+  update-tool:
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted", "cdal"]') || 'windows-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: What changed
+        # This job runs only when one of its own files changed (python/cdal_tools/ci_scope.py --match).
+        id: scope
+        shell: powershell
+        run: python -m cdal_tools.ci_scope --base "$env:BASE" --match "tools/update-data.ps1;tools/Update CDAL.cmd;tools/Keep CDAL updated.cmd;.github/workflows/scripts.yml"
+        env:
+          PYTHONPATH: python
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      - name: Install the newest data into a fake game folder
+        if: steps.scope.outputs.run == 'true'
+        shell: powershell
+        env:
+          # With PUBLIC_REPO set (the work repository), data-* releases live in the clean repository rather than here.
+          RELEASE_REPO: ${{ vars.PUBLIC_REPO || github.repository }}
+          PUBLIC_REPO: ${{ vars.PUBLIC_REPO }}
+          GH_TOKEN: ${{ vars.PUBLIC_REPO != '' && secrets.PUBLIC_REPO_TOKEN || github.token }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $game = Join-Path $env:RUNNER_TEMP "Update Test\Crimson Desert"
+          $bin = Join-Path $game "bin64"
+          if (Test-Path $game) { Remove-Item -Recurse -Force $game }
+          New-Item -ItemType Directory -Force "$bin\CDAL" | Out-Null
+          # notepad.exe's version is no game build, so this also takes the "no data for your version yet" route.
+          Copy-Item C:\Windows\System32\notepad.exe "$bin\CrimsonDesert.exe"
+          Set-Content "$bin\CDAL\release.txt" "v0.0.1"
+          # An old game version's database (no longer in the data) and one cdal.dll wrote itself (flag bit 1).
+          [IO.File]::WriteAllBytes("$bin\CDAL\cdal-1.0.0.1000.cdal", [byte[]](0x43, 0x44, 0x41, 0x4C, 1, 0, 1, 0))
+          [IO.File]::WriteAllBytes("$bin\CDAL\cdal-1.0.0.1001.cdal", [byte[]](0x43, 0x44, 0x41, 0x4C, 1, 0, 3, 0))
+          & "tools\Update CDAL.cmd" -GameDir $game -Repo $env:RELEASE_REPO -NoPause
+          if ($LASTEXITCODE) { throw "the updater exited with $LASTEXITCODE" }
+          if (Test-Path "$bin\CDAL\cdal-1.0.0.1000.cdal") { throw "the old game version's database was not removed" }
+          if (-not (Test-Path "$bin\CDAL\cdal-1.0.0.1001.cdal")) { throw "the updater removed a database cdal.dll wrote itself" }
+          foreach ($f in "cdal-signatures.cdal", "data-release.json") {
+            if (-not (Test-Path "$bin\CDAL\$f")) { throw "missing after the update: CDAL\$f" }
+          }
+          if (Test-Path "$bin\cdal.dll") { throw "the updater must never install cdal.dll" }
+          & "tools\Update CDAL.cmd" -GameDir $game -Repo $env:RELEASE_REPO -NoPause -Check
+          if ($LASTEXITCODE) { throw "a second run should find the data up to date, but exited with $LASTEXITCODE" }
+          # The automatic update, run from where players have it: no window text, a log, one notification per game version.
+          Copy-Item tools\update-data.ps1 "$bin\CDAL\"
+          $env:CDAL_NO_NOTIFICATIONS = "1"
+          foreach ($i in 1, 2) {
+            powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$bin\CDAL\update-data.ps1" -Quiet -GameDir $game -Repo $env:RELEASE_REPO
+            if ($LASTEXITCODE) { throw "the automatic update exited with $LASTEXITCODE" }
+          }
+          $log = Get-Content -Raw "$bin\CDAL\auto-update.log"
+          Write-Host $log
+          # notepad's version has no patch-day pull request, so the status is "none waiting for approval"
+          # (or plain "no data ... yet" when PUBLIC_REPO is set and has no patch-day pull requests or PUBLIC_REPO_TOKEN lacks pull-requests scope).
+          $wantPatch = if ($env:PUBLIC_REPO) { "CDAL has no data for game version .* yet" } else { "CDAL has no data for game version .* yet, and none is waiting for approval yet" }
+          if ($log -notmatch $wantPatch) { throw "the automatic update didn't log the patch status from the pull requests" }
+          if (([regex]::Matches($log, "Notification: CDAL: game version")).Count -ne 1) { throw "the no-data notification should show exactly once" }
+          if ($log -notmatch "Already shown: CDAL: game version") { throw "the second automatic update should skip the notification it already showed" }
+          # A newer CDAL release, installed as on a Y: cdal.dll and BSX from the newest release, old files backed up,
+          # the player's bsx.ini and the newer data kept, a changed .cmd staged until this window closes.
+          Set-Content "$bin\BSX.asi" "old BSX"
+          New-Item -ItemType Directory -Force "$bin\BSX" | Out-Null
+          Set-Content "$bin\BSX\bsx.ini" "[BSX]`nMine=1"
+          Set-Content "$bin\CDAL\Update CDAL.cmd" "@echo old"
+          $dataHash = (Get-FileHash "$bin\CDAL\cdal-signatures.cdal").Hash
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$bin\CDAL\update-data.ps1" -GameDir $game -Repo $env:RELEASE_REPO -NoPause -Yes
+          if ($LASTEXITCODE) { throw "the release install exited with $LASTEXITCODE" }
+          $latest = (Get-Content -Raw "$bin\CDAL\release.txt").Trim()
+          if ($latest -eq "v0.0.1") { throw "release.txt still says v0.0.1" }
+          foreach ($f in "cdal.dll", "BSX\plugins\BSX.Lua.dll", "CDAL\backup\v0.0.1\BSX.asi", "CDAL\Update CDAL.cmd.new") {
+            if (-not (Test-Path "$bin\$f")) { throw "missing after the release install: $f" }
+          }
+          if ((Get-Content -Raw "$bin\BSX.asi") -match "old BSX") { throw "BSX.asi was not replaced" }
+          if ((Get-Content -Raw "$bin\BSX\bsx.ini") -notmatch "Mine=1") { throw "the player's bsx.ini was overwritten" }
+          if ((Get-FileHash "$bin\CDAL\cdal-signatures.cdal").Hash -ne $dataHash) { throw "the release install replaced the newer CDAL data" }
+          if ((Get-Content -Raw "$bin\CDAL\Update CDAL.cmd") -notmatch "echo old") { throw "the running .cmd was replaced in place" }
+          Write-Host "release install ok: $latest"

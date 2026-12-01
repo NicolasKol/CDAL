@@ -1,0 +1,170 @@
+{
+  "symbols": [
+    {
+      "id": 610,
+      "name": "KeyGuideButton::InteractionHoldStore",
+      "kind": "code",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; no in-game validation. The vmovss [rbx+HoldDuration],xmm0 in the key-guide configuration helper, immediately after vblendvps xmm0,xmm1,xmm2,xmm3. RBX is a borrowed UI key-guide button, not an actor; XMM0 low float is the native duration selected from two mutable settings, initialized to 0.5 and 0.25. The separate native disabled-mode path writes -1.0 and clears the hold-enable byte. The duration member is +0x1D8 on 2976 and +0x1C8 later, not InstantInteract v1.8's historical +0x1E0. InteractionUi::RefreshHoldStore is a second writer, so patching this site alone does not cover refreshes. This is an instruction address, not a callable ABI or proof of eligible manual action, local controlled-player ownership, timer units or calling thread. Do not replace eligibility, force success or persist a scaled field; the proposed single consumer policy remains unavailable pending the gates in docs/research/INTERACTION.md. Used by InstantInteract MOD for Crimson Desert - No more Holding (byte pattern; from CDAL's research records, commit 44ed6e9b). On 1.0.0.3840 the instruction and its bytes are unchanged: vmovss [rbx+0x1C8], xmm0 after the vblendvps. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "C5 FA 11 83 ?? 01 00 00 EB 25 33 D2 48 8B CB E8 ?? ?? ?? ?? 33 D2 ?? 88 ?? ?? 02 00 00 48 8B CB C7 83 ?? 01 00 00 00 00 80 BF E8",
+          "ops": [],
+          "source": "CDAL d8 interaction mapping: unique resolution and disassembly on the supplied 2976/3392 memory images and 3424/3446/3460 executables; docs/research/INTERACTION.md. InstantInteract 178 v1.8 is a historical lead, not a matching patch on these images."
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlCommon_Interaction@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x398",
+            "find_in_func E8 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 3B 9F 48 02 00 00",
+            "rip 1 5",
+            "find_in_func 48 8B 4B 68 4C 8D 86 68 02 00 00 C6 44 24 ?? 00 49 8B D2 88 44 24 ?? E8 ?? ?? ?? ??",
+            "add 0x17",
+            "rip 1 5",
+            "find_in_func C5 F9 76 D9 C5 FA 10 0D ?? ?? ?? ?? C4 E3 71 4A C2 30 C5 FA 11 83 C8 01 00 00",
+            "add 0x12"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        },
+        {
+          "pattern": "C4 E3 71 4A C2 30 C5 FA 11 83 C8 01 00 00 EB",
+          "ops": [
+            "add 0x6"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the vmovss store of the blended hold time to [rbx+0x1C8]"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The store of the blended hold duration into the key-guide button at +0x1C8.", "checked_builds": ["1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 611,
+      "name": "InteractionUi::RefreshHoldStore",
+      "kind": "code",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; no in-game validation. The second vmovss [rbx+KeyGuideButton::HoldDuration],xmm0 after the native blend, inside interaction UI list refresh/event handling. RBX is the row's borrowed key-guide button, XMM0 low float is the selected native duration. The containing function, row stride and row-to-button displacement change between builds; no outer function prototype or reusable row layout is asserted. This path repeats the two-setting selection and retains its separate mode/UI-gated -1.0 write. A lone patch at KeyGuideButton::InteractionHoldStore misses this writer. Neither UI RTTI nor this row membership proves an allowed manual interaction, current controlled-player identity or FRAME affinity. Use as an offline writer witness; no mutation or native caller is enabled. See docs/research/INTERACTION.md for both writer paths and the refused single-site policy. Used by InstantInteract MOD for Crimson Desert - No more Holding (byte pattern; from CDAL's research records, commit 44ed6e9b). On 1.0.0.3840 the store is vmovss [rdi+0x1C8], xmm0: the object is in RDI, not RBX; the offset and XMM0 are the same. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation. BSX's Instant Interact hook checks for C5 FA 11 83 (RBX) before it installs, so on this build it hooks only KeyGuideButton::InteractionHoldStore (610) until BSX accepts the RDI form.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "C5 FA 11 83 ?? 01 00 00 EB 25 33 D2 48 8B CB E8 ?? ?? ?? ?? 33 D2 C6 83 ?? 02 00 00 00 48 8B CB C7 83 ?? 01 00 00 00 00 80 BF E8",
+          "ops": [],
+          "source": "CDAL d8 interaction mapping: unique resolution and disassembly on the supplied 2976/3392 memory images and 3424/3446/3460 executables; docs/research/INTERACTION.md. InstantInteract 178 v1.8 is a historical lead, not a matching patch on these images."
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootInteraction@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func 48 89 7B 10 48 8D 05 ?? ?? ?? ?? 48 89 43 18",
+            "add 4",
+            "rip 3 7",
+            "find_in_func C5 F9 76 D9 C5 FA 10 0D ?? ?? ?? ?? C4 E3 71 4A C2 30 C5 FA 11 83 C8 01 00 00",
+            "add 0x12"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        },
+        {
+          "pattern": "C4 E3 71 4A C2 30 C5 FA 11 87 C8 01 00 00 EB",
+          "ops": [
+            "add 0x6"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the vmovss store of the blended hold time to [rdi+0x1C8]"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The store of the blended hold duration into the interaction UI entry at +0x1C8.", "checked_builds": ["1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 612,
+      "name": "KeyGuideButton::HoldDurationLoaded",
+      "kind": "code",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; no in-game validation. Instruction immediately after the single vmovss xmm0,[rcx+HoldDuration] in the primary key-guide update virtual (slot 35 on 2976, 36 later). RCX is the live borrowed UI button and XMM0 low float is the loaded duration. On 2976 the next instruction adds incoming XMM1 delta to elapsed into XMM2; later builds already accumulated elapsed in XMM1 and next zero XMM6. Native code handles negative duration separately, compares elapsed strictly greater than duration, latches the crossing and uses elapsed/duration for progress. A possible scalar adapter would change only finite positive XMM0 low float to duration*factor (0.1..1.0), preserving every other register/flag/lane and native instruction, without writing any object. This generic consumer has no verified manual-action/player discriminator or thread contract; keep game.interaction.hold_scale unavailable. Vtable identity alone is insufficient. This is not a function entry; hooking/relocation and lifecycle checks remain untested. See docs/research/INTERACTION.md. Used by InstantInteract MOD for Crimson Desert - No more Holding (byte pattern; from CDAL's research records, commit 44ed6e9b).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "C5 FA 10 81 ?? 01 00 00 C5 F2 58 91 ?? 01 00 00 45 32 F6 C5 F8 2F C7 C5 FA 11 91 ?? 01 00 00 0F 82 ?? ?? ?? ?? C5 F8 2F D0",
+          "ops": [
+            "add 8"
+          ],
+          "source": "CDAL d8 interaction mapping: unique resolution and disassembly on the supplied 2976/3392 memory images and 3424/3446/3460 executables; docs/research/INTERACTION.md. InstantInteract 178 v1.8 is a historical lead, not a matching patch on these images."
+        },
+        {
+          "pattern": "C5 FA 10 81 ?? 01 00 00 C5 C8 57 F6 C5 F8 2F C6 0F 82 ?? ?? ?? ?? C5 F8 2F C8 0F 86 ?? ?? ?? ?? 44 38 B1",
+          "ops": [
+            "add 8"
+          ],
+          "source": "CDAL d8 interaction mapping: unique resolution and disassembly on the supplied 2976/3392 memory images and 3424/3446/3460 executables; docs/research/INTERACTION.md. InstantInteract 178 v1.8 is a historical lead, not a matching patch on these images."
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControl_Common_KeyGuideButton@pa@@",
+          "ops": [
+            "ptr 0x120",
+            "find_in_func C5 FA 10 81 ?? ?? ?? ?? C5 C8 57 F6 C5 F8 2F C6 0F 82 ?? ?? ?? ?? C5 F8 2F C8",
+            "add 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Key-guide button slot 36 accumulates the incoming XMM1 delta and loads XMM0 from [RCX+0x1C8], immediately followed by the reported vxorps xmm6,xmm6,xmm6. The update handles negative durations on a separate branch, latches when elapsed exceeds duration, and uses elapsed divided by duration for progress.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 613,
+      "name": "KeyGuideButton::HoldDuration",
+      "kind": "offset",
+      "description": "Checked offline on 2976/3392/3424/3446/3460. Four-byte scalar float member in pa::UIGamePlayControl_Common_KeyGuideButton: +0x1D8 on 2976, +0x1C8 on 3392/3424/3446/3460. Read directly from a live button plus this offset; not an actor offset or a pointer slot. Both mapped native writers store their selected duration here; a separate disabled-mode path stores -1.0. The update consumer reads this field into XMM0 before native sign/elapsed comparisons and progress division. Native positive settings initialize to 0.5 and 0.25; elapsed uses the incoming update delta, but wall-clock seconds, pause behaviour and gameplay timing are unverified. No lifetime lease, action allowlist, player identity or write permission follows from knowing the member. The proposed policy adjusts only a transient loaded value and remains refused until docs/research/INTERACTION.md acceptance gates pass. Used by InstantInteract MOD for Crimson Desert - No more Holding (byte pattern; from CDAL's research records, commit 44ed6e9b).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "C5 FA 10 81 ?? 01 00 00 C5 F2 58 91 ?? 01 00 00 45 32 F6 C5 F8 2F C7 C5 FA 11 91 ?? 01 00 00 0F 82 ?? ?? ?? ?? C5 F8 2F D0",
+          "ops": [
+            "read u32 4"
+          ],
+          "source": "CDAL d8 interaction mapping: unique resolution and disassembly on the supplied 2976/3392 memory images and 3424/3446/3460 executables; docs/research/INTERACTION.md. InstantInteract 178 v1.8 is a historical lead, not a matching patch on these images."
+        },
+        {
+          "pattern": "C5 FA 10 81 ?? 01 00 00 C5 C8 57 F6 C5 F8 2F C6 0F 82 ?? ?? ?? ?? C5 F8 2F C8 0F 86 ?? ?? ?? ?? 44 38 B1",
+          "ops": [
+            "read u32 4"
+          ],
+          "source": "CDAL d8 interaction mapping: unique resolution and disassembly on the supplied 2976/3392 memory images and 3424/3446/3460 executables; docs/research/INTERACTION.md. InstantInteract 178 v1.8 is a historical lead, not a matching patch on these images."
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControl_Common_KeyGuideButton@pa@@",
+          "ops": [
+            "ptr 0x120",
+            "find_in_func C5 FA 10 81 ?? ?? ?? ?? C5 C8 57 F6 C5 F8 2F C6 0F 82 ?? ?? ?? ?? C5 F8 2F C8",
+            "read u32 4"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Both native writers store the blended scalar float at [RBX+0x1C8] and write -1.0 to the same member on their disabled paths. Key-guide button slot 36 reads [RCX+0x1C8] into XMM0 and uses it as the elapsed threshold and progress divisor.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 614,
+      "name": "pa::UIGamePlayControl_Common_KeyGuideButton::vftable",
+      "kind": "vtable",
+      "description": "Checked offline on 2976/3392/3424/3446/3460. Primary RTTI vtable of the generic UI key-guide button, not a character/interaction component. Slot 35 on 2976 and 36 later points to the mapped update consumer containing KeyGuideButton::HoldDurationLoaded. This identifies a UI class only: the same timer mechanism is not proven exclusive to permitted manual interactions, and a vptr does not establish current player ownership, a live object lifetime or thread affinity. Do not use this vtable check alone to enable a hold policy; see docs/research/INTERACTION.md. Used by InstantInteract MOD for Crimson Desert - No more Holding (byte pattern; from CDAL's research records, commit 44ed6e9b).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVUIGamePlayControl_Common_KeyGuideButton@pa@@",
+          "ops": [],
+          "source": "CDAL d8 interaction mapping: unique resolution and disassembly on the supplied 2976/3392 memory images and 3424/3446/3460 executables; docs/research/INTERACTION.md. InstantInteract 178 v1.8 is a historical lead, not a matching patch on these images."
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The table's offset-zero MSVC complete object locator points to .?AVUIGamePlayControl_Common_KeyGuideButton@pa@@. Slot 1 references the KeyGuideButtonProgress widget and slot 36 runs the hold-duration update.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 615,
+      "name": "pa::uiCommonScript::UIGamePlayControlCommon_Interaction::vftable",
+      "kind": "vtable",
+      "description": "Checked offline on 2976/3392/3424/3446/3460. Primary RTTI vtable of the common interaction UI script. Its UI action receiver is at slot 113 on 2976 and 115 later; these are UI callbacks, not verified callable interaction requests. Used to distinguish the interaction UI from its generic key-guide buttons in offline call-path research. No complete button-to-owner/player/target lifetime chain or safe manual-action allowlist is established, so this type identity cannot exclude quest/dialogue actions or authorize mutation. No object pointer may be retained across FRAME/native callbacks on this evidence. See docs/research/INTERACTION.md; the hold policy remains unavailable. Used by InstantInteract MOD for Crimson Desert - No more Holding (byte pattern; from CDAL's research records, commit 44ed6e9b).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVUIGamePlayControlCommon_Interaction@uiCommonScript@pa@@",
+          "ops": [],
+          "source": "CDAL d8 interaction mapping: unique resolution and disassembly on the supplied 2976/3392 memory images and 3424/3446/3460 executables; docs/research/INTERACTION.md. InstantInteract 178 v1.8 is a historical lead, not a matching patch on these images."
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The table's offset-zero MSVC complete object locator points to .?AVUIGamePlayControlCommon_Interaction@uiCommonScript@pa@@. Slot 115 at +0x398 enters the UI action receiver, which branches on R9B and reaches the key-guide configuration helper.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

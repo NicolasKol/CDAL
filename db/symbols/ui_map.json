@@ -1,0 +1,117 @@
+{
+  "symbols": [
+    {
+      "id": 3944,
+      "name": "UIMapTextureInfo::ReadBinary",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is a binary reader; RDX is an existing writable UIMapTextureInfo row. Reads its fields sequentially. AL is 1 on the success exit and 0 on the logged failure exits. Failure can leave a partially populated row. Not established: reader construction, required allocation/initialization, reentrancy or safe external invocation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 10 48 89 68 20 56 57 41 54 41 56 41 57 48 81 EC ?? ?? ?? ?? C5 F8 29 70 C8 48 8B F2",
+          "ops": [],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "48 89 58 ?? 48 89 68 ?? 56 57 41 54 41 56 41 57 48 81 EC ?? ?? ?? ?? C5 F8 29 70 ?? 48 8B F2",
+          "ops": [
+            "add -3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str UIMapTextureInfo의 _stringKey를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21); moved to func_start by cdal migrate-signatures, checked on 3 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Scripted blind run from the name alone: the only function that loads UIMapTextureInfo's field-read failure messages (\"UIMapTextureInfo의 _<field>를 읽어들이는데 실패했다.\" and the like) is the stored address on 1.0.0.3663 and 1.0.0.3732. The signature starts from the one lea that loads one of them.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3945,
+      "name": "UIMapTextureInfo::isAlwayShowMinimap",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte field in a loaded icon-information row, named _isAlwayShowMinimap by the game. Not established: all visibility gates, live row ownership or safe mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 58 ?? 48 89 68 ?? 56 57 41 54 41 56 41 57 48 81 EC ?? ?? ?? ?? C5 F8 29 70 ?? 48 8B F2",
+          "ops": [
+            "add 0x21F",
+            "expect 48 8D 56 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8D 56 23 48 8B 07 45 8B C4 48 8B CF FF 50 28 84 C0 75 10 48 8D 05 ?? ?? ?? ?? 41 0F B6 CC E9 ?? ?? ?? ?? 48 8D 56 24 48 8B 07 45 8B C4 48 8B CF FF 50 28 84 C0 75 10 48 8D 05 ?? ?? ?? ?? 41 0F B6 CC E9 ?? ?? ?? ?? 48 8D 56 25",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): In the UIMapTextureInfo field reader the byte read at [row+0x23] is followed on failure by the string for _isAlwayShowMinimap (lea at 0x1797AB6 on 3732, 0x1795DD6 on 3663).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3946,
+      "name": "UIMapTextureInfo::isShowTooltip",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte icon-information field named _isShowTooltip. Not established: full tooltip eligibility, text ownership or safe mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 58 ?? 48 89 68 ?? 56 57 41 54 41 56 41 57 48 81 EC ?? ?? ?? ?? C5 F8 29 70 ?? 48 8B F2",
+          "ops": [
+            "add 0x28B",
+            "expect 48 8D 56 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8D 56 26 48 8B 07 45 8B C4 48 8B CF FF 50 28 84 C0 75 10 48 8D 05 ?? ?? ?? ?? 41 0F B6 CC E9 ?? ?? ?? ?? 48 8D 56 27 48 8B 07 45 8B C4 48 8B CF FF 50 28 84 C0 75 10 48 8D 05 ?? ?? ?? ?? 41 0F B6 CC E9 ?? ?? ?? ?? 48 8D 56 28",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Same reader: byte read at [row+0x26]; its failure string names _isShowTooltip (lea at 0x1797B22 / 0x1795E42).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3947,
+      "name": "UIMapTextureInfoManager::sInstance",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Global pointer slot containing the UIMapTextureInfoManager. Read the pointer stored at module base plus this RVA; the slot itself is not the manager. Not established: initialization interval, synchronization, manager lifetime or safe mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVUIMapTextureInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVUIMapTextureInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): vtable slot 2 of UIMapTextureInfoManager publishes RCX into this global, slot 3 clears it.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

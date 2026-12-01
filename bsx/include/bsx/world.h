@@ -1,0 +1,136 @@
+/* SPDX-License-Identifier: LicenseRef-CDAL-BSX-Source-Available-1.0 */
+#ifndef BSX_WORLD_H
+#define BSX_WORLD_H
+#include "bsx.h"
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define BSX_WORLD_SERVICE_V1 "BSX.World/1"
+
+enum bsx_world_actor_kind {
+    BSX_WORLD_ACTOR_OTHER = 0,
+    BSX_WORLD_ACTOR_NORMAL = 1,
+    BSX_WORLD_ACTOR_CHILD = 2
+};
+
+typedef struct bsx_world_player_state_v1 {
+    uint32_t struct_size;
+    uint8_t world_ready;
+    uint8_t in_movie;
+    uint8_t has_battle;
+    uint8_t in_battle;
+    uint8_t has_controlled_dead;
+    uint8_t controlled_dead;
+    uint8_t has_cutscene;
+    uint8_t in_cutscene;
+    uint8_t has_in_safe_zone;
+    uint8_t in_safe_zone;
+    uint8_t has_in_town;
+    uint8_t in_town;
+    uint8_t has_character_row;
+    uint8_t has_faction;
+    uint8_t has_weather_mask;
+    uint8_t has_active_slot;
+    uint8_t has_position;
+    uint8_t has_yaw;
+    uint8_t reserved[2];
+    uint32_t controlled_key;
+    uint32_t character_row;
+    int32_t faction;
+    uint32_t weather_mask;
+    uint32_t active_slot_key;
+    uint32_t actor_total_count;
+    uint64_t active_slot_occurrence;
+    uint64_t sequence;
+    uint64_t controlled_actor;
+    double position[3];
+    double yaw_deg;
+} bsx_world_player_state_v1;
+
+typedef struct bsx_world_actor_v1 {
+    uint32_t struct_size;
+    uint32_t key;
+    uint64_t actor;
+    uint8_t controlled;
+    uint8_t kind; /* enum bsx_world_actor_kind */
+    uint8_t has_dead;
+    uint8_t dead;
+    uint8_t has_position;
+    uint8_t has_yaw;
+    uint8_t has_character_row;
+    uint8_t has_faction;
+    uint32_t character_row;
+    int32_t faction;
+    double position[3];
+    double yaw_deg;
+} bsx_world_actor_v1;
+
+typedef struct bsx_world_weather_v1 {
+    uint32_t struct_size;
+    uint8_t has_weather_ctrl;
+    uint8_t has_weather_mask;
+    uint8_t reserved[2];
+    uint32_t override_count;
+    uint32_t weather_mask;
+    float precipitation;
+    float humidity;
+    float cloudiness;
+    float wind_direction;
+    float wind_speed;
+} bsx_world_weather_v1;
+
+typedef struct bsx_world_stat_v1 {
+    uint32_t struct_size;
+    uint32_t stat_id;
+    int64_t current;
+    int64_t stored;
+    int64_t base_max;
+    int64_t override_max;
+    int64_t max;
+    int64_t remainder;
+} bsx_world_stat_v1;
+
+/* get_service(BSX_WORLD_SERVICE_V1), registered by BSX.Lua.
+ * Check struct_size >= sizeof(bsx_world_service_v1) and api_version >= 1.
+ * All functions require the game thread (FRAME) and WORLD_READY.
+ * - Snapshot getters require [Lua] SnapshotProvider=1 in BSX.Lua.dll.ini.
+ * - queue_* mutators require [Lua] ServerCommands=1 and an exact game build match.
+ * err_out / err_cap are optional; when provided, any failure writes a NUL-terminated reason.
+ * Append-only ABI: never remove or reorder fields; raise api_version on additions. */
+typedef struct bsx_world_service_v1 {
+    uint32_t struct_size;
+    uint32_t api_version;
+    void* context;
+    bsx_result (*snapshot_player_state)(void* context, bsx_world_player_state_v1* out,
+                                        char* err_out, size_t err_cap);
+    bsx_result (*snapshot_actors)(void* context, bsx_world_actor_v1* out, size_t capacity,
+                                  size_t* out_count, size_t* out_total,
+                                  char* err_out, size_t err_cap);
+    bsx_result (*snapshot_weather)(void* context, bsx_world_weather_v1* out,
+                                   char* err_out, size_t err_cap);
+    bsx_result (*read_stat)(void* context, uint64_t actor, uint32_t stat_id,
+                            bsx_world_stat_v1* out, char* err_out, size_t err_cap);
+    bsx_result (*queue_stat_add)(void* context, uint32_t stat_id, int64_t delta,
+                                 char* err_out, size_t err_cap);
+    bsx_result (*queue_inventory_add)(void* context, uint16_t item_row, int64_t count,
+                                      char* err_out, size_t err_cap);
+    bsx_result (*queue_inventory_remove)(void* context, uint16_t bucket, int16_t slot, int64_t count,
+                                         char* err_out, size_t err_cap);
+    bsx_result (*queue_set_time)(void* context, uint8_t hour, uint8_t minute, uint8_t second,
+                                 uint8_t same_day, char* err_out, size_t err_cap);
+    bsx_result (*queue_set_weather)(void* context, float precip, float humidity, float cloudiness,
+                                    float wind_dir, float wind_speed, float rain, float snow,
+                                    char* err_out, size_t err_cap);
+    bsx_result (*queue_reset_weather)(void* context, char* err_out, size_t err_cap);
+    bsx_result (*queue_teleport)(void* context, float x, float y, float z,
+                                 uint8_t has_yaw, float yaw_deg, char* err_out, size_t err_cap);
+} bsx_world_service_v1;
+
+#ifdef __cplusplus
+}
+#endif
+#endif

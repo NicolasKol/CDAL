@@ -1,0 +1,10 @@
+{
+  "name": "Ammo Saving",
+  "version": "1.0.0",
+  "lua_api": 3,
+  "native": true,
+  "needs_ids": [
+    "AmmoSave::ChanceLookup",
+    "AmmoSave::ChanceLookupReturn"
+  ]
+}

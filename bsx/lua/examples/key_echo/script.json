@@ -1,0 +1,6 @@
+{
+  "name": "Key Echo",
+  "version": "1.0.0",
+  "lua_api": 3,
+  "needs_ids": []
+}

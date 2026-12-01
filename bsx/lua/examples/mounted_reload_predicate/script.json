@@ -1,0 +1,14 @@
+{
+  "name": "Mounted Reload Predicate",
+  "version": "1.0.0",
+  "lua_api": 3,
+  "native": true,
+  "needs_ids": [
+    "FirearmAnimation::Update",
+    "FirearmAnimation::UpdateUpperFloat",
+    "FirearmAnimation::UpdatePositionFloat",
+    "FirearmAnimation::UpdateScaleFloat",
+    "FirearmAnimation::UpdateStateLink",
+    "FirearmAnimation::UpdateDispatchVtable_B"
+  ]
+}

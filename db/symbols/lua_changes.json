@@ -1,0 +1,118 @@
+{
+  "symbols": [
+    {
+      "id": 250,
+      "name": "GameTime::Now",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "No-argument clock (TLS-guarded one-time init of a start time, then returns (now - start) / 1000000 as a signed 64-bit value in RAX). GameClock::GetMilliseconds (ID 333) tail-jumps to it as its fallback. On 1.0.0.3576, 3663 and 3732 the null-source HP path calls ID 333, not this function.",
+      "signatures": [
+        {
+          "pattern": "48 8B 1D ?? ?? ?? ?? 48 8D 4C 24 30 E8 ?? ?? ?? ?? 48 8B 08 48 2B CB 48 B8 DB 34 B6 D7 82 DE 1B 43 48 F7 E9 48 C1 FA 12 48 8B C2 48 C1 E8 3F 48 03 C2 48 83 C4 20 5B C3",
+          "ops": [
+            "add -0x50",
+            "expect 40 53 48 83 EC 20 BA 9C 00 00 00"
+          ],
+          "source": "CDAL d5 Lua changes: offline disassembly on 2976/3392/3424/3446/3460; see bsx/lua/CHANGES_CONTRACT.md."
+        },
+        {"pattern": "48 8B 1D ?? ?? ?? ?? 33 C0 38 04 0A 48 0F 45 D8 C5 F8 77 E8 ?? ?? ?? ?? 4C 8D 0C 18", "ops": ["add 0x13", "rip 1 5", "add 0x52", "expect E9", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a caller anchor written by a review of a doubt about this ID (2026-11-21)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "i64",
+        "arguments": [],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "Settled by a review of a doubt about this ID (caller anchor): The stored function is still the no-argument clock on both builds: 3732 0x163CB20 is a TLS-guarded static init, then (now - start) / 1000000, returned in rax. GameClock::GetMilliseconds (333; 3663 0x163B030, 3732 0x163CBB0) falls back to it with `jmp` at its +0x52, and the signature goes through that jmp. The contract's caller claim is wrong on 3663 too, not only on 3732.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 251,
+      "name": "pa::ClientStatusActorComponent::vftable",
+      "kind": "vtable",
+      "found_by": "cdal",
+      "description": "Primary offset-zero vtable of pa::ClientStatusActorComponent, checked by RTTI on 2976/3392/3424/3446/3460. The status component owns the separate stat container at CommonStatusActorComponent::StatContainer; do not pass the component itself to ApplyStatDelta.",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientStatusActorComponent@pa@@",
+          "source": "CDAL d5 Lua changes: offline disassembly on 2976/3392/3424/3446/3460; see bsx/lua/CHANGES_CONTRACT.md."
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The .?AVClientStatusActorComponent@pa@@ type descriptor identifies the MSVC complete object locator at 0x6206958 on 3663 and 0x620BC98 on 3732. Each locator has object offset zero and one aligned locator pointer immediately before the primary vtable.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 252,
+      "name": "StatDefinitions::ClientRoot",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Address of the default-branch definition root pointer selected by ApplyStatDelta. Checked on 2976/3392/3424/3446/3460: dereference the slot, then read pointers at root+0, holder+8, data+0x10; u16 at resulting definition+0xA0 is the HP selector. The default branch is named client by the existing realm convention (inferred). No numeric HP selector is proven for every live data set; the disabled Lua prototype checked both roots, but that did not establish a safe mutation context. Lua stat changes currently refuse after a 3460 live fault; see bsx/lua/CHANGES_CONTRACT.md.",
+      "signatures": [
+        {
+          "pattern": "8B 05 ?? ?? ?? ?? 44 38 75 ?? 48 0F 45 05 ?? ?? ?? ?? 48 8B 00 48 8B 50 08 4C 8B 42 10 45 0F B7 40 70 48 8D 54 24 ?? 48 8B 49 18",
+          "ops": [
+            "rip 2 6"
+          ],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 49 8B C1 49 8B E8 0F B7 DA 48 8B F1 4D 85 C9 0F 84 ?? ?? ?? ??",
+          "ops": [
+            "add 0x3B",
+            "expect 48 8B 0D ?? ?? ?? ??",
+            "rip 3 7"
+          ],
+          "source": "CDAL d5 Lua changes: offline disassembly on 2976/3392/3424/3446/3460; see bsx/lua/CHANGES_CONTRACT.md."
+        },
+        {
+          "pattern": "48 8B 05 ?? ?? ?? ?? 41 80 7D 00 00 48 0F 45 05 ?? ?? ?? ?? 48 8B 00 48 8B 48 08 48 8B 79 78",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a bytes anchor for the stored address, checked by a second review (2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Anchored from the stored address (bytes): Disassembled on 3663 and 3732: the pair is read together as `mov rax,[rootA]; cmp byte [tls+0x1EB],0; cmovne rax,[rootB]; mov rax,[rax]; mov rcx,[rax+8]; mov x,[rcx+...]`, so the second slot is chosen when the realm byte (gs:[0x58] TLS + 0x1EB) is nonzero, then root+0 and holder+8 are read, as the contract says. Not proven: I did not find ApplyStatDelta itself (no string), and no site reads a u16 at +0xA0 of the data+0x10 object on 3663 (its u16 selectors there are at +0x78..+0xE2, +0xA0 unused), so the HP-selector detail is unverified. The roots are sha", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 253,
+      "name": "StatDefinitions::ServerRoot",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Address of the alternate-branch definition root pointer selected by ApplyStatDelta when its realm TLS byte is nonzero. Same guarded pointer chain and HP selector as StatDefinitions::ClientRoot, checked on 2976/3392/3424/3446/3460. The alternate branch is named server by the existing realm convention (inferred). The disabled Lua prototype required both roots to identify HP as stat 0, but that did not establish thread-local state or safe mutation. Lua stat changes currently refuse; see bsx/lua/CHANGES_CONTRACT.md.",
+      "signatures": [
+        {
+          "pattern": "0F 45 05 ?? ?? ?? ?? 48 8B 00 48 8B 50 08 4C 8B 42 10 45 0F B7 40 70 48 8D 54 24 ?? 48 8B 49 18 E8 ?? ?? ?? ?? 48 8B 5C 24 ?? 48 85 DB 7E",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 49 8B C1 49 8B E8 0F B7 DA 48 8B F1 4D 85 C9 0F 84 ?? ?? ?? ??",
+          "ops": [
+            "add 0x47",
+            "expect 48 0F 45 0D ?? ?? ?? ??",
+            "rip 4 8"
+          ],
+          "source": "CDAL d5 Lua changes: offline disassembly on 2976/3392/3424/3446/3460; see bsx/lua/CHANGES_CONTRACT.md."
+        },
+        {
+          "pattern": "48 8B 05 ?? ?? ?? ?? 41 80 7D 00 00 48 0F 45 05 ?? ?? ?? ?? 48 8B 00 48 8B 48 08 48 8B 79 78",
+          "ops": [
+            "add 12",
+            "rip 4 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a bytes anchor for the stored address, checked by a second review (2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Anchored from the stored address (bytes): Disassembled on 3663 and 3732: the pair is read together as `mov rax,[rootA]; cmp byte [tls+0x1EB],0; cmovne rax,[rootB]; mov rax,[rax]; mov rcx,[rax+8]; mov x,[rcx+...]`, so the second slot is chosen when the realm byte (gs:[0x58] TLS + 0x1EB) is nonzero, then root+0 and holder+8 are read, as the contract says. Not proven: I did not find ApplyStatDelta itself (no string), and no site reads a u16 at +0xA0 of the data+0x10 object on 3663 (its u16 selectors there are at +0x78..+0xE2, +0xA0 unused), so the HP-selector detail is unverified. The roots are sha", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

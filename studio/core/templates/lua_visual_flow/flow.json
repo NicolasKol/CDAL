@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "mod_name": "{{NAME}}",
+  "mcm_title": "{{NAME}}",
+  "mcm_controls": [
+    {
+      "id": "enabled",
+      "kind": "checkbox",
+      "label": "Enable mod rules",
+      "default_bool": true
+    }
+  ],
+  "rules": [
+    {
+      "id": "rule_1",
+      "name": "Welcome speed boost in town",
+      "enabled": true,
+      "trigger": {
+        "kind": "on_hook",
+        "channel": "on_move_speed",
+        "mult": 1.35,
+        "add": 0,
+        "priority": 0
+      },
+      "conditions": [
+        {
+          "kind": "mcm_bool",
+          "control_id": "enabled",
+          "expected": true
+        },
+        {
+          "kind": "in_town",
+          "expected": true
+        }
+      ],
+      "actions": []
+    }
+  ]
+}

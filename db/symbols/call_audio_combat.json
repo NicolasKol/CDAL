@@ -1,0 +1,134 @@
+{
+  "symbols": [
+    {
+      "id": 1680,
+      "name": "SoundEngine::LoadBankById",
+      "kind": "function",
+      "description": "The integer overload of AK::SoundEngine::LoadBank. Its PE export identifies the overload on all seven checked builds. RCX and EDX are 32-bit inputs; the first is the bank ID used by Ambient Sounds Boost. The body validates the second input, builds a native request and returns a 32-bit status in EAX. Thread, complete status semantics, reentrancy and bank lifetime are not established. This ID identifies the function; it does not authorize a Lua call. See docs/research/calls/audio-combat.md.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 7C 24 10 55 48 8D 6C 24 A9 48 81 EC E0 00 00 00 80 3D ?? ?? ?? 02 00 8B DA 8B F9 75 0A B8 66 00 00 00 E9 AF 00 00 00 48 8B 0D ?? ?? ?? 02 48 8D 55 A7 48 8B 01 FF 50 20",
+          "ops": [],
+          "source": "CDAL c5 call-contract research, inspected seven PE images and source mod patterns"
+        },
+        {"pattern": "80 3D ?? ?? ?? ?? 00 8B DA 8B F9 75 ?? B8 66 00 00 00 E9 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ??", "ops": ["add -0x17", "expect 48 89 5C 24 ?? 48 89 7C 24 ?? 55"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The PE export ?LoadBank@SoundEngine@AK@@YA?AW4AKRESULT@@II@Z points to this function entry in both images and identifies the overload with two unsigned 32-bit inputs. The entry saves ECX to EDI and EDX to EBX, and the body range-checks the second input using EBX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1681,
+      "name": "SoundEngine::LoadBankMemoryCopyWithTwoRefs",
+      "kind": "function",
+      "description": "The four-argument AK::SoundEngine::LoadBankMemoryCopy overload identified by its PE export on all seven checked builds. RCX is source bytes, EDX is byte count, and R8 and R9 are pointers to 32-bit values written or read by a downstream native helper; EAX is the native status. The body forwards a pointer and byte count in a native request. The exact copying time, pointer lifetime, output semantics, calling thread and reentrancy remain unproven. Do not call it with a short-lived or fabricated buffer. See docs/research/calls/audio-combat.md.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "4C 89 75 EF 89 75 F7 0F 28 45 F7 C7 45 E7 03 00 00 00 0F 28 4D E7 0F 29 4D 37 0F 29 45 47 FF 50 18",
+          "ops": [
+            "add -217",
+            "expect 48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 4C 89 74 24 20"
+          ],
+          "source": "CDAL c5 call-contract research, inspected seven PE images and source mod patterns"
+        },
+        {"pattern": "4C 8B CF 48 89 5C 24 20 45 33 C0 E8 ?? ?? ?? ?? 83 F8 01 0F 85 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ??", "ops": ["add -0x3F", "expect 48 89 5C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 4C 89 74 24 ?? 55"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The PE export ?LoadBankMemoryCopy@SoundEngine@AK@@YA?AW4AKRESULT@@PEBXIAEAI1@Z identifies the four-argument entry. It passes the original RCX and EDX through to a helper that checks EDX against 0x30 and reads from RCX, writes dwords through both original reference arguments (forwarded as R9 and stack argument 5), and returns a status the wrapper checks in EAX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1682,
+      "name": "Combat::JustDistanceSquaredCompare",
+      "kind": "code",
+      "description": "The VCOMISS inside Combat::EvaluateJustWindow (156) comparing squared planar distance in XMM1.low with the squared native range in XMM3.low. On 2976 it precedes SETBE of the evaluator result; on 3392 and later it precedes a conditional branch inside the row loop. These are different native control flows. Ultra Parry and Dodge continued samples XMM1 at the old compare; its original scan does not find the later encoding. A sample may be absent, repeated or taken under native scopes, and its caller is not proof of controlled-player ownership. No gameplay or cross-thread validation; see docs/research/calls/audio-combat.md. On 1.0.0.3840 the compare and its bytes are unchanged (vcomiss xmm1, xmm3, the bytes BSX checks); only the loop counter moved from R15B to R14B. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "C5 F2 58 C8 C5 E2 59 DB C5 F8 2F CB 0F 96 C0 C5 78 28 44 24 30",
+          "ops": [
+            "add 8"
+          ],
+          "source": "Ultra Parry and Dodge continued (fucojr), original distance scan; site checked in 2976."
+        },
+        {
+          "pattern": "C5 DA 59 C4 C5 EA 59 CA C5 E2 59 DB C5 F2 58 C8 C5 F8 2F CB 0F 86 ?? ?? ?? ?? 41 FE C7 44 3A 7C 24 61",
+          "ops": [
+            "add 16"
+          ],
+          "source": "CDAL c5 call-contract research, inspected seven PE images and source mod patterns"
+        },
+        {
+          "pattern": "C5 DA 59 C4 C5 EA 59 CA C5 E2 59 DB C5 F2 58 C8 C5 F8 2F CB 0F 86 ?? ?? ?? ?? 41 FE C7",
+          "ops": [
+            "add 0x10"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "C5 DA 59 C4 C5 EA 59 CA C5 E2 59 DB C5 F2 58 C8 C5 F8 2F CB 0F 86 ?? ?? ?? ?? 41 FE ??",
+          "ops": [
+            "add 0x10"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): signature 2 with the loop counter register left open (R15B on 1.0.0.3732, R14B on 1.0.0.3840)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The vcomiss xmm1, xmm3 of the squared planar distance with the squared range, after the three vmulss and the vaddss.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 1683,
+      "name": "ServerActor::StateCounterSourceLoad",
+      "kind": "code",
+      "description": "MOV RBX,[RAX+0x40] inside ServerActor::HasStateCounter (215). Immediately before this site RAX is [RCX+0x68], with RCX the server actor, and DL is its selector. Ultra Parry and Dodge continued uses this shared predicate site for actor/status capture; it does not prove the actor is the currently controlled player. This site can run for other actors and its pointer is borrowed. Do not cache it past native lifetime or use it to establish FRAME affinity. Checked on all seven offline images; see docs/research/calls/audio-combat.md.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "0F B6 FA 48 8B 41 68 48 8B 58 40 48 8B 43 08 48 8D 50 08 33 C9 48 85 C0 48 0F 44 D1",
+          "ops": [
+            "add 7"
+          ],
+          "source": "CDAL c5 call-contract research, inspected seven PE images and source mod patterns"
+        },
+        {
+          "pattern": "rtti .?AVServerActor@pa@@",
+          "ops": [
+            "ptr 0x238",
+            "find_in_func 0F B6 FA 48 8B 41 68 48 8B 58 40 48 8B 43 08",
+            "add 0x7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "RTTI identifies pa::ServerActor vtable slot 71 (+0x238), whose predicate saves DL and loads RAX from [RCX+0x68] immediately before the target MOV RBX,[RAX+0x40]. The function uses the saved selector to test one or all of three dword counters through [RBX+0xD0] and returns a boolean.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1684,
+      "name": "Condition::ExtendedVirtualDispatch",
+      "kind": "code",
+      "description": "Indirect virtual call through [R10+0x270] in the native condition-expression evaluator. RCX is the dispatch receiver (R13), RDX is the address of a stack slot containing the selected condition-record pointer, R8 is [RSI+0x10], and R9 is the preceding R8 value. The caller has placed a byte at [RSP+0x20], R12 at +0x28 and RBP+0x0C at +0x30; on callee entry these are arguments 5-7. On return the caller copies AL to a result record. When the receiver has the ClientCharacterControlActorComponent vtable, slot 78 targets CheckConditionExtend (1051); the dynamic receiver is not proven on every invocation. Checked offline on seven builds, with no thread, lifetime or in-game validation. See docs/research/calls/audio-combat.md. On 1.0.0.3840 the indirect dispatch is call [R10+0x278] (was 0x270); setup identical.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "44 88 4C 24 20 4D 8B C8 4C 8B 46 10 41 FF 92 ?? ?? 00 00",
+          "ops": [
+            "add 12"
+          ],
+          "source": "written from the game's code alone on 1.0.0.3840 (disassembly checked against 1.0.0.3732); same call site: the virtual slot offset changed from [r10+0x270] to [r10+0x278]; offset bytes wildcarded, resolves on both builds"
+        },
+        {
+          "pattern": "44 88 4C 24 20 4D 8B C8 4C 8B 46 10 41 FF 92 70 02 00 00",
+          "ops": [
+            "add 12"
+          ],
+          "source": "CDAL c5 call-contract research; seven-build indirect dispatch witness"
+        },
+        {
+          "pattern": "4C 89 64 24 28 44 88 4C 24 20 4D 8B C8 4C 8B 46 10 41 FF 92 70 02 00 00 89 7D 00 0F B6 F0 8B 0B",
+          "ops": [
+            "add 0x11"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "In the extended branch (EDI >= 0x83), the evaluator calls [R10+0x270] with R10=[R13], RCX=R13, RDX pointing to the condition-record pointer on the stack, R9 carrying the preceding R8, and R8=[RSI+0x10], with a byte, R12, and RBP+0x0C in stack arguments 5–7. The result store copies AL to [RBP+4], and RTTI identifies slot 78 of pa::ClientCharacterControlActorComponent as the function that references \"checkConditionExtend error\".", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

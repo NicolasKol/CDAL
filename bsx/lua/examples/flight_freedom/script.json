@@ -1,0 +1,12 @@
+{
+  "name": "Flight Freedom",
+  "version": "1.0.0",
+  "lua_api": 3,
+  "native": true,
+  "needs_ids": [
+    "VehicleRegion::ContainsRelatedKey",
+    "ConditionData_IsAboveRoad::Evaluate",
+    "FlightFreedom::AbyssSummonBranch",
+    "FlightFreedom::BlockedSummonBranch"
+  ]
+}

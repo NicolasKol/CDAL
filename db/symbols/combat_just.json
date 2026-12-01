@@ -1,0 +1,294 @@
+{
+  "symbols": [
+    {
+      "id": 590,
+      "name": "ClientTargetActorComponent::UpdateJustCandidates",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460. Native just-guard/evade candidate update called by ClientTargetActorComponent vtable slot +0x108. RCX is the target component; its Owner (593) is the DEFENDER. RDX is a borrowed spatial-query context supplied by the native caller, not an actor. It reads Key_JustGuard/Key_JustEvade, collects nearby attackers and calls Combat::EvaluateJustWindow (156) with each ATTACKER combat object and the defender position/radius. Publishes candidate keys at component +0x230/+0x234 and timing bytes +0x238/+0x239. The four later builds also evaluate copied 0x10-byte records without calling 156. Candidate publication is not damage/animation completion. No prototype is supplied for the incompletely classified spatial context/return contract. An observer may bind a bounded, nesting-safe thread-local defender identity for the native chain; no Lua callbacks or fabricated calls. Compare the live controlled actor under the existing ownership contract; do not infer player identity from 156 RCX. Timing units and a complete one-site millisecond policy are not established. See docs/research/COMBAT_MAPPING.md, perfect guard and evade window.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 8B D7 48 8B CE E8 ?? ?? ?? ?? 48 8B D7 48 8B CE E8 ?? ?? ?? ?? 48 8B 4E 08 48 8B 01 FF 90 78 01 00 00",
+          "ops": [
+            "add 6",
+            "call"
+          ],
+          "source": "CDAL d7-parrymap: offline disassembly, callers and unique signatures checked on 2976/3392/3424/3446/3460; docs/research/COMBAT_MAPPING.md#perfect-guard-and-evade-window"
+        },
+        {
+          "pattern": "rtti .?AVClientTargetActorComponent@pa@@",
+          "ops": [
+            "ptr 0x108",
+            "find_in_func 48 8B D3 48 8B CE E8 ?? ?? ?? ?? 48 8B D7 48 8B CE E8 ?? ?? ?? ?? 48 8B D7 48 8B CE E8",
+            "add 0x11",
+            "rip 1 5",
+            "expect 48 8B C4 55 53 56 57 41 54 41 55 41 56 41 57 48 8D A8 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ??"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Slot +0x108 of pa::ClientTargetActorComponent passes the component in RCX and the spatial-query context in RDX to the function that reads Key_JustGuard and Key_JustEvade. The updater evaluates nearby attacker combat objects against defender geometry and publishes the two keys at +0x230/+0x234 and the timing bytes at +0x238/+0x239.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 591,
+      "name": "Combat::JustTimingCompare",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Checked offline on all five builds: the VCOMISS immediately before SETA that writes ID 156 timing output, not its AL eligibility result. On 2976 RVA 0x873A94: XMM3.low is current phase, XMM2.low is end-(end-start)*fraction, DIL is mode, RSI is bool-out, R14 is the attacker combat object; range is tested later and subsequent matching rows can overwrite the output. On 3392/3424/3446/3460: XMM7.low is current phase, XMM2.low is that threshold, RBX is the 0x10-byte event row; original mode is byte [RBP+0x248], original combat pointer [RBP+0x230], bool-out pointer [RBP+0x250]. These are RBP-relative saved arguments, not entry-RSP slots. Native overlap/range checks precede this later-build site, which writes the output and returns AL=1. Only low XMM lanes participate; preserve flags and all other lanes/registers unless a separately proven adapter explicitly changes the timing threshold. No defender pointer is supplied here; use the owning caller context (590/593), never the attacker as player. Millisecond conversion is unverified and later copied-record timing bypasses this site. This ID enables research/observation, not a public timing policy. On 1.0.0.3840 the compare is vcomiss xmm8, xmm2 (the window is in XMM8, not XMM7); XMM2 is still the threshold. BSX's hook checks these bytes before it installs and finds C5 F8 2F FA there, so its parry timing scale stays off on this build until BSX learns the new register. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "C5 EA 5C C0 C5 FA 59 0D ?? ?? ?? ?? C5 EA 5C D1 C5 F8 2F DA 0F 97 C0 88 06",
+          "ops": [
+            "add 16"
+          ],
+          "source": "CDAL d7-parrymap: offline disassembly, callers and unique signatures checked on 2976/3392/3424/3446/3460; docs/research/COMBAT_MAPPING.md#perfect-guard-and-evade-window"
+        },
+        {
+          "pattern": "C5 FA 10 53 04 C5 EA 5C 03 C5 FA 59 0D ?? ?? ?? ?? C5 EA 5C D1 C5 F8 2F FA 0F 97 C1 48 8B 85 ?? ?? ?? ?? 88 08 B0 01",
+          "ops": [
+            "add 21"
+          ],
+          "source": "CDAL d7-parrymap: offline disassembly, callers and unique signatures checked on 2976/3392/3424/3446/3460; docs/research/COMBAT_MAPPING.md#perfect-guard-and-evade-window"
+        },
+        {
+          "pattern": "rtti .?AVClientTargetActorComponent@pa@@",
+          "ops": [
+            "ptr 0x108",
+            "find_in_func 48 8B D3 48 8B CE E8 ?? ?? ?? ?? 48 8B D7 48 8B CE E8 ?? ?? ?? ?? 48 8B D7 48 8B CE E8",
+            "add 0x11",
+            "rip 1 5",
+            "expect 48 8B C4 55 53 56 57 41 54 41 55 41 56 41 57 48 8D A8 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ??",
+            "find_in_func 41 B1 01 C5 F8 28 D7 48 8D 54 24 ?? 48 8B 89 C0 00 00 00 E8 ?? ?? ?? ?? 84 C0",
+            "add 0x13",
+            "rip 1 5",
+            "expect 48 8B C4 48 89 58 10 44 88 48 20 48 89 48 08 55 56 57",
+            "find_in_func C5 FA 10 53 04 C5 EA 5C 03 C5 FA 59 0D ?? ?? ?? ?? C5 EA 5C D1 C5 F8 2F FA 0F 97 C1 48 8B 85 50 02 00 00 88 08 B0 01",
+            "add 0x15"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        },
+        {
+          "pattern": "C5 78 2F C2 0F 97 C1 48 8B 85 ?? ?? ?? ?? 88 08",
+          "ops": [],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): vcomiss xmm8, xmm2 before the seta of the just-timing result"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The vcomiss before seta cl and the store to the just-timing result pointer.", "checked_builds": ["1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 592,
+      "name": "Combat::JustTimingFraction",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460: address of the live float timing fraction, read directly (no pointer dereference). Native static initialization stores 0.5 here and at the adjacent +4 default copy. ID 156 computes threshold=end-(end-start)*fraction and writes current>threshold to its separate bool-out. On the four later builds the same global also scales copied-record limits in ClientTargetActorComponent::UpdateJustCandidates (590). Dimensionless and shared, not milliseconds, not a guard-only value, and not controlled-defender-local. Do not implement game.combat.just_window by writing this global, its default copy or its initializer; that changes unrelated evaluations and does not supply independent guard/evade extensions. Disk-image zero bytes are pre-initialization, not the runtime default. No in-game check or safe millisecond policy is established. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. On 1.0.0.3840 the vcomiss operand order changed; the global is read by vmulss in 0x9C5A50.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientTargetActorComponent@pa@@",
+          "ops": [
+            "ptr 0x108",
+            "find_in_func 48 8B D3 48 8B CE E8 ?? ?? ?? ?? 48 8B D7 48 8B CE E8 ?? ?? ?? ?? 48 8B D7 48 8B CE E8",
+            "add 0x11",
+            "rip 1 5",
+            "expect 48 8B C4 55 53 56 57 41 54 41 55 41 56 41 57 48 8D A8 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ??",
+            "find_in_func 41 B1 01 C5 F8 28 D7 48 8D 54 24 ?? 48 8B 89 C0 00 00 00 E8 ?? ?? ?? ?? 84 C0",
+            "add 0x13",
+            "rip 1 5",
+            "expect 48 8B C4 48 89 58 10 44 88 48 20 48 89 48 08 55 56 57",
+            "find_in_func C5 FA 10 53 04 C5 EA 5C 03 C5 FA 59 0D ?? ?? ?? ?? C5 EA 5C D1",
+            "add 9",
+            "rip 4 8"
+          ],
+          "source": "same function (UpdateJustCandidates evaluator, now 0x9C5A50), final vmulss by the global; checked with test-sig on 3732 and 3840"
+        },
+        {
+          "pattern": "C5 EA 5C C0 C5 FA 59 0D ?? ?? ?? ?? C5 EA 5C D1 C5 F8 2F DA 0F 97 C0 88 06",
+          "ops": [
+            "add 4",
+            "rip 4 8"
+          ],
+          "source": "CDAL d7-parrymap: offline disassembly, callers and unique signatures checked on 2976/3392/3424/3446/3460; docs/research/COMBAT_MAPPING.md#perfect-guard-and-evade-window"
+        },
+        {
+          "pattern": "C5 FA 10 53 04 C5 EA 5C 03 C5 FA 59 0D ?? ?? ?? ?? C5 EA 5C D1 C5 F8 2F FA 0F 97 C1 48 8B 85 ?? ?? ?? ?? 88 08 B0 01",
+          "ops": [
+            "add 9",
+            "rip 4 8"
+          ],
+          "source": "CDAL d7-parrymap: offline disassembly, callers and unique signatures checked on 2976/3392/3424/3446/3460; docs/research/COMBAT_MAPPING.md#perfect-guard-and-evade-window"
+        },
+        {
+          "pattern": "C5 FA 59 0D ?? ?? ?? ?? C5 EA 5C D1 C5 F8 2F FA 0F 97 C1 48 8B 85 ?? ?? ?? ??",
+          "ops": [
+            "rip 4 8"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVClientTargetActorComponent@pa@@",
+          "ops": [
+            "ptr 0x108",
+            "find_in_func 48 8B D3 48 8B CE E8 ?? ?? ?? ?? 48 8B D7 48 8B CE E8 ?? ?? ?? ?? 48 8B D7 48 8B CE E8",
+            "add 0x11",
+            "rip 1 5",
+            "expect 48 8B C4 55 53 56 57 41 54 41 55 41 56 41 57 48 8D A8 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ??",
+            "find_in_func 41 B1 01 C5 F8 28 D7 48 8D 54 24 ?? 48 8B 89 C0 00 00 00 E8 ?? ?? ?? ?? 84 C0",
+            "add 0x13",
+            "rip 1 5",
+            "expect 48 8B C4 48 89 58 10 44 88 48 20 48 89 48 08 55 56 57",
+            "find_in_func C5 FA 10 53 04 C5 EA 5C 03 C5 FA 59 0D ?? ?? ?? ?? C5 EA 5C D1 C5 F8 2F FA 0F 97 C1 48 8B 85 50 02 00 00 88 08 B0 01",
+            "add 0x9",
+            "rip 4 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "The evaluator reads this float directly with a RIP-relative VMULSS to compute end - (end - start) * fraction, and the updater uses the same float to scale the copied-record limits. The initializer loads 0.5 and stores it here and at +4.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 593,
+      "name": "ClientTargetActorComponent::Owner",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460: borrowed actor pointer member at +8 of the ClientTargetActorComponent passed in RCX to UpdateJustCandidates (590). Dereference once. The native function saves that component in R13 and obtains this defender position/radius and key before evaluating nearby ATTACKER objects through ID 156. The offset is extracted from the owner-position read using a checked caller recipe and exact instruction expectation on each build family. This member supplies lifetime-borrowed identity, not a new reference or lock. Compare against the current controlled actor using existing scope/guarded-read and lifecycle rules; local-user membership is not a possession-safe controlled-pointer proof. Do not retain the pointer or call Lua on this native path.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 8B D7 48 8B CE E8 ?? ?? ?? ?? 48 8B D7 48 8B CE E8 ?? ?? ?? ?? 48 8B 4E 08 48 8B 01 FF 90 78 01 00 00",
+          "ops": [
+            "add 6",
+            "call",
+            "add 0x193",
+            "expect 49 8B 45 08 48 8B 48 68",
+            "read u8 3"
+          ],
+          "source": "CDAL d7-parrymap: offline disassembly, callers and unique signatures checked on 2976/3392/3424/3446/3460; docs/research/COMBAT_MAPPING.md#perfect-guard-and-evade-window"
+        },
+        {
+          "pattern": "48 8B D7 48 8B CE E8 ?? ?? ?? ?? 48 8B D7 48 8B CE E8 ?? ?? ?? ?? 48 8B 4E 08 48 8B 01 FF 90 78 01 00 00",
+          "ops": [
+            "add 6",
+            "call",
+            "add 0x1B2",
+            "expect 49 8B 45 08 48 8B 48 68",
+            "read u8 3"
+          ],
+          "source": "CDAL d7-parrymap: offline disassembly, callers and unique signatures checked on 2976/3392/3424/3446/3460; docs/research/COMBAT_MAPPING.md#perfect-guard-and-evade-window"
+        },
+        {
+          "pattern": "rtti .?AVClientTargetActorComponent@pa@@",
+          "ops": [
+            "ptr 0x108",
+            "find_in_func 48 8B D3 48 8B CE E8 ?? ?? ?? ?? 48 8B D7 48 8B CE E8 ?? ?? ?? ?? 48 8B D7 48 8B CE E8",
+            "add 0x11",
+            "rip 1 5",
+            "expect 48 8B C4 55 53 56 57 41 54 41 55 41 56 41 57 48 8D A8 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ??",
+            "find_in_func 49 8B 45 08 48 8B 48 68 48 8D 54 24 ?? 48 8B 89 A0 01 00 00 E8 ?? ?? ?? ?? 0F BF 48 0C",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The updater saves the component from RCX in R13, then MOV RAX,[R13+8] loads the borrowed actor used to obtain defender position. The same member supplies the defender radius and the key checked before the calls on nearby attacker combat objects.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1603,
+      "name": "Combat::JustRangeAllowanceRead",
+      "kind": "code",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479. The instruction vaddss xmm3,xmm0,[rip+disp32] reads Combat::JustRangeAllowance, adds it to the preceding radius/allowance in XMM0 and produces the resulting low float in XMM3. The native evaluator uses that value in its range calculation. Later builds have a second branch reading the same shared float. This code site is a witness, not a complete parry outcome; no in-game validation. See bsx/lua/recipes/r6-combat.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "C4 C1 7A 58 C0 C5 FA 58 1D ?? ?? ?? ?? C4 C1 7A 10 47 08 C5 FA 5C D7 C5 F8 28 7C 24 40",
+          "ops": [
+            "add 5"
+          ],
+          "source": "CDAL r6-combat: game-image instruction sequence and range operand checked on seven builds; bsx/lua/recipes/r6-combat.md."
+        },
+        {
+          "pattern": "C4 C1 32 58 C2 C5 FA 58 1D ?? ?? ?? ?? C4 C1 7A 10 0C 24 C5 F2 5C E4 C4 C1 7A 10 44 24 08",
+          "ops": [
+            "add 5"
+          ],
+          "source": "CDAL r6-combat: game-image instruction sequence and range operand checked on seven builds; bsx/lua/recipes/r6-combat.md."
+        },
+        {
+          "pattern": "C5 FA 58 1D ?? ?? ?? ?? C4 C1 7A 10 0C 24 C5 F2 5C E4 C4 C1 7A 10 44 24 08",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "41 B1 01 C5 F8 28 D7 48 8D 54 24 ?? 48 8B 89 C0 00 00 00 E8 ?? ?? ?? ??", "ops": ["add 0x13", "rip 1 5", "add 0x4EA", "expect C5 FA 58 1D"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a caller anchor for the stored address, checked by a second review (2026-11-21)"}
+      ],
+      "game_code": {"signature": 3, "how": "Anchored from the stored address (caller): Contract confirmed on both builds: at the target, `vaddss xmm3, xmm0, [rip+disp]` follows `vaddss xmm0, xmm9, xmm10` (radius+allowance in xmm0, result in xmm3) in the native evaluator (function 0x986DC0 on 3663, 0x987640 on 3732, target at +0x4EA on both). The float read is a static-initialised global (set to 2.5f in a static init at 0xFC240 on 3663, shared by a second vaddss at +0x50E). The evaluator has exactly two callers, both in function 0xB702F0, which references the game strings Key_JustGuard and Key_JustEvade. The signature is the call site in th", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1604,
+      "name": "Combat::JustRangeAllowance",
+      "kind": "data",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479: direct address of the live shared float used by the just-window evaluator's planar range calculation. Its native initializer stores 2.5 here and in the adjacent float at +4. This value is global, not a defender-specific value. See bsx/lua/recipes/r6-combat.md. No in-game validation. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. On 1.0.0.3840 a preceding vaddss register allocation changed; the global is 0x50 below the timing fraction as before.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientTargetActorComponent@pa@@",
+          "ops": [
+            "ptr 0x108",
+            "find_in_func 48 8B D3 48 8B CE E8 ?? ?? ?? ?? 48 8B D7 48 8B CE E8 ?? ?? ?? ?? 48 8B D7 48 8B CE E8",
+            "add 0x11",
+            "rip 1 5",
+            "expect 48 8B C4 55 53 56 57 41 54 41 55 41 56 41 57 48 8D A8 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ??",
+            "find_in_func 41 B1 01 C5 F8 28 D7 48 8D 54 24 ?? 48 8B 89 C0 00 00 00 E8 ?? ?? ?? ?? 84 C0",
+            "add 0x13",
+            "rip 1 5",
+            "expect 48 8B C4 48 89 58 10 44 88 48 20 48 89 48 08 55 56 57",
+            "find_in_func C5 FA 58 1D ?? ?? ?? ?? C4 C1 7A 10 0C 24 C5 F2 5C E4 C4 C1 7A 10 44 24 08",
+            "rip 4 8"
+          ],
+          "source": "same function, vaddss by the global, checked with test-sig on 3732 and 3840"
+        },
+        {
+          "pattern": "C4 C1 7A 58 C0 C5 FA 58 1D ?? ?? ?? ?? C4 C1 7A 10 47 08 C5 FA 5C D7 C5 F8 28 7C 24 40",
+          "ops": [
+            "add 5",
+            "rip 4 8"
+          ],
+          "source": "CDAL r6-combat: game-image instruction sequence and range operand checked on seven builds; bsx/lua/recipes/r6-combat.md."
+        },
+        {
+          "pattern": "C4 C1 32 58 C2 C5 FA 58 1D ?? ?? ?? ?? C4 C1 7A 10 0C 24 C5 F2 5C E4 C4 C1 7A 10 44 24 08",
+          "ops": [
+            "add 5",
+            "rip 4 8"
+          ],
+          "source": "CDAL r6-combat: game-image instruction sequence and range operand checked on seven builds; bsx/lua/recipes/r6-combat.md."
+        },
+        {
+          "pattern": "C5 FA 58 1D ?? ?? ?? ?? C4 C1 7A 10 0C 24 C5 F2 5C E4 C4 C1 7A 10 44 24 08",
+          "ops": [
+            "rip 4 8"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVClientTargetActorComponent@pa@@",
+          "ops": [
+            "ptr 0x108",
+            "find_in_func 48 8B D3 48 8B CE E8 ?? ?? ?? ?? 48 8B D7 48 8B CE E8 ?? ?? ?? ?? 48 8B D7 48 8B CE E8",
+            "add 0x11",
+            "rip 1 5",
+            "expect 48 8B C4 55 53 56 57 41 54 41 55 41 56 41 57 48 8D A8 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ??",
+            "find_in_func 41 B1 01 C5 F8 28 D7 48 8D 54 24 ?? 48 8B 89 C0 00 00 00 E8 ?? ?? ?? ?? 84 C0",
+            "add 0x13",
+            "rip 1 5",
+            "expect 48 8B C4 48 89 58 10 44 88 48 20 48 89 48 08 55 56 57",
+            "find_in_func C4 C1 32 58 C2 C5 FA 58 1D ?? ?? ?? ?? C4 C1 7A 10 0C 24 C5 F2 5C E4",
+            "add 5",
+            "rip 4 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "Both evaluator branches add the same RIP-relative float to XMM0 and square the resulting XMM3 for the comparison with squared horizontal distance. The initializer loads 2.5 and stores it at that exact address and at +4.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

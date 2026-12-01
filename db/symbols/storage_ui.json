@@ -1,0 +1,367 @@
+{
+  "symbols": [
+    {
+      "id": 620,
+      "name": "UiPhaseManager::RequestMenu",
+      "kind": "function",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460; no live validation. void fn(manager RCX, uint8 screen DL, uint8 enable R8B), no stack arguments or usable result. Acquires the manager's native scope, allocates a 16-byte native request, stores screen at +8 and enable at +9, and transfers it into manager+0x68 on 2976 or +0x78 later. Releases any untransferred request and the scope. A nonzero enable also locks the object at manager+0x10 and writes its +0xA0 byte. This is a menu-phase request, not a storage authorization or ClientRequest::SendPacket builder. Checked phase-name mapping associates screen 0x0E with subtitle, alert and ingamemenu on all five images; it is not a storage-kind enum. Neither this call nor its return proves a warehouse controller, owned storage, range, successful opening or a transfer. OwnerRoot/OwnerMember identify its native acquisition route; do not cache that borrowed manager. Calling thread, phase/lifetime and ordinary storage action remain unverified. Do not call from Lua/FRAME or turn this into a one-site eligibility override; docs/research/STORAGE_UI.md records the refusal and next probes. Used by Private Storage Master (byte pattern; from CDAL's research records, commit 5f775433).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "void",
+        "arguments": [
+          {
+            "name": "manager",
+            "type": "ptr"
+          },
+          {
+            "name": "screen",
+            "type": "u8"
+          },
+          {
+            "name": "enable",
+            "type": "u8"
+          }
+        ],
+        "stack_argument_count": 0,
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ],
+        "return_register": "none"
+      },
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 20 56 57 41 56 48 83 EC 30 41 0F B6 F0 0F B6 EA 4C 8B F1 41 B0 01 48 8B 11 48 8D 4C 24 20 E8 ?? ?? ?? ??",
+          "ops": [],
+          "source": "d8-storagemap: Private Storage Master 3521 RequestPhase lead, unique match and complete body plus native callers checked on five authorized images; docs/research/STORAGE_UI.md."
+        },
+        {"pattern": "rtti .?AVMiniGamePhaseData_HorseRace_Start@gameClientScript@pa@@", "ops": ["ptr 0x8", "expect 48 8B 0D ?? ?? ?? ?? 41 B0 01 B2 08 48 8B 49 ?? E9", "add 0x10", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "HorseRace_Start primary slot 1 tail-jumps here with RCX from the owner’s +0x20 member, DL=8 and R8B=1. The callee queues DL and R8B as bytes and, for nonzero R8B, locks the object at manager+0x10 and writes 1 to its +0xA0 byte.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 621,
+      "name": "UiPhaseManager::ProcessTransitions",
+      "kind": "function",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460. Native menu-phase consumer, called ModeSwitch by storage mods. RCX is the manager. Reads its queued native requests (array/count +0x68/+0x70 on 2976, +0x78/+0x80 later), updates phase/screen state, builds native old/new view-name lists, calls the native transition machinery, and destroys temporary lists. Manager mode/screen bytes are +0x28/+0x2A on 2976 and +0x30/+0x32 later. Not a storage-only dispatcher, plugin work queue, availability predicate or proven FRAME callback. Private Storage Master hooks after the original to process its own pending open/close state. Preserve every native transition and unknown caller context; no prototype metadata or safe direct-call permission is supplied. See docs/research/STORAGE_UI.md for checked addresses, owner/thread limits and why opening cannot safely be implemented by changing one result here. Used by Private Storage Master, Open Storage Anywhere - Teleport Included (byte pattern; from CDAL's research records, commit 5f775433).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8D AC 24 F0 FE FF FF 48 81 EC 10 02 00 00 48 8B D9 48 8B 41 08 48 8B 50 78 4C 8B ?? 4D 85",
+          "ops": [
+            "add -16"
+          ],
+          "source": "d8-storagemap: 3521 ModeSwitch lead; unique body match, preceding entry verified against PE exception data on all five images; docs/research/STORAGE_UI.md."
+        },
+        {"pattern": "48 8B 8E E0 11 00 00 E8 ?? ?? ?? ?? 45 33 C9 C5 F8 28 D6 C5 F8 28 CF 48 8B 8E E0 12 00 00", "ops": ["add 0x7", "call"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The native update caller passes its +0x11E0 phase manager in RCX. The callee consumes the queue at manager+0x78 and writes the next phase and screen to manager+0x30 and +0x32 before sending both downstream.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 622,
+      "name": "WarehouseUi::SetInventory",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460. Native warehouse inventory-binding routine reached from HandleEvent's exact SetInventory string case. RCX is the live warehouse control and RDX the native NUL-terminated binding text; complete generic calling/ownership contract is not published as a prototype. Parses semicolon/comma-separated fields into native temporary strings, removes/rebuilds per-binding UI state and refreshes models; includes a RegionInventory branch acquiring a native client-user scope and actor read lock. This binds an existing native window; it does not establish storage authorization, the ordinary interaction eligibility/range contract, UI-stage acquisition or equality of selected focus actor and currently controlled player. Never fabricate a HandleEvent command or pass arbitrary script text. Existing native parsing, model cleanup, selection and ownership must remain native. Layout and cold-open/close/reload requirements are in docs/research/STORAGE_UI.md; game.request.open_storage remains unavailable by this map.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B 56 08 49 8B CE E8 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 15",
+          "ops": [
+            "add 7",
+            "call"
+          ],
+          "source": "d8-storagemap: unique call inside existing ID 167; preceding comparison references literal SetInventory and target body checked on all five images; docs/research/STORAGE_UI.md."
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootWarehouse2@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x490",
+            "find_in_func 48 8D 15 ?? ?? ?? ?? 48 8B CF E8 ?? ?? ?? ?? 85 C0 75 11 48 8B 56 08 49 8B CE E8",
+            "add 0x1A",
+            "call"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Warehouse primary slot 146 compares the event name to the exact string \"SetInventory\" and calls this entry with the warehouse control in RCX and the binding text in RDX. The callee scans the NUL-terminated text and its \"RegionInventory\" branch acquires a client-user scope and actor read lock.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 623,
+      "name": "WarehouseUi::CanShow",
+      "kind": "function",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460: warehouse primary-vtable slot 6, including its protected entry jump. uint8 fn(control RCX), AL result, no other or stack arguments. Returns zero without a valid UI dependency, otherwise copies control+0x130. The 2976 body additionally supports an indirect dependency through control+8 -> +0xA0; later warehouse bodies use the indexed +0x8A/+0x58 path. This is UI visibility, not player storage eligibility. The old mod pattern at 2976 RVA 0xA95F910 still matches other code on later builds and MUST NOT identify this method there; use this RTTI recipe. The method can be shared by other UI controls; neither its address nor a matching control vptr establishes local-player/stage ownership. Do not force true or suppress other controls. See docs/research/STORAGE_UI.md; safe one-site opening and calling-thread/lifetime contracts are not established. Used by PrivateStorageAnywherePLUS, Open Storage Anywhere - Teleport Included (byte pattern; from CDAL's research records, commit 5f775433).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "u8",
+        "arguments": [
+          {
+            "name": "control",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootWarehouse2@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x30"
+          ],
+          "source": "d8-storagemap: unique primary warehouse vtable and slot-6 entry/body checked on all five images; old AOB is a different method on later builds; docs/research/STORAGE_UI.md."
+        },
+        {"pattern": "rtti .?AVUIGamePlayControlRootWarehouse2@uiCommonScript@pa@@", "ops": ["ptr 0x30", "expect E9 ?? ?? ?? ??"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Warehouse primary slot 6 points at the entry jump. The destination validates the dependency reached through control+8 and its +0x8A index and +0x58 link, then returns control+0x130 in AL or clears AL on failure.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 624,
+      "name": "UiStage::RequestClose",
+      "kind": "function",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460. StageClose hook lead used by Private Storage Master. Preserves incoming RDX stage reference, R8 UI value/control and R9 text; resolves the UI value's string, acquires the world+0x30 manager's +0x50 actor scope, resolves a stage, constructs two native staticstringA arguments, dispatches stage command 0x0A, and cleans up strings, stage and actor scopes. RequestClose is an inferred analysis label from mod use and native consumers, not a complete typed public call contract. No prototype metadata. The mod can suppress this route while its chosen stage and WareHouseView text match; that behavior must not be copied into an approved storage helper without proving ordinary close, ownership transfer and cleanup. The native actor scope does not establish equality with current controlled UI focus during possession or loading. Observation anchor only; docs/research/STORAGE_UI.md. Used by Private Storage Master (byte pattern; from CDAL's research records, commit 5f775433).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 81 EC 80 00 00 00 4D 8B E1 49 8B F0 48 8B DA",
+          "ops": [],
+          "source": "d8-storagemap: 3521 StageClose lead, unique entry and native scope/command/cleanup witnesses checked on all five images; docs/research/STORAGE_UI.md."
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootMoveItem@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x398",
+            "find_in_func 4C 8D 0D ?? ?? ?? ?? 4C 8B C6 E8 ?? ?? ?? ?? 90 48 8D 1D",
+            "add 0xA",
+            "call"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "MoveItem primary slot 115 calls this routine with a stage reference in RDX, a UI value in R8 and the exact string \"Close\" in R9. The callee resolves the UI value’s string, acquires the actor scope through world+0x30 and the manager’s +0x50, resolves the stage and dispatches command 0x0A with two native string arguments before cleanup.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 625,
+      "name": "UiInputContext::SetStageBlock",
+      "kind": "function",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460. InputBlockSet lead from Private Storage Master; the class/name is an analysis label. RCX context, RDX pointer to an eight-byte stage key, R8B requested level. Under its native scope, zero removes the matching key; nonzero inserts or updates a 16-byte key/level record. Recomputes the maximum level and calls native refresh when it changes. Vector is context+0x210 and effective byte +0x230 on 2976, +0x238/+0x258 later. The mod pairs level 2 while opening with level 0 on its cleanup path. This is owned UI input state, not storage eligibility, movement-only suppression or a universal capture primitive. Do not call with a fabricated stage ID, clear another owner's record, or substitute a byte write. Complete stage lifetime, thread and recovery contract remains unproven, so no prototype metadata or Lua permission is supplied; docs/research/STORAGE_UI.md. On 1.0.0.3663 the vector is at context+0x240 and the effective byte at +0x260, 8 later than on 1.0.0.3576. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. Used by Private Storage Master (byte pattern; from CDAL's research records, commit 5f775433).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 20 44 88 44 24 18 57 41 54 41 55 41 56 41 57 48 83 EC 40 41 0F B6 E8 4C 8B FA",
+          "ops": [],
+          "source": "d8-storagemap: 3521 InputBlockSet lead; unique entry and key/level vector plus release/refresh disassembly checked on all five images; docs/research/STORAGE_UI.md."
+        },
+        {
+          "pattern": "rtti .?AVClientSequencerStage_StageChartProcessor@pa@@",
+          "ops": [
+            "ptr 0x28",
+            "find_in_func 44 0F B6 C2 48 8D 54 24 ?? E8",
+            "add 0x9",
+            "call"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "StageChartProcessor primary slot 5 forwards a stage key by reference in RDX and its level in R8B. The callee removes the keyed 16-byte record for level zero or inserts or updates it at context+0x240, then recomputes the maximum and refreshes native state when the byte at +0x260 changes.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 626,
+      "name": "UiPhaseManager::OwnerRoot",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460. Address of the global pointer used by a native menu action to obtain UiPhaseManager::RequestMenu's receiver: dereference this slot once, then read the pointer member given by OwnerMember (0x20). OwnerRoot is an analysis label, not a claim that this is the controlled actor. It is distinct from WorldSystem::sInstance and PlayerBase::sInstance. Both pointees are borrowed and can disappear/change; no ownership, FRAME affinity or world-ready guarantee is supplied. A known non-storage native caller passes screen 8 and enable 1, proving the acquisition route but not private-storage authorization. Do not write the slot or cache the receiver across callbacks. See docs/research/STORAGE_UI.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B D9 41 B0 01 48 8B 0D ?? ?? ?? ?? B2 08 48 8B 49 20 E8",
+          "ops": [
+            "add 6",
+            "rip 3 7"
+          ],
+          "source": "d8-storagemap: unique ordinary menu-action caller, RIP slot and subsequent CALL 620 checked on all five images; docs/research/STORAGE_UI.md."
+        },
+        {"pattern": "rtti .?AVMiniGamePhaseData_HorseRace_Start@gameClientScript@pa@@", "ops": ["ptr 0x8", "expect 48 8B 0D ?? ?? ?? ?? 41 B0 01 B2 08 48 8B 49 ?? E9", "rip 3 7"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "HorseRace_Start primary slot 1 performs a RIP-relative qword load from this global, then reads the pointee’s +0x20 member for the receiver of the tail call with screen 8 and enable 1. The signature resolves the global slot itself, which the caller dereferences once before the member read.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 627,
+      "name": "UiPhaseManager::OwnerMember",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460. Pointer member +0x20 in the object obtained by dereferencing UiPhaseManager::OwnerRoot. Read this member once to obtain the borrowed native menu-phase manager. The offset is decoded from the native RequestMenu caller, not a warehouse control or player offset. It does not establish receiver lifetime, thread safety, ordinary-storage eligibility or permission to dispatch. See docs/research/STORAGE_UI.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B D9 41 B0 01 48 8B 0D ?? ?? ?? ?? B2 08 48 8B 49 20 E8",
+          "ops": [
+            "read u8 18"
+          ],
+          "source": "d8-storagemap: unique native menu-action receiver member, instruction and following CALL 620 checked on all five images; docs/research/STORAGE_UI.md."
+        },
+        {"pattern": "rtti .?AVMiniGamePhaseData_HorseRace_Start@gameClientScript@pa@@", "ops": ["ptr 0x8", "expect 48 8B 0D ?? ?? ?? ?? 41 B0 01 B2 08 48 8B 49 ?? E9", "add 0xC", "read u8 3"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "HorseRace_Start primary slot 1 loads the owner pointer and executes `mov rcx, [rcx+0x20]` before tail-calling the menu request. The result is the instruction’s member displacement.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 628,
+      "name": "UiStage::PostControlCommand",
+      "kind": "function",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460. EventPost lead used by Private Storage Master; this is an analysis label. RCX is an already constructed native event wrapper, EDX a full actor key, R8/R9 native string references, and entry stack +0x28/+0x30 contain the stage-key and command-data references. The command byte and native argument container are copied with native string/container reference management. Wrapper+0x1A selects two dispatch/queue paths; the other path takes the native event-manager lock and releases its temporary references before unlocking. Native callers load EDX from actor+0x60; the UIEventWrap RTTI specialization includes ActorKey. The mod instead supplies the fixed key 0xA0100001, not a general event ID. Never copy that identity into a helper. Wrapper construction and equality of the supplied actor with the currently controlled player remain unresolved. No prototype metadata because wrapper acquisition, full payload layout and ownership are incomplete. The mod fabricates a series of UI command payloads; that must not be promoted to an ordinary storage request. This is not ClientRequest::SendPacket, a completion acknowledgement or a proven FRAME entry. Preserve native arguments, dispatch, reference cleanup and other actors; docs/research/STORAGE_UI.md records the blocked single-site design. Used by Private Storage Master (byte pattern; from CDAL's research records, commit 5f775433).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "4C 8B DC 49 89 5B 18 49 89 73 20 89 54 24 10 57 41 56 41 57 48 81 EC 90 00 00 00 4D 8B F1 4D 8B F8 8B FA 48 8B F1 80 79 1A 00",
+          "ops": [],
+          "source": "d8-storagemap: 3521 EventPost lead; unique entry, both branches, stack inputs and reference cleanup checked on five images; docs/research/STORAGE_UI.md."
+        },
+        {
+          "pattern": "rtti .?AVClientSequencerStage_StageChartProcessor@pa@@",
+          "ops": [
+            "ptr 0x130",
+            "find_in_func 8B 52 60 48 8B CE E8",
+            "add 0x6",
+            "call"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "StageChartProcessor primary slot 38 passes the full actor key from actor+0x60 and the wrapper constructed with RTTI for ActorKey, two staticstringA references, SequencerStageId and StageChartUIControlCommandData. The callee reads the fifth and sixth arguments from the entry stack, branches on wrapper+0x1A and in its locked path copies and releases the native string and command data.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1201,
+      "name": "WarehouseUi::RefreshControls",
+      "kind": "function",
+      "description": "Warehouse UI control-refresh method on the RTTI-identified pa::uiCommonScript::UIGamePlayControlRootWarehouse2. Its 3479 body runs other UI helpers, checks a byte at this+0x4FB and selects virtual operations on several child controls before a tail call. The corresponding branch tests this+0x473 on 2976, where the method occupies slot 16 instead of slot 17 on 3479. RefreshControls describes the observed work, not a recovered native method name. Control meanings, ownership, lifecycle and calling thread are unknown. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 54 41 56 41 57 48 83 EC 50 48 8B F9 E8 ?? ?? ?? ?? 48 8B CF E8 ?? ?? ?? ?? 80 BF ?? ?? ?? ?? 00 74 ?? 45 33 C0 48 8D 15 ?? ?? ?? ?? 48 8B 4F ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w7)"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 54 41 56 41 57 48 83 EC 50 48 8B F9 80 B9 ?? ?? ?? ?? 00 74 ?? 4C 8B 05 ?? ?? ?? ?? 49 8B 50 ?? 8B 81 ?? ?? ?? ?? 89 82 ?? ?? ?? ?? 49 8B 50 ?? 8B 81 ?? ?? ?? ?? 89 82 ?? ?? ?? ?? E8 ?? ?? ?? ?? 80 BF ?? ?? ?? ?? 00 74 ?? 45 33 C0 48 8D 15 ?? ?? ?? ?? 48 8B 4F ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w7)"
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootWarehouse2@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x88",
+            "find_in_func 80 BF FB 04 00 00 00 74 ?? 48 8B 03 FF 50 28",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 9 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Warehouse primary slot 17 calls UI helpers, then branches on control+0x4FB to select virtual operations on child controls at +0x450, +0x468, +0x470 and +0x460 before the tail call.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1202,
+      "name": "WarehouseUi::HandleControlInput",
+      "kind": "function",
+      "description": "Control-input method on the RTTI-identified warehouse UI. It examines the supplied UI objects and byte flag, compares controls against members of the window, and invokes several paths. One path finds ModalMessageView via UiControlManager::FindByName (221), then calls InventoryUi::PrepareItemDialog (1206) with two window words and output pointers; it handles the returned error. Another path calls ItemDye::Copy (137). The method is slot 113 on 2976 and 115 on 3479. HandleControlInput is descriptive; exact event meanings, lifetime, ownership and calling thread are not established. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootWarehouse2@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x398",
+            "expect 48 89 5C 24 ?? 48 89 6C 24 ?? 56 57 41 56 48 ?? EC"
+          ],
+          "source": "written from the game's code after 1.0.0.3732 broke the earlier signatures; unique on 1.0.0.3663 and 1.0.0.3732"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 6C 24 ?? 56 57 41 56 48 81 EC 20 01 00 00 41 0F B6 E9 49 8B D8 4C 8B F2 48 8B F9 48 85 D2 74 ?? 48 8B 02 48 8D 15 ?? ?? ?? ?? 49 8B CE FF 90 ?? ?? ?? ?? 33 F6 84 C0 4C 0F 44 F6 EB ?? 33 F6",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w7)"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 6C 24 ?? 56 57 41 56 48 81 EC 20 01 00 00 45 0F B6 F1 49 8B D8 48 8B F2 48 8B F9 48 85 D2 74 ?? 48 8B 02 48 8D 15 ?? ?? ?? ?? 48 8B CE FF 90 ?? ?? ?? ?? 33 ED 84 C0 48 0F 44 F5 EB ?? 33 ED 8B F5 48 85 DB 74 ?? 48 8B 03 48 8D 15 ?? ?? ?? ?? 48 8B CB FF 90 ?? ?? ?? ?? 84 C0 48 0F 44 DD EB ?? 48 8B DD",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w7)"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Warehouse primary slot 115 tests supplied UI objects from RDX and R8 and the flag from R9B, and compares controls with window members. One branch looks up \"ModalMessageView\", passes the two words at +0x4C8/+0x4CA and output pointers to the item-dialog preparation helper, then checks its returned error.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1203,
+      "name": "WarehouseUi::HandleSelection",
+      "kind": "function",
+      "description": "Selection-handling method on the RTTI-identified warehouse UI. It compares the incoming RDX control with two window child pointers and, for one match, forwards two window words through a scoped actor-dependent helper; the other match follows additional window state and list checks. It releases ClientActorScope (305) on its scoped paths. The corresponding window fields and vtable slot differ between 2976 and 3479 (116 versus 118). The transfer-selection connection is inferred from the warehouse context; exact event meanings, ownership and calling thread remain unknown. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 4C 89 4C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 81 EC A0 00 00 00 49 8B F1 41 0F B6 D8 48 8B FA 4C 8B F1 33 ED E8 ?? ?? ?? ?? 84 DB 0F 85 ?? ?? ?? ?? 48 8D 54 24 ?? E8 ?? ?? ?? ?? 90",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w7)"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 4C 89 4C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 ?? 48 81 EC A0 00 00 00 49 8B F1 41 0F B6 D8 48 8B FA 4C 8B F9 45 33 F6 E8 ?? ?? ?? ?? 84 DB 0F 85 ?? ?? ?? ?? 48 8D 55 ?? E8 ?? ?? ?? ?? 90 48 8D 05 ?? ?? ?? ?? 38 5D ?? 0F 84 ?? ?? ?? ?? 48 8D 55 ?? E8 ?? ?? ?? ?? 90 38 5D ?? 0F 84 ?? ?? ?? ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w7)"
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootWarehouse2@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x3B0",
+            "find_in_func 49 3B BF D0 04 00 00 75 ?? 48 8B 45 ?? 48 8B 48 68",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Warehouse primary slot 118 compares the RDX control with children at +0x4D0 and +0x4D8. The first match forwards words from +0x4C8 and +0x4CA through an actor-scoped helper, while the second follows state and list checks before converging on scope cleanup.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1239,
+      "name": "UiPhaseManager::CurrentPhaseScreenRead",
+      "kind": "code",
+      "description": "Offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. In UiPhaseManager::ProcessTransitions (621), this 5-byte movzx r8d,byte [rbx+offset] reads the current screen after native code has stored both phase and screen. RBX is the phase manager. The screen member is +0x2A on 2976 and +0x32 later; the next instruction reads the phase at +0x28 or +0x30 into EDX, before a downstream call. At the hook point R8D has not yet been loaded, and RCX holds a pointer read from manager+0x10. This is an observation of native phase/screen state, not a storage eligibility or ownership check, proof of UI completion, or a safe way to request or force a transition. See docs/research/STORAGE_UI.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "44 0F B6 43 32 0F B6 53 30 48 8B 89 70 0B 00 00",
+          "ops": [],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "44 0F B6 43 2A 0F B6 53 28 48 8B 89 D8 0A 00 00 E8 ?? ?? ?? ?? 90",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w2)"
+        },
+        {
+          "pattern": "44 0F B6 43 32 0F B6 53 30 48 8B 89 60 0B 00 00 E8 ?? ?? ?? ?? 90",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w2)"
+        },
+        {
+          "pattern": "44 0F B6 43 32 0F B6 53 30 48 8B 89 60 0B 00 00",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "48 8B 4B 10 44 0F B6 43 32 0F B6 53 30 48 8B 89 60 0B 00 00 E8 ?? ?? ?? ??",
+          "ops": [
+            "add 0x4"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "After the transition routine stores the new phase and screen, RCX loads manager+0x10 and this five-byte `movzx r8d, byte ptr [rbx+0x32]` reads the current screen. The immediately following instruction loads the phase from [RBX+0x30] into EDX for the downstream call.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

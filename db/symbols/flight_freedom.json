@@ -1,0 +1,40 @@
+{
+  "symbols": [
+    {
+      "id": 1581,
+      "name": "FlightFreedom::AbyssSummonBranch",
+      "kind": "code",
+      "description": "Short conditional branch immediately after testing AL from VehicleRegion::ContainsRelatedKey. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. Flight Freedom's AbyssSummon setting replaces the branch opcode with an unconditional jump at this same site; its displacement remains unchanged. This affects every invocation reaching the site, not only the controlled player. See bsx/lua/recipes/r5-flight.md. Used by Flight Freedom (byte pattern; from CDAL's research records, commit f34ba283).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "49 8B 44 24 68 48 8B 88 A0 01 00 00 48 8D 55 88 48 8B 49 38 E8 ?? ?? ?? ?? 84 C0 74 ?? 8B 05 ?? ?? ?? ??",
+          "ops": [
+            "add 27"
+          ],
+          "source": "CDAL r5-flight: unique game-image instruction sequence checked offline on seven builds"
+        },
+        {"pattern": "49 8B 44 24 68 48 8B 88 A0 01 00 00 48 8D 55 ?? 48 8B 49 38 E8 ?? ?? ?? ?? 84 C0", "ops": ["add 0x1B", "expect 74 ?? 8B 05 ?? ?? ?? ?? 89 06"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The summon validator passes the actor's region state and a span of 16-bit keys to the same membership helper called by pa::ConditionData_IsVehicleAllowedInEnteredRegion slot 21. The helper checks RegionInfo's forbidden mercenary keys, and the short JE immediately after test al, al skips the eErrNoCallVehicleMercenaryRegion result when there is no match.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1582,
+      "name": "FlightFreedom::BlockedSummonBranch",
+      "kind": "code",
+      "description": "Short conditional branch immediately after testing an EAX value copied from the caller's stack. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. Flight Freedom's BlockedSummon setting replaces the branch opcode with an unconditional jump at this same site; its displacement remains unchanged. This affects every invocation reaching the site, not only the controlled player. See bsx/lua/recipes/r5-flight.md. Used by Flight Freedom (byte pattern; from CDAL's research records, commit f34ba283).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "41 B0 01 48 8D 95 ?? ?? ?? ?? 48 8B 89 C0 01 00 00 E8 ?? ?? ?? ?? 8B 85 ?? ?? ?? ?? 85 C0 74 ??",
+          "ops": [
+            "add 30"
+          ],
+          "source": "CDAL r5-flight: unique game-image instruction sequence checked offline on seven builds"
+        },
+        {"pattern": "41 B0 01 48 8D 95 ?? ?? ?? ?? 48 8B 89 C0 01 00 00 E8 ?? ?? ?? ?? 8B 85 ?? ?? ?? ?? 85 C0", "ops": ["add 0x1E", "expect 74 ?? 89 06"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The same summon validator passes its [rbp+0x278] local by address in RDX to the position check, which writes zero or the code registered as eErrNoInvalidPositionForAction. The validator reloads the local into EAX and the short JE immediately after test eax, eax continues on zero, while fall-through copies the error to the validator's output.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

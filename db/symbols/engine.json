@@ -1,0 +1,2351 @@
+{
+  "symbols": [
+    {
+      "id": 31,
+      "name": "pa::HashMap::Lookup",
+      "kind": "function",
+      "description": "Engine hash map lookup (used for the part-name map). This is a rarely used clone: it has one caller function on 2976/3392/3424/3446/3460/3462 (checked offline). General IndexedStringA lookups go through pa::HashMap::LookupCommon (ID 811), which does the same work, reads the same pa::IndexedStringA::sTable (ID 51) and has more than 400 call sites; hook that one to see them. The checked Win64 body takes the map in RCX and a pointer to a 32-bit interned key in RDX. It returns a borrowed pointer to the matching record value at +8, or null, in RAX. Its ownership, lifetime and calling thread are not established. The calling shape and a native caller were checked on 2976/3392/3424/3446/3460/3462/3479; see docs/research/PROTOTYPE_REVIEW.md.",
+      "seen_in": "1.00.02-1.01.03",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "map",
+            "type": "ptr"
+          },
+          {
+            "name": "key",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "48 83 EC 08 83 79 04 00 4C 8B C1 75 ?? 33 C0 48 83 C4 08 C3 48 8B 05 ?? ?? ?? ?? 48 89 1C 24 8B 1A",
+          "ops": [],
+          "source": "blizz3010/CrimsonDesertCoop@c0a8938 include/cdcoop/core/game_structures.h:777 (from tkhquang EquipHide)"
+        },
+        {"pattern": "48 8B 05 ?? ?? ?? ?? 48 89 1C 24 8B 1A 8B D3 48 8B 48 58 48 03 D2 44 8B 5C D1 08 41 8B 08 85 C9", "ops": ["add -0x14"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The rare lookup has two direct call sites in one native function. It reads the u32 key through RDX and the IndexedStringA hash from the shared table, probes the RCX map, and returns the address at entry+8 or zero.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 32,
+      "name": "pa::HashMap::Insert",
+      "kind": "function",
+      "description": "Engine hash map insert (the IndexedStringA map), the companion of pa::HashMap::Lookup. Its key compare is u32: mov ecx,[rax]; cmp [rbx+4],ecx (+0x6B on 3462). From 1.0.0.3392 on, a twin with the same prologue compares a 16-bit key (pa::HashMap::InsertU16Key, ID 812). On those builds this entry's second and third signatures match both functions and fail as not unique; only the first signature and the u32-compare signature resolve, and both give this function. Checked offline on 2976/3392/3424/3446/3460/3462. Check the compare before hooking a match from your own pattern.",
+      "seen_in": "1.00.02-1.01.03, 2.03.02",
+      "signatures": [
+        {
+          "pattern": "4C 8D 4C 24 ?? 44 8B 00 48 8D 94 24 ?? ?? ?? ?? 49 8D 8F D8 05 00 00 E8 ?? ?? ?? ?? 90 48 8B 9C 24 ?? ?? ?? ?? 48 8B 03 33 D2 48 8B CB",
+          "ops": [
+            "add 23",
+            "call"
+          ],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update)"
+        },
+        {
+          "pattern": "40 53 56 57 41 54 41 55 48 83 EC ?? 83 39 00 4D 8B E1 41 8B F0 4C 8B EA 48 8B F9",
+          "ops": [],
+          "source": "tkhquang/CrimsonDesertTools@9964525 CrimsonDesertEquipHide/src/aob_resolver.hpp:149 (MapInsert_P1)"
+        },
+        {
+          "pattern": "83 39 00 4D 8B E1 41 8B F0 4C 8B EA 48 8B F9",
+          "ops": [
+            "add -0xC"
+          ],
+          "source": "tkhquang/CrimsonDesertTools@9964525 CrimsonDesertEquipHide/src/aob_resolver.hpp:162 (MapInsert_P2)"
+        },
+        {
+          "pattern": "4C 89 4C 24 20 53 55 56 57 41 54 41 55 48 83 EC 28 44 8B 11 48 8B D9 4D 8B E1 41 8B F0 4C 8B EA",
+          "ops": [],
+          "source": "blizz3010/CrimsonDesertCoop@c0a8938 include/cdcoop/core/game_structures.h:781 (from tkhquang EquipHide)"
+        },
+        {
+          "pattern": "40 53 56 57 41 54 41 55 48 83 EC ?? 83 39 00 4D 8B E1 41 8B F0 4C 8B EA 48 8B F9 75 ?? 41 8B D0 E8 ?? ?? ?? ?? 44 8B 17 4C 89 74 24 ?? 4C 8D 77 10 45 85 D2 74 ?? 33 D2 8B C6 41 F7 F2 44 8B C2 33 D2 49 C1 E0 08 4D 03 06 45 8B 08 45 85 C9 74 ?? 41 39 74 D0 08 75 ?? 41 8B 4C D0 0C 48 8B 47 18 48 8B 1C C8 49 8B 45 00 8B 08 39 4B 04",
+          "ops": [],
+          "source": "CDAL dlc-ids: runs to the u32 key compare, so it never matches the 16-bit twin (ID 812); written from the 2976-3462 images"
+        },
+        {"pattern": "4C 8D 4C 24 ?? 44 8B 00 48 8D 94 24 ?? ?? ?? ?? 49 8D 8F D8 05 00 00 E8 ?? ?? ?? ?? 90", "ops": ["add 0x17", "call", "add 0x69", "expect 8B 08 39 4B 04", "add -0x69"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 5, "how": "The sole native caller passes its map at object+0x5D8, a pointer to the key pointer in RDX, and the hash in R8D. The insert selects a 0x100-byte bucket and compares dword [[RDX]] to dword entry+4.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 33,
+      "name": "Game::Update",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "The client game-world update called once per frame from slot 3 of the client phase vtables (pa::ClientPhase_CommonPlay and LivePlay through 0xB4A510, pa::ClientPhase_Terminate through 0xB4C030 on 1.0.0.3732), as f([phase_ctx+0x18], xmm1..xmm3 = floats [[ctx+0x68]+0x6C/+0x70/+0x74], [ctx+0x60]). It is the function body itself, not the outer WinApp/FrameLoop frame.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 8B 4E ?? 48 8B 46 ?? 48 89 44 24 20 C5 FA 10 59 ?? C5 FA 10 51 ?? C5 FA 10 49 ?? 48 8B 4E 18 E8 ?? ?? ?? ?? 48 8B 4E 38 33 D2",
+          "ops": [
+            "add 32",
+            "call"
+          ],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update)"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 18 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 98 FE FF FF 48 81 EC 30 02 00 00",
+          "ops": [],
+          "source": "Ratty123/Crimson-FastLoad@2aca8d6 src/game.cpp:116 (instruction witness)"
+        },
+        {"pattern": "rtti .?AVClientPhase_Terminate@pa@@", "ops": ["ptr 0x18", "add 0x57", "expect E8", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a rtti anchor written by a review of a doubt about this ID (2026-11-21)"}
+      ],
+      "game_code": {"signature": 2, "how": "Settled by a review of a doubt about this ID (rtti anchor): Stored 0x4150980 (3732; 3663 0x414C490) is a full function (prologue `mov rax,rsp; mov [rax+0x18],rbx`). It has exactly two direct callers, both slot 3 of game-phase vtables: 0xB4A510 is shared by pa::ClientPhase_CommonPlay and pa::ClientPhase_LivePlay, and 0xB4C030 is pa::ClientPhase_Terminate. Each calls it as f([ctx+0x18], three floats from [[ctx+0x68]+0x6C/+0x70/+0x74], [ctx+0x60]).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 49,
+      "name": "XmlLoader::Load",
+      "kind": "function",
+      "description": "Loads and parses a game XML file. void* fn(void* loader, void* root_out, void* file, uint8_t flags, void* auxiliary). Character Creator and Internal Graphics Overhaul both hook its start. Checked on 2976/3392/3424/3446/3460: consumes R9B, returns root_out in RAX; native callers supply a fifth pointer at entry RSP+0x28, though this body does not read it. root_out is writable native aggregate storage, not a single pointer cell.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 74 24 ?? 4C 89 44 24 ?? 48 89 54 24 ?? 57 41 54 41 55 41 56 41 57 48 81 EC ?? ?? ?? ?? 45 0F B6 E1 4D 8B E8 4C 8B FA 4C 8B F1",
+          "ops": [],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update)"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 20 4C 89 44 24 18 48 89 54 24 10 57 41 54 41 55 41 56 41 57 48 81 EC 70 08 00 00",
+          "ops": [],
+          "source": "Khione95/Crimson-Desert-Character-Creator@3b68563 CharacterCreator/CharacterCreator/signatures.inc:19"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 48 8B 7D D0 48 85 FF",
+          "ops": [
+            "call"
+          ],
+          "source": "Khione95/Crimson-Desert-Character-Creator@3b68563 CharacterCreator/CharacterCreator/signatures.inc:16"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 4C 39 B5 D8 02 00 00",
+          "ops": [
+            "call"
+          ],
+          "source": "Khione95/Crimson-Desert-Character-Creator@3b68563 CharacterCreator/CharacterCreator/signatures.inc:17"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 44 89 A5 00 02 00 00",
+          "ops": [
+            "call"
+          ],
+          "source": "Khione95/Crimson-Desert-Character-Creator@3b68563 CharacterCreator/CharacterCreator/signatures.inc:18"
+        },
+        {"pattern": "45 33 C9 4C 8D 45 ?? 48 8D 55 ?? 48 8D 4D ?? E8 ?? ?? ?? ?? 4C 8B 75 ?? 4C 89 B5 ?? ?? ?? ??", "ops": ["add 0xF", "call", "expect 48 89 5C 24 ?? 48 89 74 24 ?? 4C 89 44 24 ??"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "loader",
+            "type": "ptr"
+          },
+          {
+            "name": "root_out",
+            "type": "out-pointer"
+          },
+          {
+            "name": "file",
+            "type": "ptr"
+          },
+          {
+            "name": "flags",
+            "type": "u8"
+          },
+          {
+            "name": "auxiliary",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 1,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 5, "how": "The PreloadSequencerList.xml caller passes a file wrapper in R8, output storage in RDX, a byte flag in R9B and a fifth stack argument. The callee parses the file and returns the RDX aggregate, which the caller uses to traverse XML nodes and read Path attributes.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 51,
+      "name": "pa::IndexedStringA::sTable",
+      "kind": "data",
+      "description": "Address of the global pointer to the IndexedStringA name table (the hash map pa::HashMap::Lookup and Insert work on). Dereference once.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 83 EC 08 83 79 04 00 4C 8B C1 75 ?? 33 C0 48 83 C4 08 C3 48 8B 05 ?? ?? ?? ?? 48 89 1C 24 8B 1A",
+          "ops": [
+            "add 20",
+            "rip 3 7"
+          ],
+          "source": "tkhquang/CrimsonDesertTools@9964525 CrimsonDesertCore/include/cdcore/anchors.hpp:168 (the map lookup's table load), extended with id 31's last 6 bytes because the shorter pattern matches twice on 2.03.02"
+        },
+        {
+          "pattern": "48 8B 05 ?? ?? ?? ?? 8B 09 48 89 1C 24",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "Khione95/Crimson-Desert-Character-Creator@3b68563 CharacterCreator/CharacterCreator/signatures.inc:38"
+        },
+        {
+          "pattern": "48 8B 0D ?? ?? ?? ?? 8B 90 28 01 00 00",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "Khione95/Crimson-Desert-Character-Creator@3b68563 CharacterCreator/CharacterCreator/signatures.inc:39"
+        },
+        {
+          "pattern": "48 8B 05 ?? ?? ?? ?? 4D 8B C8 4D 03 C9",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "Khione95/Crimson-Desert-Character-Creator@3b68563 CharacterCreator/CharacterCreator/signatures.inc:40"
+        },
+        {"pattern": "48 8B 05 ?? ?? ?? ?? 8B 09 48 89 1C 24 8B 1A 44 8B DB 49 C1 E3 04 4C 03 58 58 85 C9 74 ??", "ops": ["rip 3 7"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 4, "how": "Both the common IndexedStringA map lookup and native IndexedStringA users load this global once, then use table+0x58 and 16-byte rows to fetch the u32 key hash at row+8.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 88,
+      "name": "pa::StringInfoManager::vftable",
+      "kind": "vtable",
+      "description": "vtable of the string definition registry. tkhquang's Live Transmog checks the registry object against it. 15 slots on 2.03.02. RTTI .?AVStringInfoManager@pa@@. On 1.0.0.3663 this vtable has 14 slots, not 15: the shared slot 9 (+0x48) is gone, so slots 10 to 14 moved down by one (+0x50 is now +0x48, and so on); slots 0 to 8 kept their places. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. Used by Live Transmog - Runtime Armor Appearance Swap (BETA) (byte pattern; from CDAL's research records, commit f0db7e51).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVStringInfoManager@pa@@",
+          "source": "CDAL: the class's RTTI type name, read from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The MSVC complete-object locator names pa::StringInfoManager at subobject offset zero. Its primary table has 14 slots.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 89,
+      "name": "pa::SkillInfoManager::vftable",
+      "kind": "vtable",
+      "description": "vtable of the skill definition manager, as opposed to its SkillTree, SkillTreeGroup and SkillGroup siblings. tkhquang's Live Transmog finds the manager by it. 15 slots on 2.03.02. RTTI .?AVSkillInfoManager@pa@@. On 1.0.0.3663 this vtable has 14 slots, not 15: the shared slot 9 (+0x48) is gone, so slots 10 to 14 moved down by one (+0x50 is now +0x48, and so on); slots 0 to 8 kept their places. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. Used by Live Transmog - Runtime Armor Appearance Swap (BETA) (byte pattern; from CDAL's research records, commit f0db7e51). On 1.0.0.3840 this vtable has 13 slots, not 14: the last slot (13, +0x68), a helper that copied a row's string through the row lookup, is gone; slots 0 to 12 kept their places, slot 2 still publishes the manager and slot 3 clears it, and the shared slot 12 (the row count getter) now reads +0x20 instead of +0x28 (PF-074). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVSkillInfoManager@pa@@",
+          "source": "CDAL: the class's RTTI type name, read from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The MSVC complete-object locator names pa::SkillInfoManager at offset zero and leads to its 14-slot primary table.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 111,
+      "name": "StringInfoManager::sInstance",
+      "kind": "data",
+      "description": "Address of the global pointer to the string definition table, a pa::StringInfoManager (id 88). Element names are read from it: a row's name is at [[row+0x18]]. This signature is the game's inlined StaticInfoManager hash lookup. It is unique on 2.03.02 but differs from look-alikes for other tables only by registers and short jump distances, so check it on every new build. On 1.0.0.3663 the manager layout changed, as for ItemInfoManager (92) and CharacterInfoManager (52): the u32 row count is at +0x28 and the rows are 0x18-byte entries at +0x20, with the row pointer at entry +0x08 (null until the native lookup loads the row). The +0x08 count and +0x58 row-pointer array above are for 1.0.0.3576 and earlier. Its keyed hash lookup moved too: the fields at +0x68/+0x6C on 1.0.0.3576 are at +0x50/+0x54/+0x60 on 1.0.0.3663. The row name offset is not re-checked on 1.0.0.3663. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. On 1.0.0.3840 the manager's vtable has 13 slots instead of 14 (the last one is gone, PF-074); slot 2 still stores RCX into this global and slot 3 clears it, and a second signature from a caller that loads the global for the table lookup gives the same address. The definition-table layout changed with it: the u32 row count is at +0x20, the entry array at +0x18, and each entry is 0x30 bytes with the row pointer at entry +0x20. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVStringInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "written from the game's code after 1.0.0.3732 broke the earlier signatures; unique on 1.0.0.3663 and 1.0.0.3732"
+        },
+        {
+          "pattern": "48 8D 05 ?? ?? ?? ?? 48 89 03 C7 43 78 FF FF FF FF 48 89 D8 48 83 C4 ?? 5B C3 CC 48 C7 C7",
+          "ops": [
+            "rip 3 7",
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: set by StringInfoManager vtable slot 2"
+        },
+        {
+          "pattern": "4C 8B 1D ?? ?? ?? ?? 41 83 7B 6C 00 74 4C 41 8B 4B 68 85 C9 74 44 33 D2 41 8B C1 F7 F1 44 8B D2 49 C1 E2 08 4D 03 53 78 33 D2 45 8B 32",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976); the address matches one a mod pins and checks in game on that build"
+        },
+        {
+          "pattern": "8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 48 85 C0 48 0F 45 C8 39 19 0F 95 C3",
+          "ops": [
+            "rip 2 6"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): a caller that loads the manager global before the table lookup"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "StringInfoManager slot 2 publishes RCX to this global, and slot 3 clears it. The u16 row lookup loads this pointer once and indexes its 24-byte entries.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 112,
+      "name": "StringInfo::GetByRow",
+      "kind": "function",
+      "description": "A 5-byte `jmp rel32` thunk to the StringInfo lookup body (ID 5684), which takes rcx = pointer to a u16 key and returns the row. The game's code calls the thunk from two places (WorldMap::LoadResources and one other). A hook here sees only those, not the many direct calls to the body. on 1.0.0.3840 the call target is a real wrapper function (loads the singleton, calls the lookup body at 0x3EABD0), not a 5-byte jmp thunk; existing signature 0 resolves it",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 8D 8D ?? ?? ?? ?? E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 48 8D 8B EA 00 00 00 E8 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ?? 48 8D 95 ?? ?? ?? ?? 48 8B C8",
+          "ops": [
+            "add 27",
+            "call"
+          ],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update)"
+        },
+        {
+          "pattern": "0F 84 ?? ?? ?? ?? 49 8D 8E EA 00 00 00 E8 ?? ?? ?? ?? 39 18 0F 95 C3 E9 ?? ?? ?? ??",
+          "ops": [
+            "add 0xD",
+            "call"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976); the address matches one a mod pins and checks in game on that build"
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootWorldMap@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "add 0x64BD",
+            "expect E8",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a rtti anchor written by a review of a doubt about this ID (2026-11-21)"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "row",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "Settled by a review of a doubt about this ID (rtti anchor): On both builds the stored address is a bare 5-byte `jmp rel32` (3663 0x3D9620 -> 0x3DB010, 3732 0x3D9A30 -> 0x3DB420), not `movzx edx,word [rcx]; jmp`. The target body reads the u16 at [rcx] itself, so rcx=u16* still holds, and the body already carries its own ID (5684 StringInfo::GetByRow_Body). The thunk has 2 direct callers, WorldMap::LoadResources (+0x64BD on both builds) and one function at 0x2D7BBC0/0x2D80650, plus one lea in 0x1697970/0x16994F0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 5684,
+      "name": "StringInfo::GetByRow_Body",
+      "kind": "function",
+      "description": "StringInfo* fn(const u16* row /*RCX*/): win64, return RAX = the borrowed row, no stack arguments. Reads r8d = zero-extended u16 [rcx] and rcx = [ID 111 StringInfoManager::sInstance]; if r8d >= u32 [manager+0x28] it returns the global empty row pointer (0x71E0C78 on 3732) without loading; else entry = [manager+0x20] + r8*0x18; if the row pointer at entry+8 is null it calls a loader (0x3E0F60, rdx=&stack) and, when the loader's result dword is nonzero, returns the empty row; finally returns [entry+8], or the empty row when that is null. Same contract as ID 112 StringInfo::GetByRow. ID 112 is a bare `jmp 0x3DB420` (E9, 5 bytes) on 3663 and 3732, so a hook or call at ID 112 sees only callers that go through the thunk; the game's direct callers (about 200 call sites, e.g. 0xE3BDDA inside ID 2672) call 0x3DB420 itself. A hook on the body sees all callers, including those via ID 112. Calling either is equivalent. Not the old ID 3402 (StringInfo::GetByRowValue, by-value edx contract on 3576 at 0x3DE0C0, which has no value on 3663/3732). StringInfo::GetByRow (112) is a jump to this body, so a hook on 112 misses the game's direct callers; hook this ID to see them all. Successor of StringInfo::GetByRowValue (3402), which took the row by value before 1.0.0.3663. Values on 1.0.0.3663, 1.0.0.3732. Two independent research runs agreed on the address; no in-game validation.",
+      "seen_in": "1.0.0.3663, 1.0.0.3732",
+      "signatures": [
+        {
+          "pattern": "48 8D 8D ?? ?? ?? ?? E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 48 8D 8B EA 00 00 00 E8 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ?? 48 8D 95 ?? ?? ?? ?? 48 8B C8",
+          "ops": [
+            "add 27",
+            "call",
+            "expect E9",
+            "call"
+          ],
+          "source": "written from the game's code by two independent research runs (Claude) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        },
+        {
+          "pattern": "49 8D 8E EA 00 00 00 E8 ?? ?? ?? ?? 39 58 08 0F 95 C3 E9 ?? ?? ?? ?? 41 83 BE 00 01 00 00 00",
+          "ops": [
+            "add 7",
+            "call",
+            "expect 48 83 EC 28 44 0F B7 01 48 8B 0D ?? ?? ?? ?? 44 3B 41 28"
+          ],
+          "source": "written from the game's code by two independent research runs (Claude) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "A call site that calls the body directly (lea rcx,[r14+0xEA]; call; cmp [rax+8],ebx; setne bl), checked with an expect on the body's prologue: sub rsp,0x28; movzx r8d,word [rcx]; mov rcx,[StringInfoManager]; cmp r8d,[rcx+0x28].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 113,
+      "name": "ConditionInfoManager::sInstance",
+      "kind": "data",
+      "description": "Address of the global pointer to the condition definition table, a pa::ConditionInfoManager (id 114). A row's condition expression is at +0x18. This signature is the game's inlined StaticInfoManager hash lookup. It is unique on 2.03.02 but differs from look-alikes for other tables only by registers and short jump distances, so check it on every new build. global moved to 0x73F2898 on 1.0.0.3840; found by the existing rtti ConditionInfoManager signature",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 48 8D 48 10 E8 ?? ?? ?? ?? 48 8B C8 4C 8D 35 ?? ?? ?? ?? 4C 89 75 ?? C6 45 ?? 00",
+          "ops": [
+            "add 9",
+            "call",
+            "add 8",
+            "expect 48 8B 0D ?? ?? ?? ?? 44 3B 41 28",
+            "rip 3 7"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: set by ConditionInfoManager vtable slot 2; read by ID 115"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 66 44 39 68 10 0F 84 ?? ?? ?? ?? 8B D3 E8 ?? ?? ?? ?? 0F B7 50 10 E8 ?? ?? ?? ?? 48 8B C8 48 8D 3D ?? ?? ?? ?? 48 89 7D 10 C6 45 18 00",
+          "ops": [
+            "add 27",
+            "call",
+            "add 0x15",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update)"
+        },
+        {
+          "pattern": "4C 8B 1D ?? ?? ?? ?? 41 83 7B 6C 00 74 55 45 8B 43 68 45 85 C0 74 4C 33 D2 8B 4D 5F",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976); the address matches one a mod pins and checks in game on that build"
+        },
+        {
+          "pattern": "rtti .?AVConditionInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "ConditionInfoManager slot 2 writes RCX to this global and slot 3 clears it. The u16 condition row lookup loads this pointer once before checking manager+0x28.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 114,
+      "name": "pa::ConditionInfoManager::vftable",
+      "kind": "vtable",
+      "found_by": "cdal",
+      "description": "vtable of the condition definition table (id 113). 15 slots on 2.03.02. RTTI .?AVConditionInfoManager@pa@@. On 1.0.0.3663 this vtable has 14 slots, not 15: the shared slot 9 (+0x48) is gone, so slots 10 to 14 moved down by one (+0x50 is now +0x48, and so on); slots 0 to 8 kept their places. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionInfoManager@pa@@",
+          "source": "CDAL: the class's RTTI type name, read from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The MSVC complete-object locator names pa::ConditionInfoManager at subobject offset zero. Its primary table has 14 slots.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 115,
+      "name": "ConditionInfo::GetByRow",
+      "kind": "function",
+      "description": "Condition definition lookup. Found through a unique call site. Replaced by ConditionInfo::GetByRowValue (751) from 1.0.0.3392: later builds take the row by value in edx and no pointer wrapper calls the lookup (unlike CharacterInfo::GetByRow, 53).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 48 8B C8 4C 8D 35 ?? ?? ?? ?? 4C 89 75 00 C6 45 08 00 48 8D 45 10",
+          "ops": [
+            "call"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976); the address matches one a mod pins and checks in game on that build"
+        },
+        {"pattern": "48 8D 48 10 E8 ?? ?? ?? ?? 48 8B C8 4C 8D 35 ?? ?? ?? ?? 4C 89 75 ?? C6 45 ?? 00 48 8D 45 ??", "ops": ["add 0x4", "call", "expect 48 83 EC ?? 44 0F B7 01 48 8B 0D ?? ?? ?? ?? 44 3B 41 28"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "A native caller takes the address of a word in a record and passes it in RCX. The entry reads the u16 at [RCX], loads the ConditionInfoManager singleton, checks +0x28, and returns the row from the +0x20 array of 24-byte entries.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 751,
+      "name": "ConditionInfo::GetByRowValue",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Condition definition lookup by row value on 1.0.0.3392 and later: edx = condition row (callers zero-extend a u16 with movzx edx), returns the condition definition in rax. It loads ConditionInfoManager::sInstance (113), checks the row against the count at manager+0x08 and reads the row table at manager+0x58, the same body as ConditionInfo::GetByRow (115) on 2976. Replaces 115 from 3392 on: 2976 took a pointer to the u16 row in rcx, and later builds have no pointer wrapper. Found through a unique caller that passes word [rbx+6]; the entry is guarded by its prologue. Checked offline on 3392/3424/3446/3460/3462: one match each, and the target reads that build's ID 113 global. From 1.0.0.3663 on, use ConditionInfo::GetByRow (115).",
+      "signatures": [
+        {
+          "pattern": "80 3B ?? 0F 85 ?? ?? ?? ?? 66 89 44 24 20 0F B7 53 06 E8",
+          "ops": [
+            "add 18",
+            "call",
+            "expect 4C 8B DC 49 89 5B 08 49 89 6B 18 56 57 41 56 48 83 EC 60 8B FA 48 8B 1D"
+          ],
+          "source": "CDAL missing-IDs pass, 2026-11-01: the 2976 caller of ConditionInfo::GetByRow (cmp byte [rbx],0x36; lea rcx,[rbx+6]) followed to 3392/3424/3446/3460/3462, where it passes the row by value"
+        }
+      ],
+      "seen_in": "1.0.0.3392"
+    },
+    {
+      "id": 116,
+      "name": "pa::CompareTargetParameter::vftable",
+      "kind": "vtable",
+      "found_by": "cdal",
+      "description": "vtable of the parameter object passed with an actor to a condition evaluation (the caller builds one). 5 slots on 2.03.02. RTTI .?AVCompareTargetParameter@pa@@.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCompareTargetParameter@pa@@",
+          "source": "CDAL: the class's RTTI type name, read from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The MSVC complete-object locator names pa::CompareTargetParameter at offset zero and leads to the five-slot table.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 117,
+      "name": "ConditionData::Destroy",
+      "kind": "function",
+      "description": "A 25-byte thunk `mov [rsp+8],rcx; sub rsp,0x28; add rcx,0x808; add rsp,0x28; jmp <pointer-release helper>`: it passes rcx+0x808 (the address of a member) to the generic helper that releases the pointer stored there. It is the first of two byte-identical thunks 0x20 apart, and the game reaches it only through jmps from exception-unwind funclets.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 8B 8A 08 00 00 00 48 81 C1 08 08 00 00 E9 ?? ?? ?? ?? 48 8B 8A 08 00 00 00 E9 ?? ?? ?? ?? CC 48 8D 8A 20 00 00 00 48 81 C1 08 08 00 00 E9 ?? ?? ?? ?? 48 8D 8A 20 00 00 00 E9 ?? ?? ?? ?? 48 8D 8A 20 00 00 00 E9 ?? ?? ?? ?? 48 8D 8A 20 00 00 00 E9 ?? ?? ?? ?? 48 8D 8A 20 00 00 00 48 81 C1 08 08 00 00 E9 ?? ?? ?? ??",
+          "ops": [
+            "add 26",
+            "call"
+          ],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update)"
+        },
+        {
+          "pattern": "48 89 4C 24 08 53 48 83 EC 20 48 8B D9 48 8B 89 08 08 00 00",
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976); the address matches one a mod pins and checks in game on that build"
+        },
+        {"pattern": "CC 48 89 4C 24 08 48 83 EC 28 48 81 C1 08 08 00 00 48 83 C4 28 E9 ?? ?? ?? ?? CC CC CC CC CC CC CC 48 89 4C 24 08 48 83 EC 28 48 81 C1 08 08 00 00 48 83 C4 28 E9", "ops": ["add 1"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a bytes anchor written by a review of a doubt about this ID (2026-11-21)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "void",
+        "arguments": [
+          {
+            "name": "condition",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "none",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "Settled by a review of a doubt about this ID (bytes anchor): On both builds (3663 0x3F6570, 3732 0x3F6980) the stored function is `mov [rsp+8],rcx; sub rsp,0x28; add rcx,0x808; add rsp,0x28; jmp helper` (3663 0x3E5E50, 3732 0x3E6260). It adds 0x808 to rcx and never loads [rcx+0x808]. An identical twin sits 0x20 bytes later. All 1576 references are `jmp` from unwind funclets (0x4C8xxxx and up). No string or RTTI ties it to ConditionData. The address is the same function on both builds, so only the description is wrong.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 159,
+      "name": "LocalizationStringBase::GetText",
+      "kind": "function",
+      "description": "Returns the text of a localised string in the current language as a char*. rcx = the string object, whose u32 at +0x18 is an offset into the global text pool (the manager's +0x58 is the pool, +0x60 its size); an offset past the size returns an empty string. A 0x1C-byte leaf at slot 1 of the vtables of pa::LocalizationStringBase and pa::DialogStringBase. Inventory editors and item spawners read item names through it (for example Trinity, Kaehotic Creations and CD Enhanced).",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "8B 41 ?? 48 8B 0D ?? ?? ?? ?? 3B 41 ?? 72 08 48 8D 05 ?? ?? ?? ?? C3 48 03 41 ?? C3",
+          "ops": [],
+          "source": "Trinity (XeTrinityz) pattern on Nexus (CD Enhanced searches for the same bytes); role from XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:1052 kSig_LocStringGet; vtable slots from the game's RTTI"
+        },
+        {
+          "pattern": "8B 51 10 48 8B 05 ?? ?? ?? ?? 48 8B 48 08 3B 51 08 72 08 48 8D 05 ?? ?? ?? ?? C3 48 8B C2 48 03 01 C3",
+          "ops": [],
+          "source": "XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:1052 kSig_LocStringGet; old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        },
+        {"pattern": "rtti .?AVLocalizationStringBase@pa@@", "ops": ["ptr 0x8", "expect 8B 41 18 48 8B 0D ?? ?? ?? ?? 3B 41 60"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "string",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "Slot 1 of both LocalizationStringBase and DialogStringBase reads the u32 at object+0x18 and returns pool+offset if it is below manager+0x60, or the empty literal otherwise.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 176,
+      "name": "Troc::Execute",
+      "kind": "function",
+      "description": "Runs a request (a pa::Troc, such as the pa::TrocTr...Req classes): int* fn(rcx = int* error out, rdx = the request, r8 = the required execution context). It clears the error, calls the request's virtual function at slot 2 (+0x10), passing r8 on unchanged, and copies the returned error code into the original error-out pointer, which it returns. Request dispatchers call this wrapper. Outfit Loadouts hooks it (its RequestWrapper), and CrimsonMeditation.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 89 4C 24 08 53 48 83 EC 20 4C 8B CA 48 8B D9 C7 01 00 00 00 00 48 8B 02 48 8D 54 24 48 49 8B C9 FF 50 10",
+          "ops": [],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976) at the function Outfit Loadouts (lucsOli, Nexus 3767) hooks as RequestWrapper"
+        },
+        {
+          "pattern": "48 89 4C 24 08 53 48 83 EC 20 4C 8B CA 48 8B D9 C7 01 00 00 00 00",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "result",
+            "type": "out-pointer"
+          },
+          {
+            "name": "request",
+            "type": "ptr"
+          },
+          {
+            "name": "context",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Located the request wrapper that zeroes [rcx], invokes virtual slot 2 ([rdx]+0x10) with forwarded context r8, copies the returned error int to [rbx], and returns rbx.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 177,
+      "name": "UiControl::SetText",
+      "kind": "function",
+      "description": "Sets the text of a UI control. fn(rcx = the control, rdx = char* text, r8b = a flag, 0 in sampled callers on 1.0.0.2976); it returns at once when rdx is null. On 1.0.0.2976 it has a 0x10C8-byte frame and 863 direct call sites in 474 functions. Quick Save and Reload calls it to rename save rows (SetControlText); Open Storage Anywhere and Expanded Vendor Inventory hook it.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 85 D2 0F 84 ?? ?? ?? ?? 44 88 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57",
+          "ops": [],
+          "source": "Quick Save and Reload (Nostyx) pattern on Nexus (SetControlText); Open Storage Anywhere uses the same bytes"
+        },
+        {
+          "pattern": "48 8D AC 24 ?? ?? ?? ?? B8 C8 10 00 00 E8 ?? ?? ?? ?? 48 2B E0 45 0F B6 E0 48 8B F2 4C 8B E9",
+          "ops": [
+            "add -0x24",
+            "expect 48 85 D2 0F 84 ?? ?? ?? ?? 44 88 44 24 ??"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "void",
+        "arguments": [
+          {
+            "name": "control",
+            "type": "ptr"
+          },
+          {
+            "name": "text",
+            "type": "ptr"
+          },
+          {
+            "name": "flag",
+            "type": "u8"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "none",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The TextEditModalMessage preparation code calls this function with a control, a narrow string and R8B. The callee returns on null RDX, creates its 0x10C8-byte frame, and applies text to the control.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 178,
+      "name": "Engine::sInstance",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Address of the engine singleton pointer, separately identified from retired TodEngine::sInstance. Dereference this address once to obtain the engine object, then check for null and wait for engine initialization before using its members. Checked on 1.0.0.2976, 1.0.0.3392 and 1.0.0.3424: the constructor publishes rcx here between base/derived vtable initialization; the concrete vtable's zero-based slot 12 returns the pointer at engine+0x60. The engine's time-of-day console callbacks use that slot for the render manager; slot 8 instead returns engine+0x48. The old engine+0x2F8 contract is not applicable. Engine identity is inferred from the constructor, singleton consumers and EngineConsoleCommandHandler call chain; static disassembly is checked on all three builds, not in-game behavior.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 8D 05 ?? ?? ?? ?? 48 89 01 48 89 0D ?? ?? ?? ?? 48 8D 05 ?? ?? ?? ?? 48 89 01 4C 89 61 20 4C 89 61 28",
+          "ops": [
+            "add 10",
+            "rip 3 7"
+          ],
+          "source": "CDAL J2 static audit: constructor publication and time-of-day console consumers checked on 1.0.0.2976, 1.0.0.3392 and 1.0.0.3424; provisional ID allocation"
+        },
+        {"pattern": "48 8D 05 ?? ?? ?? ?? 48 89 01 48 89 0D ?? ?? ?? ?? 48 8D 05 ?? ?? ?? ?? 48 89 01 4C 89 61 20", "ops": ["add 0xA", "rip 3 7"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The constructor publishes RCX to this global between stores of the base and concrete vtables. The concrete table's slots 8 and 12 read object+0x48 and +0x60 respectively, and the time-of-day console callbacks use slot 12 of that engine.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 217,
+      "name": "FrameLoop::Update",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Runs the frame-owner update containing FrameTimer::Update and LoadingManager::Update. rcx = frame owner; no other incoming argument is consumed by the checked body. The same owner is passed to FrameTimer::Update. Its timer pointer is owner+0x60 on 2976 and +0x68 on the four later builds; consumers must not carry an old owner layout forward. The FrameLoop name is inferred from the call graph and loading-status strings, not a recovered C++ class name. This is a general update, not a world-ready or save-complete notification. Bow and arrow display bug fixed, Bulk Sell, Hidden waist lantern, Horseback Weapon Placement and Max All Skills hook it. Used by Bow and arrow display bug fixed, Bulk Sell And Donate, Hidden waist lantern, Horseback Weapon Placement, Max All Skills . Unrestricted Dispatch (hooked in game; from CDAL's research records, commit 72454707).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 ?? 48 81 EC ?? ?? ?? ?? 4C 8B E9 48 8B 41 28",
+          "ops": [
+            "add -5",
+            "expect 48 89 4C 24 ??"
+          ],
+          "source": "Codex proposal (pass 3), 1.0.0.3663, checked by disassembly (same operation; see the patch-day evidence) (also resolves to the 1.0.0.3576 value)"
+        },
+        {
+          "pattern": "48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 E1 48 81 EC D8 00 00 00 4C 8B E9 48 8B 41 28",
+          "ops": [],
+          "source": "CDAL, 2026-10-28 lab frame hooks; entry, timer/loading calls and loading-status strings checked on all five images"
+        },
+        {
+          "pattern": "rtti .?AVWinApp@pa@@",
+          "ops": [
+            "ptr 0x48",
+            "find_in_func 48 8B CF E8 ?? ?? ?? ?? 40 0F B6 C6",
+            "add 0x3",
+            "call",
+            "find_in_func 48 8B 4E 30 E8 ?? ?? ?? ?? 48 8B 4E 40",
+            "add 0x4",
+            "call",
+            "expect 48 89 4C 24 ?? 55 53 56 57 41 54 41 55 41 56 41 57"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        },
+        {"pattern": "48 89 5C 24 ?? 48 89 4C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 ?? 48 81 EC ?? ?? ?? ?? 4C 8B E9 48 8B 41 28 4C 8B B8 50 11 00 00", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3732 and 1.0.0.3840 (auto-repair 2026-11-27), checked with test-sig on both builds"},
+        {"pattern": "rtti .?AVWinApp@pa@@", "ops": ["ptr 0x48", "find_in_func 48 8B CF E8 ?? ?? ?? ?? 40 0F B6 C6", "add 0x3", "call", "find_in_func 48 8B 4E 30 E8 ?? ?? ?? ?? 48 8B 4E 40", "add 0x4", "call", "find_in_func 4C 8B E9 48 8B 41 28 4C 8B B8 50 11 00 00", "func_start"], "source": "CDAL, from the game's code alone on 1.0.0.3732 and 1.0.0.3840 (auto-repair 2026-11-27), checked with test-sig on both builds"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "void",
+        "arguments": [
+          {
+            "name": "frame_owner",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "none",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "The WinApp frame caller passes its frame owner to this entry. It forwards the same owner to the timer update, which reads owner+0x68 and samples QueryPerformanceCounter, and calls the loading update at owner+0x70, whose branches use [Loading%#] and [Load Failed].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 219,
+      "name": "Troc::DispatchEvent",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Dispatches an event immediately or routes it to a queue according to the descriptor and thread context. rcx = dispatcher, rdx = event record (owned payload at +0x38), r8 = descriptor (routing mode dword at +0x1C), r9b = dispatch flag. The checked immediate path forwards rcx/rdx/r8 to its execution helper and replaces r9 with a pointer to a local byte. The queued path uses dispatcher+0x38 and event+0x58. Payload cleanup is owned by this call; callers must not treat the event as retained afterwards. Dispatch/queue naming is inferred from this branch structure and the mods' enqueue patterns; exact timing needs a runtime trace. Autoloot and pet-loot mods hook the entry. This is distinct from Troc::Execute (176). Used by Desert Tooling - Autoloot - Gather - Dispatch Rates, Enhanced Pets - Hunting and Looting, KukuVacuum, Master Looter (hooked in game; from CDAL's research records, commit 72454707).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "49 8B D7 4C 89 73 60 66 89 6B 68 C6 43 78 01 E8 ?? ?? ?? ?? 44 0F B6 4C 24 78 4D 8B C6 48 8B D3 49 8B CC E8 ?? ?? ?? ??",
+          "ops": [
+            "add 35",
+            "call"
+          ],
+          "source": "CDAL, lab hooks by Desert Tooling, Enhanced Pets, KukuVacuum and Master Looter; checked event-construction caller and dispatch body on all five images"
+        },
+        {
+          "pattern": "41 88 72 78 49 8B 52 70 C5 FB 10 44 24 50 C5 FB 11 02 0F B6 44 24 58 88 42 08 45 33 C9 49 8B D2 48 8B 8D D0 03 00 00 E8 ?? ?? ?? ??",
+          "ops": [
+            "add 39",
+            "call"
+          ],
+          "source": "CDAL, independent event-construction caller; one match to the same dispatch entry on all five images"
+        },
+        {"pattern": "48 8B 7A 38 65 48 8B 04 25 58 00 00 00 48 8B 30 45 8B 50 1C B8 40 02 00 00 44 39 14 30 75 ??", "ops": ["add -0xF"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "void",
+        "arguments": [
+          {
+            "name": "dispatcher",
+            "type": "ptr"
+          },
+          {
+            "name": "event",
+            "type": "ptr"
+          },
+          {
+            "name": "descriptor",
+            "type": "ptr"
+          },
+          {
+            "name": "flag",
+            "type": "u8"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "none",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "The dispatcher reads event+0x38 and compares descriptor+0x1C against thread-local routing state. It passes RCX/RDX/R8 and a pointer to a local flag to the immediate helper, or queues through dispatcher+0x38 using event+0x58, and runs the native payload cleanup.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 221,
+      "name": "UiControlManager::FindByName",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Finds a UI control by its case-sensitive, zero-terminated narrow name. rcx = control-list owner, rdx = const char* name; returns the matching control pointer in rax or null. The checked owner holds its pointer array at +0x30EB8 and count at +0x30EC0. It resolves each control's name then compares bytes through the terminator. One cached name member changed from control+0xF8 on 2976 to +0x100 on later builds. The manager name is inferred from UI callers and the lookup body, not RTTI. PrivateStorageAnywherePLUS, PrivateStoragePlus and Quick Menu Hotkeys hook this lookup to find UI roots; it does not open them by itself. Used by PrivateStorageAnywherePLUS, PrivateStoragePlus 2.0 - Community Maintained, Quick Menu Hotkeys (hooked in game; from CDAL's research records, commit 72454707). On 1.0.0.3840 the body no longer reads the control+0x100 name cache: it calls the name getter for each control and compares, with the same arguments and result.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 57 48 83 EC 20 4C 8B 99 B8 0E 03 00 48 8B FA 8B 81 C0 0E 03 00 49 8D 1C C3 4C 3B DB",
+          "ops": [],
+          "source": "CDAL, 2026-10-28 storage/hotkey lab hooks; complete name-comparison body and UI callers checked on all five images"
+        },
+        {"pattern": "48 8D 15 ?? ?? ?? ?? 48 8B 88 88 00 00 00 48 8B 49 78 48 8B 49 10 E8 ?? ?? ?? ?? 48 8B F8 33 DB", "ops": ["add 0x16", "call", "expect 48 89 5C 24 ?? 57 48 83 EC ?? 4C 8B 99 B8 0E 03 00"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "control_list_owner",
+            "type": "ptr"
+          },
+          {
+            "name": "name",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "A caller passes GameTouchScreen in RDX and the control-list owner in RCX. The callee resolves each control's name, using the cache at control+0x100 where applicable, and returns the pointer whose name matches byte-for-byte through the NUL or returns zero.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 222,
+      "name": "ResourceLoader::Load",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Tries the registered resource loaders in order. rcx = loader chain, rdx = output handle address, r8 = resource-name/request handle, r9d = flags. It passes r8 and r9d to slot 2 of each child, writes the first non-null returned handle to [rdx], or writes null after all children fail; returns rdx in rax. The chain array is +0x10 and count +0x18. This function is slot 3 of pa::ResourceLoader and pa::BasicsResourceLoader on all checked builds. Its failure path contains Quiet/Normal/Verbose logging strings. Broomy and Speeder Bike hook it. Handle ownership and safe calling threads still require the game's resource lifecycle; this ID does not make arbitrary runtime loading safe. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. Used by Broomy, Speeder Bike (byte pattern; from CDAL's research records, commit 72454707).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 18 48 89 54 24 10 55 56 57 41 56 41 57 48 81 EC 90 00 00 00 41 8B E9 4D 8B F0 48 8B F2",
+          "ops": [],
+          "source": "CDAL, lab hooks by Broomy and Speeder Bike; both loader RTTI slots, arguments, child loop and output handle checked on all five images"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 54 24 ?? 55 56 57 41 56 41 57 48 81 EC ?? ?? ?? ?? 41 8B E9 4D 8B F0",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "rtti .?AVBasicsResourceLoader@pa@@", "ops": ["ptr 0x18", "expect 48 89 5C 24 ?? 48 89 54 24 ?? 55 56 57 41 56 41 57"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "loader_chain",
+            "type": "ptr"
+          },
+          {
+            "name": "output_handle",
+            "type": "out-pointer"
+          },
+          {
+            "name": "request_handle",
+            "type": "ptr"
+          },
+          {
+            "name": "flags",
+            "type": "u32"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "Slot 3 is shared by BasicsResourceLoader and ResourceLoader. It iterates children at +0x10 with count +0x18, passes R8/R9D into child slot 2, and returns the caller's output storage with the matched handle or null.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 460,
+      "name": "TaskManager::Initialize",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Initialises the engine's parallel task pool (the job system shader/pipeline initialisation and loading use). Reads TaskManager::WorkerCountOverride (ID 461): when it is 0 the worker count is automatic, 4 if the machine has at most 6 physical cores, otherwise about 60% of (logical processors - 2), clamped to the minimum and maximum globals (defaults 4 and 12); 7 on 8 cores / 16 threads. Then creates the workers (0x15E0C30 on 1.0.0.3460). Runs once, about 0.6 s after process start. Crimson FastLoad sets the override at this function's entry.",
+      "seen_in": "1.0.0.3424",
+      "signatures": [
+        {
+          "pattern": "4C 89 44 24 18 89 54 24 10 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 E1 48 81 EC 88 00 00 00 4D 8B E8 4C 89 45 7F 48 8B F9 33 C0 89 45 6F",
+          "ops": [],
+          "source": "Crimson FastLoad load-time research: the task pool's sizing code, identified offline on 1.0.0.3460 (worker count from GetLogicalProcessorInformation/GetSystemInfo, clamp 4..12) and measured in game with an override of 12 workers"
+        },
+        {
+          "pattern": "4C 89 44 24 18 89 54 24 10 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 E1 48 81 EC 88 00 00 00 4D 8B E8 4C 89 45 7F 48 8B F9",
+          "ops": [],
+          "source": "Codex offline gaps review: common task-manager initialization entry"
+        },
+        {"pattern": "8B 15 ?? ?? ?? ?? 85 D2 75 ?? E8 ?? ?? ?? ?? 83 F8 06 77 ?? 8B 15 ?? ?? ?? ?? EB ?? 48 8D 4D ??", "ops": ["add -0x8D6"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The startup initializer branches on the worker override, checks physical core count against six and derives the automatic count with the 0.6 multiplier and global clamps. It passes the selected count in EDX to the pool constructor, which allocates that many parallel workers.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 461,
+      "name": "TaskManager::WorkerCountOverride",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "int32 current value of the pa::GlobalVariableInt (identifier 0xE45A4B78) that overrides the task pool's worker count; 0 (the default) means automatic. TaskManager::Initialize (ID 460) reads it once when it creates the pool. The game's static initialiser writes the default 0 after ASI plugins load, so set it at TaskManager::Initialize's entry, not earlier. In game on 1.0.0.3460 (8 cores / 16 threads), 12 instead of the automatic 7 brought Continue about 1.8 s earlier; 15 crashed the game after Continue in two of three runs. Values above 12 are not supported. On 1.0.0.3840 TaskManager::Initialize reads it into ESI instead of EDX; the branches are unchanged. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation on 1.0.0.3840.",
+      "seen_in": "1.0.0.3424",
+      "signatures": [
+        {
+          "pattern": "8B 15 ?? ?? ?? ?? 85 D2 75 72 E8 ?? ?? ?? ?? 83 F8 06 77 08 8B 15 ?? ?? ?? ?? EB 60 48 8D 4D DF FF 15 ?? ?? ?? ??",
+          "ops": [
+            "rip 2 6"
+          ],
+          "source": "Crimson FastLoad load-time research: the task pool's sizing code, identified offline on 1.0.0.3460 (worker count from GetLogicalProcessorInformation/GetSystemInfo, clamp 4..12) and measured in game with an override of 12 workers"
+        },
+        {
+          "pattern": "8B 15 ?? ?? ?? ?? 85 D2 75 72 E8 ?? ?? ?? ?? 83 F8 06 77 08 8B 15 ?? ?? ?? ?? EB 60 48 8D 4D DF FF 15 ?? ?? ?? ?? 8B 4D FF 83 C1 FE B8 05 00 00 00 3B C8 0F 4F C1",
+          "ops": [
+            "rip 2 6"
+          ],
+          "source": "Codex offline gaps review: task-pool override read and core-count sizing branch"
+        },
+        {"pattern": "8B 15 ?? ?? ?? ?? 85 D2 75 ?? E8 ?? ?? ?? ?? 83 F8 06 77 ?? 8B 15 ?? ?? ?? ?? EB ?? 48 8D 4D ??", "ops": ["rip 2 6"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"},
+        {"pattern": "8B ?? ?? ?? ?? ?? 85 ?? 75 ?? E8 ?? ?? ?? ?? 83 F8 06 77 ?? 8B ?? ?? ?? ?? ?? EB ?? 48 8D 4D ?? FF 15", "ops": ["rip 2 6"], "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): signature 3 with the register left open (EDX up to 1.0.0.3732, ESI on 1.0.0.3840); the same value as the stored one on 1.0.0.3663 and 1.0.0.3732"}
+      ],
+      "game_code": {"signature": 3, "how": "TaskManager::Initialize (460) reads this dword into a register (EDX up to 1.0.0.3732, ESI on 1.0.0.3840). A nonzero value goes directly to the worker-pool constructor and zero enters the processor-count and clamp logic. Static initialization writes zero to the same address.", "checked_builds": ["1.0.0.3663", "1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 811,
+      "name": "pa::HashMap::LookupCommon",
+      "kind": "function",
+      "description": "The IndexedStringA hash-map lookup most of the game calls: an identical-logic clone of pa::HashMap::Lookup (ID 31). Checked by offline disassembly and unique signature resolution on 2976/3392/3424/3446/3460/3462; no in-game validation. RCX = map, RDX = pointer to the u32 IndexedStringA key. Returns 0 when the map is empty (dword [RCX+4] == 0) or the key is absent, else the address 8 bytes into the matching entry. It reads the key's hash from pa::IndexedStringA::sTable (ID 51) +0x58 (16-byte rows, hash at +8), takes the bucket as hash modulo dword [RCX] (0x100-byte buckets at [RCX+0x10]), finds the hash in the bucket, and compares the u32 key at +4 of the entry from [RCX+0x18]. It has more than 400 call sites (161 caller functions on 3392-3462, 71 on 2976), against one caller function for ID 31. It differs from ID 31 only in instruction order (mov ecx,[rcx] comes before mov [rsp],rbx), which keeps both signatures unique. Hook this one, not ID 31, to see general IndexedStringA lookups. See docs/research/CHARACTER_APPEARANCE.md. Used by tkhquang/CrimsonDesertTools, Gear Hider - Equipment Visibility Toggle for Armor Weapon Helmet and More, Character Creator (byte pattern; from CDAL's research records, commit dcee1e5c).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462",
+      "signatures": [
+        {
+          "pattern": "48 83 EC 08 83 79 04 00 4C 8B C1 75 ?? 33 C0 48 83 C4 08 C3 48 8B 05 ?? ?? ?? ?? 8B 09 48 89 1C 24 8B 1A",
+          "ops": [],
+          "source": "CDAL dlc-ids, written from the 2976-3462 images; tkhquang's CrimsonDesertTools (Gear Hider) and Khione95's Character Creator led to the Lookup/Insert pair"
+        },
+        {"pattern": "48 8B 05 ?? ?? ?? ?? 8B 09 48 89 1C 24 8B 1A 44 8B DB 49 C1 E3 04 4C 03 58 58 85 C9 74 ??", "ops": ["add -0x14"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "map",
+            "type": "ptr"
+          },
+          {
+            "name": "key",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The RCX map/RDX u32-key function loads the IndexedStringA table, reads the divisor before saving RBX, selects a 0x100-byte bucket, and returns entry+8 or null. Its surrounding game code has hundreds of direct callers.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 812,
+      "name": "pa::HashMap::InsertU16Key",
+      "kind": "function",
+      "description": "A hash-map insert whose key is 16-bit: the twin of pa::HashMap::Insert (ID 32) with the same prologue, but it compares movzx ecx,word [rax]; cmp word [rbx+4],cx instead of the u32 compare. DLC builds only: checked by offline disassembly and unique signature resolution on 3392/3424/3446/3460/3462. On 2976 no such twin matches (ID 32's own prologue matches only ID 32 there), so this ID has no 2976 value. No in-game validation. Same layout as ID 32: RCX = map (dword bucket count at +0x00, buckets at +0x10, entries at +0x18; an empty map is set up first through a helper), RDX = pointer to a pointer to the key (it reads word [[RDX]]), R8D = the key's hash, R9 = kept in R12 (not established). Four call sites in three functions on 3462. The signature runs to the 16-bit compare, so it can never match ID 32. No prototype metadata: the result and R9 are not established. See docs/research/CHARACTER_APPEARANCE.md. Used by tkhquang/CrimsonDesertTools, Gear Hider - Equipment Visibility Toggle for Armor Weapon Helmet and More (byte pattern; from CDAL's research records, commit dcee1e5c).",
+      "seen_in": "1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462",
+      "signatures": [
+        {
+          "pattern": "40 53 56 57 41 54 41 55 48 83 EC ?? 83 39 00 4D 8B E1 41 8B F0 4C 8B EA 48 8B F9 75 ?? 41 8B D0 E8 ?? ?? ?? ?? 44 8B 17 4C 89 74 24 ?? 4C 8D 77 10 45 85 D2 74 ?? 33 D2 8B C6 41 F7 F2 44 8B C2 33 D2 49 C1 E0 08 4D 03 06 45 8B 08 45 85 C9 74 ?? 41 39 74 D0 08 75 ?? 41 8B 4C D0 0C 48 8B 47 18 48 8B 1C C8 49 8B 45 00 0F B7 08 66 39 4B 04",
+          "ops": [],
+          "source": "CDAL dlc-ids, written from the 3392-3462 images; tkhquang's CrimsonDesertTools (Gear Hider) led to the Insert pair"
+        },
+        {"pattern": "4C 8D 4D ?? 48 8D 55 ?? 48 8B CB E8 ?? ?? ?? ?? 0F B7 45 ?? 66 44 3B E8 0F 84 ?? ?? ?? ??", "ops": ["add 0xB", "call", "add 0x69", "expect 0F B7 08 66 39 4B 04", "add -0x69"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The insert twin selects the same 0x100-byte bucket layout, but zero-extends word [[RDX]] and compares word entry+4. Both entries use the same empty-map initialization helper.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1004,
+      "name": "WindowsRWLockBase::Acquire",
+      "kind": "function",
+      "description": "Acquires a pa::WindowsRWLockBase lock, checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is the lock object and DL selects shared acquisition when nonzero, otherwise exclusive acquisition. The shared branch tail-calls AcquireSRWLockShared on the SRW lock at +0x10. The exclusive branch calls AcquireSRWLockExclusive when the current thread does not own it, stores the owner thread ID at +0x28 and increments the recursion counter at +0x2C. RTTI slot 3 of WindowsRWLockBase points here on every checked build. This is distinct from the scope wrapper ID 319. Release, lock ordering, ownership and calling context must follow the native protocol; the return is unclassified and no prototype is supplied. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B D9 84 D2 74 ?? 48 83 C1 10",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 1)"
+        },
+        {
+          "pattern": "rtti .?AVWindowsRWLockBase@pa@@",
+          "ops": [
+            "ptr 0x18"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "rtti .?AVWindowsRWLockBase@pa@@", "ops": ["ptr 0x18", "expect 48 89 5C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 48 8B D9 84 D2"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "Slot 3 tests DL and uses the SRW lock at +0x10. The branches call AcquireSRWLockShared or AcquireSRWLockExclusive, with the exclusive path maintaining owner and recursion fields at +0x28 and +0x2C.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1008,
+      "name": "KeyedPointerMap::Find",
+      "kind": "function",
+      "description": "Finds a pointer by a 32-bit key in an unidentified map-like object, checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is the object, EDX the key, and RAX is the stored pointer or zero. The code checks count at +0x64 and divisor at +0x60, selects a 0x100-byte bucket through +0x70, compares keys and checks an entry in the pointer array at +0x78 before loading its +0x08 pointer. The namespace describes the operation and is not a recovered native class name. Pointer lifetime, synchronization and consumers are unknown. The calling shape was reviewed on each build listed in the prototype; see docs/research/PROTOTYPE_REVIEW.md. It does not establish a safe native or Lua call.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "map",
+            "type": "ptr"
+          },
+          {
+            "name": "key",
+            "type": "u32"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 83 79 64 00 44 8B C2 4C 8B D1 74 ?? 8B 49 60 85 C9 74 ?? 33 D2 41 8B C0 F7 F1 33 C0 44 8B DA 49 C1 E3 08",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 1)"
+        },
+        {"pattern": "44 8B DA 49 C1 E3 08 4D 03 5A 70 41 8B 1B 85 DB 74 ?? 45 39 44 C3 08 75 ?? 41 8B 54 C3 0C", "ops": ["add -0x21"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The function checks count at RCX+0x64, divides incoming EDX by RCX+0x60, and selects a 0x100-byte bucket at +0x70. It checks the u32 key in the record reached via +0x78 and returns its stored pointer at +8 or zero.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1014,
+      "name": "EnginePath::ConstructNormalized",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. Descriptive name for a native path/string constructor, not a proven native class name. RCX points to output storage, RDX to a nullable NUL-terminated byte string and R8B supplies flags. It initializes the output, optionally prefixes a slash when bit 0 is set and the input does not start with a slash or backslash, normalizes a copy through a helper that converts backslashes to slashes, and stores reference-counted string storage. It returns the output pointer in RAX. Encoding, lifetime, ownership and safe calling context remain native contracts. The helper converts ASCII `A`–`Z` to lowercase and collapses consecutive slashes after converting backslashes to slashes. Output storage holds one native reference-counted string-storage pointer; use the native cleanup and do not infer a thread guarantee.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 18 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 81 EC 40 01 00 00 45 0F B6 C8 4C 8B C2 4C 8B F1 4C 8D 2D ?? ?? ?? ?? 4C 89 29 48 85 D2 0F 84",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 1)"
+        },
+        {"pattern": "41 F6 C1 01 74 ?? 0F B6 02 3C 2F 74 ?? 3C 5C 74 ?? C6 03 2F 8D 51 FF 48 8D 4B 01 EB ?? 48 8B D1", "ops": ["add -0x8D"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "output",
+            "type": "out-pointer"
+          },
+          {
+            "name": "text",
+            "type": "ptr"
+          },
+          {
+            "name": "flags",
+            "type": "u8"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The native XML path caller supplies output storage in RCX and a narrow path in RDX. The callee saves R8B, optionally prefixes '/', normalizes the copied bytes, allocates reference-counted storage, and returns the output pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1015,
+      "name": "BasicsResourceLoader::HasMatchingChild",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. A shared virtual method of RTTI-identified pa::BasicsResourceLoader and pa::ResourceLoader: slot 13 on 2976, slot 14 on the later checked builds. RCX is the loader and RDX is forwarded to each child virtual slot +0x50. It scans the pointer array at loader+0x10 using the count at +0x18 and returns 1 for a matching child, and returns 0 if traversal terminates without a match. On 2976 the index is 8-bit; a count of at least 256 can wrap it and prevent termination when no child matches. Later builds use a 32-bit index. Query type, ownership and calling thread are unknown.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVBasicsResourceLoader@pa@@",
+          "ops": [
+            "ptr 0x78",
+            "expect 48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20"
+          ],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 32 DB 48 8B F2 83 79 18 00 48 8B F9 76 ?? 0F 1F 00 48 8B 47 10 48 8B D6 44 0F B6 C3 4A 8B 0C C0 48 8B 01 FF 50 50 84 C0",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 1)"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 33 DB 48 8B F2 48 8B F9 39 59 18 76 ?? 0F 1F 40 00 48 8B 47 10 48 8B D6 48 8B 0C D8 48 8B 01 FF 50 50 84 C0 75 ?? FF C3 3B 5F 18 72 ?? BB FF FF FF FF",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 1)"
+        },
+        {
+          "pattern": "rtti .?AVBasicsResourceLoader@pa@@",
+          "ops": [
+            "ptr 0x78",
+            "expect 48 89 5C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 33 DB 48 8B F2 48 8B F9 39 59 18"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); slot moved by cdal auto-repair on 1.0.0.3840 (ptr 0x70 -> ptr 0x78)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "Slot 14 is shared with ResourceLoader. It forwards RDX through child virtual slot +0x50, iterates the +0x10 array against the +0x18 count with a dword index, and sets AL if a child matches.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1016,
+      "name": "EngineBuffer::ReleaseStorage",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. Descriptive name for a native buffer cleanup; the native class is unidentified. RCX points to a record with its allocation pointer at +0, size at +8 and accounting selector byte at +0x10. Unless that selector is -1 it subtracts the size from an indexed accounting entry; it then releases a non-null allocation via a TLS-selected native deallocator and clears the pointer and the full qword at +8; in the buffer layout used by 1028 this resets the u32 capacity at +8 and u32 length at +0xC. EAX happens to be zero at the observed exits, but a meaningful return contract is not established. Respect native allocation, ownership and thread requirements.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8D 05 ?? ?? ?? ?? 48 87 3C D0 48 8B CE E8 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? B0 01",
+          "ops": [
+            "add 0xE",
+            "call"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 1)"
+        },
+        {"pattern": "0F BE 41 10 48 8B D9 3C FF 74 ?? 44 8B 41 08 8B D0 41 F7 D8 48 8D 05 ?? ?? ?? ?? F0 44 01 04 90", "ops": ["add -0xF"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "On the buffer growth path, the caller passes the old storage record in RCX. The callee uses its selector byte at +0x10 to subtract capacity from the indexed accounting entry, frees the pointer through the TLS-selected allocator and clears +0 and +8.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1017,
+      "name": "StringStorage::Allocate",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. Descriptive name for a native reference-counted byte-string storage allocator. ECX supplies a 32-bit length; the code requests length+0x19 bytes, sets the returned record pointer to its inline buffer at +0x18, stores the length at +8, initializes the dword at +0x10 to 1 and clears the byte at +0x14. RAX returns the storage record. The path constructor and other callers use this storage with a reference count. Allocation failure, ownership and deallocation are native contracts; do not fabricate a record. The calling shape was reviewed on each build listed in the prototype; see docs/research/PROTOTYPE_REVIEW.md. It does not establish a safe native or Lua call.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "length",
+            "type": "u32"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "0F 1F 00 48 FF C3 80 3C 2B 00 75 ?? 8B CB E8 ?? ?? ?? ?? 4C 8B F8 8D 53 01 4D 8B CE 4C 8B C5",
+          "ops": [
+            "add 0xE",
+            "call"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 1)"
+        },
+        {"pattern": "65 48 8B 04 25 58 00 00 00 8D 4F 19 41 B8 FE 01 00 00 48 8B 10 41 80 3C 10 00 BA 10 00 00 00", "ops": ["add -0x11"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"},
+        {"pattern": "65 48 8B 04 25 58 00 00 00 8D 4F 19 41 B8 ?? ?? 00 00 48 8B 10 41 80 3C 10 00 BA 10 00 00 00", "ops": ["add -0x11", "expect 48 89 5C 24 ?? 57 48 83 EC 20 8B F9 E8"], "source": "CDAL, from the game's code alone on 1.0.0.3732 and 1.0.0.3840 (auto-repair 2026-11-27), checked with test-sig on both builds"}
+      ],
+      "game_code": {"signature": 1, "how": "The allocator uses ECX as the string length, allocates length+0x19 bytes and builds a record with bytes at +0x18, length at +8 and reference count 1 at +0x10. It returns that record in RAX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1020,
+      "name": "Hash::Bytes32",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. Descriptive name for a native 32-bit byte-hashing helper; no exact algorithm name is asserted. RCX addresses the bytes and RDX is their length. The code processes 12-byte blocks with rotate/xor/add mixing, uses length-dependent tail paths and returns a 32-bit result in EAX. Alignment affects the read path: an aligned three-byte tail reads a four-byte word and masks off its high byte, so a buffer with only three readable bytes can fault. Input validity, portability, ownership and calling context remain unverified. The calling shape was reviewed on each build listed in the prototype; see docs/research/PROTOTYPE_REVIEW.md. It does not establish a safe native or Lua call.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "u32",
+        "arguments": [
+          {
+            "name": "bytes",
+            "type": "ptr"
+          },
+          {
+            "name": "length",
+            "type": "u64"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "EAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 8D 9A CD 1D BA DE 48 8B FA",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 1)"
+        },
+        {"pattern": "8D 9A CD 1D BA DE 48 8B FA 44 8B CB 44 8B DB F6 C1 03 0F 85 ?? ?? ?? ?? 48 83 FA 0C", "ops": ["add -0xF"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The control-name caller passes a byte pointer in RCX and NUL-excluded length in RDX. The helper mixes 12-byte blocks with rotate, xor and add, branches on alignment for its tail, and returns a 32-bit hash in EAX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 5695,
+      "name": "NameHashTable::FindByLowercaseName",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Looks a name up in a name-to-value hash table, ignoring case. RCX is the table (u32 bucket count at +0x20, element count at +0x24, 0x100-byte buckets at +0x30, element pointers at +0x38), RDX a C string, R8 a u32* output. It copies the name into a 0x105-byte buffer, lower-cases it, hashes it with Hash::Bytes32 (1020), finds the element with that hash and writes its u32 at +8 to *R8, or 0xFFFFFFFF. Returns true when found. A shared helper (79 callers on 1.0.0.3732), mostly the game's name-to-enum parsers: which table a caller passes decides what the value means. Values on 1.0.0.3576, 1.0.0.3663, 1.0.0.3732. Two independent research runs agreed on the address and contract; no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663, 1.0.0.3732",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 48 89 78 20 41 56 48 81 EC 40 01 00 00 4D 8B F0 48 8B F9 33 ED 48 89 68 E0 48 C7 40 E8 05 01 00 00 89 68 EC 40 88 6C 24 20 48 C7 C3 FF FF FF FF 4C 8B C3 49 FF C0 42 80 3C 02 00 75 F6 89 AC 24 34 01 00 00 C6 44 24 20 00",
+          "source": "written from the game's code by two independent research runs (Claude, with REA's Ghidra tools) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 48 89 78 20 41 56 48 81 EC 40 01 00 00 4D 8B F0 48 8B F9 33 ED 48 89 68 E0 48 C7 40 E8 05 01 00 00 89 68 EC 40 88 6C 24 20 48 C7 C3 FF FF FF FF 4C 8B C3 49 FF C0 42 80 3C 02 00 75 F6 89 AC 24 ?? ?? ?? ??",
+          "source": "written from the game's code by two independent research runs (Claude, with REA's Ghidra tools) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "its own entry bytes; it lower-cases the name and calls Hash::Bytes32 (1020)",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 1022,
+      "name": "EngineConsoleCommandHandler::SetTimeOfDayLowerLimit",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. Registered with the strings EngineConsoleCommandHandler and /settimeofdaylowerlimit; this class label is a registration label, not RTTI proof. RCX is a callback context and RDX points to a command-argument record. When its count at +8 is at least two, the code obtains a target through virtual slot +0x60, passes the second argument string to imported atof, converts the result to float and stores it at target+0x3B4 on 2976 or +0x3BC on later checked builds. The meaning of the field beyond the command name, return value and safe calling context are not established. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8D 05 ?? ?? ?? ?? 48 89 45 D7 C6 45 E7 00 83 CB 10 89 5D C7 4C 8D 4D CF 4C 8D 05",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 1)"
+        },
+        {
+          "pattern": "FF 50 60 48 8B 0F 48 8B D8 48 8B 49 08 FF 15 ?? ?? ?? ?? C5 FB 5A C8 C5 FA 11 8B BC 03 00 00",
+          "ops": [
+            "add -0x1A"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "48 8D 05 ?? ?? ?? ?? 48 89 45 ?? C6 45 ?? 00 83 CB 10 89 5D ?? 4C 8D 4D ??", "ops": ["rip 3 7", "add 0x31", "expect C5 FA 11 8B BC 03 00 00", "add -0x31"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "EngineConsoleCommandHandler registers this callback for /settimeofdaylowerlimit. It invokes engine slot +0x60, converts argument 2 with atof, and stores the float at target+0x3BC.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1023,
+      "name": "EngineConsoleCommandHandler::SetTimeOfDayUpperLimit",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. Registered with the strings EngineConsoleCommandHandler and /settimeofdayupperlimit; this class label is a registration label, not RTTI proof. RCX is a callback context and RDX points to a command-argument record. When its count at +8 is at least two, the code obtains a target through virtual slot +0x60, passes the second argument string to imported atof, converts the result to float and stores it at target+0x3B8 on 2976 or +0x3C0 on later checked builds. The meaning of the field beyond the command name, return value and safe calling context are not established. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8D 05 ?? ?? ?? ?? 48 89 45 F7 C6 45 07 00 83 CB 20 89 5D C7 4C 8D 4D EF 4C 8D 05",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 1)"
+        },
+        {
+          "pattern": "FF 50 60 48 8B 0F 48 8B D8 48 8B 49 08 FF 15 ?? ?? ?? ?? C5 FB 5A C8 C5 FA 11 8B C0 03 00 00",
+          "ops": [
+            "add -0x1A"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "83 CB 20 89 5D ?? 4C 8D 4D ?? 4C 8D 05 ?? ?? ?? ?? 48 8D 15 ?? ?? ?? ?? 48 8B CE E8 ?? ?? ?? ??", "ops": ["add -0xF", "expect 48 8D 05 ?? ?? ?? ??", "rip 3 7", "add 0x31", "expect C5 FA 11 8B C0 03 00 00", "add -0x31"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "EngineConsoleCommandHandler registers this callback for /settimeofdayupperlimit. It invokes engine slot +0x60, converts argument 2 with atof, and stores the float at target+0x3C0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1026,
+      "name": "ResourceReferencePath_Prefab::Construct",
+      "kind": "function",
+      "description": "Constructs a prefab resource-reference path in RCX from a source wrapper at RDX, returning the destination in RAX. The base constructor copies the wrapper reference; the body installs the RTTI-identified pa::ResourceReferencePath_Prefab vtable, examines the path for .prefab.xml and .prefab_xml suffixes and removes the last four characters on the matching path. Checked offline on 2976/3392/3424/3446/3460/3462/3479. Wrapper ownership, cleanup and safe calling context are not established; no in-game validation. The writable destination includes fields through +0x68; its complete size and native lifetime remain unestablished. The wrapper reference is retained by the base constructor.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 83 EC 20 48 8B F9 E8 ?? ?? ?? ?? 90 48 8D 05 ?? ?? ?? ?? 48 89 01 33 ED",
+          "ops": [
+            "add -0xD",
+            "expect 48 89 5C 24 10 48 89 4C 24 08 55 56 57"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 2)"
+        },
+        {"pattern": "90 48 8D 05 ?? ?? ?? ?? 48 89 01 33 ED 48 89 69 30 48 8D 41 38 48 89 44 24 ??", "ops": ["add -0x19"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "destination",
+            "type": "out-pointer"
+          },
+          {
+            "name": "source_wrapper",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The constructor first calls the base wrapper-copy routine, then installs the pa::ResourceReferencePath_Prefab vtable and initializes the destination through +0x68. It checks .prefab_xml and .prefab.xml, strips the final four characters on the matching path, and returns the destination.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1028,
+      "name": "NativeByteBuffer::AllocateOrReuseTerminated",
+      "kind": "function",
+      "description": "Resizes or reuses a native byte buffer and writes two zero bytes at offsets length and length+1. On 2976/3392/3424/3446/3460/3462/3479, RCX addresses a buffer containing data at +0, u32 capacity at +8 and u32 length at +0xC; EDX supplies the length. On the growth path, R8's nullness selects which stack-local metadata record is passed to the same native allocator; no other use of R8 was established. If capacity is insufficient, the body obtains new storage, releases the old storage and installs the replacement without copying old bytes; otherwise it reuses the pointer and updates the length. If that allocator returns null, the body has no local null check before the two terminator writes; whether the allocator instead terminates or raises on failure is unverified. It returns the data pointer in RAX, or zero on the observed invalid existing-buffer path. The 32-bit length+2 calculation can wrap and the ownership and thread contracts are not established. Offline only; no in-game validation. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B 9D 38 01 00 00 4C 8B C7 41 8B D6 48 8D 4D 88 E8 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? C6 44 24 30 00 89 74 24 28",
+          "ops": [
+            "add 0x11",
+            "call"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 2)"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 6C 24 ?? 56 57 41 56 48 81 EC 80 00 00 00 8B F2",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "8B F2 48 8B D9 8D 6E 02 39 69 08 0F 83 ?? ?? ?? ?? 8B FD 4D 85 C0 75 ?? E8 ?? ?? ?? ??", "ops": ["add -0x15"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "buffer",
+            "type": "out-pointer"
+          },
+          {
+            "name": "length",
+            "type": "u32"
+          },
+          {
+            "name": "allocation_hint",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "The routine compares capacity at RCX+8 against EDX+2 and uses the nullness of R8 to select allocation metadata. It releases old storage on growth, writes the length at +0xC and two zero bytes at length and length+1, and returns the data pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1034,
+      "name": "UiControl::PrepareTextEditModal",
+      "kind": "function",
+      "description": "Finds and configures a UI object using the TextEditModalMessage lookup and text/options supplied by the caller. RCX is an optional owner pointer, RDX a UI context, R8 an input object containing text, and R9D an option written into the selected object. It returns the configured object pointer in RAX or zero on observed refusal paths. The name describes the string and configuration work observed on 2976/3392/3424/3446/3460/3462/3479; the exact owner class, option meaning, object lifetime, calling thread and whether a modal is actually shown remain unproven. No in-game validation. RCX is nullable, but RDX, R8 and the UI context objects they lead to must be valid; this function does not safely reject every null intermediate. It dereferences the object at `[[RDX+0xA0]+0x10]` on 2976 and `[[RDX+0xA0]+0x28]` on the later checked builds.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 6C 24 18 48 89 74 24 20 57 41 56 41 57 48 83 EC 40 48 8B 82 A0 00 00 00 45 33 FF 41 8B E9 4D 8B F0 48 8B FA",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 2)"
+        },
+        {"pattern": "4C 8D 05 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? 48 8B D8 48 85 C0 75 ?? 48 8B 4F 20 4C 8D 4C 24 ??", "ops": ["add -0x105"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The only code reference to TextEditModalMessage is inside this function. It looks up the named object, stores R9D into its edit-control options, applies text from R8, and returns the configured object or null.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1035,
+      "name": "TrBufferPoolValue::Allocate",
+      "kind": "function",
+      "description": "Allocates and initializes a pa::TrBufferPoolValue object and returns its pointer in RAX, or zero on the observed object-allocation failure path. EDX is a 32-bit value subsequently passed as the size of a separate native buffer allocation. The object allocation requests 0x80 bytes and initialization installs the RTTI-identified AsyncRequest, AsyncRequestEtc and TrBufferPoolValue vtables. On 2976 construction is delegated to a helper; on 3392/3424/3446/3460/3462/3479 the same initialization is inlined. Other input registers, allocation failure behavior, ownership and safe thread are not fully established. Offline only; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "E9 ?? ?? ?? ?? 66 0F BA E0 09 0F 83 ?? ?? ?? ?? 8B D7 E8 ?? ?? ?? ?? 48 8B D8 48 85 C0 0F 84 ?? ?? ?? ?? 44 89 60 30",
+          "ops": [
+            "add 0x12",
+            "call"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 2)"
+        },
+        {"pattern": "48 8D 0D ?? ?? ?? ?? 48 89 0F 89 47 40 48 89 47 50 89 47 58 48 89 47 60 66 89 47 68 48 89 47 70", "ops": ["add -0xB4"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The function allocates a 0x80-byte record, installs the pa::TrBufferPoolValue vtable, then passes incoming EDX as the size of a separate allocation installed at object+0x70. RAX returns the new object or zero.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1056,
+      "name": "BufferedInput::TakeBytes",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is a buffer state and EDX is the requested byte count. When the selected remaining count is large enough, the function subtracts that count, advances a buffer pointer and returns the old pointer in RAX. Otherwise it allocates a temporary buffer, asks a helper to fill the requested count and returns that span on a full fill; on allocation or fill failure it returns null. Buffer ownership, returned-pointer lifetime and the data domain are unknown; BufferedInput is a descriptive name, not an RTTI identity.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "40 53 56 57 48 83 EC 30 8B 41 20 48 8B D9 8B F2 8B 7C 81 18 3B D7 77 ?? 2B FE 89 7C 81 18 8B C6 48 8B 49 50 48 85 C9",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 4)"
+        },
+        {"pattern": "8B 7C 81 18 3B D7 77 ?? 2B FE 89 7C 81 18 8B C6 48 8B 49 50 48 85 C9 74 ?? 48 03 C1 48 89 43 50", "ops": ["add -0x10"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "buffer_state",
+            "type": "ptr"
+          },
+          {
+            "name": "byte_count",
+            "type": "u32"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The entry checks EDX against the remaining count selected by object+0x20, subtracts it from the selected count at +0x18, and returns the old pointer while advancing +0x50 or +0x10. Its caller supplies a length read from the input, and the slow path returns null if allocation fails or the fill reports failure or a short count.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1057,
+      "name": "Compression::DecompressLZ4StyleBlock",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX points to input bytes, RDX to the output buffer, R8D gives input length and R9D output capacity. The code expands literal runs and back-references, with length extension bytes, into the output; EAX reports the decoded length on normal completion and a negative value on error. The LZ4-style name is inferred from the token nibbles, 0xFF length extensions and 16-bit backward offsets; exact format compatibility and library provenance have not been verified with test vectors.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 4C 24 08 41 54 41 56 48 83 EC 48 4C 8B E2 48 85 C9 0F 84 ?? ?? ?? ?? 45 85 C9 0F 88",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 4)"
+        },
+        {"pattern": "48 89 4C 24 ?? 41 54 41 56 48 83 EC ?? 4C 8B E2 48 85 C9 0F 84 ?? ?? ?? ?? 45 85 C9", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "R8D and R9D form the ends of the RCX input and RDX output buffers. The decoder splits the token into two nibbles, extends lengths with 0xFF bytes, and copies literals and 16-bit backward references, returning an output length or a negative error.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1058,
+      "name": "ResultList::CopyLowestEligibleRecordPrefix",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is an unidentified object and RDX points to a 12-byte output. A virtual getter at slot +0x68 provides an array and count. The function considers 0x30-byte records whose dword at +0x28 is -1; it compares the float at +0x0C and copies the first 12 bytes of the first eligible record and each later eligible record whose value compares lower. AL is zero for count zero and one otherwise, even if no record qualified and the output was untouched. Floating-point unordered comparisons do not replace the current selection. ResultList is a descriptive name; the object and fields are not identified.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "40 53 48 83 EC 20 48 8B 01 48 8B DA FF 50 68 4C 8B C8 48 63 48 08 85 C9 75 ?? 32 C0 48 83 C4 20 5B C3 48 89 7C 24 30",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 4)"
+        },
+        {"pattern": "83 7C 11 28 FF 75 ?? 45 84 C0 74 ?? C5 FA 10 44 11 0C 45 32 C0 EB ?? C5 FA 10 4C 11 0C", "ops": ["add -0x55"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "It calls virtual +0x68 and walks the returned count and array in 0x30-byte steps, testing record+0x28 for -1 and comparing the float at +0x0C before copying the first 12 bytes. It returns AL=0 for zero count and AL=1 otherwise.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1061,
+      "name": "ResourceLoader::LoadAndDispatch",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. This is slot 8 of the RTTI-identified pa::ResourceLoader and pa::BasicsResourceLoader. RCX is the loader and RDX the resource name/request passed to ResourceLoader::Load (222). R8 and R9 are forwarded to a virtual method of the loaded handle's +0x20 member along with two stack arguments; a third stack argument supplies Load's flags. A null handle or null +0x20 member gives AL zero; otherwise AL comes from that virtual call. The handle is released before return. The forwarded arguments, ownership and safe calling context are not established.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 57 48 83 EC 40 49 8B D9 49 8B F8 44 8B 8C 24 80 00 00 00 4C 8B C2",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 4)"
+        },
+        {"pattern": "rtti .?AVResourceLoader@pa@@", "ops": ["ptr 0x40", "expect 48 89 5C 24 ?? 57 48 83 EC ?? 49 8B D9 49 8B F8"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Slot 8 of both pa::ResourceLoader and pa::BasicsResourceLoader loads a handle, dispatches through the virtual at +0x20 of its +0x20 member, and releases the handle before returning the byte result or zero.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1074,
+      "name": "StringHandleArray::AppendMove",
+      "kind": "function",
+      "description": "Append one string-like handle to an array, transferring the qword from the source. StringHandleArray is descriptive; the native type name is unknown. RCX points to an array with data at +0, u32 count at +8 and capacity at +0xC; RDX points to the source qword. The body grows the array if needed, stores that qword at the next slot, replaces the source with a shared sentinel and increments the count. The sentinel is also used by a reference-counted string constructor; the exact handle and return contracts remain unknown. This is the variant that grows capacity by about 1.5 times (called by slot 1 of pa::FileIteraterForCollectFiles<pa::staticstringA>). A twin that doubles capacity, with the same layout and sentinel, is a different function (0xBF5080 on 1.0.0.3663, 0xBF5AD0 on 1.0.0.3732, called by slot 65 of pa::StringVectorReflectPropertyBind<pa::ActorTrackNodeData,...>); do not mix them up. Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19: three runs found both routines, so the growth policy above is what tells them apart.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 57 48 83 EC 20 48 8B D9 48 8B FA 8B 49 08 8B 43 0C 3B C1 77 ?? 8D 14 45 01 00 00 00 03 D0 B8 01 00 00 00 D1 EA 3B D0 0F 42 D0 3B CA 0F 47 D1 48 8B CB E8 ?? ?? ?? ?? 8B 4B 08 48 8B 03 48 C7 04 C8 00 00 00 00 48 8D 14 C8",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 5)"
+        },
+        {"pattern": "rtti .?AV?$FileIteraterForCollectFiles@VstaticstringA@pa@@@pa@@", "ops": ["ptr 0x8", "add 0x7A", "expect E8 ?? ?? ?? ??", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Primary slot 1 of pa::FileIteraterForCollectFiles<pa::staticstringA> constructs a temporary string handle and calls this entry with the destination array. It grows capacity by about 1.5 times, moves the source qword into the next slot, resets the source to the empty sentinel and increments the count.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1075,
+      "name": "Memory::AllocateAligned",
+      "kind": "function",
+      "description": "Engine aligned-allocation wrapper; Memory is a descriptive name, not a confirmed native class. RDX supplies the requested byte size and R8 the alignment; zero alignment is replaced with 16, and incoming RCX is not used by this body. A TLS byte selects between allocator paths; the helper checks that alignment is a power of two. RAX carries the allocated pointer and a null result enters a failure-reporting path. Allocator ownership, lifetime, calling context and precise failure behavior are not established. Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "40 53 48 83 EC 20 65 48 8B 04 25 58 00 00 00 4C 8B CA",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 5)"
+        },
+        {
+          "pattern": "40 53 48 83 EC 20 65 48 8B 04 25 58 00 00 00 4C 8B CA 4D 85 C0 BA 10 00 00 00 49 0F 45 D0",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "40 53 48 83 EC 20 65 48 8B 04 25 58 00 00 00 4C 8B CA 4D 85 C0 BA 10 00 00 00 49 0F 45 D0 41 B8 FE 01 00 00 48 8B 08 41 80 3C 08 00 49 8B C9 74 07 E8 ?? ?? ?? ?? EB 05 E8 ?? ?? ?? ??",
+          "ops": [
+            "add 0"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3663 and 1.0.0.3732, starting from the stored 1.0.0.3732 address (anchor run 2026-11-23)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Anchor run (the 1.0.0.3732 address was given, 1.0.0.3663 was found without it): RDX is moved to R9/RCX as size, R8 (alignment) is replaced by 0x10 when zero (cmovne), a TLS byte at [gs:0x58]->[+0x1fe] selects one of two allocator calls, null result enters a failure call. 30 instructions identical on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1076,
+      "name": "String::ConstructNormalizedPath",
+      "kind": "function",
+      "description": "Constructs a string-like output from a source, with a normalization pass on a temporary copy. RCX points to output storage and RDX to the source wrapper; the function returns RCX in RAX. The checked helper changes ASCII uppercase to lowercase, backslash to slash and collapses repeated slashes; interpreting this as path normalization is an inference, and the native string type and other preprocessing remain unknown. It retains the original source on the unchanged path and constructs from the temporary on the changed path. Output storage holds one native reference-counted string-storage pointer. Ownership, cleanup and safe thread are not established. Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "4C 8B DC 49 89 5B 10 49 89 4B 08 55 56 57 41 54 41 55 41 56 41 57 48 81 EC 40 01 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 5)"
+        },
+        {"pattern": "E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 48 8D 6C 24 ?? 48 8B 84 24 ?? ?? ?? ?? 48 85 C0", "ops": ["add -0xc2"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "output",
+            "type": "out-pointer"
+          },
+          {
+            "name": "source_wrapper",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "RCX points to output storage and RDX to a string wrapper. The body normalizes a temporary copy through the helper that lowercases ASCII and converts and collapses slashes, uses the original storage on the unchanged path, and returns the output storage in RAX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1077,
+      "name": "ResourceLoader::FindMatchingChildIndex",
+      "kind": "function",
+      "description": "Offline disassembly checked on 1.0.0.3392/3424/3446/3460/3462/3479; no in-game validation. RCX is the loader chain and RDX is an opaque query forwarded to each child at vtable byte slot +0x50. It walks the pointer array at chain+0x10, bounded by the u32 count at +0x18, returning the first index whose child returns nonzero in AL, or EAX=0xFFFFFFFF if none does. RTTI identifies this as slot 13 of both pa::ResourceLoader and pa::BasicsResourceLoader on the six later images. On 2976 slot 13 instead returns AL as a boolean, so it is not this contract and this signature has no 2976 value. Query type, object lifetime and safe calling threads remain unknown.",
+      "seen_in": "1.0.0.3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVBasicsResourceLoader@pa@@",
+          "ops": [
+            "ptr 0x70",
+            "expect 48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20"
+          ],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 33 DB 48 8B F2 48 8B F9 39 59 18 76 ?? 0F 1F 40 00 48 8B 47 10 48 8B D6 48 8B 0C D8 48 8B 01 FF 50 50 84 C0 75 ?? FF C3 3B 5F 18 72 ?? B8 FF FF FF FF",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w6)"
+        },
+        {
+          "pattern": "rtti .?AVResourceLoader@pa@@",
+          "ops": [
+            "ptr 0x70",
+            "expect 48 89 5C 24 ?? 48 89 74 24 ?? 57 48 83 EC ??"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); slot moved by cdal auto-repair on 1.0.0.3840 (ptr 0x68 -> ptr 0x70)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Slot 13 of both resource loaders walks the child array at +0x10 with count at +0x18, passes the incoming RDX to each child's virtual +0x50, and returns the matching index or -1.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1079,
+      "name": "KeyFlagQueue::ForwardOrEnqueue",
+      "kind": "function",
+      "description": "Offline disassembly checked on 1.0.0.2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is an object, RDX points to a 16-bit value, and R8B is a byte. If object+0x1A is nonzero the function forwards them to a helper. Otherwise it calls virtual slot +8 on a global, appends a four-byte record containing the word and byte to the object array at +0x20 (count +0x28, capacity +0x2C), may call another helper depending on +0x18, and calls virtual slot +0x10 on the global. Locking and scheduling are plausible interpretations of those calls, not confirmed contracts. Queue and key are descriptive labels; the native owner, event meaning, result and safe thread are not established.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 44 88 44 24 18 55 56 57 41 56 41 57 48 83 EC 30 41 0F B6 E8 48 8B F2 48 8B F9 80 79 1A 00 74 ?? 48 8D 51 40 4C 8D 4C 24 70 4C 8B C6 E8 ?? ?? ?? ?? 48 8B 5C 24 68 48 83 C4 30 41 5F 41 5E 5F 5E 5D C3 48 8B 1D ?? ?? ?? ?? 48 89 5C 24 78 48 8B 03 48 8B CB FF 50 08 90 0F B7 06",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w6)"
+        },
+        {"pattern": "0F B7 06 66 89 44 24 ?? 40 88 6C 24 ?? 8B 4F 28 8B 47 2C 3B C1 0F 87 ?? ?? ?? ??", "ops": ["add -0x5d"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The +0x1A flag selects forwarding. Otherwise the code brackets the append with global virtuals +8 and +0x10, puts the word from RDX and the saved R8B into a four-byte record at object+0x20, increments +0x28, and checks +0x18 before the additional helper call.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1082,
+      "name": "UI::FindFirstClassMatch",
+      "kind": "function",
+      "description": "Offline disassembly checked on 1.0.0.2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is a UI search context and RDX a NUL-terminated byte string. The function prefixes a dot to the string, passes it and the context to a selector helper, and returns the first result in RAX or null if there are none. Calling sites supply strings such as cpp-item-slot-lock-layer; a UI class selector is inferred from the dot and those names, not established as the native class name. The returned object type, ownership, lifetime, exact selector scope and thread are unproven.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 4C 89 74 24 20 55 48 8D AC 24 40 FF FF FF 48 81 EC C0 01 00 00 48 8B DA",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w6)"
+        },
+        {"pattern": "rtti .?AVUIGamePlayControlCommonInfoDescription@pa@@", "ops": ["ptr 0x8", "add 0x199", "expect 48 8D 15 ?? ?? ?? ?? 48 8B 4E 08 E8 ?? ?? ?? ??", "add 0xB", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "search_context",
+            "type": "ptr"
+          },
+          {
+            "name": "name",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "Slot 1 of pa::UIGamePlayControlCommonInfoDescription calls this helper with the UI context and the literal \"cpp-item-slot-lock-layer\". The helper constructs the dot-prefixed selector and returns the first element of the result array or null.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1090,
+      "name": "SceneObjectManager::CreateObjectFrom",
+      "kind": "function",
+      "description": "Scene-object creation path whose body registers the label SceneObjectManager::createSceneObjectFrom(), along with SceneObject*, Transform, ResourceReferencePathBase* and a TaskCreateSceneObjectCompleteDelegate callback. The manager/method name is inferred from those labels, not recovered RTTI. RCX is a context whose +0x38 member is used; RDX, R8 and R9 and entry stack slots +0x28 through +0x48 also participate. The path can return an opaque pointer or null in RAX; callers use the returned pointer. Object type, ownership, completion timing, other argument meanings and a safe calling thread are not established. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "4C 89 4C 24 20 4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 A8 FB FF FF",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w7)"
+        },
+        {"pattern": "41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 4D 8B E9 49 8B F0 4C 8B F1", "ops": ["add -0x18"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The unwind range containing the native \"SceneObjectManager::createSceneObjectFrom()\" registration also references the typed SceneObject and completion delegate, uses the caller's +0x38 context member, and returns a pointer or null.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1092,
+      "name": "NamedObject::ResolveByString",
+      "kind": "function",
+      "description": "Name-based object-resolution wrapper; NamedObject is a descriptive label, not a recovered class. RCX is a lookup context and RDX is a nullable NUL-terminated byte string. It measures a nonempty string, builds a temporary reference-counted string, passes it with the context to a helper, releases the temporary and returns the helper's opaque pointer or null in RAX. The helper checks object state and updates references; eight direct call sites use this entry on each checked build. The particular object/resource type, loading behavior, ownership and thread contract are not established. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 55 56 57 41 56 41 57 48 83 EC 20 48 8B FA 48 8B E9 48 C7 44 24 60 00 00 00 00 4C 8D 3D ?? ?? ?? ?? 48 C7 C6 FF FF FF FF 48 85 D2",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w7)"
+        },
+        {"pattern": "48 8B CD E8 ?? ?? ?? ?? 48 8B F8 48 8B 5C 24 ?? 49 3B DF 74 ?? 8B 4B 10 85 C9 78 ??", "ops": ["add -0x74"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The routine measures the nullable RDX byte string, builds reference-counted storage and passes its temporary handle with the saved RCX context to the lookup helper. It releases the temporary and returns the saved lookup result.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1093,
+      "name": "NativeRecord::CopyAndSwapTail",
+      "kind": "function",
+      "description": "Transfers fields between two records of an unidentified native type; NativeRecord is a descriptive label. RCX is the destination and RDX the source, and RAX returns the destination. It copies four dwords at +0..+0x0C, a byte at +0x10 and a qword at +0x18, calls a helper with the embedded members at +0x20, then swaps a pointer and two dwords at +0x48 and calls a helper on the source tail unless the tails are the same. LoadingManager::Update (ID 180) is among many direct callers. The meaning of the record, both helpers, ownership and whether this is a general move assignment are not established. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 57 48 83 EC 20 8B 02 48 8B DA 89 01 48 8B F9 8B 42 04 89 41 04 8B 42 08 89 41 08 8B 42 0C 89 41 0C 0F B6 42 10 88 41 10 48 8B 42 18 48 83 C2 20 48 89 41 18 48 83 C1 20",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w7)"
+        },
+        {
+          "pattern": "48 89 5C 24 08 57 48 83 EC 20 8B 02 48 8B DA 89 01 48 8B F9 8B 42 04 89 41 04 8B 42 08 89 41 08 8B 42 0C 89 41 0C 0F B6 42 10",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Located the record copy-and-swap routine transferring fields +0..+0x18, embedded +0x20, and swapping/releasing tail fields at +0x48 across both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1094,
+      "name": "AK::SoundEngine::PostEventById",
+      "kind": "function",
+      "description": "The numeric-ID overload exported by the game as AK::SoundEngine::PostEvent. On all checked builds the PE export address is this entry. ECX is a u32 used for a lookup; RDX is a 64-bit value written to the queued record, R8D is a u32 and R9 is a callback pointer. Event ID, object ID and callback flags are inferred from the export's API name, not established by the instructions alone. Entry stack +0x28 is a pointer, +0x30 a u32, +0x38 an AkExternalSourceInfo pointer named by the export, and +0x40 a u32. The body forwards to the same helper as PostEventByName, which looks up the ID, builds a queued record and returns a u32 token or zero in EAX. A token does not establish playback completion; argument ownership, lifetime and thread requirements are not established. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 4C 89 70 20 41 57 48 83 EC 70 45 33 D2 49 8B F1 41 8B E8 4C 8B F2 44 8B F9 44 39 94 24 A8 00 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w7)"
+        },
+        {"pattern": "48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 4C 89 70 20 41 57 48 83 EC ?? 45 33 D2 49 8B F1", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The PE export for the unsigned-integer AK::SoundEngine::PostEvent overload is this entry. It forwards the ECX ID, RDX, R8D, R9 and the external-source arguments to the same queue helper reached by the narrow-name overload.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1095,
+      "name": "AK::SoundEngine::PostEventByName",
+      "kind": "function",
+      "description": "The narrow-string overload exported by the game as AK::SoundEngine::PostEvent. On all checked builds the PE export address is this entry. RCX is a nullable NUL-terminated name, RDX is a 64-bit value, R8D a u32 and R9 a callback pointer. The object-ID and callback-flag meanings are inferred from the export's API name. Entry stack +0x28 is a pointer, +0x30 a u32, +0x38 an AkExternalSourceInfo pointer named by the export, and +0x40 a u32. The body hashes the name after folding ASCII A-Z to lowercase and forwards the hash and remaining inputs to the same helper as PostEventById; EAX is its u32 token or zero. A token is not proof of playback completion, and argument ownership, lifetime and thread requirements are unestablished. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 18 55 41 56 41 57 48 83 EC 60 45 33 DB 49 8B E9 45 8B F0 4C 8B FA 4C 8B D1 48 85 C9 75 ?? 41 8B DB EB ?? 44 0F B6 01 BB C5 9D 1C 81",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w7)"
+        },
+        {"pattern": "48 89 5C 24 ?? 55 41 56 41 57 48 83 EC ?? 45 33 DB 49 8B E9 45 8B F0 4C 8B FA 4C 8B D1 48 85 C9", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The PE export whose first argument is a narrow const char pointer is this entry. It folds ASCII uppercase while hashing the NUL-terminated name, then passes the hash to the queue helper shared with the numeric export.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1038,
+      "name": "DisplayText::BuildTextWithFractionSuffix",
+      "kind": "function",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479; no in-game validation. Builds text from an unidentified source object and may append a formatted \" (%#/%#)\" suffix. RCX is the source, RDX points to a writable 32-bit status and RAX returns that pointer; R8B selects a mode, R9D is a scalar, and the low dword at entry RSP+0x28 supplies another scalar. The pointers at entry RSP+0x30, +0x38 and +0x40 designate the text destination, a conditionally written 32-bit output and a classification byte used on some paths, respectively. When mode is 1, the signed fifth-argument dword is greater than 1 and source+0x45 is zero, the two scalar inputs feed the suffix formatter. The source class, output ownership, safe calling context and semantic meaning of the displayed numbers remain unconfirmed; the name describes the observed formatting. 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): signature 1 now checks the prologue (it landed 0x40 bytes in on 1.0.0.3840).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "source",
+            "type": "ptr"
+          },
+          {
+            "name": "result",
+            "type": "out-pointer"
+          },
+          {
+            "name": "mode",
+            "type": "u8"
+          },
+          {
+            "name": "first_scalar",
+            "type": "i32"
+          },
+          {
+            "name": "second_scalar",
+            "type": "i32"
+          },
+          {
+            "name": "text",
+            "type": "out-pointer"
+          },
+          {
+            "name": "classification_out",
+            "type": "out-pointer"
+          },
+          {
+            "name": "classification",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 4,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 44 89 4C 24 20 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 30 FD FF FF 48 81 EC D0 03 00 00 45 0F B6 E0 48 8B FA 4C 8B F9",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w9)"
+        },
+        {
+          "pattern": "4C 8D 05 ?? ?? ?? ?? 8B 95 ?? ?? ?? ?? E8 ?? ?? ?? ?? 4C 8B 8D ?? ?? ?? ?? 44 8B 85 ?? ?? ?? ??",
+          "ops": [
+            "add -0x32b",
+            "expect 48 89 5C 24 10"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "The formatter reference to \" (%#/%#)\" follows the R8B mode-1, signed fifth-argument greater-than-one, and source+0x45 zero checks. The saved R9D and fifth argument feed the two placeholders, and RAX returns the status pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1101,
+      "name": "pa::IndexedStringA::Intern",
+      "kind": "function",
+      "description": "Finds or creates an IndexedStringA table entry from a NUL-terminated byte string. RCX points to a writable 32-bit index and RDX to the string; a null string leaves the initialized index zero. It initializes and uses the global name table (ID 51), hashes string bytes with Hash::Bytes32 (ID 1020), compares candidate lengths and bytes, and can allocate a new entry. On 3479 a material-parameter path calls it with GlobalMaterialGlobalParameter_Common. R8D and R9D influence insertion and index selection; their complete contracts are not established. The class name follows the existing IndexedStringA table identity; Intern describes the observed operation. Native ownership, concurrency and calling assumptions remain unverified. Offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation or prototype.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 20 44 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 D9 48 81 EC C0 00 00 00 41 8B F9 4C 8B E2 33 DB 89 19 48 85 D2 0F 84 ?? ?? ?? ?? 33 C0 41 BF 01 00 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w1)"
+        },
+        {"pattern": "41 8B F9 4C 8B E2 33 DB 89 19 48 85 D2 0F 84 ?? ?? ?? ?? 33 C0 41 BF 01 00 00 00 BE FE 01 00 00", "ops": ["add -0x2b"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The material-parameter initializer passes the literal \"GlobalMaterialGlobalParameter_Common\" in RDX and a writable index in RCX. The callee initializes the index, hashes the bytes, compares table entries and can allocate and insert a new entry.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1104,
+      "name": "RecordQueue::EnqueueTypeZero",
+      "kind": "function",
+      "description": "Observed enqueue path for a 12-byte record; RecordQueue is descriptive, not a recovered native class. RCX is the queue and R8D is copied to record +4; its word at +0 and byte at +8 are initialized to zero. In one branch the body forwards to a helper; otherwise it grows or uses the array at queue+0x20, increments its count at +0x28, and may schedule work through queue+0x10. On all checked images the dye acknowledgement handler (ID 821) calls it with R8D equal to -1. The record's meaning, other arguments, return, ownership and execution thread are not established. Offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation or prototype.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "4C 8B DC 49 89 5B 10 49 89 6B 20 45 89 43 18 56 57 41 54 41 56 41 57 48 83 EC 50 41 8B D8 48 8B F1 C6 44 24 30 00 33 ED 66 89 6C 24 38 40 38 69 1A 74 ?? 48 8D 51 40 49 8D 43 B8 49 89 43 A8 4D 8D 4B 18",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w1)"
+        },
+        {"pattern": "66 89 6C 24 ?? 89 5C 24 ?? C6 44 24 ?? 00 8B 4E 28 8B 46 2C 3B C1 0F 87 ?? ?? ?? ??", "ops": ["add -0x6a"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The append path builds a 12-byte element with zero at word +0, R8D at +4 and zero at byte +8, then appends through queue+0x20 and updates +0x28. The native caller that uses \"RefCountedPtr<ItemDyeDataOnProcessing>\" reaches this entry with R8D equal to -1.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1105,
+      "name": "pa::uiCommonScript::UIGamePlayControlChallengeDescription::InitializeBindings",
+      "kind": "function",
+      "description": "Slot 1 of the primary vtable of the RTTI-identified challenge-description UI control. The method label is inferred from setup-like flag and helper calls rather than a recovered native method name. RCX is the control and RDX writable four-byte status returned in RAX. It sets a flag in the control, looks up the strings QuestInfo and ChallengeInfoItem, and passes the resulting object, keys and buffers to several property helpers, propagating status on failure. Whether each helper reads or binds a property, the UI meanings, lifecycle, thread and calling contract are not established. Offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation or prototype.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVUIGamePlayControlChallengeDescription@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x8"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w1)"
+        },
+        {
+          "pattern": "48 89 5C 24 10 55 56 57 48 83 EC 40 48 8B DA 48 8B F9 80 49 22 20 4C 8D 81 D8 00 00 00 48 8D 2D ?? ?? ?? ?? 48 89 6C 24 20 4C 8D 0D ?? ?? ?? ?? 48 8D 54 24 60 E8 ?? ?? ?? ?? 8B 44 24 60 85 C0 74 ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w1)"
+        },
+        {"pattern": "rtti .?AVUIGamePlayControlChallengeDescription@uiCommonScript@pa@@", "ops": ["ptr 0x8", "expect 48 89 5C 24 ?? 55 56 57 48 83 EC ?? 48 8B DA"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "Primary vtable slot 1 sets a flag at control+0x22 and passes the native keys \"QuestInfo\" and \"ChallengeInfoItem\" to a property helper. It propagates the status through RDX and returns that pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1118,
+      "name": "EngineConsoleCommandHandler::RegisterCommands",
+      "kind": "function",
+      "description": "Registers engine console commands during native setup. On 3479 the native caller supplies two context pointers; the function initializes a static callback context from those pointers and a virtual method, then registers commands under the EngineConsoleCommandHandler name. The registered callbacks include the existing SetTimeOfDayLowerLimit and SetTimeOfDayUpperLimit IDs 1022 and 1023. This is registration, not a world-clock update, and its full argument, callback lifetime and thread contracts are unknown. Static address and command-reference checks on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): signature 1 now checks the prologue (it landed inside the function on 1.0.0.3840).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 41 54 41 55 41 56 41 57 48 8D 6C 24 C9 48 81 EC 90 00 00 00 48 8B DA 48 8B F1 45 33 ?? 44 89 ?? C7 65 48 8B 04 25 58 00 00 00 48 8B 38 B8 9C 00 00 00 8B 04 38 39 05 ?? ?? ?? ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w2)"
+        },
+        {
+          "pattern": "48 8D 15 ?? ?? ?? ?? 48 8B CE E8 ?? ?? ?? ?? 83 E3 EF 89 5D ?? 80 7D ?? 00 74 ?? 48 8B 45 ??",
+          "ops": [
+            "add -0x29c",
+            "expect 48 89 5C 24 08"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "This entry sets up a static callback context and registers \"/settimeofdaylowerlimit\" and \"/settimeofdayupperlimit\" under \"EngineConsoleCommandHandler\".", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1127,
+      "name": "StringStorage::FromNulTerminated",
+      "kind": "function",
+      "description": "Creates a reference-counted string-storage record from a nullable NUL-terminated byte string in RCX. Offline disassembly checked on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. For nonempty input it counts bytes to NUL, calls StringStorage::Allocate (ID 1017), copies the bytes including the terminator into the allocated record's buffer and returns the record in RAX. Null or empty input returns the shared empty-storage sentinel. StringStorage is a descriptive name; character encoding, failure handling, ownership and lifetime remain native contracts. Native callers include several separate string-using paths.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "40 56 48 83 EC 20 48 8B F1 48 85 C9 74 52 80 39 00 74 4D 48 89 5C 24 30 48 C7 C3 FF FF FF FF 48 89 7C 24 38 48 FF C3 80 3C 19 00 75 F7 8B CB E8 ?? ?? ?? ?? 8D 53 01 49 C7 C1 FF FF FF FF 4C 8B C6",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w3)"
+        },
+        {"pattern": "48 FF C3 80 3C 19 00 75 ?? 8B CB E8 ?? ?? ?? ?? 8D 53 01 49 C7 C1 FF FF FF FF 4C 8B C6 48 8B F8", "ops": ["add -0x24"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "text",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The entry handles null or empty RCX by returning the shared empty-storage record. Otherwise it counts to NUL, calls the storage allocator, copies length plus one bytes into the record's buffer, and returns the allocated record.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1129,
+      "name": "ObjectState::SetFlagAndNotify",
+      "kind": "function",
+      "description": "Updates one state bit of an unidentified native object and conditionally propagates a combined state change. Offline disassembly checked on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is the object and DL is an input byte; when an object callback at +0x140 is present, its result can replace that byte. The function updates bit 0x08 of object+0xFD, compares the old and new combinations of bits 0x08 and 0x10, and on change calls a helper that visits linked objects and invokes native virtual methods. Native callers include a pa::CharacterActorTrackNode virtual method and paths that also call Transform::NormalizeAndForward (ID 1087). ObjectState is descriptive; the native class, bit meanings, callback/thread contract and effects on rendering or physics are not established.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "40 57 48 83 EC 20 4C 8B 89 40 01 00 00 48 8B F9 44 0F B6 C2 4D 85 C9 74 76 0F B6 81 50 01 00 00 84 C0 74 5A 8B D0 48 8B 05 ?? ?? ?? ?? 48 8B 54 D0 18 F6 82 28 01 00 00 02 74 43 65 48 8B 04 25 58 00 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w3)"
+        },
+        {"pattern": "40 57 48 83 EC ?? 4C 8B 89 40 01 00 00 48 8B F9 44 0F B6 C2 4D 85 C9 74 ?? 0F B6 81 50 01 00 00", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The function reads the optional callback at object+0x140 and updates bit 0x08 of the byte at +0xFD using the byte input or callback result. A change in the combined 0x08/0x10 state calls the propagation helper.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1132,
+      "name": "HandlerChain::TryHandlers",
+      "kind": "function",
+      "description": "Walks an ordered native handler list and dispatches through the first handler producing a usable object. Offline disassembly checked on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX points to a context whose +0x40 member points to a list descriptor containing a pointer at +0 and a u32 count at +8. The method initializes a status byte through the context's first pointer, calls each handler's virtual slot +0x10, continues on a particular native status, and invokes that handler's slot +0x60 when an object is obtained; it returns a native byte status. A native wrapper calls it and records the returned byte in thread-local state. HandlerChain is descriptive, not a recovered native class; input, output ownership, status meanings, thread and lifetime remain unconfirmed. The context must already contain the writable status-byte pointer and native handler/list objects. The returned AL is a raw status byte, with observed values 1, 2 and 3; it is not a Boolean. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 18 48 89 74 24 20 55 57 41 54 41 56 41 57 48 8B EC 48 83 EC 70 48 8B D9 4C 8D 3D ?? ?? ?? ?? 4C 89 7D D0 C7 45 D8 FF FF FF FF 48 8B 01 C6 00 01 C6 45 30 00 40 32 FF 48 8B 51 40 83 7A 08 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w3)"
+        },
+        {
+          "pattern": "48 83 EC 70 48 8B D9 4C 8D 3D ?? ?? ?? ?? 4C 89 7D ?? C7 45 ?? FF FF FF FF 48 8B 01 C6 00 01",
+          "ops": [
+            "add -0x15"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "48 8B 01 C6 00 01 C6 45 ?? 00 40 32 FF 48 8B 51 40 83 7A 08 00 0F 86 ?? ?? ?? ?? 45 33 E4", "ops": ["add -0x2e"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The body initializes the byte through the context's first pointer, then iterates the +0x40 descriptor's list and +8 count. It calls virtual +0x10, continues on status 3 when no object arrives, and calls that handler's +0x60 when an object is available before returning a native byte status.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1139,
+      "name": "ElapsedScalar::AdvanceAndClamp",
+      "kind": "function",
+      "description": "Advances and bounds a float in an unidentified object; ElapsedScalar is a descriptive label, not a recovered native class. When the previous timestamp at object+8 is nonzero, the body calls GameClock::GetMilliseconds (333), stores the new timestamp, and conditionally adds elapsed time multiplied by a constant and the float at +4 to the float at +0. It conditionally clamps the result between floats at +0x18 and +0x1C. An imported helper is called on those floats, and its low 16-bit result is compared with 2; its semantics are not established here. A native caller supplies the object on 3479. The purpose of the scalar, zero-timestamp initialization, special-value policy, wider contract and thread requirements are not established. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "48 89 74 24 10 57 48 83 EC 30 48 8B 71 08 48 89 CF 48 85 F6 0F 84 ?? ?? ?? ?? 48 89 5C 24 40 E8 ?? ?? ?? ?? C5 FA 10 47 04 48 89 C3 48 89 47 08",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w4)"
+        },
+        {"pattern": "E8 ?? ?? ?? ?? C5 FA 10 47 04 48 89 C3 48 89 47 08 E8 ?? ?? ?? ?? 66 83 F8 02 74 ??", "ops": ["add -0x1f"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The function tests the timestamp at +8, updates it from the millisecond clock and scales elapsed time by the float at +4 before adding it to +0. The path calls the imported _fdclass helper and compares AX with 2 before clamping against the bounds at +0x18 and +0x1C.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1173,
+      "name": "ReferencedLockScope::AcquireMode0",
+      "kind": "function",
+      "description": "Constructs a lock scope with an optional reference, checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX points to writable scope storage, RDX to a non-null lock object and R8B is copied to scope+8. The object pointer is stored at scope+0. When R8B is 1 the body atomically increments object+8, tests object+0xC and may call virtual +0x30 or increment object+0xC. It always calls object virtual +0x18 with DL=0 and returns the scope pointer in RAX. Native callers release through virtual +0x20 with DL=0 and conditionally undo the reference; 3479 callers include LoadingManager::QueueRequest (39) and ClientStatusActorComponent::Revive (391). ReferencedLockScope is descriptive; the meanings of mode 0 and the reference flags, storage lifetime, locking order and calling-thread requirements are not fully established. This does not authorize native calls from scripts. The prototype records the checked byte flag, not a Boolean promise. Scope storage receives a pointer at +0 and a byte at +8; callers must use the native scope lifetime and cleanup.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 57 48 83 EC 20 48 89 11 48 8B DA 44 88 41 08 48 8B F9 41 80 F8 01 75 ?? B9 01 00 00 00 F0 0F C1 4A 08 8B 42 0C FF C1 C1 E8 1F 84 C0 75 ?? 48 8B 03 83 F9 01 48 8B CB 0F 94 C2 FF 50 30",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w7)"
+        },
+        {"pattern": "48 89 11 48 8B DA 44 88 41 08 48 8B F9 41 80 F8 01 75 ?? B9 01 00 00 00 F0 0F C1 4A 08 8B 42 0C", "ops": ["add -0xa"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "scope",
+            "type": "out-pointer"
+          },
+          {
+            "name": "lock_object",
+            "type": "ptr"
+          },
+          {
+            "name": "retain_flag",
+            "type": "u8"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The body stores the incoming lock pointer and R8B at scope+0/+8, conditionally increments the lock's +8 reference count and invokes +0x30, then always calls virtual +0x18 with DL zero and returns the scope.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1183,
+      "name": "RefCountedHandle::Release",
+      "kind": "function",
+      "description": "Releases an engine reference-counted handle. RCX points to a slot holding an object pointer; a non-null pointer is cleared from the slot. The body decrements the count at object+0x10 atomically when object+0x14 is nonzero and otherwise with an ordinary decrement. When the resulting count is zero it invokes the object first virtual function with DL=1; EAX holds the remaining count on the checked paths, and a null slot returns zero. This widely called helper is distinct from the actor scope release (ID 305). RefCountedHandle is descriptive; valid object types, ownership, synchronization and calling context are not established. Offline disassembly, including chained ranges, compared on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 83 EC 28 48 8B C1 48 8B 09 48 85 C9 74 46 48 C7 00 00 00 00 00 80 79 14 00 48 89 5C 24 20 74",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w5)"
+        },
+        {"pattern": "48 83 EC ?? 48 8B C1 48 8B 09 48 85 C9 74 ?? 48 C7 00 00 00 00 00 80 79 14 00", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "RCX addresses the slot cleared on a nonnull load. The code selects an atomic or ordinary decrement of object+0x10 using +0x14, calls vtable slot 0 with DL=1 at zero, and returns the remaining count, or zero for a null slot.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1192,
+      "name": "DemoPlayTimer::Update",
+      "kind": "function",
+      "description": "A native virtual update of the demo-play timer, identified by RTTI as pa::uiCommonScript::UIGamePlayControl_Root_DemoPlayTimer. On the checked images it tests the state byte at object+0x19B, updates the float timers at +0x190 and +0x194 using XMM1, and searches for DemoPlayDescPanel through UiControlManager::FindByName (ID 221). The candidate pattern falls inside this function; a mod's reason for scanning it is not established. The update name is descriptive, not a recovered method name. Its vtable slot is 35 on 2976 and 36 on 3392/3424/3446/3460/3462/3479, so the signature identifies the entry rather than relying on a fixed slot. Static review only; no in-game timing or callable contract is established.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "40 53 48 83 EC 40 48 8B D9 0F B6 89 9B 01 00 00 C5 F8 29 7C 24 20 C5 F8 28 F9 84 C9 0F 84 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 8B 90 98 00 00 00 0F B6 42 ?? 3C 01 75 3A 33 C0 C6 83 9B 01 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w6)"
+        },
+        {"pattern": "rtti .?AVUIGamePlayControl_Root_DemoPlayTimer@uiCommonScript@pa@@", "ops": ["ptr 0x120", "expect 40 53 48 83 EC ?? 48 8B D9 0F B6 89 9B 01 00 00"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Primary vtable slot 36 tests the byte at +0x19B, updates the +0x190 and +0x194 floats using XMM1, and looks up \"DemoPlayDescPanel\".", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1197,
+      "name": "ContextPool::Acquire1C0Scope",
+      "kind": "function",
+      "description": "Constructs an output scope around a reusable 0x1C0-byte native context. RCX supplies a pool owner: the function stores pointers to its list at +0x98 and counter at +0xA8 in the output at RDX, records the current counter, and obtains or allocates and initializes a context when needed. On the applicable path it resets the selected context and increments the counter. On 3479 numerous actor and inventory callers obtain the owner from thread-local storage, including the function currently named Inventory::CommitTransaction (ID 147). The initialized context contains several native subobjects; ContextPool and the scope name are descriptive, not recovered class names. Output lifetime, scope release, reentrancy and thread requirements are not fully established. Offline only; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 18 48 89 54 24 10 55 56 57 48 83 EC 30 48 8B FA C7 44 24 20 00 00 00 00 48 8D B1 98 00 00 00 48 89 32 48 8D 81 A8 00 00 00 48 89 42 08 8B 08 89 4A 18 39 4E 08 0F 87 ?? ?? ?? ?? ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w6)"
+        },
+        {"pattern": "48 8D B1 98 00 00 00 48 89 32 48 8D 81 A8 00 00 00 48 89 42 08 8B 08 89 4A 18 39 4E 08", "ops": ["add -0x1c"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The function stores pool+0x98 and pool+0xA8 in the RDX scope, records the counter, and has a 0x1C0-byte allocation and initialization path. It selects the context, calls its reset helper, and increments the counter.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1198,
+      "name": "UiNameList::AddAndRefresh",
+      "kind": "function",
+      "description": "Adds a nonzero 32-bit indexed name pointed to by RDX to a native owner's name list when absent, sorts the list by strings from pa::IndexedStringA::sTable (ID 51), then invokes a refresh helper. The list is reached through owner+8; the call is refused when the object reached through owner+0 has a non-null +0xA0 member whose +8 is non-null. A 3479 caller is a virtual method of the RTTI-identified UIGamePlayControlQuestDescription. UiNameList describes the observed UI use and list behavior, not a recovered class or a proven meaning for the indexed names. The complete argument/return contract, ownership and UI-thread requirements are unknown. Offline only; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "40 53 48 83 EC 20 48 8B 01 48 8B D9 48 8B 88 A0 00 00 00 48 85 C9 74 07 48 83 79 08 00 75 28 83 3A 00 74 23 48 8B 4B 08 E8 ?? ?? ?? ?? 84 C0 74 16 48 8B 4B 08 E8 ?? ?? ?? ?? 48 8B CB 48 83 C4",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w6)"
+        },
+        {"pattern": "rtti .?AVUIGamePlayControlQuestDescription@uiCommonScript@pa@@", "ops": ["ptr 0x540", "add 0x24FB", "expect E8 ?? ?? ?? ??", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Slot 168 of the quest-description control reaches this routine, which checks the owner's +0/+0xA0/+8 chain and the nonzero input index before inserting into the list at owner+8. It sorts the resulting list by indexed string and jumps to the refresh helper.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1204,
+      "name": "ButtonListUi::HandleControlInput",
+      "kind": "function",
+      "description": "Control-input handler on the RTTI-identified pa::uiCommonScript::UIGamePlayControl_Root_ButtonList. It compares an incoming control with window members, branches on the incoming byte flag and the float at +0x04 of the object pointed to by the sixth argument, and dispatches to different helpers. A separate branch calls UiStage::RequestClose (624). It occupies vtable slot 113 on 2976 and slot 115 on 3479. ButtonListUi and the method name describe the observed UI role; argument semantics, ownership and thread are not established. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 57 48 83 EC 50 41 0F B6 E9 49 8B F8 4C 8B C2 48 8B D9 33 F6 48 85 D2 74 ?? 48 8B 02 48 8D 15 ?? ?? ?? ?? 49 8B C8 FF 90 ?? ?? ?? ?? 48 85 FF 74 ?? 48 8B 07 48 8D 15 ?? ?? ?? ?? 48 8B CF FF 90 ?? ?? ?? ?? 84 C0 48 0F 44 FE EB ?? 48 8B FE 48 3B BB ?? ?? ?? ?? 75 ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w7)"
+        },
+        {"pattern": "rtti .?AVUIGamePlayControl_Root_ButtonList@uiCommonScript@pa@@", "ops": ["ptr 0x398", "expect 48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ??"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Primary vtable slot 115 compares incoming controls with the window's members and branches on the incoming R9B flag and the sixth argument's float at +4.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1205,
+      "name": "ButtonListUi::HandleEvent",
+      "kind": "function",
+      "description": "Event handler on the RTTI-identified pa::uiCommonScript::UIGamePlayControl_Root_ButtonList. It branches on the first byte of the incoming R9 event, including a type-5 path that clears and rebuilds 16-byte list records. The 3479 body also reaches ReadLockScope::Acquire (319), UiControl::SetText (177) and ClientActorScope::Release (305), and references FactionManagement, ChangeName and GameGuide. It occupies vtable slot 144 on 2976 and 146 on 3479. ButtonListUi and HandleEvent are descriptive names; the event contract, ownership, lifetime and thread are unknown. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 49 8B F9 48 8B F1 33 DB 44 8B FB 89 5C 24 ??",
+          "ops": [
+            "add -0x13"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: same site instruction, surrounding code 1.00 alike, described offsets present on both builds"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 4C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC 30 02 00 00 49 8B F9 48 8B F1 45 33 E4 44 89 64 24 ?? E8 ?? ?? ?? ?? 0F B6 07 3C 05 0F 85 ?? ?? ?? ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w7)"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 55 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC A0 01 00 00 49 8B F9 4C 8B E9 E8 ?? ?? ?? ?? 80 3F 05 0F 85 ?? ?? ?? ?? 33 DB 41 39 9D ?? ?? ?? ?? 76 ?? 66 66 0F 1F 84 00 ?? ?? 00 00 8B CB 48 C1 E1 04 49 03 8D ?? ?? ?? ?? 48 89 8D ?? ?? ?? ?? 48 83 C1 08 E8 ?? ?? ?? ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w7)"
+        },
+        {"pattern": "rtti .?AVUIGamePlayControl_Root_ButtonList@uiCommonScript@pa@@", "ops": ["ptr 0x490", "expect 48 89 5C 24 ?? 48 89 4C 24 ?? 55 56 57 41 54"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 3, "how": "Primary vtable slot 146 reads the first byte of R9 as the event type. Its type-5 branch clears and rebuilds records with a 0x10-byte stride.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1212,
+      "name": "PackFileResourceMap::LoadResourceMetadata",
+      "kind": "function",
+      "description": "Slot 8 (+0x40) of the primary pa::PackFileResourceMap vtable, checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. On 3479 a native caller constructs the RTTI-identified object, stores it in an owner and calls this virtual slot. The body checks a supplied manager, calls a metadata-loading helper, logs native PAPGT load failures, and processes group metadata with native diagnostics referring to PAMT files. On 3479 it also calls StringStorage::Allocate (1017) and Hash::Bytes32 (1020). LoadResourceMetadata is a descriptive name for the observed path. Exact parameters, outputs, lifecycle, thread, and safe interception or invocation are unestablished.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPackFileResourceMap@pa@@",
+          "ops": [
+            "ptr 0x40"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w8)"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 4C 89 4C 24 20 55 41 54 41 55 41 56 41 57 48 8D 6C 24 C9 48 81 EC 00 01 00 00 49 8B F9 4C 8B F1 33 DB 89 5D C7 4D 85 C9",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w8)"
+        },
+        {
+          "pattern": "48 89 5C 24 08 4C 89 44 24 18 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 D9 48 81 EC F0 00 00 00 4D 8B F0 48 8B F1 33 FF 89 7D B7 4D 85 C0 75 45 48 8D 05 ?? ?? ?? ?? 48 89 44 24 58 C7 44 24 50 06 00 00 00 89 7C 24 48 4C 8D 0D ?? ?? ?? ?? 4C 89 4C 24 40",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w8)"
+        },
+        {"pattern": "rtti .?AVPackFileResourceMap@pa@@", "ops": ["ptr 0x40", "expect 48 89 5C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ??"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 3, "how": "Primary vtable slot 8 checks the supplied manager, calls a metadata-loading helper and references the Korean PAPGT load-failure diagnostic before processing group metadata.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1213,
+      "name": "ResourceLoader::CollectChildResults",
+      "kind": "function",
+      "description": "Resource-loader aggregation body reached through slot 11 (+0x58) of both pa::ResourceLoader and pa::BasicsResourceLoader vtables. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. On each build that slot is a thunk that jumps to this body; the ID identifies the body, not the thunk. RCX is the loader, whose child array is at +0x10 and count at +0x18. It forwards RDX, R8, R9 and the fifth argument's byte to each child's virtual +0x40, and passes a pointer to its own sixth argument's stack slot as the child's sixth argument. When there is more than one child it examines the R9 result array and count at +0/+8 and removes repeated entries using native hash and equality helpers. CollectChildResults is a descriptive name for the observed behavior; result meaning, full arguments, ownership, thread and safe invocation are unestablished. The child index is an 8-bit counter compared against a 32-bit count; if the count stays above 255, it wraps and repeats. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): on 1.0.0.3840 the caller moved one ResourceLoader slot (0x58 to 0x60).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 41 54 41 55 41 56 41 57 48 83 EC 60 49 8B F9 4D 8B F0 4C 8B FA 48 8B F1 32 DB 44 8B 49 18 45 85 C9 74 47 0F B6 AC 24 B0 00 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w8)"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 57 41 54 41 55 41 56 41 57 48 83 EC 60 49 8B F9",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVResourceLoader@pa@@",
+          "ops": [
+            "ptr 0x58",
+            "add 0x12",
+            "expect E9 ?? ?? ?? ??",
+            "rip 1 5",
+            "expect 48 89 5C 24 10 48 89 6C 24 18"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "rtti .?AVResourceLoader@pa@@",
+          "ops": [
+            "ptr 0x60",
+            "add 0x12",
+            "expect E9 ?? ?? ?? ??",
+            "rip 1 5",
+            "expect 48 89 5C 24 10 48 89 6C 24 18"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: an independent RE pass, checked again with diff-query on 1.0.0.3732 and 1.0.0.3840 (2026-11-28)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Slot 11 of both resource loader classes jumps to this body. It walks the child array and invokes child virtual +0x40 with forwarded parameters and a stack-slot pointer, then removes repeated entries from the accumulated R9 results.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1293,
+      "name": "IndexedFadeState::AdvanceExternalFade",
+      "kind": "function",
+      "description": "Advances indexed state 2 on a component associated with ClientRemoteCatchActorComponent through its caller, ID 1113; this association is inferred, not RTTI proven at this entry; the name is descriptive and inferred from its _externalFadeRatio string, not RTTI. RCX is the owner, XMM1 supplies an increment, and R8B is sign-extended and used with 0x1A0 stride. It adds the increment to one float, divides by an adjacent float when positive, clamps the ratio and subsequently uses the _externalFadeRatio key. The two float offsets are +0xA90/+0xA94 on 2976 and +0xB20/+0xB24 on 3392-3479. It acquires native read scopes (319); on all seven builds ID 1113 calls it when the indexed state byte is 2. Index domain, ratio semantics, result, lifetime and calling thread remain unknown. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 20 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 F8 FE FF FF 48 81 EC D0 01 00 00 C5 F8 29 70 B8 C5 F8 29 78 A8 C5 78 29 40 98 C5 78 29 48 88 C5 78 29 90 78 FF FF FF C5 78 29 98 68 FF FF FF",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop DLC-scan follow-up, dlc1)"
+        },
+        {"pattern": "E8 ?? ?? ?? ?? 90 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 49 8B 84 1E F8 09 00 00 4C 8B 40 08", "ops": ["add -0x32b"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The \"_externalFadeRatio\" reference is in the same body that sign-extends R8B, uses a 0x1A0 stride, adds XMM1 to the indexed float at +0xB20, and computes a clamped ratio using +0xB24.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1215,
+      "name": "EngineCommands::RegisterPearlAbyssCallbacks",
+      "kind": "function",
+      "description": "Registers PearlAbyssEngine command callbacks during engine setup. The routine references names including PearlAbyssEngine.ToggleFullscreen and PearlAbyssEngine.RecompileShader and associates them with callback addresses; a native setup caller reaches it on 3462. EngineCommands is descriptive, not a recovered class. This is registration, not execution of a command. The context, complete calling shape, callback lifetime and thread are unconfirmed. Static address and command-string checks on all seven listed builds; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 48 8B EC 48 83 EC 40 48 8B D9 33 FF",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop DLC-scan follow-up, dlc2)"
+        },
+        {"pattern": "33 FF 48 8B 0D ?? ?? ?? ?? 48 85 C9 74 ?? 45 33 C9 48 8D 15 ?? ?? ?? ?? 45 33 C0 E8 ?? ?? ?? ??", "ops": ["add -0x1a"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "This setup entry passes the native names \"PearlAbyssEngine.ToggleFullscreen\" and \"PearlAbyssEngine.RecompileShader\" with callback pointers to the same registration helper.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1217,
+      "name": "VirtualObject::IsInThreadLocalSet",
+      "kind": "function",
+      "description": "Tests whether an object pointer is present in a thread-local pointer-keyed table. The body saves RCX, calls a TLS table initializer and a pointer-key lookup, and returns the lookup-presence test in AL. On 3462 the same entry is primary RTTI vtable slot 3 of pa::ClientRoom, pa::ClientField, pa::ClientParty and other classes; ClientField and ClientParty have it in slot 3 on all seven checked builds. VirtualObject and set are descriptive, not recovered native type or purpose names. What membership means, ownership, lifetime and thread policy remain unknown; a true result is not a general actor or world readiness predicate. Offline checks only; no in-game validation. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 83 EC 28 48 89 4C 24 30 E8 ?? ?? ?? ?? 48 8D 54 24 30 48 8B C8 E8",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop DLC-scan follow-up, dlc2)"
+        },
+        {
+          "pattern": "rtti .?AVClientField@pa@@",
+          "ops": [
+            "ptr 0x18"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "rtti .?AVClientField@pa@@", "ops": ["ptr 0x18", "expect 48 83 EC ?? 48 89 4C 24 ?? E8 ?? ?? ?? ??"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "Primary pa::ClientField vtable slot 3 saves RCX as a pointer key, calls the TLS table initializer and then the pointer-key lookup, and returns whether the lookup result is nonzero in AL.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1326,
+      "name": "Localization::sTextPoolManager",
+      "kind": "data",
+      "description": "Address of the global pointer read by LocalizationStringBase::GetText (159). Dereference once; the checked getter reads the string provider u32 offset at +0x18, compares it with the manager u32 pool size at +0x60, and adds a valid offset to the pool pointer at +0x58. An out-of-range offset returns an empty string. On 2976/3392/3424/3446/3460/3462/3479 the same uniquely matched getter supplies this global. This differs from the older Trinity provider +0x10 and manager-to-blob +0x08 layout; their old getter signature did not match the supplied images. Manager initialization, string lifetime and arbitrary-thread safety are not established; no in-game validation.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "8B 41 18 48 8B 0D ?? ?? ?? ?? 3B 41 60 72 08 48 8D 05 ?? ?? ?? ?? C3 48 03 41 58 C3",
+          "ops": [
+            "add 3",
+            "rip 3 7"
+          ],
+          "source": "CDAL static analysis: text getter ID 159 and its manager-pointer load checked on 2976/3392/3424/3446/3460/3462/3479"
+        },
+        {
+          "pattern": "8B 51 10 48 8B 05 ?? ?? ?? ?? 48 8B 48 08 3B 51 08 72 08 48 8D 05 ?? ?? ?? ?? C3 48 8B C2 48 03 01 C3",
+          "ops": [
+            "add 3",
+            "rip 3 7"
+          ],
+          "source": "XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:1052 kSig_LocStringGet (mov rax, cs:<locMgr> at +3); old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        },
+        {"pattern": "rtti .?AVLocalizationStringBase@pa@@", "ops": ["ptr 0x8", "expect 8B 41 18 48 8B 0D ?? ?? ?? ?? 3B 41 60", "add 0x3", "rip 3 7"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "Primary pa::LocalizationStringBase slot 1 loads this global pointer once. It bounds the provider's u32 at +0x18 by the manager's u32 at +0x60, adds valid offsets to the +0x58 pool pointer, and returns the empty-string address otherwise.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

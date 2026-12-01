@@ -1,0 +1,157 @@
+# In the private work repository, jobs run on the maintainer's own PC (a self-hosted runner
+# labelled "cdal", see docs/maintainers/MAINTAINING.md). In public repositories and forks,
+# GitHub-hosted runners run the public jobs below instead.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  home:
+    name: Windows (maintainer's PC)
+    if: github.event.repository.private
+    runs-on: [self-hosted, cdal]
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - name: Python packages
+        # A virtual environment of its own in the runner's tool folder, kept between runs, so the PC's
+        # own Python is left as it is.
+        run: |
+          $venv = Join-Path $env:RUNNER_TOOL_CACHE "cdal-venv"
+          if (-not (Test-Path "$venv\Scripts\python.exe")) { python -m venv $venv }
+          & "$venv\Scripts\python.exe" -m pip install -q --disable-pip-version-check pytest capstone numpy
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "$venv\Scripts" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: What changed
+        # The native build below takes about ten minutes here. A pull request or push that changes nothing it
+        # reads (Python outside the modules its tests run, db/, docs, the status page) skips it, and the Python
+        # tests still run. The rules are in python/cdal_tools/ci_scope.py; a manual run always builds.
+        id: scope
+        run: python -m cdal_tools.ci_scope --base "$env:BASE"
+        env:
+          PYTHONPATH: python
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      - name: CMake from Visual Studio
+        if: steps.scope.outputs.native == 'true'
+        # The cmake on PATH can be another program's wrapper; use the one Visual Studio installs.
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * `
+            -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { Write-Host "::error::no Visual Studio with the C++ tools (MSVC x64)"; exit 1 }
+          $bin = Join-Path $vs "Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin"
+          if (-not (Test-Path "$bin\cmake.exe")) { Write-Host "::error::Visual Studio has no CMake: add 'C++ CMake tools for Windows'"; exit 1 }
+          $bin | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: Tooling tests
+        working-directory: python
+        run: python -m pytest -q -p no:cacheprovider
+      - name: Validate database (ids, signatures, builds, generated headers)
+        run: python -m cdal_tools validate --check-generated
+        env:
+          PYTHONPATH: python
+      - name: Compile runtime databases
+        run: python -m cdal_tools compile -o dist/CDAL
+        env:
+          PYTHONPATH: python
+      # BSX Lua is off by default; here it's on so its host and loader tests run on every pull request.
+      - run: cmake -S . -B build -A x64 -DCDAL_BUILD_BSX_LUA=ON
+        if: steps.scope.outputs.native == 'true'
+      - run: cmake --build build --config Release --parallel
+        if: steps.scope.outputs.native == 'true'
+      - run: ctest --test-dir build -C Release --output-on-failure
+        if: steps.scope.outputs.native == 'true'
+
+  database:
+    name: Database and tooling
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest capstone numpy
+      - name: Tooling tests
+        working-directory: python
+        run: python -m pytest -q
+      - name: Validate database (ids, signatures, builds, generated headers)
+        run: python -m cdal_tools validate --check-generated
+        env:
+          PYTHONPATH: python
+      - name: Compile runtime databases
+        run: python -m cdal_tools compile -o dist/CDAL
+        env:
+          PYTHONPATH: python
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true  # artifact storage quota is account-wide; don't fail the build on it
+        with:
+          name: cdal-databases
+          retention-days: 14
+          path: dist/CDAL
+
+  linux:
+    name: Linux ${{ matrix.compiler }} (sanitizers)
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install clang 19
+        if: matrix.compiler == 'clang'
+        # The hook manager needs std::expected; clang 18 can't use libstdc++'s.
+        run: sudo apt-get update -q && sudo apt-get install -y -q clang-19 libclang-rt-19-dev
+      - name: Configure
+        run: |
+          if [ "${{ matrix.compiler }}" = clang ]; then export CC=clang-19 CXX=clang++-19; fi
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all" \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=all" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined" \
+            -DCMAKE_SHARED_LINKER_FLAGS="-fsanitize=address,undefined"
+      - run: cmake --build build --parallel
+      - run: ctest --test-dir build --output-on-failure
+
+  windows:
+    name: Windows MSVC
+    if: ${{ !github.event.repository.private }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: cmake -S . -B build -A x64
+      - run: cmake --build build --config Release --parallel
+      - run: ctest --test-dir build -C Release --output-on-failure
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true  # artifact storage quota is account-wide; don't fail the build on it
+        with:
+          name: cdal-windows
+          retention-days: 14
+          path: |
+            build/Release/cdal.dll
+            build/Release/cdal.lib
+            build/Release/cdal-dump.exe
+            build/Release/cdal-resolve.exe
+            build/Release/CDAL.Resolver.asi
+            build/Release/CDAL.Probe.asi
+            build/bsx/Release/BSX.asi
+            build/bsx/Release/hello_bsx.dll

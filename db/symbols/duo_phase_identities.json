@@ -1,0 +1,32 @@
+{
+  "symbols": [
+    {
+      "id": 1892,
+      "name": "pa::gameClientScript::MiniGamePhaseData_SeotdaDeal::vftable",
+      "kind": "vtable",
+      "description": "Primary RTTI vtable for the Duo deal phase. Slot 2 is the existing ID 1136 on all seven checked images. ID 1136 itself takes a phase receiver whose +8 is a state pointer. This is an offline type and relation observation, not proof of current local-player ownership, lifecycle or a safe mutation. See bsx/lua/recipes/r3-stacks.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVMiniGamePhaseData_SeotdaDeal@gameClientScript@pa@@",
+          "source": "Seven-image RTTI research: primary vtable, slot 2 and ID 1136 agree."
+        }
+      ],
+      "game_code": {"signature": 0, "how": "In 3663 and 3732, the QWORD immediately before slot 0 points to an offset-zero Complete Object Locator (0x627CD30 and 0x6281FD8, respectively) whose type descriptor names pa::gameClientScript::MiniGamePhaseData_SeotdaDeal. Slot 2 (+0x10) points to 0x1479F50 and 0x147BAD0, respectively, and both bodies load the state pointer with mov r14, [rcx+8] and reference the string \"gimmick_minigame_seotda_deal%#\".", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1893,
+      "name": "pa::gameClientScript::SeotdaMiniGamePlayerData::vftable",
+      "kind": "vtable",
+      "description": "Primary RTTI vtable for SeotdaMiniGamePlayerData. A type match does not establish local-player identity, object lifetime, a complete draw contract or safe mutation. See bsx/lua/recipes/r3-stacks.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVSeotdaMiniGamePlayerData@gameClientScript@pa@@",
+          "source": "Seven-image RTTI research: unique primary vtable."
+        }
+      ],
+      "game_code": {"signature": 0, "how": "In 3663 and 3732, the QWORD immediately before slot 0 points to an offset-zero Complete Object Locator (0x627C330 and 0x62815B0, respectively) whose type descriptor names pa::gameClientScript::SeotdaMiniGamePlayerData. Both RTTI hierarchies list pa::CommonMiniGamePlayerData as the base, and each vtable begins with three executable slots.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

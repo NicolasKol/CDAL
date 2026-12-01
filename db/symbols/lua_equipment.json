@@ -1,0 +1,127 @@
+{
+  "symbols": [
+    {
+      "id": 458,
+      "name": "ActorEquipment::RequestUnequipItem",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460/3462/3479, following the inventory UI call and protected entry jump. int32_t* fn(actor RCX, int32_t* result RDX, uint16_t slot_tag R8W), returns result; no stack arguments. The actor type byte at [[actor+0x88]+1] selects the client branch (1), which forwards [[actor+0x68]+0x38], result and tag to ClientEquipment::Unequip. Other actor types take an owned companion path. Lua permits only the guarded controlled-client branch. Wrapper zero does not prove a send; observe SendPacket (335). The user-supplied 3460 live trace places ordinary equip/unequip and FRAME on MAIN; thread equivalence on the other builds remains inferred. See docs/research/REQUEST_PIPELINE.md#lua-equipment-requests and docs/research/calls/appearance.md.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "44 0F B7 C3 48 8D 54 24 50 48 8B 4C 24 28 E8 ?? ?? ?? ?? 8B 5C 24 50 85 DB",
+          "ops": [
+            "add 14",
+            "call"
+          ],
+          "source": "CDAL d5-lua-equip: unique resolution and reachable body checked on all five authorized images; see docs/research/REQUEST_PIPELINE.md."
+        },
+        {"pattern": "44 0F B7 C3 48 8D 54 24 ?? 48 8B 4C 24 ?? E8 ?? ?? ?? ?? 8B 5C 24 ?? 85 DB", "ops": ["add 0xE", "rip 1 5", "expect E9 ?? ?? ?? ??"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "actor",
+            "type": "ptr"
+          },
+          {
+            "name": "result",
+            "type": "out-pointer"
+          },
+          {
+            "name": "slot_tag",
+            "type": "u16"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The inventory callers at 0xF241E0 (3663) and 0xF24930 (3732) pass the actor in RCX, a dword result pointer in RDX and a 16-bit slot tag in R8W, then test the dword. The entry jumps to a body that tests [[actor+0x88]+1], forwards [[actor+0x68]+0x38] and the original result pointer and tag to client unequip for type 1, takes the owned-companion path otherwise, and returns the result pointer in RAX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 459,
+      "name": "Inventory::GetBucketForItemRow",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460, following the call from ActorEquipment::RequestEquipItem and the protected entry jump. uint16_t* fn(holder RCX, uint16_t* out RDX, uint16_t item_row R8W, uint8_t selector R9B), returns out; no stack arguments. The checked equip wrapper passes selector 0. Acquires/releases an owner actor scope, may choose an existing special bucket, otherwise obtains the external bucket from ItemInfo (2976 +0x428, later +0x240 indexed by selector*2, falling back to selector 0 for 0xFFFF). Output is an external bucket tag, not an ordinal in InventoryHolder::Buckets. Use only selector 0 for the checked equip path; a resolved address does not establish other selectors or threads. Lua checks this result against the requested bucket before constructing its owned item copy. See docs/research/REQUEST_PIPELINE.md#lua-equipment-requests. Same function as UsableItem::ItemBank (129). On 1.0.0.3840 the equip path calls this body directly (no protected jmp entry): same prototype (RCX holder, RDX u16 out, R8W item row, R9B selector), the item row through the table lookup and the bucket word at [ItemInfo+0x248+2*selector]. UsableItem::ItemBank (129) resolves to a separate protected entry at 0x24468E0 there, with one caller, so the two are no longer one address on this build. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "45 33 C9 44 0F B7 C3 48 8D 55 ?? 48 8B C8 E8 ?? ?? ?? ?? 0F B7 45 ?? 66 44 89 7C 24 20",
+          "ops": [
+            "add 14",
+            "call"
+          ],
+          "source": "CDAL d5-lua-equip: unique resolution and reachable body checked on all five authorized images; see docs/research/REQUEST_PIPELINE.md."
+        },
+        {
+          "pattern": "45 33 C9 44 0F B7 C3 48 8D 55 ?? 48 8B C8 E8 ?? ?? ?? ?? 0F B7 45 ?? 66 44 89 7C 24 ??",
+          "ops": [
+            "add 0xE",
+            "rip 1 5",
+            "expect E9 ?? ?? ?? ??"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 57 41 56 41 57 48 83 EC ?? 41 0F B7 D8 48 8B FA 48 8B F1",
+          "ops": [],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the entry: R8W row, R9B selector, RDX out, RCX holder, then the item table lookup"
+        },
+        {
+          "pattern": "45 33 C9 44 0F B7 C3 48 8D 55 ?? 48 8B CF E8 ?? ?? ?? ?? 90 48 8B 4D",
+          "ops": [
+            "add 0xE",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24"
+          ],
+          "index": 0,
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the equip call with selector 0 in R9"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "holder",
+            "type": "ptr"
+          },
+          {
+            "name": "out",
+            "type": "out-pointer"
+          },
+          {
+            "name": "item_row",
+            "type": "u16"
+          },
+          {
+            "name": "selector",
+            "type": "u8"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "The equip path passes the holder in RCX, a word output in RDX, the item row in R8W and zero in R9B; the body reads [ItemInfo+0x248+2*selector] with the fallback to selector zero.", "checked_builds": ["1.0.0.3840"], "agreed_runs": 2}
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "API 4 Overlay Panel",
+  "version": "1.0.0",
+  "lua_api": 4,
+  "uses": ["player", "snapshots", "positions", "bus", "ui"]
+}

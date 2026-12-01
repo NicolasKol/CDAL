@@ -1,0 +1,13 @@
+{
+  "name": "Bounty Carry",
+  "version": "1.0.0",
+  "lua_api": 3,
+  "native": true,
+  "needs_ids": [
+    "CatchControl::ServerReleaseTest",
+    "CatchControl::ClientReleaseTest",
+    "CatchTransition::ReleaseTest",
+    "CatchActorComponent::ReleaseWatchdogTest",
+    "ActorState::TestOtherEntriesOrFlag"
+  ]
+}

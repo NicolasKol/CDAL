@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "id": "tempest_ring",
+  "name": "Tempest Ring Nova",
+  "element": "Wind",
+  "cooldown": 1.0,
+  "mp_cost": 20,
+  "damage_mult": 0.9,
+  "sfx": "frost",
+  "cast": {
+    "terms": ["tornado_burst", "wind", "tornado", "gust"],
+    "prefer_level": false,
+    "socket_prefs": ["spine", "hand_r"],
+    "scale": 0.9,
+    "duration": 0.8
+  },
+  "motion": {
+    "mode": "ring",
+    "terms": ["tornado_burst", "wind", "tornado", "storm"],
+    "prefer_level": false,
+    "count": 6,
+    "radius": 2.8,
+    "duration": 2.2,
+    "scale": 1.0
+  },
+  "impact": {
+    "terms": ["tornado_burst", "wind", "tornado"],
+    "prefer_level": false,
+    "scale": 1.2,
+    "duration": 1.6,
+    "radius": 6.0
+  },
+  "triggers": [{ "type": "weapon_swap" }]
+}

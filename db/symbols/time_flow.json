@@ -1,0 +1,234 @@
+{
+  "symbols": [
+    {
+      "id": 650,
+      "name": "FieldTime::RequestTimeOfDay",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460; no in-game validation. Native time-of-day wrapper above RequestTimeChange (322). Consumes live field-time manager RCX, uint8 hour DL, minute R8B and second R9B, a byte at entry RSP+0x30 (sixth ABI slot), and uint32 request key at entry RSP+0x48 (ninth slot). The intervening stack slots are not consumed in the checked body; their wider caller contract is not established, so no complete prototype is supplied. Reads GetTime (136) through manager+0x20, preserves native speed, sets milliseconds to zero and stamps with GameClock (333) plus the client realm offset. If the requested time is at or before the current time and the sixth-slot byte is zero, increments the day; computes weekday modulo seven. That same byte becomes 322's actor-request bypass flag; do not force it. Calls 322 with staged=1 and the supplied key; no useful success/completion return or range validation. This is not an hours-skip API or an eligibility check. Native action callers send cooldown bookkeeping separately. Controlled-player equality, ordinary sleep/wait ownership, calling thread, reentrancy and save/reload safety remain unproven. Observe only on native invocation, preserve every caller slot and native fault propagation. See docs/research/TIME_FLOW.md; no Lua mutation is authorized.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 54 41 56 41 57 48 83 EC 70 65 48 8B 04 25 58 00 00 00 45 33 E4 48 8B 3D ?? ?? ?? ?? 4C 8B F9 41 0F B6 F1 41 0F B6 E8 4C 8B 10 B8 ?? 01 00 00 44 0F B6 F2",
+          "ops": [],
+          "source": "d10-timemap: unique entry on all five images; complete body, 0x88 stack adjustment, native callers and dispatcher 322 checked. Extended pattern distinguishes the companion day-count wrapper; docs/research/TIME_FLOW.md."
+        },
+        {"pattern": "89 44 24 ?? C6 44 24 ?? 00 45 0F B6 CD 44 0F B6 45 ?? 0F B6 55 ?? 48 8B CB E8 ?? ?? ?? ??", "ops": ["add 0x19", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The native caller at 0x6B4804/0x6B4B74 loads the hour, minute and second into DL, R8B and R9B. The callee gets the snapshot through manager+0x20, preserves its speed, zeros milliseconds, computes weekday modulo seven, stamps it with the clock plus realm offset and calls the FieldTime dispatcher with staged=1 and the supplied key.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 651,
+      "name": "ClientRequest::SetFieldTime",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460. Native typed field-time packet builder reached by RequestTimeChange (322); published address is its entry jump, whose destination was also checked. RCX is the borrowed actor used for route vfunc+0x168; EDX is homed but otherwise unused; R8 points to a readable 32-byte native field-time snapshot, R9 to one flag byte, and entry RSP+0x28 to a readable uint32 request key. No complete public prototype or invocation permission is supplied. Serializes five uint32 calendar fields, weekday byte, uint16 speed and uint64 clock stamp (31 bytes, omitting snapshot+0x15), then the flag and key: 36-byte payload plus five-byte header. Packet kind is 0x084D on 2976 and 0x08B3 later. Requires a non-null native actor with route != 0xFF and framework 336+0x112 enabled; calls SendPacket (335) with session 4, outer flag 0 and selector 0x10. Its temporary packet is copied by 335; the builder does not expose the sender result. Queue acceptance is not time application, sleep completion or cooldown completion. Calling this builder directly skips the native action's eligibility, staging and separate cooldown request. Preserve native actor/scope lifetime and all arguments; no FRAME-thread equivalence or safe standalone call is established. Observation/research only; docs/research/TIME_FLOW.md and docs/research/REQUEST_PIPELINE.md.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "48 8D 85 ?? ?? ?? ?? 48 89 44 24 20 4C 8D 8D ?? ?? ?? ?? 4D 8B C4 49 8B CE E8 ?? ?? ?? ?? E9",
+          "ops": [
+            "add 25",
+            "call",
+            "expect E9 ?? ?? ?? ??"
+          ],
+          "source": "d10-timemap: unique native 322 call witness on all five images; follows the call to the entry jump, not its protected destination. Snapshot serializer, packet kind, actor route and sender-335 arguments checked; docs/research/TIME_FLOW.md."
+        },
+        {"pattern": "48 8D 85 ?? ?? ?? ?? 48 89 44 24 ?? 4C 8D 8D ?? ?? ?? ?? 4D 8B C4 49 8B CE E8 ?? ?? ?? ??", "ops": ["add 0x19", "rip 1 5", "expect E9"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The FieldTime dispatcher calls the entry jump with the borrowed actor in RCX, the snapshot in R8, and flag and key pointers in R9 and the first stack argument. The jump body homes EDX, writes the 31-byte snapshot plus flag and key, and sends kind 0x0866 with a five-byte header, session 4, outer flag 0 and selector 0x10 when the actor route from vfunc+0x168 differs from 0xFF and framework+0x112 is enabled.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 652,
+      "name": "TrocTrSetFieldTimeReq::Receive",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460: primary pa::TrocTrSetFieldTimeReq vtable slot 2 (+0x10). Published native entry jumps to the checked receiver body. Consumes descriptor RCX, int32 result pointer RDX and native execution context R8; returns the result pointer. No complete public prototype or arbitrary-context call is supplied. Validates packet length/limit, descriptor disable state, typed parsing and full consumption. The parsed snapshot, flag and key reach the native server handler through context+0 actor -> actor+0x68 components -> +0x1A0 field-time component. A disabled descriptor or missing context actor can report zero without applying time. The downstream handler acquires native scopes, checks a field-key relation, performs native pre/post work, publishes the snapshot and builds an acknowledgement; optional flag-driven action work remains native. This field relation does not prove local controlled-player identity or ordinary-sleep ownership. Preserve parser/scoped cleanup and native faults; execution mode, calling thread, reentrancy and FRAME safety for this request are unproven. Never fabricate an execution context, bypass eligibility, or treat result zero as sleep completion. docs/research/TIME_FLOW.md contains five-build call/publication witnesses; research only.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrSetFieldTimeReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect E9 ?? ?? ?? ??"
+          ],
+          "source": "d10-timemap: unique primary RTTI vtable and slot-2 entry, protected receiver, typed parser and server-handler call checked on all five images; docs/research/TIME_FLOW.md."
+        },
+        {"pattern": "rtti .?AVTrocTrSetFieldTimeReq@pa@@", "ops": ["ptr 0x10", "expect E9"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Slot 2 of the primary pa::TrocTrSetFieldTimeReq vtable holds the entry jump. Its body checks the five-byte framing, descriptor disable state and complete typed parse, forwards the snapshot, flag and key to the server handler via the actor at [R8], its component container at +0x68 and the field-time component at +0x1A0, and returns the original RDX result pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 653,
+      "name": "TrocTrSetFieldTimeAck::Receive",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460: primary pa::TrocTrSetFieldTimeAck vtable slot 2 (+0x10). The 2976 entry jumps to its checked body; later entries are direct. Consumes descriptor RCX, int32 result pointer RDX and native execution context R8; returns the result pointer. No complete public prototype or invocation permission is supplied. Checks framing and parsing, reads a uint32 actor key followed by the native field-time snapshot, reacquires a client actor scope and conditionally invokes its field-time component vfunc+0x150. The native manager then receives RequestTimeChange (322) with bypass=1, staged=0 and key=0; the actor scope and parser storage are released. The acknowledgement does not echo the builder's request key, establish an ordinary sleep action, or confirm its separately sent cooldown bookkeeping. It can apply manager time even when the optional keyed actor lookup fails. Keep all native validation, forwarding and cleanup; do not synthesize acknowledgements, retain scoped pointers or emit a generic sleep-completed event from this site. Local controlled identity, caller thread and save/load association remain unproven. This is an observation anchor only; docs/research/TIME_FLOW.md records the five-build addresses and later live requirements.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrSetFieldTimeAck@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "d10-timemap: unique primary RTTI vtable and slot-2 receiver checked on all five images, including the 2976 entry jump, native scoped actor lookup and call to existing 322; docs/research/TIME_FLOW.md."
+        },
+        {"pattern": "rtti .?AVTrocTrSetFieldTimeAck@pa@@", "ops": ["ptr 0x10", "expect 48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Slot 2 of the primary pa::TrocTrSetFieldTimeAck vtable holds the direct receiver entry. It validates framing and complete consumption of a uint32 actor key followed by the snapshot, can call the keyed component vfunc+0x150, and calls the manager dispatcher even when the actor lookup fails before releasing the scope and returning the original RDX result pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1045,
+      "name": "FrameTimer::AdvanceScaleCurve",
+      "kind": "function",
+      "description": "Offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. FrameTimer::Update (ID 140) calls this helper twice on each checked build. RCX is its timer, DL selects an array, and XMM2 supplies an increment added to the elapsed float in 0x14-byte interpolation records. The helper updates or clears records and returns a combined scalar in XMM0. Its use in timer scaling is inferred from ID 140; the value is not the complete pause or game-speed contract.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "f32",
+        "arguments": [
+          {
+            "name": "timer",
+            "type": "ptr"
+          },
+          {
+            "name": "array_index",
+            "type": "u8"
+          },
+          {
+            "name": "increment",
+            "type": "f32"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "XMM0",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 81 EC A8 00 00 00 C5 78 29 40 C8 C5 78 29 48 B8 C5 7A 10 0D ?? ?? ?? ?? C5 78 29 50 A8 C5 7A 10 15 ?? ?? ?? ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 3)"
+        },
+        {"pattern": "C5 F8 28 D6 33 D2 48 8B CB E8 ?? ?? ?? ?? C5 FA 11 83 F8 0C 00 00 C5 F8 28 D6 B2 01 48 8B CB", "ops": ["add 0x9", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The timer update calls this entry twice with RCX equal to the timer, DL equal to 0 then 1, and the same increment in XMM2. The helper selects an array with DL, walks 0x14-byte records, advances their elapsed floats or resets finished records, and returns slot three's scale, a selected minimum, or 1.0 in XMM0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1602,
+      "name": "FrameTimer::PrimaryScaleStore",
+      "kind": "code",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479: the first FrameTimer::AdvanceScaleCurve return is in the low float lane of XMM0 immediately before vmovss [rbx+offset],xmm0. RBX is the timer object. The destination offset is 0xCE0 on 2976 and 0xCF8 on the other six builds. The native timer subsequently calls the second curve and divides its result by this stored value. The Sandevistan mod clamps the first result at this instruction; its world-speed meaning and gameplay effects need an in-game check. See bsx/lua/recipes/r6-combat.md. Used by Crimson Sandevistan (byte pattern; from CDAL's research records, commit f34ba283).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "C5 F8 28 D6 33 D2 48 8B CB E8 ?? ?? ?? ?? C5 FA 11 83 ?? 0C 00 00 C5 F8 28 D6 B2 01 48 8B CB E8 ?? ?? ?? ?? C5 FA 10 8B ?? 0C 00 00 C5 FA 5E C1 C5 FA 11 83 ?? 0C 00 00",
+          "ops": [
+            "add 14",
+            "expect C5 FA 11 83 ?? 0C 00 00 C5 F8 28 D6 B2 01 48 8B CB"
+          ],
+          "source": "CDAL r6-combat: game-image instruction sequence, curve-call targets and register operands checked on seven builds; bsx/lua/recipes/r6-combat.md."
+        },
+        {"pattern": "C5 F8 28 D6 33 D2 48 8B CB E8 ?? ?? ?? ?? C5 FA 11 83 F8 0C 00 00 C5 F8 28 D6 B2 01 48 8B CB", "ops": ["add 0xE"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "At this instruction the first curve call, made with DL=0, has just returned its scalar in XMM0, and vmovss writes it to timer RBX+0xCF8. After the second call with DL=1 the update reloads this exact slot as the divisor.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1210,
+      "name": "FieldTime::RequestDayAndTime",
+      "kind": "function",
+      "description": "Native day-and-time request wrapper, distinct from FieldTime::RequestTimeOfDay (650). Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is the field-time manager, DL is a day increment, R8B and R9B are the requested hour and minute, and the fifth ABI slot supplies a seconds byte. It gets the current snapshot through FieldTime::GetTime (136), uses GameClock::GetMilliseconds (333), updates the calendar and weekday, and calls FieldTime::RequestTimeChange (322). A zero day increment selects the next day when the requested time is not later than the current time. Additional stack slots are forwarded to the dispatcher; their complete meanings and the return contract are not established. Native ownership, thread, eligibility and safe invocation remain unproven; this is not a validated skip-time API.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 54 41 56 41 57 48 83 EC 70 65 48 8B 04 25 58 00 00 00 45 33 E4 48 8B 3D ?? ?? ?? ?? 4C 8B F9 41 0F B6 E9",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w8)"
+        },
+        {"pattern": "40 88 74 24 ?? 45 0F B6 CE 45 0F B6 C7 41 0F B6 D4 48 8B CB E8 ?? ?? ?? ?? EB ?? 44 0F B6", "ops": ["add 0x14", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The adjacent branch of the same native action passes a day increment in DL and hour/minute in R8B/R9B, with seconds on the stack. This callee reads the current snapshot, adjusts the day, computes weekday modulo seven, preserves speed and forwards the constructed snapshot and the incoming staged byte and key to the same dispatcher as RequestTimeOfDay.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1255,
+      "name": "FrameTimer::FixedStepOverrideEnabled",
+      "kind": "data",
+      "description": "Address of the native one-byte fixed-step override flag; read the byte directly, with no pointer dereference. FrameTimer::Update (140) tests whether it equals 1; a separate comparison and flag then determine whether a fixed 1/60-float image constant is copied to FrameTimer::GameDelta (328). This is one native per-update branch, not a complete game-speed contract. Thread and external write safety are unestablished. Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. On 1.0.0.3840 the flag is still a byte compared with 1, and the copied delta is a scale times 1/60 (the scale is also stored to a new global) instead of a plain 1/60; checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27), no in-game validation on 1.0.0.3840.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "80 3D ?? ?? ?? ?? 01 75 30 48 8B 4F ?? 41 8B C4 C5 78 2F 59 ?? 0F 97 C0 85 C0 74 09 80 3D ?? ?? ?? ?? 01 75 14 C5 FA 10 05 ?? ?? ?? ?? C5 FA 11 41 ?? C6 05 ?? ?? ?? ?? 00",
+          "ops": [
+            "rip 2 7"
+          ],
+          "source": "Codex static review of open-source mod patterns (laptop batch 6) (b6w2)"
+        },
+        {
+          "pattern": "80 3D ?? ?? ?? ?? 01 75 30 48 8B 4F 58 41 8B C7 C5 78 2F 59 64 0F 97 C0 85 C0 74 09 80 3D ?? ?? ?? ?? 01 75 14 C5 FA 10 05 ?? ?? ?? ?? C5 FA 11 41 64 C6 05 ?? ?? ?? ?? 00",
+          "ops": [
+            "rip 2 7"
+          ],
+          "source": "XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:1084 kSig_GameSpeed; old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        },
+        {"pattern": "80 3D ?? ?? ?? ?? 01 75 ?? 48 8B 4F 68 41 8B C4 C5 78 2F 59 6C 0F 97 C0 85 C0 74 ??", "ops": ["rip 2 7"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"},
+        {"pattern": "80 3D ?? ?? ?? ?? 01 75 ?? C5 7A 11 25 ?? ?? ?? ?? 48 8B 4F 68 8B C6 C5 78 2F 69 6C 0F 97 C0", "ops": ["rip 2 7"], "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the same compare with the new scale store after it; matches once on 1.0.0.3840 and not on 1.0.0.3663 or 1.0.0.3732"}
+      ],
+      "game_code": {"signature": 3, "how": "On 1.0.0.3840 the frame timer update (0xC699B0) compares this RIP-relative global byte directly with 1, stores a scale to a new global, then compares the game delta at [RCX+0x6C] and a second byte flag before writing scale times 1/60 into [RCX+0x6C]. On 1.0.0.3663 and 1.0.0.3732, signature 2 re-finds the same compare.", "checked_builds": ["1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 1605,
+      "name": "TimeScaleControllers::ApplyDefinitionTransition",
+      "kind": "function",
+      "description": "Native two-controller definition transition, checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. DX is a 16-bit definition key and R8B selects the enter or exit branch; key 0xFFFF returns early. The function looks up an existing native row and updates two controller objects reached from ID 1, including interpolation state. Row float offsets are +0x20/+0x24 on 2976 and +0x1C/+0x24 on later builds; owner offsets for the controllers are +0xCC0/+0xCD0 on 2976 and +0xCD8/+0xCE8 later. The matching Bullet-time ASI temporarily overwrites definition floats; these are shared native data, not proven per-player state. The complete caller and return contract, row lifetime, locking, reentrancy and safe thread are not established, so no prototype or permission to call or write is supplied. See docs/research/calls/time.md. Used by Bullet-time or Slow-motion mod (byte pattern; from CDAL's research records, commit 7c6bdc01). Same function (matched by body from 0x70F330); the row lookup is inlined with a cmovne fallback and the row float read is now at +0x18 (was +0x1C).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 74 24 10 57 48 83 EC 50 0F B7 FA 41 0F B6 F0 81 FF FF FF 00 00 0F 84 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 8B D7 C5 F8 29 74 24 40 C5 F8 29 7C 24 30 C5 78 29 44 24 20 E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 48 85 C0 C5 7A 10 05 ?? ?? ?? ?? C5 FA 10 3D ?? ?? ?? ?? C5 FA 10 35 ?? ?? ?? ?? 48 0F 45 C8 C5 FA 10 41 18 C4 C1 7A 5C C8 C5 F8 2F F9 72 ?? C5 F8 2F CE 72 ?? 48 8B 0D ?? ?? ?? ?? 8B D7 E8 ?? ?? ?? ??",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function matched from 1.0.0.3732 by its body; checked by test-sig on both builds)"
+        },
+        {
+          "pattern": "66 89 54 24 10 57 48 83 EC 50 B8 FF FF 00 00 41 0F B6 F8 66 3B C2",
+          "ops": [],
+          "source": "c3-time: unique 2976 entry; full function and direct native callers inspected offline; docs/research/calls/time.md."
+        },
+        {
+          "pattern": "48 89 74 24 10 57 48 83 EC 50 0F B7 FA 41 0F B6 F0 81 FF FF FF 00 00 0F 84 71 01 00 00",
+          "ops": [],
+          "source": "c3-time: unique later-build entry, including 3462 and 3479; full function and direct native callers inspected offline; docs/research/calls/time.md."
+        },
+        {
+          "pattern": "BD FF FF 00 00 45 33 C0 41 0F B7 D4 E8 ?? ?? ?? ?? 66 45 3B FD 74 ?? 41 B0 01 41 0F B7 D7",
+          "ops": [
+            "add 0xC",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "A native caller supplies the old and new definition keys in DX with R8B=0 and R8B=1 respectively. The callee rejects 0xFFFF, looks up row floats at +0x1C/+0x24 and uses the branch byte to set interpolation state on the two controllers at owner+0xCD8/+0xCE8.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1606,
+      "name": "FieldTime::ExtrapolationOperands",
+      "kind": "code",
+      "description": "The 28-byte encoded-calendar extrapolation sequence inside FieldTime::GetTime (136), checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. At entry RAX is encoded base progress, R9 is the selected current clock value and R10 is the snapshot stamp. The first instruction reads the unsigned 16-bit speed from [RSP+0x36]; the following instructions copy R9 into RDX, subtract R10, store R9 at [RSP+0x38], multiply the elapsed value by the speed and add RAX. The resulting RDX is passed to the native progress decoder. This is an extrapolated local result; raw snapshots, overrides, other readers and native writes need not use it. Its presence does not establish a safe or complete world-time policy. See docs/research/calls/time.md. Used by Timescale (byte pattern; from CDAL's research records, commit 7c6bdc01).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "0F B7 4C 24 36 49 8B D1 49 2B D2 4C 89 4C 24 38 48 0F AF D1 48 8D 4C 24 20 48 03 D0",
+          "ops": [],
+          "source": "c3-time: Timescale 3399 replacement sequence, unique executable match on all seven images; docs/research/calls/time.md."
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Inside the game snapshot getter, the 28-byte sequence loads unsigned speed from [RSP+0x36], subtracts the R10 snapshot stamp from the R9 clock, stores that clock at [RSP+0x38], and adds the speed-scaled elapsed value to encoded progress in RAX. The next call receives the computed progress in RDX for calendar decoding.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

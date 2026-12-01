@@ -1,0 +1,25 @@
+{
+  "name": "Travel Journal",
+  "version": "1.0.0",
+  "lua_api": 3,
+  "needs_ids": [
+    "WorldSystem::sInstance",
+    "WorldSystem::ActorManager",
+    "ClientActorManager::ControlledActor",
+    "pa::ClientActorManager::vftable",
+    "pa::ClientChildOnlyInGameActor::vftable",
+    "Actor::Components",
+    "ActorComponents::TransformSync",
+    "pa::ClientTransformSyncActorComponent::vftable",
+    "CommonTransformSyncActorComponent::TransformSnapshot",
+    "ClientTransformSyncActorComponent::Owner",
+    "TransformSnapshot::RelativeFrame",
+    "FieldTime::sClientTime",
+    "WorldSystem::RenderManager",
+    "RenderManager::WeatherState",
+    "WeatherState::Resource",
+    "WeatherResource::Climate",
+    "Climate::RainBase",
+    "Climate::SnowBase"
+  ]
+}

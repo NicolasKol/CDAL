@@ -1,0 +1,1282 @@
+{
+  "symbols": [
+    {
+      "id": 280,
+      "name": "ActorEquipment::RequestEquipItem",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479; no in-game verification of this helper. Actor-facing equipment request wrapper used by the inventory UI. int32_t* fn(actor RCX, int32_t* result RDX, const InventoryItemView* R8, uint16_t slot_tag R9W); returns result. The item view supplies row u16 +8 and inventory index u16 +0xCA; it is not a row-ID argument or a bare 0xC8-byte ItemRecord. Tag 0xFFFF asks the game to select a compatible slot. The client-actor branch obtains the holder, derives the bucket from the row, then calls ClientEquipment::Equip with the index and tag. Other actor types take a companion path. Request acceptance is not completion. Borrow a current, valid owned item view and run in the game execution context; allocation, lazy data loads and actor scopes make arbitrary worker-thread calls unsafe. See docs/research/calls/appearance.md.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8B EC 48 81 EC 80 00 00 00 45 0F B7 F9 49 8B F8 4C 8B F2 4C 8B E9 33 F6 48 8B 59 68 48 8B 81 88 00 00 00 80 78 01 01 0F 85 ?? ?? ?? ??",
+          "ops": [],
+          "source": "CDAL day-5 equipment mapping; five supplied images, unique matches and reachable instruction/caller checks. Offline only."
+        },
+        {"pattern": "0F B7 B7 CA 00 00 00 0F B7 5F 08 49 8B CD E8 ?? ?? ?? ?? 48 85 C0 75 ?? B8 FF FF 00 00 EB ??", "ops": ["add -0x158"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "actor",
+            "type": "ptr"
+          },
+          {
+            "name": "result",
+            "type": "out-pointer"
+          },
+          {
+            "name": "item_view",
+            "type": "ptr"
+          },
+          {
+            "name": "slot_tag",
+            "type": "u16"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The actor entry saves RDX as the result, R8 as the item view and R9W as the tag, with a separate path for tag 0xFFFF. The client branch reads view+0xCA and view+8, derives the bucket from the row via the holder, then passes bucket in R8W, index in R9W and tag on the stack to the equipment call.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 281,
+      "name": "EquipmentSlots::GetDefinition",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Slot-definition lookup: const void* fn(const void* group RCX, int16_t tag DX). For -1 < tag < signed16(group+0x20), returns [group+0x18] + tag*0x70; otherwise returns a lazily initialized shared default definition, not null. The group is the actor-selected equipslotinfo row, not equipment storage or the manager singleton. Definition +0x12 is its u16 tag, +0x30 its u32 name key, +0x64 a fallback tag used by FindSlotByNameIndex. The numeric tag is group-relative; a universal head/body/weapon enum is not established. moved to 0x19B20D0 on 1.0.0.3840; layout of the function otherwise as before",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 83 EC 28 66 83 FA FF 7E ?? 66 39 51 18 7E ?? 0F BF D2 48 6B C2 70 48 03 41 10 48 83 C4 28 C3 B9 9C 00 00 00 65 48 8B 04 25 58 00 00 00 48 8B 00 8B 04 01",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: same function as on 1.0.0.3732 (daemon function matching, body compared), prologue bytes with call/rip displacements wildcarded; unique on 1.0.0.3840"
+        },
+        {
+          "pattern": "48 83 EC 28 66 83 FA FF 7E 16 66 39 51 20 7E 10 0F BF D2 48 6B C2 70 48 03 41 18 48 83 C4 28 C3",
+          "ops": [],
+          "source": "CDAL day-5 equipment mapping; five supplied images, unique matches and reachable instruction/caller checks. Offline only."
+        },
+        {
+          "pattern": "48 83 EC ?? 66 83 FA FF 7E ?? 66 39 51 20 7E ?? 0F BF D2 48 6B C2 70 48 03 41 18 48 83 C4 ?? C3",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "group",
+            "type": "ptr"
+          },
+          {
+            "name": "tag",
+            "type": "i16"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "Signed DX must exceed -1 and be below signed16(group+0x20). The success branch returns [group+0x18]+tag*0x70 and the other branch uses the local-static guard before returning the shared default by address.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 282,
+      "name": "CommonEquipSlotActorComponent::FindSlotByNameIndex",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. uint16_t fn(equipment_component RCX, const uint32_t* name_key RDX, int32_t occurrence R8D). Uses the owner actor to choose its slot-definition group; compares definition +0x30 with *name_key and selects the zero-based occurrence, returning 0xFFFF if absent or out of range. May substitute definition +0x64 when the selected tag has no equipment record. This is a 32-bit name-key pointer, not a UTF-8 string, tag number, item row or inventory index. May allocate a temporary vector and lazily load definitions; no worker-thread safety is established. Names and tag associations depend on actor data.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 41 56 48 83 EC 40 41 8B F8 4C 8B F2 48 8B F1 48 8B 41 08 4C 8B 48 68",
+          "ops": [],
+          "source": "CDAL day-5 equipment mapping; five supplied images, unique matches and reachable instruction/caller checks. Offline only."
+        },
+        {"pattern": "rtti .?AVConditionData_CheckCurrentEquipSlotName@pa@@", "ops": ["ptr 0xA8", "expect E9", "rip 1 5", "add 0x8A", "expect E8", "rip 1 5", "expect 48 89 5C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 56 48 83 EC ?? 41 8B F8 4C 8B F2"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "u16",
+        "arguments": [
+          {
+            "name": "equipment_component",
+            "type": "ptr"
+          },
+          {
+            "name": "name_key",
+            "type": "ptr"
+          },
+          {
+            "name": "occurrence",
+            "type": "i32"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "EAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The CheckCurrentEquipSlotName condition's slot 21 calls the helper with the equipment component, the address of a 32-bit name key and occurrence zero. The helper selects the owner's equipslotinfo group, matches definition+0x30 by occurrence, returns 0xFFFF on failure and may use definition+0x64 if the selected slot lacks a record.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 283,
+      "name": "StatusComponent::GetValueByKey",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. int64_t* fn(stat_container RCX, int64_t* out RDX, uint16_t status_row R8W, int64_t time R9); returns out. No stack arguments. Uses a statusinfo row, not a physical array index: static rows map through the actor-specific definition to 0x20-byte entries at container+0x18 and copy entry+0; regenerating rows use GetStatEntry and StatEntry::GetValueAt with time. Missing/unsupported rows write the game fallback scalar, with no separate success flag. The stat container is reached through Actor::Components, ActorComponents::Status, CommonStatusActorComponent::StatContainer. Attack/defense row identities, display scaling and complete gear contribution timing remain unproven; do not assume HP/stamina indices or sum raw item bonuses. May lazily load definitions; use guarded object checks and the native game context. moved to 0x19E07F0 on 1.0.0.3840; layout of the function otherwise as before",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 56 57 41 56 48 83 EC 20 41 0F B7 D8 48 8B FA 48 8B F1 8B D3 48 8B 0D ?? ?? ?? ?? 4D 8B F1 8B EB E8 ?? ?? ?? ??",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: same function as on 1.0.0.3732 (daemon function matching, body compared), prologue bytes with call/rip displacements wildcarded; unique on 1.0.0.3840"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 56 57 41 56 48 83 EC 20 41 0F B7 D8 48 8B FA 8B D3 4D 8B F1 48 8B F1 8B EB",
+          "ops": [],
+          "source": "CDAL day-5 equipment mapping; five supplied images, unique matches and reachable instruction/caller checks. Offline only."
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 20 66 44 89 44 24 18 41 56 48 83 EC 30 4C 8B F1 49 8B F9 48 8D 4C 24 50 41 0F B7 D8 48 8B F2 E8 ?? ?? ?? ??",
+          "ops": [],
+          "source": "CDAL day-5 equipment mapping; five supplied images, unique matches and reachable instruction/caller checks. Offline only."
+        },
+        {
+          "pattern": "4C 8B F1 49 8B F9 48 8D 4C 24 ?? 41 0F B7 D8 48 8B F2 E8 ?? ?? ?? ?? 80 78 1A 00",
+          "ops": [
+            "add -0x1B"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "stat_container",
+            "type": "ptr"
+          },
+          {
+            "name": "out",
+            "type": "out-pointer"
+          },
+          {
+            "name": "status_row",
+            "type": "u16"
+          },
+          {
+            "name": "time",
+            "type": "i64"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 3, "how": "R8W selects a statusinfo row, and the actor-specific mapping indexes 0x20-byte entries at RCX+0x18 on the static path. The other path gets a regenerating entry and forwards the original R9 time, or stores the shared fallback, and the routine returns RDX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 284,
+      "name": "EquipmentSlotRecord::Stride",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Byte stride of equipped slot records, 0xD0; a constant, not a member offset. Derived from the checked ClientEquipment::Swap storage traversal and corroborated by InsertSlot/RemoveSlot. The first 0xC8 bytes are an owned item record, followed by the u16 slot tag. Inventory bucket records instead use InventoryItem::Stride (0xC8). Never memcpy these ownership-bearing records to construct equipment.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 8B 87 ?? 00 00 00 4C 8B 40 08 49 8B D0 8B 40 10 4C 69 D0 ?? ?? ?? ?? 4D 03 D0 48 8B 05 ?? ?? ?? ?? 44 0F B7 5C 24 70 4D 3B C2 74 ?? 0F 1F 84 00 00 00 00 00 66 44 39 9A ?? ?? ?? ?? 74 ?? 48 81 C2 ?? ?? ?? ??",
+          "ops": [
+            "read u32 20"
+          ],
+          "source": "CDAL day-5 equipment mapping; five supplied images, unique matches and reachable instruction/caller checks. Offline only."
+        },
+        {
+          "pattern": "rtti .?AVClientEquipSlotActorComponent@pa@@",
+          "ops": [
+            "ptr 0xB0",
+            "expect E9",
+            "rip 1 5",
+            "find_in_func 4C 69 C1 ?? ?? ?? ?? 49 01 D0 4C 39 C2",
+            "read u32 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "ClientEquipSlotActorComponent slot 22 follows the stored jump to code that forms the end pointer from records+[storage+0x10]*0xD0 and advances by 0xD0 per comparison. The server snapshot independently uses the same 0xD0 source stride when copying into 0xC8-byte items.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 285,
+      "name": "EquipmentSlotRecord::SlotTag",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Offset of the u16 equipment slot tag within a 0xD0-byte equipped record: 0xC8. Derived from ClientEquipment::Swap and corroborated by insertion/removal. Equipment storage has records pointer +8, u32 count +0x10 and capacity +0x14; record row is u16 +8 and amount signed64 +0x10. Do not confuse this tag with the inventory UI view index at +0xCA, or treat tags as a universal named enum. Records can move on insertion/removal; take scalar snapshots under the proper game context.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 8B 87 ?? 00 00 00 4C 8B 40 08 49 8B D0 8B 40 10 4C 69 D0 ?? ?? ?? ?? 4D 03 D0 48 8B 05 ?? ?? ?? ?? 44 0F B7 5C 24 70 4D 3B C2 74 ?? 0F 1F 84 00 00 00 00 00 66 44 39 9A ?? ?? ?? ?? 74 ?? 48 81 C2 ?? ?? ?? ??",
+          "ops": [
+            "read u32 57"
+          ],
+          "source": "CDAL day-5 equipment mapping; five supplied images, unique matches and reachable instruction/caller checks. Offline only."
+        },
+        {
+          "pattern": "rtti .?AVClientEquipSlotActorComponent@pa@@",
+          "ops": [
+            "ptr 0xB0",
+            "expect E9",
+            "rip 1 5",
+            "find_in_func 66 39 9A ?? ?? ?? ?? 74 0F 48 81 C2 D0 00 00 00",
+            "read u32 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "ClientEquipSlotActorComponent slot 22 compares the requested word tag with record+0xC8 inside its 0xD0-byte traversal. The server snapshot reads the same word from each source record to choose its destination slot.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1027,
+      "name": "ServerEquipSlotActorComponent::ProcessUnequipThrowItem",
+      "kind": "function",
+      "description": "Server equipment processing function identified by its embedded pa::ServerEquipSlotActorComponent::processUnequipThrowItem diagnostic on 2976/3392/3424/3446/3460/3462/3479. RCX is the component, RDX points to a writable 32-bit result, R8W is a 16-bit selector, R9B is a byte and entry RSP+0x28 supplies a pointer; the normal return path puts the result pointer in RAX. The diagnostic and the called paths identify an unequip/throw-item operation; selector and flag meanings, pointer ownership, completion and safe calling thread remain unproven. Offline only; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "44 88 4C 24 20 66 44 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 E9",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 2)"
+        },
+        {"pattern": "C7 44 24 ?? AB 0F 00 00 4C 8D 0D ?? ?? ?? ?? 4C 8D 05 ?? ?? ?? ?? 48 8B 49 10 E8 ?? ?? ?? ??", "ops": ["add -0xB5B", "expect 44 88 4C 24 ?? 66 44 89 44 24 ?? 48 89 54 24 ?? 48 89 4C 24 ??"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The routine emits pa::ServerEquipSlotActorComponent::processUnequipThrowItem together with sql->throwItem(). Its entry saves RCX, writable RDX, R8W and R9B, uses the fifth argument and returns the result pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1029,
+      "name": "Equipment::DispatchOccupiedSlot",
+      "kind": "function",
+      "description": "Searches an equipment record list for R8W. When the matching record has a row other than 0xFFFF and a positive amount, it calls `ItemDye::ProcessEquippedItem` (1102), whose dye label is inferred from its native caller and diagnostic; this does not establish a standalone dye or equip request. RCX is the owner, RDX an opaque forwarded value, R9B an opaque byte, and the byte at entry RSP+0x28 is also forwarded; the return value is not established. The list pointer is at owner+0x90 on 2976 and owner+0xA0 on 3392/3424/3446/3460/3462/3479. Records have 0xD0 stride, slot tag +0xC8, row +8 and amount +0x10. These fields match the documented equipment layout; the precise downstream action and owner class are inferred, not an established equip/unequip request. No in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "49 3B D2 75 EA 48 8B D0 48 3B C2 74 2C B8 FF FF 00 00",
+          "ops": [
+            "add -0x41",
+            "expect 48 83 EC 38 48 8B 81 ?? 00 00 00"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 2)"
+        },
+        {"pattern": "66 39 42 08 74 ?? 48 83 7A 10 00 7E ?? 0F B6 44 24 ?? 88 44 24 ?? 44 88 4C 24 ?? 45 0F B7 C8", "ops": ["add -0x53"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The routine scans RCX+0xA0 in 0xD0-byte steps for R8W at record+0xC8 and requires row+8 to differ from 0xFFFF and amount+0x10 to be positive. It then forwards the original RDX in R8, the tag in R9W and both byte arguments on the stack to the helper that references RefCountedPtr<ItemDyeDataOnProcessing>.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1049,
+      "name": "IndexedItemArray::CopyToSlots",
+      "kind": "function",
+      "description": "The ID is the function body (starting mov [rsp+8],rbx; mov [rsp+0x10],rsi; push rdi; sub rsp,0x20; xor ebx,ebx), not the lone E9 entry jump the native callers call (0x2302CF0 on 3663, 0x2304970 on 3732).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 31 DB 48 89 D7 48 89 CE 39 5A 08 76 1C 0F 1F 40 00 89 D8 48 69 C8 C8 00 00 00 48 03 0F E8 ?? ?? ?? ?? FF C3 3B 5F 08",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 3)"
+        },
+        {"pattern": "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 31 DB 48 89 D7 48 89 CE 39 5A 08 76 1C 0F 1F 40 00 89 D8 48 69 C8 C8 00 00 00 48 03 0F E8", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a bytes anchor written by a review of a doubt about this ID (2026-11-21)"}
+      ],
+      "game_code": {"signature": 1, "how": "Settled by a review of a doubt about this ID (bytes anchor): Stored 0xCDFE350 (3663) / 0xC832440 (3732) is the body: loop calling 3385 on 0xC8-byte destination items, mov dword [rdi+8],0, calls 3392 and the reserve, then movsx ecx,word [rbx+0xC8]; imul 0xC8; call 1006 per 0xD0-byte source record. All native callers call a lone 'jmp body' thunk (0x2302CF0 on 3663, 0x2304970 on 3732). The description doesn't say which of the two the ID names.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1050,
+      "name": "ServerEquipSlotActorComponent::ProcessItemSnapshot",
+      "kind": "function",
+      "description": "Offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RTTI identifies slot 13 of pa::ServerEquipSlotActorComponent on all seven builds. RCX is the component and RDX writable status storage; the function returns RDX in RAX. Under a native read scope it copies indexed 0xD0-byte records into 0xC8-byte item slots using UsableItem::Copy (ID 121), then performs holder-dependent work and destroys temporary items. This describes the checked operations, not an established gameplay event, atomic snapshot or safe calling thread.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 54 24 10 53 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 68 4C 8B F2 48 8B E9",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 3)"
+        },
+        {"pattern": "rtti .?AVServerEquipSlotActorComponent@pa@@", "ops": ["ptr 0x68", "expect 48 89 54 24 ?? 53 55 56 57 41 54 41 55 41 56 41 57 48 83 EC ?? 4C 8B F2 48 8B E9"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Slot 13 of pa::ServerEquipSlotActorComponent saves the component and writable result and opens a native read scope. It copies the indexed 0xD0-byte records into temporary 0xC8-byte item slots, processes occupied items and destroys the temporaries before returning the status pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1039,
+      "name": "EquipmentSelection::CheckSlotRequirements",
+      "kind": "function",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479; no in-game validation. Checks slot-related requirements against equipment information. RCX is an equipment-related component; native callers on 2976 and 3479 obtain it through Actor::Components (ID 195) and ActorComponents::Equipment (ID 196). RDX points to writable 32-bit status and RAX returns that pointer; R8D is a selector compared to the name key in actor-selected slot definitions, and R9 points to a list with a data pointer at +0 and 32-bit count at +8 whose elements are 32-bit keys. It builds a list of 16-bit slot values, removes values matching the component list at +0x68/+0x70, then compares slot definitions and equipment records against the requested keys, including keys made from \"any\" and \"empty\". It writes zero on the all-matched path; other paths copy shared status codes. The equipment and requirement interpretation is supported by the actor slot-definition path and native callers; the exact component class, status meanings, ownership and safe independent calling context remain unconfirmed. This check is not an equip/unequip action.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "component",
+            "type": "ptr"
+          },
+          {
+            "name": "result",
+            "type": "out-pointer"
+          },
+          {
+            "name": "selector",
+            "type": "u32"
+          },
+          {
+            "name": "keys",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 4C 89 4C 24 20 44 89 44 24 18 48 89 54 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 70 4D 8B F9 41 8B D8 4C 8B E9 45 85 C0 75 ?? 8B 05 ?? ?? ?? ?? 89 02 48 8B C2 E9",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w9)"
+        },
+        {"pattern": "rtti .?AVConditionData_CheckEquipType@pa@@", "ops": ["ptr 0xA8", "add 0xB4", "expect E8", "rip 1 5", "expect 48 89 5C 24 ?? 4C 89 4C 24 ?? 44 89 44 24 ?? 48 89 54 24 ??"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "CheckEquipType slot 21 gets the actor's equipment component and passes RDX for result, R8D for the name selector and R9 for a list of 32-bit keys. The callee checks the selector against the actor-selected slot definitions at +0x30, tests the requested keys and returns the status pointer after writing zero on the matching path.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1108,
+      "name": "EquipInfo::ReadBinary",
+      "kind": "function",
+      "description": "Reads an EquipInfo definition from a native binary reader into a native-owned destination. On 3479 the game's read-failure messages identify _stringKey, _key, _isBlocked, _uiComponentName, _attackedMaterialSlotNo and _list. The body calls EquipInfo::ReadList (1111); on 3392 and later it also calls BinaryReader::ReadString (813). A definition-loading wrapper calls it. RCX is the reader and RDX the destination. The reader vtable and field order differ on 2976; return details, ownership and thread are not fully established. Static disassembly and address checks on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): found on 1.0.0.3840 through its own field-read failure message.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 08 48 89 70 20 57 48 83 EC 60 48 8B FA 48 8B D9 48 8D 35 ?? ?? ?? ?? 48 89 70 10 4C 8D 40 10 48 8B D1 48 8D 48 18 E8 ?? ?? ?? ?? 90 48 8B D7 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 ?? 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8B 03 41 B8 04 00 00 00 48 8D 54 24 78 48 8B CB FF 50 28 84 C0 0F 84 ?? ?? ?? ?? 8B 44 24 78 89 47 08 48 8D 57 0C 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 ?? 48 8D 0D ?? ?? ?? ?? EB ?? 48 8D 57 0E 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w1)"
+        },
+        {
+          "pattern": "48 89 5C 24 10 57 48 83 EC 60 48 8B 01 48 8B FA 41 B8 04 00 00 00 48 8D 54 24 70 48 8B D9 FF 50 08 84 C0 0F 84 ?? ?? ?? ?? 8B 44 24 70 48 8D 57 08 48 8B CB 89 07 E8 ?? ?? ?? ?? 84 C0 75 ?? 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8B 03 48 8D 57 10 41 B8 01 00 00 00 48 8B CB FF 50 08 84 C0 75 ?? 48 8D 0D ?? ?? ?? ?? EB ?? 48 8B 03 48 8D 57 12 41 B8 02 00 00 00 48 8B CB FF 50 08 84 C0 75 ?? 48 8D 0D ?? ?? ?? ?? EB ?? 48 8D 57 18 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 ?? 48 8D 0D ?? ?? ?? ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w1)"
+        },
+        {
+          "pattern": "48 8D 57 18 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB 24 48 8D 57 28 48 8B CB",
+          "ops": [
+            "add -0xC9"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "str EquipInfo의 _uiComponentName를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: an independent RE pass, checked again with diff-query on 1.0.0.3732 and 1.0.0.3840 (2026-11-28)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The equipslotinfo loader's definition wrapper passes the reader in RCX and the destination in RDX. The routine logs the Korean EquipInfo read failures for _stringKey, _key, _isBlocked, _uiComponentName, _attackedMaterialSlotNo and _list, passing destination+0x18 to the list reader.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1111,
+      "name": "EquipInfo::ReadList",
+      "kind": "function",
+      "description": "Reads the _list field of an EquipInfo definition: EquipInfo::ReadBinary (1108) calls it and names the field on failure. RCX is the reader and RDX a destination vector. It reads a count, grows the vector, reads a temporary record and appends a copy with 0x70-byte stride. The game field is called _list; the native element class and semantics are not recovered. Partial reads can leave appended elements; destination ownership, the full result and calling thread are not established. Static disassembly and address checks on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "4C 8B DC 49 89 5B 10 49 89 6B 20 56 57 41 54 41 56 41 57 48 81 EC 90 00 00 00 48 8B DA 4C 8B F1 33 ED 41 89 6B 08 48 8B 01 41 B8 04 00 00 00 49 8D 53 08 FF 50 28 84 C0 0F 84 ?? ?? ?? ?? 8B 94 24 C0 00 00 00 03 53 08 48 8B CB E8 ?? ?? ?? ?? 8B F5 39 AC 24 C0 00 00 00 0F 86 ?? ?? ?? ?? 41 BC 01 00 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w1)"
+        },
+        {
+          "pattern": "4C 8B DC 49 89 5B 10 55 56 57 41 56 41 57 48 81 EC 90 00 00 00 48 8B DA 48 8B F1 33 ED 41 89 6B 08 48 8B 01 41 B8 04 00 00 00 49 8D 53 08 FF 50 08 84 C0 0F 84 ?? ?? ?? ?? 8B 94 24 C0 00 00 00 03 53 08 48 8B CB E8 ?? ?? ?? ?? 8B FD 39 AC 24 C0 00 00 00 0F 86 ?? ?? ?? ?? 41 BF 01 00 00 00 41 BE FD 01 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w1)"
+        },
+        {"pattern": "48 8D 57 18 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB 24 48 8D 57 28 48 8B CB", "ops": ["add 7", "expect E8", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The call with RCX as reader and RDX as the EquipInfo list at destination+0x18 is followed by the Korean _list read-failure diagnostic if it fails. The callee reads the count, grows the vector, reads each temporary element and copies it into a 0x70-byte slot.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1194,
+      "name": "EquipmentItemEffects::Dispatch",
+      "kind": "function",
+      "description": "Dispatches two item-dependent processing paths, reached by ServerEquipSlotActorComponent::ProcessItemSnapshot (ID 1050) on 3479. The observed caller supplies an item record, a byte mode and a slot value. The function tests actor-dependent slot information, derives a flag from the mode and a native list of 16-bit slots, then forwards the item, mode, slot and flag to two helpers. The second helper reads the client/server stat-definition roots, calls GameClock::GetMilliseconds (ID 333), StatusInfo::LookupByKey (ID 290) and StatusComponent::ApplyKeyedDelta (ID 1002) on applicable paths. EquipmentItemEffects is descriptive, not a recovered native class; modes, all effects, ownership and calling thread are not established. This is not a completion event. Offline only; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 56 57 41 54 41 56 41 57 48 83 EC 50 41 0F BF F9 45 0F B6 F8 4C 8B E2 4C 8B F1 48 8B 01 48 8B 70 08 66 83 FF FF 74 ?? 48 8B 46 68 ?? 8B ?? 20 ?? ?? ?? ?? ?? ?? ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w6)"
+        },
+        {"pattern": "rtti .?AVServerEquipSlotActorComponent@pa@@", "ops": ["ptr 0x68", "add 0x283", "expect E8", "rip 1 5", "expect 48 89 5C 24 ?? 48 89 6C 24 ?? 56 57 41 54 41 56 41 57 48 83 EC ?? 41 0F BF F9 45 0F B6 F8"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The server snapshot in slot 13 calls the dispatcher with an occupied item, a byte mode and a word slot. It checks the actor's slot definitions, derives a flag from the mode and the word-slot list, then forwards the item, mode, slot and flag to two helpers, the second of which reaches the keyed status update path.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1142,
+      "name": "EquipTypeList::ContainsEquivalentType",
+      "kind": "function",
+      "description": "Tests a list of 16-bit equipment-type row indexes against the incoming DX index, returning false for 0xFFFF, at the first 0xFFFF list entry, or when no entry matches. It resolves both the input and each list element through the native equiptypeinfo table and compares the resulting 32-bit row field; this field is at +0 on 2976 and +8 on 3392-3479. The list data pointer and count are at RCX+0 and RCX+8. ClientEquipment::Swap_Callee (ID 106) is one caller. The identity of the compared field and complete calling/thread contract are unknown. Checked offline on all seven images; no in-game validation. moved to 0x19B1EF0 on 1.0.0.3840; layout of the function otherwise as before",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "41 56 48 83 EC 20 0F B7 D2 4C 8B F1 81 FA FF FF 00 00 75 ?? 32 C0 48 83 C4 20 41 5E C3 48 8B 0D ?? ?? ?? ?? 48 89 5C 24 30 48 89 6C 24 38 48 89 74 24 40",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: same function as on 1.0.0.3732 (daemon function matching, body compared), prologue bytes with call/rip displacements wildcarded; unique on 1.0.0.3840"
+        },
+        {
+          "pattern": "66 89 54 24 ?? 41 56 41 57 48 83 EC ?? 41 BF FF FF 00 00 4C 8B F1 66 44 3B FA 75 ??",
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly (same operation on the same fields; see the patch-day evidence)"
+        },
+        {
+          "pattern": "66 89 54 24 10 41 56 41 57 48 83 EC 28 41 BF FF FF 00 00 4C 8B F1 66 44 3B FA 75 ?? 32 C0 48 83 C4 28 41 5F 41 5E C3 48 89 5C 24 40 48 8D 4C 24 48 48 89 6C 24 50 48 89 74 24 58 48 89 7C 24 20 E8 ?? ?? ?? ?? 41 8B 76 08 33 DB 8B 28 85 F6 74 ?? 8B FB 49 8B 0E 66 44 39 3C 0F 74 ?? 8B C3 48 8D 0C 41 E8 ?? ?? ?? ?? 39 28 74 ?? FF C3 48 83 C7 02 3B DE 72 ?? 32 C0 48 8B 7C 24 20 48 8B 74 24 58 48 8B 6C 24 50 48 8B 5C 24 40 48 83 C4 28 41",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w2)"
+        },
+        {
+          "pattern": "41 56 41 57 48 83 EC 28 0F B7 D2 41 BF FF FF 00 00 4C 8B F1 41 3B D7 75 ?? 32 C0 48 83 C4 28 41 5F 41 5E C3 48 89 5C 24 40 48 89 6C 24 48 48 89 74 24 50 48 89 7C 24 20 E8 ?? ?? ?? ?? 41 8B 76 08 33 DB 8B 68 08 85 F6 74 ?? 8B FB 0F 1F 40 00 49 8B 06 0F B7 0C 07 66 41 3B CF 74 ?? 8B D1 E8 ?? ?? ?? ?? 39 68 08 74 ?? FF C3 48 83 C7 02 3B DE 72 ?? 32 C0 48 8B 7C 24 20 48 8B 74 24 50 48 8B 6C 24 48 48 8B 5C 24 40 48 83 C4 28 41 5F 41 5E",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w2)"
+        },
+        {
+          "pattern": "66 89 54 24 ?? 41 56 41 57 48 83 EC ?? 41 BF FF FF 00 00 4C 8B F1 66 44 3B FA 75 ?? 32 C0",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "The entry rejects DX=0xFFFF, then resolves DX and every candidate word from the RCX list through the equiptypeinfo lookup and compares the dword at row+8. It stops at the first 0xFFFF word or when the count at RCX+8 is exhausted.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1143,
+      "name": "ItemInfo::MatchesCharacterEquipment",
+      "kind": "function",
+      "description": "Checks an item definition against a character definition: it refuses an invalid equipment type, obtains characterinfo for the supplied 16-bit row, refuses an invalid character equipment-group field, gathers matching item data, and requires a second equipment-type group test. On 2976 the item type is at +0x42 and the character group at +0x6A; on 3479 they are at +0x4A and +0x9E. ClientEquipment::Unequip (ID 35) is one caller on 3479. A positive result is a native compatibility observation, not proof that an equip request will succeed. Locks, thread, complete argument/return contracts and all eligibility conditions are not established. Checked offline on all seven images; no in-game validation. moved to 0x2769C90 on 1.0.0.3840; layout of the function otherwise as before",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 40 48 8B D9 BE FF FF 00 00 66 39 71 4A 0F 84 ?? ?? ?? ?? 0F B7 FA 8B D7 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 15 ?? ?? ?? ?? 48 85 C0",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: same function as on 1.0.0.3732 (daemon function matching, body compared), prologue bytes with call/rip displacements wildcarded; unique on 1.0.0.3840"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 74 24 ?? 66 89 54 24 ?? 57 48 83 EC ?? 48 8B D9 BF FF FF 00 00 66 39 79 4A",
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly (same operation on the same fields; see the patch-day evidence)"
+        },
+        {
+          "pattern": "48 89 5C 24 08 66 89 54 24 10 57 48 83 EC 40 48 8B D9 BF FF FF 00 00 66 39 79 42 0F 84 ?? ?? ?? ?? 48 8D 4C 24 58 E8 ?? ?? ?? ?? 66 39 78 6A 0F 84 ?? ?? ?? ?? 33 FF 48 89 7C 24 20 48 89 7C 24 28 48 89 7C 24 30 48 8D 44 24 20 48 89 44 24 38 48 8D 4C 24 58 E8 ?? ?? ?? ?? 41 B8 FF FF FF FF 4C 8D 4C 24 30 8B 10 48 8B CB E8 ?? ?? ?? ?? 39 7C 24 28 74 ?? 48 8D 4C 24 58 E8 ?? ?? ?? ?? 0F B7 50 6A 48 8B CB E8 ?? ?? ?? ?? 84 C0 74 ?? B3 01 EB ?? 32 DB 48 8B 4C 24 20 48",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w2)"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 40 48 8B D9 BE FF FF 00 00 66 39 71 4A 0F 84 ?? ?? ?? ?? 0F B7 FA 8B D7 E8 ?? ?? ?? ?? 66 39 B0 9E 00 00 00 0F 84 ?? ?? ?? ?? 33 F6 48 89 74 24 20 48 89 74 24 28 48 89 74 24 30 48 8D 44 24 20 48 89 44 24 38 8B D7 E8 ?? ?? ?? ?? 41 B8 FF FF FF FF 4C 8D 4C 24 30 8B 50 08 48 8B CB E8 ?? ?? ?? ?? 39 74 24 28 74 ?? 8B D7 E8 ?? ?? ?? ?? 0F B7 90 9E 00 00 00 48 8B CB E8 ?? ?? ?? ?? 84 C0 74 ?? 40 B7 01 EB ?? 40 32 FF 48 8B 5C 24 20 48 85 DB",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w2)"
+        },
+        {
+          "pattern": "66 39 79 4A 0F 84 ?? ?? ?? ?? 48 8D 4C 24 ?? E8 ?? ?? ?? ?? 66 39 B8 9E 00 00 00",
+          "ops": [
+            "add -0x1C"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "The function rejects 0xFFFF at item definition+0x4A and uses the DX row to look up characterinfo, rejecting its 0xFFFF equipment group at +0x9E. It gathers matching item data and then calls the separate group test with the item definition and character equipment group.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1351,
+      "name": "StatusComponent::GetValueByKey_StaticArrayLoad",
+      "kind": "code",
+      "description": "Four-byte mov rax,[r14+0x18] on 2976, or mov rax,[rsi+0x18] on 3392/3424/3446/3460/3462/3479, in the static-row path of GetValueByKey (283). R14 (2976) or RSI (later) is the status container; RCX is the mapped physical index, not the requested status row; RSI (2976) or RDI (later) is the writable output pointer. The instruction loads the array base; the next instructions multiply the index by 0x20, read that entry's first 64-bit value and copy it to the output. A mid hook here can observe or redirect this one static-value read; regenerating and fallback paths do not pass through it. It does not establish player identity or safe mutation. Checked offline on all seven builds; no in-game validation. On 1.0.0.3663 the instruction is mov rax,[r14+0x18] (checked offline). on 1.0.0.3840 the load is 'mov rax,[rsi+0x18]' (rsi = component) and the result goes to [rdi]; address 0x19E08B3",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 56 57 41 56 48 83 EC 20 41 0F B7 D8 48 8B FA 48 8B F1 8B D3 48 8B 0D ?? ?? ?? ?? 4D 8B F1 8B EB E8 ?? ?? ?? ??",
+          "ops": [
+            "add 0xC3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: the array load 'mov rax,[rsi+0x18]; shl rcx,5; mov rcx,[rcx+rax]; mov [rdi],rcx' at the end of the key lookup in StatusComponent::GetValueByKey (id 283)"
+        },
+        {
+          "pattern": "8B 48 2C 48 8B 47 40 8B 0C 88 49 8B 46 18 48 C1 E1 05 48 8B 0C 01 48 89 0E",
+          "ops": [
+            "add 0xA"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly (same operation on the same fields; see the patch-day evidence)"
+        },
+        {
+          "pattern": "8B 48 14 48 8B 47 48 8B 0C 88 49 8B 46 18 48 C1 E1 05 48 8B 0C 01 48 89 0E",
+          "ops": [
+            "add 0xA"
+          ],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w6)"
+        },
+        {
+          "pattern": "8B 48 2C 48 8B 43 40 8B 0C 88 48 8B 46 18 48 C1 E1 05 48 8B 0C 01 48 89 0F",
+          "ops": [
+            "add 0xA"
+          ],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w6)"
+        },
+        {
+          "pattern": "49 8B 46 18 48 C1 E1 05 48 8B 0C 01 48 89 0E EB ??",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "Inside GetValueByKey on both builds, mov rax,[r14+0x18] loads the static array base. The next instructions scale the mapped index by 0x20, read the entry's first qword and store it through RSI, the original output pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1338,
+      "name": "ClientEquipSlotActorComponent::RefreshEquippedItems",
+      "kind": "function",
+      "description": "Equipment-component method matching the operation described by Trinity's intended equipped-item refresh. Unique primary RTTI vtable slot 22 (+0xB0) of pa::ClientEquipSlotActorComponent points to the stored entry jump; follow that jump to the checked body, not to the protector bytes after it. On 2976/3392/3424/3446/3460/3462/3479, the body saves component RCX and writable status RDX, gets the owner at component+8, and traverses the equipped-slot table at component+0x90 on 2976 or +0xA0 on later builds. It searches 0xD0-byte entries by the u16 slot tag at +0xC8, checks the row at +8 and amount at +0x10, and calls a per-item helper also reached by Appearance::ApplyEquipmentBatch (179). A second slot pass calls other native helpers; an owner-dependent branch reaches another component method. It writes zero to the status and returns its pointer. The refresh label and relationship to Trinity's source-era function are inferred from these operations; the old literal does not match the supplied images, and no in-game effect, removal, calling-thread or standalone-call safety is established. Do not replace native scopes or treat zero as proof of an applied effect. The two entries actually matched by Trinity's ambiguous literal are IDs 1336 and 1337, neither this method. See docs/research/TRINITY_PATTERN_REVIEW.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientEquipSlotActorComponent@pa@@",
+          "ops": [
+            "ptr 0xB0"
+          ],
+          "source": "Trinity (XeTrinityz) pattern on Nexus and its source, reviewed offline: RTTI slot 22 and its entry jump checked on 1.0.0.2976/3392/3424/3446/3460/3462/3479"
+        },
+        {
+          "pattern": "rtti .?AVClientEquipSlotActorComponent@pa@@",
+          "ops": [
+            "ptr 0xb0",
+            "expect E9"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663) reached the body in protected code (0x997A4B0 on 1.0.0.3663, 0x96949A0 on 1.0.0.3732). Slot 22 (+0xB0) of the RTTI-identified ClientEquipSlotActorComponent vtable holds the stored entry, a single jmp to that body (PF-045).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3848,
+      "name": "ClientEquipSlotActorComponent::ApplyRepair",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the equipment component, RDX a 32-bit status pointer, R8W the equipment slot tag, R9W the new durability, and the fifth argument at entry [RSP+0x28] a signed 32-bit update sequence. Returns the status pointer. Locks the owner, applies a sequence gate, finds the tagged equipment record, writes durability and emits a change notification. Not established: sequence wraparound policy, gate-setting semantics, required thread and safe direct calls. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrRepairItemToEquipSlotAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x23C",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "0F B7 43 40 66 89 85 C0 00 00 00 66 89 7B 40",
+          "ops": [
+            "add -0x159",
+            "expect 48 89 5C 24 10 66 44 89 4C 24 20 55"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called by TrocTrRepairItemToEquipSlotAck::Receive; decompiled: sequence gate at +0x18, finds 0xD0-byte record by slot tag at +0xC8, writes durability to +0x40, notifies.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3849,
+      "name": "ClientEquipSlotActorComponent::RepairWriteCurrent",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Hook site immediately before mov word ptr [rbx+0x40],di. RBX points to the validated 0xD0-byte equipment record; DI contains new endurance; R15W contains its slot tag. EAX contains the previously loaded old u16 endurance. The native write lock is held, and row validity and positive quantity have already been checked. Not established: thread, record lifetime beyond this invocation, later notification success or server persistence. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrRepairItemToEquipSlotAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x23C",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "add 0x164",
+            "expect 66 89 7B 40"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "0F B7 43 40 66 89 85 C0 00 00 00 66 89 7B 40",
+          "ops": [
+            "add 0xB"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Instruction mov [rbx+0x40],di in 3848, right after the old endurance is loaded into ax.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3850,
+      "name": "ClientRepairItemActorComponent::ApplyInventoryRepairAck",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the client repair component, RDX points to a 32-bit result, R8W is the inventory key, R9W is the signed inventory slot, and the fifth argument at entry RSP+0x28 supplies new endurance as u16. RAX returns the result pointer. It converts the inventory key, obtains the owner’s inventory holder, acquires the native write lock, validates the item and writes endurance at item +0x40, then invokes notification behavior. It does not perform the server repair-cost/resource transaction. Not established: thread, component/item lifetime, safe independent invocation or authoritative persistence. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrRepairItemToInventoryAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x241",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "0F B7 43 40 66 89 44 24 30 44 0F B7 A5 C0 00 00 00 66 44 89 63 40",
+          "ops": [
+            "add -0xFC",
+            "expect 48 89 5C 24 08 48 89 74 24 10"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called by TrocTrRepairItemToInventoryAck::Receive; writes endurance r12w to item+0x40.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3851,
+      "name": "ClientRepairItemActorComponent::InventoryRepairWriteCurrent",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Hook site immediately before mov word ptr [rbx+0x40],r12w. RBX is the validated inventory item; R12W is new endurance supplied by the fifth function argument. The existing endurance remains in item +0x40 before this instruction executes. The native write lock is held. Not established: thread, item lifetime after the hook, notification completion or authoritative persistence. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrRepairItemToInventoryAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x241",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "add 0x10D",
+            "expect 66 44 89 63 40"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "0F B7 43 40 66 89 44 24 30 44 0F B7 A5 C0 00 00 00 66 44 89 63 40",
+          "ops": [
+            "add 0x11"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Instruction mov [rbx+0x40],r12w in 3850.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3852,
+      "name": "RepairData::ReadBinary",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX points to a writable 16-byte RepairData record; RDX is the native binary reader. AL=1 means all reads succeeded; AL=0 means failure. It reads a serialized 32-bit resource-item key, resolves it to a compact row and stores that u16 at +0x0. It then reads repair value u16 at +0x2, style u8 at +0x4 and resource count u64 at +0x8. Failure can leave partial writes. Not established: reader ownership, loading thread, record lifetime or rollback after partial failure. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "BE FF FF 00 00 66 89 74 24 ?? 49 8B D6 48 8D 4C 24 ?? E8 ?? ?? ?? ?? 84 C0 74 ??",
+          "ops": [
+            "add 0x12",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str RepairData의 _repairValue를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21); moved to func_start by cdal migrate-signatures, checked on 3 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Scripted blind run from the name alone: the only function that loads RepairData's field-read failure messages (\"RepairData의 _<field>를 읽어들이는데 실패했다.\" and the like) is the stored address on 1.0.0.3663 and 1.0.0.3732. The signature starts from the one lea that loads one of them.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3853,
+      "name": "RepairData::RepairStyle",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte style selector in RepairData. Recipe selection matches this byte together with the resource-item compact row at +0x0. The inspected request handlers admit style values 0–2; descriptive enum labels were not established. Not established: human-readable enum meanings, all possible definition values or effects of changing this field. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "BE FF FF 00 00 66 89 74 24 ?? 49 8B D6 48 8D 4C 24 ?? E8 ?? ?? ?? ?? 84 C0 74 ??",
+          "ops": [
+            "add 0x12",
+            "rip 1 5",
+            "add 0x65",
+            "expect 48 8D 57 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8D 57 02 66 89 07 41 B8 02 00 00 00 48 8B 03 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8B 03 48 8D 57 04 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8B 03 48 8D 57 08",
+          "ops": [
+            "read u8 41"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RepairData reader (0x2679410 on 3732) stores a 1-byte field at record+4 between u16 at +2 and u64 at +8; its error string names _repairStyle; FindRepairRecipe compares byte [rax+4].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3854,
+      "name": "RepairData::RepairValue",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Signed 16-bit repair increment within a native RepairData record. For values greater than one, the repair calculation uses ceiling division of missing durability by this increment; it later multiplies the chosen step count by the increment and caps the resulting durability at the item maximum. Not established: valid authored range, behavior intended for zero/negative definitions and safety of live definition edits. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "66 89 74 24 ?? 49 8B D6 48 8D 4C 24 ?? E8 ?? ?? ?? ?? 84 C0 74 5A",
+          "ops": [
+            "add 13",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "add 0x3f",
+            "expect 48 8D 57 02",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8D 57 02 66 89 07 41 B8 02 00 00 00 48 8B 03 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8B 03 48 8D 57 04 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8B 03 48 8D 57 08",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): In the RepairData reader the 2-byte read goes to record+2; error string names _repairValue.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3855,
+      "name": "RepairData::ResourceItemCount",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Eight-byte resource-count/base-cost field in RepairData. Downstream arithmetic treats the effective count as signed 64-bit. This stored value is not necessarily the final charged count: helper 0x2676ED0 can apply configuration-dependent scaling before the planner uses it. Not established: complete scaling policy, rounding semantics, valid range or safe live modification. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "BE FF FF 00 00 66 89 74 24 ?? 49 8B D6 48 8D 4C 24 ?? E8 ?? ?? ?? ?? 84 C0 74 ??",
+          "ops": [
+            "add 0x12",
+            "rip 1 5",
+            "add 0x85",
+            "expect 48 8D 57 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8D 57 02 66 89 07 41 B8 02 00 00 00 48 8B 03 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8B 03 48 8D 57 04 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8B 03 48 8D 57 08",
+          "ops": [
+            "read u8 73"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): In the RepairData reader the 8-byte read goes to record+8; error string names _resourceItemCount.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3856,
+      "name": "TrocTrRepairItemAllReq::Receive",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Native repair-all request receiver. RCX is the receiver object, RDX points to writable 32-bit status, and R8 is the execution context. Returns the original status pointer in RAX. Context +0x18 supplies the packet, +0x10 its 16-bit length and +0 the actor. Parses selection collections and mode fields before dispatching repair processing; status zero does not establish completed repairs. Not established: complete selection-element semantics, dispatch thread, transaction completion and safe direct invocation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrRepairItemAllReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 10 4C 89 44 24 18 48 89 4C 24 08 55 56 57 41"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrRepairItemAllReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 10 4C 89 44 24 18 48 89 4C 24 08 55"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 2 of TrocTrRepairItemAllReq; shares the receiver packet-length prologue.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3857,
+      "name": "TrocTrRepairItemToEquipSlotAck::Receive",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the handler, RDX points to a 32-bit result, and R8 is the execution context; RAX returns the result pointer. The payload contains an actor identifier u32, equipment-slot tag u16, new endurance u16 and sequence value u32. After parsing and resolving the actor, it calls the equipment component’s acknowledgement application function. The receiver writes result 0 independently of whether that private application function changed an item. Not established: server persistence, authoritative completion, actor lifetime or execution thread. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrRepairItemToEquipSlotAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrRepairItemToEquipSlotAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 55 56 57 41 54 41 55"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 2 of TrocTrRepairItemToEquipSlotAck; decompiled: reads u16,u16,u32, calls 0xADB830, writes status 0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3858,
+      "name": "TrocTrRepairItemToEquipSlotReq::Receive",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Uses the handler/result/context ABI above and returns the result pointer. It parses fields with widths 2/2/2/8/1/4/4: equipment-slot tag, resource-inventory key and slot, requested resource amount, repair-style byte and two presently unnamed 32-bit context fields. It rejects invalid slot/key sentinels, amount −1 and styles outside 0–2, applies an actor virtual gate, and dispatches to the repair component. Receiver result 0 is not an application-success guarantee. Not established: meanings of the final two fields, full virtual-gate semantics, transaction completion, thread or safe independent invocation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrRepairItemToEquipSlotReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrRepairItemToEquipSlotReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 55 56 57 41 54 41 55"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 2 of TrocTrRepairItemToEquipSlotReq.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 5691,
+      "name": "TrocTrRepairItemToEquipSlotReq::ApplyRepair",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "The server-side repair of an equipped item that TrocTrRepairItemToEquipSlotReq::Receive (3858) calls at +0x313. RCX is the request context (its +8 is the player context, passed to Inventory::GetHolder, 45), RDX an int* result (0 on success, else a game error code; written on every exit and returned in RAX), R8W and R9W two u16 values Receive parsed, then stack arguments: a u16, a 64-bit amount (Receive rejects -1), a repair style byte (Receive rejects 3 and up), and pointers to two u32 outputs and an output byte. It looks up the equipment slot row, charges the cost, runs the database step named by the game string \"sql->repairItemEndurance\", writes the new durability word into the slot row (+0x40), increments a version counter and sends an update. Not established: the meaning of each stack argument, the durability unit, thread and lock rules. Values on 1.0.0.3576, 1.0.0.3663, 1.0.0.3732. Two independent research runs agreed on the address and contract; no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663, 1.0.0.3732",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrRepairItemToEquipSlotReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x313",
+            "rip 1 5"
+          ],
+          "source": "written from the game's code by two independent research runs (Claude, with REA's Ghidra tools) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        },
+        {
+          "pattern": "48 89 5C 24 10 66 44 89 44 24 18 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 41 0F B7 F9 4C 8B F2 45 33 ED 4C 8B 79 08",
+          "source": "written from the game's code by two independent research runs (Claude, with REA's Ghidra tools) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "the call at TrocTrRepairItemToEquipSlotReq::Receive (its RTTI class, slot 2) +0x313; the function uses the string \"sql->repairItemEndurance\"",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 5709,
+      "name": "ServerInventory::RepairItemEndurance",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Server-side repair of an inventory item's durability, the other user of the game string \"sql->repairItemEndurance\" besides TrocTrRepairItemToEquipSlotReq::ApplyRepair (5691). RCX is the handler object (+8 the owner actor scope), RDX an int* result (0 on success, else a game error code; written on every path), R8W and R9W the u16 inventory bucket and slot of the item to repair, then on the stack a second u16 bucket and slot (a second item) and further values, a context pointer and a u8* flag set to 1 once the items are loaded. It fails when either slot is empty, runs the database step, writes the new durability word into the item record (+0x40) and posts an item-changed notification. Not established: the meaning of the second item and the other stack arguments, thread and lock rules. Values on 1.0.0.3663, 1.0.0.3732. Two independent research runs agreed on the address and contract; no in-game validation. Function moved to 0x303A860 on 1.0.0.3840; same prologue, the TLS slot index changed 0x250 to 0x260.",
+      "seen_in": "1.0.0.3663, 1.0.0.3732",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 66 44 89 4C 24 20 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 60 FE FF FF 48 81 EC A0 02 00 00 41 0F B7 D8 4C 8B F2 45 33 ED 48 8B 71 08 65 48 8B 04 25 58 00 00 00",
+          "source": "function start; same frame (0x2A0), same TLS-guarded body (TLS offset 0x260); test-sig unique on 3840"
+        },
+        {
+          "pattern": "48 89 5C 24 10 66 44 89 4C 24 20 66 44 89 44 24 18 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 60 FE FF FF",
+          "source": "written from the game's code by two independent research runs (Claude, with REA's Ghidra tools) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        },
+        {
+          "pattern": "48 89 5c 24 10 66 44 89 4c 24 20 66 44 89 44 24 18 48 89 4c 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8d ac 24 60 fe ff ff 48 81 ec a0 02 00 00 41 0f b7 f0 4c 8b fa 33 ff 4c 8b 71 08",
+          "source": "written from the game's code by two independent research runs (Claude, with REA's Ghidra tools) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "its own entry bytes; the function uses the string \"sql->repairItemEndurance\" (as 5691 does)", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3859,
+      "name": "TrocTrRepairItemToInventoryAck::Receive",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the handler, RDX points to the 32-bit receiver result, and R8 is the execution context; RAX returns the result pointer. It parses actor identifier u32, inventory key u16, inventory slot u16 and new endurance u16. After actor resolution it calls the repair component’s inventory acknowledgement application function. It then writes receiver result 0 without propagating the private function’s application result. Not established: receipt does not establish application or persistence; execution thread and actor lifetime are unverified. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrRepairItemToInventoryAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrRepairItemToInventoryAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 55 56 57 41 54 41 55"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 2 of TrocTrRepairItemToInventoryAck; calls 0xB516C0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3860,
+      "name": "TrocTrRepairItemToInventoryReq::Receive",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Uses the handler/result/context ABI and returns the result pointer. It parses fields with widths 2/2/2/2/8/1/4: target inventory key/slot, resource inventory key/slot, requested resource amount, repair-style byte and an unnamed 32-bit context field. Both inventory keys are converted, slots and amount are validated, and style must be below 3. It dispatches to the repair component’s inventory-repair path. Not established: meaning of the final context field, transaction atomicity, completion, thread or direct-call safety. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrRepairItemToInventoryReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8B EC"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrRepairItemToInventoryReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 55 56 57 41 54 41 55"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 2 of TrocTrRepairItemToInventoryReq; shows the shared packet length check.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3906,
+      "name": "ClientInventory::ApplySharedCooldowns",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the inventory holder returned by the native inventory lookup; RDX points to a vector with data pointer at +0, u32 count at +8, and 0x20-byte records. Under the owner lock, finds/inserts entries in the holder’s map at +0x58, keyed by each input record’s u32 +0. Copies input +8→state +4, +0xC→state +0, +0x10→state +8, and +0x18→state +0x10. Unmentioned map entries are not cleared. No meaningful return value is consumed by the caller. Not established: names/time units of the four payload fields, map-entry lifetime, execution thread and safe synthetic updates. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrUpdateItemSharedCoolTimeAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x46F",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 18 55 56 57 41 56 41 57 48 81 EC 80 00 00 00 48 8B DA 48 8B F1 48 8B 41 08 48 8D 50 08 45 33 FF",
+          "ops": [
+            "expect 48 89 5C 24 18 55 56 57"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called by TrocTrUpdateItemSharedCoolTimeAck::Receive with a vector of 0x20-byte records; loops records keyed by u32 +0 against the map at holder+0x58.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3907,
+      "name": "CommonDecreaseEquipItemEnduranceByPercentBuffProcessor::ApplyDecrease",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Processor slot 2. RDX = i32 result pointer, returned in RAX; R9 = optional new buff record; actor = sixth argument at entry RSP+0x30. R8 and the fifth argument are not read. Resolved data must have type 0x38. Data+0x90 selects a slot-name key; qword +0x98 supplies the native fixed-point factor. Collects matching equipped tags and their definition maximum-endurance words, computes a per-item amount, and applies its negation only when the computed signed 16-bit amount is positive. Not established: fifth-argument identity, execution thread, complete factor domain and downstream replication. Zero outer result does not prove every per-item mutation succeeded. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. Function moved to 0x23A11A0 on 1.0.0.3840 with the same prologue and checks.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 54 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 F1 48 81 EC E0 00 00 00 49 8B D9 48 8B FA 45 33 E4 4D 85 C9 0F 84 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? 48 89 45 9F 80 78 08 38",
+          "source": "function start; same frame and the cmp byte [rax+8],0x38 check as before; test-sig unique on 3840"
+        },
+        {
+          "pattern": "rtti .?AVCommonDecreaseEquipItemEnduranceByPercentBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 48 89 54 24 10 55 56 57 41 54 41 55 41 56"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVCommonDecreaseEquipItemEnduranceByPercentBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 48 89 54 24 10 55 56 57"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 2 of CommonDecreaseEquipItemEnduranceByPercentBuffProcessor; loads r9 as the new record.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3908,
+      "name": "CommonRestrictUseItemBuffProcessor::UpdateRestriction",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Processor slot 2. RDX = writable i32 result, returned in RAX; R8 = optional old record; R9 = optional new record; affected actor is the sixth argument, entry RSP+0x30. RCX and the fifth argument are not consumed by this body. Resolves each nonnull record through existing ID 1150 and requires type byte 0x7C. Removes one old restriction pair, then appends the new pair. Pair values are u16 fields +0x90 and +0x92 of the resolved data entry. Not established: semantic names of the two selectors, fifth-argument identity and calling thread. A bad new record can be rejected after the old pair was already removed. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonRestrictUseItemBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 48 89 6C 24 10 56 57 41 54 41 56 41 57 48"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVCommonRestrictUseItemBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 48 89 6C 24 10 56 57 41 54"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 2 of CommonRestrictUseItemBuffProcessor; loads sixth arg [rsp+0x88] and r9.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3909,
+      "name": "ItemInfo::FindRepairRecipe",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX = ItemInfo row; DX = resource-item row ordinal; R8B = repair style. Returns in RAX the first borrowed RepairData record matching both selectors, or null. Records have stride 0x10: resource row at +0, repair value at +2, style byte at +4 and resource-count qword at +8. Not established: borrowed-pointer lifetime, duplicate-recipe policy beyond first match and safe calling thread. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 57 48 83 EC ?? 41 0F B6 F8 0F B7 DA E8 ?? ?? ?? ?? 8B 50 08 48 8B 00",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 8B 50 08 48 8B 00 48 C1 E2 04 48 03 D0 48 3B C2 74 14 66 39 18 75 06 40 38 78 04",
+          "ops": [
+            "add -0x11",
+            "expect 48 89 5C 24 08 57 48 83 EC 20 41 0F B6 F8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Calls the ItemInfo repair-list getter, loops 0x10-byte records comparing u16 at +0 and byte at +4, returns the record or null.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3910,
+      "name": "ItemInfo::GetRepairDataList",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is ItemInfo*. RAX returns a non-null borrowed vector-header pointer: the pointer stored at ItemInfo+0x230 when present, otherwise a shared empty header. Header +0x0 is the record-buffer pointer, +0x8 is u32 count, and +0xC is u32 capacity; records have stride 0x10. The function includes lazy static initialization for the fallback. Not established: external calling/thread requirements, definition lifetime or permission to modify either returned header. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 57 48 83 EC ?? 41 0F B6 F8 0F B7 DA E8 ?? ?? ?? ?? 8B 50 08 48 8B 00",
+          "ops": [
+            "add 0x11",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8B 83 30 02 00 00 48 8D 0D ?? ?? ?? ?? 48 85 C0 48 0F 44 C1",
+          "ops": [
+            "add -0x63",
+            "expect 40 53 48 83 EC 20 48 8B D9"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Thread-safe static init guard, then returns [rcx+0x230] or the static fallback via cmove.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3911,
+      "name": "ItemInfo::ReadRepairDataList",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX = binary reader; RDX = address of the nullable repair-collection pointer, normally ItemInfo+0x230. Reads a one-byte presence marker. A zero marker returns AL=1 without clearing or replacing existing contents. A nonzero marker allocates a 0x10-byte collection wrapper if necessary, reads a u32 incoming count, and appends that many 0x10-byte RepairData records. AL=0 indicates a read failure; allocation or earlier appended records may remain. Not established: loading thread, allocation-failure guarantees, publication timing and rollback after partial failure. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 96 30 02 00 00 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? EB ??",
+          "ops": [
+            "add 0xA",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "BE FF FF 00 00 66 89 74 24 20 49 8B D6 48 8D 4C 24 20 E8 ?? ?? ?? ?? 84 C0 74 5A",
+          "ops": [
+            "add -0xDB",
+            "expect 48 89 5C 24 10 55 56 57 41 56 41 57"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Reads a presence byte, allocates a 0x10 wrapper, reads u32 count, calls the RepairData record reader per record.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3912,
+      "name": "ItemInfo::RepairDataList",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Nullable pointer field within ItemInfo. It points to a vector header, not directly to a RepairData record or to an inline vector. The header contains buffer pointer +0x0, count u32 +0x8 and capacity u32 +0xC. RepairData records occupy 0x10 bytes each. Direct readers must handle a null field. Not established: definition/vector lifetime, publication synchronization or safe mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 57 48 83 EC ?? 41 0F B6 F8 0F B7 DA E8 ?? ?? ?? ?? 8B 50 08 48 8B 00",
+          "ops": [
+            "add 0x11",
+            "rip 1 5",
+            "add 0x63",
+            "expect 48 8B 83 ?? ?? ?? ??",
+            "read u32 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8B 83 30 02 00 00 48 8D 0D ?? ?? ?? ?? 48 85 C0 48 0F 44 C1",
+          "ops": [
+            "read u32 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): The repair-list getter loads the vector-header pointer from ItemInfo+0x230.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3913,
+      "name": "RepairData::GetEffectiveResourceCount",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX = RepairData record; RAX = effective resource count. Reads the stored qword at record+8 and the signed global rate. Rate×10,000 equal to 1,000,000 (rate 100) returns the stored qword directly. Otherwise it invokes native scaled multiplication with mode 2. On arithmetic failure it returns the stored qword; on success it sign-extends the low 16 bits of the arithmetic result into RAX. This narrowing is part of the observed contract. Not established: complete overflow/extreme-value behavior inside the arithmetic helper and safe calling thread. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "4C 8B DC 53 48 83 EC ?? 48 8B D9 48 63 05 ?? ?? ?? ?? 48 69 C8 10 27 00 00 48 8B 43 08",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "4C 8B DC 53 48 83 EC 50 48 8B",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): movsxd rate global, imul 10000, cmp 0xF4240 (1,000,000) returning [rcx+8] directly when equal; otherwise calls a scaled-multiply helper with mode 2 and returns movsx of the low word, or [rcx+8] on failure.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3914,
+      "name": "RepairData::ResourceCountRate",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Address of a signed 32-bit repair-resource scaling value; read the value directly, with no pointer dereference. It is embedded at +0x38 in a pa::GlobalVariableInt object. Initialization and both captured builds contain 100, which makes the effective-cost function return the base resource count unchanged. Not established: official setting name, supported setter, synchronization and safety of live writes. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "4C 8B DC 53 48 83 EC ?? 48 8B D9 48 63 05 ?? ?? ?? ?? 48 69 C8 10 27 00 00 48 8B 43 08",
+          "ops": [
+            "add 0xB",
+            "expect 48 63 05 ?? ?? ?? ??",
+            "rip 3 7"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8B D9 48 63 05 ?? ?? ?? ?? 48 69 C8 10 27 00 00 48 8B 43 08 48 81 F9 40 42 0F 00",
+          "ops": [
+            "add 3",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): The signed dword read by movsxd at the start of the effective-count function (rate x 10000 compared with 1,000,000).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3915,
+      "name": "ServerChangeEquipItemEnduranceBuffProcessor::ApplyChange",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the processor; RDX a 32-bit status pointer; R9 the optional buff record; actor is the sixth argument at entry [RSP+0x30]. R8 and the fifth argument are unused here. Returns the status pointer. For type 0x5A, finds an equipment slot from definition name/occurrence fields, checks item eligibility, calculates target endurance from maximum endurance and field +0x98, then sends target-current to the durability-change path. Zero also covers no-op cases. Not established: displayed rate units, complete eligibility-flag meaning, thread and successful downstream application for every zero result. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVServerChangeEquipItemEnduranceBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVServerChangeEquipItemEnduranceBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 54 41 55 41 56 41 57 48 83 EC 60"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 2 of ServerChangeEquipItemEnduranceBuffProcessor vtable; checks buff type byte 0x5A, reads actor at [rsp+0xb8] (6th arg), name/occurrence fields +0x90/+0x94 to find equip slot.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

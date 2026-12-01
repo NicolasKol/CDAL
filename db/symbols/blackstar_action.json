@@ -1,0 +1,20 @@
+{
+  "symbols": [
+    {
+      "id": 1583,
+      "name": "FlightFreedom::StartAiAction",
+      "kind": "function",
+      "description": "Action-start function intercepted by Flight Freedom's BlackstarStays option. Offline instruction and caller checks on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. Its fourth entry argument R9 points to a record whose first eight bytes are compared by the mod with its takeoff action identifier; the matching path returns false in AL without running the function. The checked caller tests AL. The function's broader argument, actor and action semantics remain unclassified; the identifier's Blackstar meaning is reported by the mod, not independently established on these builds. See bsx/lua/recipes/r5-flight.md. Used by Flight Freedom (byte pattern; from CDAL's research records, commit 7c6bdc01).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "49 8B ?? 08 49 8B D9 49 8B F0 48 8B F9 48 85 ?? 74 ?? 49 83 79 10 00 74 ??",
+          "ops": ["add -0xF"],
+          "source": "CDAL g5-flight: unique game-image instruction sequence checked offline on seven builds"
+        },
+        {"pattern": "48 8B 48 68 4C 8B CD 4D 8B C4 48 8B 89 A8 01 00 00 E8 ?? ?? ?? ?? 84 C0 75 ?? 41 80 FE 02", "ops": ["add 0x11", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a bytes anchor for the stored address, checked by a second review (2026-11-21)"}
+      ],
+      "game_code": {"signature": 1, "how": "Anchored from the stored address (bytes): Target is a non-virtual function with exactly one caller (0x22A2E93 in 3663, 0x22A4AB3 in 3732; no data/vtable refs). It takes rcx=object (loaded from [[rax+0x68]+0x1a8]), r8, r9=action struct; it checks r9 fields +8/+0x10/+0x18 and [actor+0x111]/[actor+0x11b]&0x20, calls a helper and returns AL (the caller does 'test al,al; jne' and on false writes 0x20 to the result). That matches an action-start function whose false return in AL cancels the action. The function and its callers have no strings/RTTI; the caller chain is a series of single-caller functio", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

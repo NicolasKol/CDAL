@@ -1,0 +1,16 @@
+{
+  "name": "Player Toolkit",
+  "version": "1.0.0",
+  "lua_api": 4,
+  "native": false,
+  "changes": true,
+  "uses": ["ui", "player", "snapshots", "inventory", "definitions", "server_commands", "bus"],
+  "needs_ids": [
+    "ItemInfo::MaxStackCount",
+    "ItemInfo::MaxDurability",
+    "ItemInfo::CategoryRow",
+    "ItemInfo::ItemType",
+    "ItemInfo::DisplayName",
+    "Localization::sTextPoolManager"
+  ]
+}

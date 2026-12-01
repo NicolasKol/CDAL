@@ -1,0 +1,181 @@
+#include "../../src/loader.hpp"
+#include "../service.h"
+#include <cdal/cdal.h>
+#include <cstring>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <stdexcept>
+#include <thread>
+
+namespace fs = std::filesystem;
+#define CHECK(condition) do { if (!(condition)) throw std::runtime_error(std::string("CHECK failed: ") + #condition); } while (false)
+void put(const fs::path& path, const std::string& text) {
+    fs::create_directories(path.parent_path());
+    std::ofstream file(path, std::ios::binary); file << text; CHECK(bool(file));
+}
+std::string read(const fs::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
+}
+void script(const fs::path& root, const std::string& folder, const std::string& code,
+            const std::string& requirements = "") {
+    put(root / "scripts" / folder / "script.json", "{\"name\":\"Test\",\"version\":\"1\"" + requirements + "}");
+    put(root / "scripts" / folder / "main.lua", code);
+}
+int main(int argc, char** argv) {
+    fs::path log_path;
+    try {
+        CHECK(argc == 4);
+        const fs::path dll = fs::u8path(argv[1]), fixture = fs::u8path(argv[2]), root = fs::u8path(argv[3]);
+        const auto image = read(fixture / "fixture.exe");
+        const auto database = (fixture / "exact").u8string();
+        cdal_init_options options{}; options.struct_size = sizeof options;
+        options.directory_utf8 = database.c_str(); options.module_base = image.data(); options.module_size = image.size();
+        CHECK(cdal_init_ex(&options) == CDAL_OK);
+        fs::create_directories(root / "plugins");
+        fs::copy_file(dll, root / "plugins/BSX.Lua.dll");
+        // The limit is wall time, so on a busy PC a small one turns off a script that does nothing wrong (PF-064).
+        // 2000 is the most the plugin takes; the budget script below still runs into it.
+        put(root / "plugins/BSX.Lua.dll.ini", "[Lua]\nTimeBudgetMs=2000\nMaxScriptMemoryMB=1\nHotReload=1\n");
+        script(root, "good", R"lua(
+            assert(mem.read_u8(cdal.address('Test::Direct')) == 64)
+            assert(cdal.address('Test::vtable') == nil)
+            local pack = assert(cdal.pack('fixture.cdal'))
+            assert(mem.read_u8(pack:address('Fixture::DOS')) == 90)
+            assert(pack:status('Fixture::DOS') == 'verified')
+            assert(pack:address('Fixture::Missing') == nil)
+            local offset, why = pack:address('Fixture::Offset')
+            assert(offset == nil and why == 'offset ID has no address')
+            bsx.after(0, function() bsx.fs.write('timer.txt', 'real defer') end)
+            bsx.on('equip', function() error('stale native subscription') end)
+            local keys, hits = 0, 0
+            bsx.on('key', function(e)
+                if e.virtual_key == 116 then
+                    -- A stall like a busy PC's: longer than a small time limit (PF-064).
+                    local start = os.clock()
+                    while keys == 0 and os.clock() - start < 0.1 do end
+                    keys = keys + 1; bsx.fs.write('keys.txt', tostring(keys))
+                end
+            end)
+            bsx.hotkey('ctrl+f5', function(e)
+                assert(e.virtual_key == 116 and e.scan_code == 63 and e.down and not e['repeat'])
+                hits = hits + 1; bsx.fs.write('hotkey.txt', tostring(hits))
+            end)
+            local combat = {}
+            for _, name in ipairs({'hit', 'death', 'revive'}) do
+                bsx.on(name, function(e)
+                    assert((e.target_key or e.actor_key) == 456 and e.generation == '8')
+                    combat[#combat + 1] = name
+                    bsx.fs.write('combat.txt', table.concat(combat, ','))
+                end)
+            end
+            function on_unload() bsx.fs.write('unload.txt', 'real unsubscribe') end
+        )lua", ",\"needs_ids\":[\"Test::Direct\"],\"packs\":[\"fixture.cdal\"]");
+        script(root, "missing", "error('must not run')", ",\"needs_ids\":[\"Unknown::ID\"]");
+        script(root, "memory", "local t={}; for i=1,1000 do t[i]=string.rep('x',4096)..i end");
+        script(root, "budget", "while true do end");
+        bsx::Config config;
+        config.plugin_dir = root / "plugins"; config.log_path = root / "bsx.log"; config.cdal_ready = true;
+        config.enable_event = [](uint32_t) { return std::string{}; }; // no native hooks or game
+        log_path = config.log_path;
+        bsx::Loader loader(config); loader.run();
+        bsx_plugin native; native.name = "Native keys fixture"; native.state = BSX_PLUGIN_LOADED;
+        native.ready = native.decided = true; native.api_version = 3;
+        unsigned native_hits = 0; uint64_t native_key = 0;
+        CHECK(loader.register_hotkey(&native, 0x74, BSX_KEY_MOD_CTRL,
+            [](uint32_t, const void*, void* p) { ++*static_cast<unsigned*>(p); }, &native_hits, "test", &native_key) == BSX_OK);
+        CHECK(loader.is_loaded("BSX.Lua"));
+        const auto* service = static_cast<const bsx_lua_service_v1*>(loader.get_service("BSX.Lua/1"));
+        CHECK(service && service->struct_size == sizeof(*service) && service->api_version == 1);
+        auto summary = [&] {
+            char buffer[512]{}; const auto size = service->status(buffer, sizeof buffer);
+            CHECK(size == std::strlen(buffer) + 1); return std::string(buffer);
+        };
+        CHECK(summary() == "pending: first FRAME");
+        const auto* console = static_cast<const bsx_lua_console_service_v1*>(loader.get_service("BSX.Lua.Console/1"));
+        CHECK(console && console->api_version == 1);
+        const char chunk[] = "bsx.log('console integration hi'); return 42";
+        CHECK(console->submit(console->context, chunk, sizeof(chunk) - 1) == 1);
+        bsx_plugin noisy; noisy.name = "BSX.Lua";
+        for (int i = 0; i < 110; ++i) loader.log(&noisy, BSX_LOG_INFO, "quota fixture");
+        bsx_frame_event frame{sizeof(frame), 1}; loader.send(BSX_EVENT_FRAME, &frame);
+        CHECK(!fs::exists(root / "scripts/good/data/timer.txt"));
+        CHECK(summary().find("3 off, 1 on") != std::string::npos);
+        const auto* status = static_cast<const bsx_status_service_v1*>(loader.get_service("BSX.Status/1"));
+        CHECK(status && status->count() == 6); // Lua DLL, four scripts and interactive console
+        bool budget_row = false;
+        for (uint32_t i = 0; i < status->count(); ++i) {
+            bsx_status_row_v1 row{}; CHECK(status->at(i, &row) == BSX_OK);
+            if (std::string(row.file) == "scripts/budget") {
+                budget_row = true; CHECK(std::string(row.status).find("errors=1") == 0);
+            }
+        }
+        CHECK(budget_row);
+        char console_output[1024]{};
+        console->output(console->context, console_output, sizeof console_output);
+        CHECK(std::strstr(console_output, "console integration hi") && std::strstr(console_output, "42"));
+        auto log = (loader.flush_log(), read(root / "bsx.log"));
+        CHECK(log.find("loading BSX.Lua 0.4.0 (BSX.Lua.dll)") != std::string::npos);
+        CHECK(log.find("off: needs Unknown::ID") != std::string::npos);
+        CHECK(log.find("off: memory cap reached") != std::string::npos);
+        CHECK(log.find("off: callback time limit exceeded") != std::string::npos);
+        CHECK(log.find("Startup summary: BSX ") != std::string::npos);
+        CHECK(log.find("scripts/good (Test): loaded") != std::string::npos);
+        CHECK(log.find("Startup summary end") != std::string::npos);
+        char truncated[2]{}; CHECK(service->status(truncated, sizeof truncated) > sizeof truncated && truncated[1] == 0);
+        CHECK(service->status(nullptr, 0) > 1);
+        ++frame.frame; loader.send(BSX_EVENT_FRAME, &frame);
+        CHECK(read(root / "scripts/good/data/timer.txt") == "real defer");
+        std::thread keys([&] {
+            bsx_hit_event hit{sizeof hit, 123, 456, 789, 1, 8, 999};
+            bsx_death_event death{sizeof death, 456, 123, 2, 8, 999};
+            bsx_revive_event revive{sizeof revive, 456, 3, 8, 999};
+            loader.send(BSX_EVENT_HIT, &hit);
+            loader.send(BSX_EVENT_DEATH, &death);
+            loader.send(BSX_EVENT_REVIVE, &revive);
+            loader.key_observer().observe(0x100, 0x74, (0x3f << 16) | 1, BSX_KEY_MOD_CTRL);
+            loader.key_observer().observe(0x100, 0x74, (0x3f << 16) | 1 | (intptr_t(1) << 30), BSX_KEY_MOD_CTRL);
+            loader.key_observer().observe(0x101, 0x74, (0x3f << 16) | 1 | (intptr_t(1) << 31), BSX_KEY_MOD_CTRL);
+        }); keys.join();
+        CHECK(native_hits == 0 && !fs::exists(root / "scripts/good/data/hotkey.txt"));
+        CHECK(!fs::exists(root / "scripts/good/data/combat.txt"));
+        ++frame.frame; loader.send(BSX_EVENT_FRAME, &frame);
+        CHECK(native_hits == 1 && read(root / "scripts/good/data/keys.txt") == "3");
+        CHECK(read(root / "scripts/good/data/hotkey.txt") == "1");
+        CHECK(read(root / "scripts/good/data/combat.txt") == "hit,death,revive");
+        log = (loader.flush_log(), read(root / "bsx.log"));
+        CHECK(log.find("hotkey conflict: VK 116 modifiers 1 [good] with Native keys fixture [test]; both still fire") != std::string::npos);
+        put(root / "scripts/good/main.lua", "bsx.fs.write('new.txt','real reload')");
+        // Notifications are asynchronous. Pump frames through the quiet period
+        // rather than assuming one OS completion has consumed every write.
+        for (int i = 0; i < 100 && !fs::exists(root / "scripts/good/data/new.txt"); ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            ++frame.frame; loader.send(BSX_EVENT_FRAME, &frame);
+        }
+        CHECK(read(root / "scripts/good/data/new.txt") == "real reload");
+        CHECK(read(root / "scripts/good/data/unload.txt") == "real unsubscribe");
+        loader.key_observer().observe(0x100, 0x74, (0x3f << 16) | 1, BSX_KEY_MOD_CTRL);
+        bsx_revive_event revive{sizeof revive, 456, 4, 8, 999};
+        loader.send(BSX_EVENT_REVIVE, &revive);
+        bsx_equip_event equip{sizeof(equip), nullptr, 0, 0, 0}; loader.send(BSX_EVENT_EQUIP, &equip);
+        ++frame.frame; loader.send(BSX_EVENT_FRAME, &frame);
+        log = (loader.flush_log(), read(root / "bsx.log"));
+        CHECK(log.find("stale native subscription") == std::string::npos);
+        CHECK(native_hits == 2 && read(root / "scripts/good/data/hotkey.txt") == "1");
+        CHECK(read(root / "scripts/good/data/keys.txt") == "3");
+        CHECK(read(root / "scripts/good/data/combat.txt") == "hit,death,revive");
+        CHECK(loader.remove_hotkey(&native, native_key) == BSX_OK);
+        // Failed scripts stay off: host-created data/ must not restart them.
+        const auto failure = log.find("[memory] Test: disabled until reload; off: memory cap reached");
+        CHECK(failure != std::string::npos && log.find("[memory] Test: disabled until reload; off: memory cap reached", failure + 1) == std::string::npos);
+        CHECK(summary().find("3 off, 1 on") != std::string::npos);
+        std::cout << "PASS real BSX loader + Lua DLL: names/packs, settings, services, defer, key/hotkey/combat FRAME delivery, conflicts, unsubscribe/reload\n";
+        return 0;
+    } catch (const std::exception& e) {
+        std::cerr << e.what() << '\n';
+        // The log says why a script went off; a CI run keeps no other copy of it.
+        if (!log_path.empty()) std::cerr << "--- bsx.log\n" << read(log_path);
+        return 1;
+    }
+}

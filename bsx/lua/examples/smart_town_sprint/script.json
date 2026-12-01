@@ -1,0 +1,8 @@
+{
+  "name": "Smart Town Sprint",
+  "version": "1.0.0",
+  "author": "BSX Example",
+  "lua_api": 5,
+  "changes": true,
+  "uses": ["player", "snapshots", "ui", "server_commands"]
+}

@@ -1,0 +1,484 @@
+{
+  "symbols": [
+    {
+      "id": 3967,
+      "name": "ICamera::FocusDistance",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Float32 focus-distance field in the ICamera record, used by PhotoCamera. The photo dispatcher’s control 0 writes XMM2 directly, without clamping. Not established: distance units, supported range, thread and when changes take effect. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 05 ?? ?? ?? ?? 48 8B 48 50 4C 8B 41 10 4D 85 C0 0F 84 ?? ?? ?? ?? 80 FA 06 77 ?? 0F B6 C2",
+          "ops": [
+            "add 0x33",
+            "expect C4 C1 7A 11 90 A4 00 00 00",
+            "read u32 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "80 fa 06 77 7c 0f b6 c2 48 8d 15 ?? ?? ?? ?? 8b 84 82 ?? ?? ?? ?? 48 03 c2 ff e0 c4 c1 7a 11 90 ?? ?? ?? ?? c3",
+          "ops": [
+            "read u32 0x20"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the photo setter switch and control 0 vmovss [r8+offset], xmm2 instruction, reading the u32 struct offset at +0x20. Resolves to 0xA4 on both 1.0.0.3732 and 1.0.0.3663.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3968,
+      "name": "ICamera::GetComposedAxisX",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the camera; RDX points to writable float3 output. Gets ID 3416’s composed transform, rotates (1,0,0) by its rotation record, normalizes through the native helper, and returns output in RAX. Not established: visual left/right convention across modes, thread and lifetime. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPhotoCamera@pa@@",
+          "ops": [
+            "ptr 0x310",
+            "expect 40 53 48 83 EC 70 48 8B DA 48 8D 54 24 3C E8 7D 02 00 00"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVPhotoCamera@pa@@",
+          "ops": [
+            "ptr 0x310",
+            "expect 40 53 48 83 ec 70"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored via pa::PhotoCamera RTTI vtable slot 98 (+0x310), confirmed by its constant (1,0,0) axis load and FreeCamCamera sharing the same ICamera base slot. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3969,
+      "name": "ICamera::GetComposedAxisY",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the camera; RDX points to writable float3 output. Gets ID 3416’s composed transform, rotates (0,1,0) by its rotation record, normalizes through the native helper, and returns output in RAX. Not established: visual up convention across modes, thread and lifetime. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPhotoCamera@pa@@",
+          "ops": [
+            "ptr 0x318",
+            "expect 40 53 48 83 EC 70 48 8B DA 48 8D 54 24 3C E8 1D 02 00 00"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVPhotoCamera@pa@@",
+          "ops": [
+            "ptr 0x318",
+            "expect 40 53 48 83 ec 70"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored via pa::PhotoCamera RTTI vtable slot 99 (+0x318), confirmed by its constant (0,1,0) axis load and FreeCamCamera sharing the same ICamera base slot. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3970,
+      "name": "ICamera::GetComposedAxisZ",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the camera; RDX points to writable float3 output. Gets the composed transform through ID 3416, rotates the constant vector (0,0,1) using its rotation record, normalizes through the native vector helper, and returns output in RAX. Not established: whether positive Z is visually forward in every mode; thread and lifetime. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPhotoCamera@pa@@",
+          "ops": [
+            "ptr 0x308",
+            "expect 40 53 48 83 EC 70 48 8B DA 48 8D 54 24 3C E8 DD 02 00 00"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVPhotoCamera@pa@@",
+          "ops": [
+            "ptr 0x308",
+            "expect 40 53 48 83 ec 70"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored via pa::PhotoCamera RTTI vtable slot 97 (+0x308), confirmed by its constant (0,0,1) axis load and FreeCamCamera sharing the same ICamera base slot. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3971,
+      "name": "ICamera::GetComposedPosition",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the camera; RDX points to writable float3 output. Calls EXISTING ICamera::GetTransform, then writes x = record[0x1C] + int16(record+0x28)*1000, y = record[0x20], and z = record[0x24] + int16(record+0x2A)*1000. Returns the output pointer in RAX. Not established: coordinate units, synchronization, thread and safe invocation phase. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPhotoCamera@pa@@",
+          "ops": [
+            "ptr 0x2B8",
+            "expect 40 53 48 83 EC 50 48 8B DA 48 8D 54 24 20 E8 5D 00 00 00"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVPhotoCamera@pa@@",
+          "ops": [
+            "ptr 0x2b8",
+            "expect 40 53 48 83 ec 50"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored via pa::PhotoCamera RTTI vtable slot 87 (+0x2B8), calling GetTransform and combining remainders with int16 cells (+0x28/+0x2A)*1000. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3972,
+      "name": "ICamera::GetLocalPositionRecord",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the camera; RDX is a writable 16-byte output; returns RDX in RAX. Copies three floats from camera +0x6C/+0x70/+0x74 and two 16-bit cell components from +0x78/+0x7A into output +0/+4/+8/+0xC/+0xE. No attached-node composition occurs. Not established: parent-relative interpretation, physical units, synchronization and lifetime. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPhotoCamera@pa@@",
+          "ops": [
+            "ptr 0x2B0",
+            "expect 8B 41 74 C5 FB 10 41 6C C5 FB 11 02 89 42 08 0F B7 41 78"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVPhotoCamera@pa@@",
+          "ops": [
+            "ptr 0x2b0",
+            "expect 8b 41 74"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored via pa::PhotoCamera RTTI vtable slot 86 (+0x2B0), copying camera +0x6C/+0x70/+0x74 floats and +0x78/+0x7A int16 cells to RDX and returning RDX. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3973,
+      "name": "ICamera::GetLocalRotation",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the camera; RDX is a writable 16-byte output. Copies camera +0x5C..+0x6B to the output and returns RDX in RAX. This is the rotation float4 within the camera’s own transform record. It does not compose an attached node’s transform. Not established: quaternion convention, normalization, synchronization and receiver lifetime. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPhotoCamera@pa@@",
+          "ops": [
+            "ptr 0x2A8",
+            "expect C5 F8 10 41 5C C5 F8 11 02 48 8B C2 C3 CC CC CC 8B 41 74"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVPhotoCamera@pa@@",
+          "ops": [
+            "ptr 0x2a8",
+            "expect c5 f8 10 41 5c"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored via pa::PhotoCamera RTTI vtable slot 85 (+0x2A8), copying the 16-byte rotation at camera +0x5C..+0x6B to RDX and returning RDX. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3974,
+      "name": "ICamera::SetLocalPosition",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the camera; RDX points to three input floats. Updates the position portion of the camera’s own transform at +0x50: X/Z are split into signed 16-bit cells and float remainders using 1000.0f; Y is stored directly. Tail-calls a helper that normalizes the cell/remainder representation. No meaningful return is established. Not established: safe input range, parent-space interpretation, notification requirements, thread and mutation safety. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPhotoCamera@pa@@",
+          "ops": [
+            "ptr 0x2F8",
+            "expect 48 83 EC 38 C5 FB 10 12 C5 FA 10 62 08 C5 FA 10 2D"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVPhotoCamera@pa@@",
+          "ops": [
+            "ptr 0x2f8",
+            "expect 48 83 ec 38 c5 fb 10 12"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored via pa::PhotoCamera RTTI vtable slot 95 (+0x2F8), splitting input X/Z around 1000.0f into the +0x50 transform cells and remainders. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3975,
+      "name": "ICamera::SetLocalRotation",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the camera; RDX points to a 16-byte rotation record. Copies those bytes directly to camera +0x5C. No normalization, validation, attached-node update or meaningful return is present in this body. Not established: quaternion convention, required normalization, notifications, thread and safe mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPhotoCamera@pa@@",
+          "ops": [
+            "ptr 0x300",
+            "expect C5 F8 10 02 C5 F8 11 41 5C C3 CC CC CC CC CC CC 48 8D 05"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVPhotoCamera@pa@@",
+          "ops": [
+            "ptr 0x300",
+            "expect c5 f8 10 02 c5 f8 11 41 5c"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored via pa::PhotoCamera RTTI vtable slot 96 (+0x300), storing the 16-byte rotation from RDX directly to camera +0x5C. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3976,
+      "name": "PhotoCamera::Aperture",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Four-byte float member named _aperture. Photo selector 4 writes XMM2 directly to camera +0xAC. Not established: whether its numeric convention is an f-number, valid range and safe mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVUIGamePlayControlPhotoMode@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x3B8",
+            "add 0x30",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "add 0x73",
+            "expect C4 C1 7A 11 90 ?? ?? ?? ??",
+            "read u32 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "c4 c1 7a 11 90 a8 00 00 00 c3 c4 c1 7a 11 90 ?? ?? ?? ?? c3 c4 c1 7a 11 90 b0",
+          "ops": [
+            "read u32 0x0f"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched photo setter selector 4 vmovss [r8+offset], xmm2 between selector 3 (+0xA8) and selector 5 (+0xB0), reading the u32 struct offset at +0x0F. Resolves to 0xAC on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3977,
+      "name": "PhotoCamera::BokehKernelSize",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Four-byte float member named _bokehKernelSize. Photo selector 5 writes XMM2 directly to camera +0xB0. Not established: kernel units, valid range, downstream rendering behavior and safe mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVUIGamePlayControlPhotoMode@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x3B8",
+            "add 0x30",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "add 0x7D",
+            "expect C4 C1 7A 11 90 ?? ?? ?? ??",
+            "read u32 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "c4 c1 7a 11 90 ac 00 00 00 c3 c4 c1 7a 11 90 ?? ?? ?? ?? c3 c5 f8 57 c0",
+          "ops": [
+            "read u32 0x0f"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched photo setter selector 5 vmovss [r8+offset], xmm2 after selector 4 (+0xAC), reading the u32 struct offset at +0x0F. Resolves to 0xB0 on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3978,
+      "name": "PhotoCamera::FocalLength",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Four-byte float member named _focalLength. Photo selector 3 writes XMM2 directly to camera +0xA8. Not established: physical units, relationship to projection FOV, valid range and safe mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVUIGamePlayControlPhotoMode@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x3B8",
+            "add 0x30",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "add 0x69",
+            "expect C4 C1 7A 11 90 ?? ?? ?? ??",
+            "read u32 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "c4 c1 7a 11 80 38 01 00 00 c3 c4 c1 7a 11 90 ?? ?? ?? ?? c3 c4 c1 7a 11 90 ac",
+          "ops": [
+            "read u32 0x0f"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched photo setter selector 3 vmovss [r8+offset], xmm2 between control 2 (+0x138) and selector 4 (+0xAC), reading the u32 struct offset at +0x0F. Resolves to 0xA8 on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3979,
+      "name": "PhotoCamera::FovDegree",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Four-byte float member named _fovDegree. Photo selector 1 writes XMM2 directly to camera +0x9C, without a clamp in this dispatcher. Not established: horizontal versus vertical FOV, valid range, interaction with other cameras and safe mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVUIGamePlayControlPhotoMode@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x3B8",
+            "add 0x30",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "add 0x3D",
+            "expect C4 C1 7A 11 90 ?? ?? ?? ??",
+            "read u32 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "c4 c1 7a 11 90 ?? ?? ?? ?? c3 c4 c1 7a 11 90 ?? ?? ?? ?? c3 c5 ea 59",
+          "ops": [
+            "read u32 0x0f"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched photo setter selector 1 vmovss [r8+offset], xmm2 after control 0 (+0xA4), reading the u32 struct offset at +0x0F. Resolves to 0x9C on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3980,
+      "name": "PhotoCamera::RollRadians",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "PhotoCamera-specific float32 roll value. Photo control 2 converts its percentage input to radians using value*0.01*2π−π, then stores XMM0 at camera+0x138. This offset is not established for FreeCamCamera. Not established: roll sign convention, thread and safe mutation phase. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 05 ?? ?? ?? ?? 48 8B 48 50 4C 8B 41 10 4D 85 C0 0F 84 ?? ?? ?? ?? 80 FA 06 77 ?? 0F B6 C2",
+          "ops": [
+            "add 0x5F",
+            "expect C4 C1 7A 11 80 38 01 00 00",
+            "read u32 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "c5 f2 5c 05 ?? ?? ?? ?? c4 c1 7a 11 80 ?? ?? ?? ?? c3 c4 c1 7a 11 90 a8",
+          "ops": [
+            "read u32 0x0d"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched photo setter control 2 radian conversion vsubss + vmovss [r8+offset], xmm0 before selector 3 (+0xA8), reading the u32 struct offset at +0x0D. Resolves to 0x138 on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3981,
+      "name": "PhotoCamera::UseDepthOfField",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte member named _useDepthOfField. Photo selector 6 compares XMM2 with zero, obtains AL using seta, and stores AL at camera +0xA0. Ordinary positive values enable it; zero and negative values clear it. Not established: whether other gates suppress the visible effect, notification requirements and safe mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVUIGamePlayControlPhotoMode@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x3B8",
+            "add 0x30",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "add 0x92",
+            "expect 41 88 80 ?? ?? ?? ??",
+            "read u32 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "C5 F8 57 C0 C5 F8 2F D0 0F 97 C0 41 88 80 A0 00 00 00 C3",
+          "ops": [
+            "read u32 14"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): In the photo control setter, selector 6 does vcomiss xmm2 vs 0, seta al, mov [r8+0xA0], al; r8 is the camera object (UI labels the control DepthOfField).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3982,
+      "name": "PhotoMode::SetControlValue",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "DL is control index; XMM2 is the float value. Incoming RCX is unused. Obtains the photo-camera pointer through the global root, +0x50, then +0x10. Null camera or index above 6 returns without writing. Indices: 0 focus distance, 1 FOV degrees, 2 roll percentage, 3 focal length, 4 aperture, 5 bokeh size, 6 DOF enable. Roll becomes value*0.01*2π−π; DOF becomes value>0. No stable result value is established. Not established: safe external invocation, ownership of the global chain, persistence and visible effect. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 05 ?? ?? ?? ?? 48 8B 48 50 4C 8B 41 10 4D 85 C0 0F 84 ?? ?? ?? ?? 80 FA 06 77 ?? 0F B6 C2",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8B 05 ?? ?? ?? ?? 48 8B 48 50 4C 8B 41 10 4D 85 C0 0F 84 ?? ?? ?? ?? 80 FA 06 77",
+          "ops": [
+            "expect 48 8B 05"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Loads global, +0x50, +0x10 camera; returns if null or DL>6; jump table writes floats at +0x9C/0xA4/0xA8/0xAC/0xB0/0x138 and the seta byte at +0xA0; roll = x*k*k-k.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3983,
+      "name": "pa::FreeCamCamera::vftable",
+      "kind": "vtable",
+      "found_by": "cdal",
+      "description": "Primary, offset-zero vtable of pa::FreeCamCamera, derived from ICamera; 102 code slots on 3663. Its additional fields differ from PhotoCamera and must not inherit PhotoCamera-specific offset meanings. Not established: activation rules, allocation lifetime, owner thread and current selection. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVFreeCamCamera@pa@@",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RTTI vtable of .?AVFreeCamCamera@pa@@ (offset-zero table).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3984,
+      "name": "pa::PhotoCamera::vftable",
+      "kind": "vtable",
+      "found_by": "cdal",
+      "description": "Primary, offset-zero vtable of pa::PhotoCamera, derived from pa::ICamera. Both tables have 102 leading executable slots. This identifies object type, not whether it is currently selected. Not established: active-camera selection, ownership lifetime, destruction ordering and thread. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPhotoCamera@pa@@",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RTTI vtable of .?AVPhotoCamera@pa@@ (constructor at 0xBEF520 stores it).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

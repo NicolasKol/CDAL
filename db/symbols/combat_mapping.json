@@ -1,0 +1,482 @@
+{
+  "symbols": [
+    {
+      "id": 380,
+      "name": "ServerAttackActorComponent::PostProcessTargets",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; no in-game validation. int32* fn(ServerAttackActorComponent* rcx, int32* result rdx, AttackContext* r8, TargetList* r9); no stack arguments; writes zero and returns result. Native post-processing loop at vfunc+0x240. List+0 is rows, +8 u32 count; rows have actor+8 and valid+0x10. Stride 0x1F0 on 2976, 0x1F8 later. Attack+0x78 is attacker; +0x190 -> +0x48 -> u32 skill key. Row+0x1B8 is a 28-byte opaque result descriptor. Sends notifications and runs follow-up effects; not a checked pre-damage resolver. Damage/weapon/critical/block/parry fields unresolved. Server thread is inferred. See docs/research/COMBAT_MAPPING.md for per-build witnesses, scope/thread requirements and live probes. Observation anchor only; do not call from Lua. Both existing signatures agree on 1.0.0.3840.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVServerAttackActorComponent@pa@@",
+          "ops": [
+            "ptr 0x240"
+          ],
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {
+          "pattern": "rtti .?AVServerAttackActorComponent@pa@@",
+          "ops": [
+            "ptr 0x240",
+            "find_in_func 49 8B 1F 49 03 DD 80 7B 10 00 0F 84 ?? ?? ?? ??",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 18 4C 89 48 20 48 89 50 10 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8D 68 98",
+          "ops": [],
+          "source": "cdal migrate-signatures, written on 1.0.0.3732 as the fallback for cdal.dll before 0.9"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "ServerAttackActorComponent RTTI slot +0x240 iterates the rows pointed to by R9 with count at list+8, 0x1F8 stride, actor at row+8 and the validity byte at row+0x10. It forwards row+0x1B8, the attacker at R8+0x78 and the skill key from R8+0x190 -> +0x48 to follow-up code, then stores zero through the original RDX and returns it.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 381,
+      "name": "ClientAttackActorComponent::HandleTargetResult",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; no in-game validation. Two-argument native handler (rcx target attack component, rdx borrowed decoded result); no stack arguments; void return inferred from implementation/callers. Owner actor is component+8. Result u32+0 is attacker key, u32+0x20 skill definition key, +4..+0x1F opaque descriptor. Called by TrocTrPostProcessAttackResult_AttackTargetAck::Execute after decoding. Actor-kind/lookup gates can skip processing; no success result. Remaining payload is build-dependent; float+0x28 is not proven damage. Client dispatch/FRAME affinity needs tracing. Copy scalars, never retain the record. See docs/research/COMBAT_MAPPING.md for per-build witnesses, scope/thread requirements and live probes. Observation anchor only; do not call from Lua.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 56 57 41 54 41 56 41 57 48 81 EC 60 02 00 00 48 8B DA 48 8B F9 48 8B 71 08 44 8B 02 48 8D 54 24 50 48 8B 0D ?? ?? ?? ?? 48 8B 49 30 E8 ?? ?? ?? ?? 90 4C 8D 25 ?? ?? ?? ?? 80 7C 24 60 00 0F 84 ?? ?? ?? ?? 48 8B 86 88 00 00 00 0F B6 50 01 8D 42 FD 83 F8 06",
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D AC 24 90 FE FF FF 48 81 EC 70 02 00 00 48 8B DA 48 8B F9 48 8B 71 08 44 8B 02 48 8D 54 24 50 48 8B 0D ?? ?? ?? ?? 48 8B 49 30 E8 ?? ?? ?? ?? 90 4C 8D 2D ?? ?? ?? ?? 80 7C 24 60 00 0F 84 ?? ?? ?? ??",
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {
+          "pattern": "rtti .?AVTrocTrPostProcessAttackResult_AttackTargetAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func 49 8B 49 68 48 8D 55 ?? 48 8B 89 80 00 00 00 E8 ?? ?? ?? ??",
+            "rip 16 20",
+            "find_in_func 48 8B DA 48 8B F9 48 8B 71 08 44 8B 02",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "AttackTargetAck::Execute calls this function at +0x316 with RCX loaded from the target actor's components+0x80 and RDX pointing to the decoded local record. The callee loads the owner from RCX+8, uses the record's u32 at +0 for actor lookup and u32 at +0x20 for the skill key, and copies the descriptor at +4 through +0x1F.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 382,
+      "name": "TrocTrPostProcessAttackResult_AttackTargetAck::Execute",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; no in-game validation. int32* fn(request rcx, int32* result rdx, envelope r8); no stack arguments; returns result. RTTI Execute slot +0x10. Validates/deserializes envelope+0x18 payload, resolves target actor, obtains components+0x80 attack component and calls ClientAttackActorComponent::HandleTargetResult. Result codes include ignored/failed dispatch. Packet lifetime and actor scopes are owned by native dispatch. Client realm inferred; prefer the decoded handler for a future hit observation. See docs/research/COMBAT_MAPPING.md for per-build witnesses, scope/thread requirements and live probes. Observation anchor only; do not call from Lua.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrPostProcessAttackResult_AttackTargetAck@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {"pattern": "rtti .?AVTrocTrPostProcessAttackResult_AttackTargetAck@pa@@", "ops": ["ptr 0x10", "add 0x307", "expect 49 8B 49 68 48 8D 55 ?? 48 8B 89 80 00 00 00 E8 ?? ?? ?? ??", "add -0x307"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "TrocTrPostProcessAttackResult_AttackTargetAck RTTI slot +0x10 validates and decodes the payload at R8+0x18, resolves the target actor, and at +0x316 calls the decoded handler with its components+0x80 and the local record. The dispatch path writes through and returns the result pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 383,
+      "name": "TrocTrPostProcessAttackResult_AttackTarget_SkillAck::Execute",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; no in-game validation. int32* fn(request rcx, int32* result rdx, envelope r8); no stack arguments; writes/returns result. RTTI Execute slot +0x10. Reads envelope+0x18 and follows a separate skill-target reaction path, not the ordinary target-result handler. Decoded payload and duplicate relation to other acknowledgements remain unresolved. Client realm inferred. Instrument for hit coverage; do not reuse the ordinary target-result layout. See docs/research/COMBAT_MAPPING.md for per-build witnesses, scope/thread requirements and live probes. Observation anchor only; do not call from Lua.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrPostProcessAttackResult_AttackTarget_SkillAck@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {
+          "pattern": "rtti .?AVTrocTrPostProcessAttackResult_AttackTarget_SkillAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func 48 6B C8 4C 49 03 CE",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 54 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 49 8B F8 48 8B DA 48 8B F1",
+          "ops": [],
+          "source": "cdal migrate-signatures, written on 1.0.0.3732 as the fallback for cdal.dll before 0.9"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "TrocTrPostProcessAttackResult_AttackTarget_SkillAck RTTI slot +0x10 loads the payload from R8+0x18 and follows the skill-target path. It steps through three 0x4C-byte records, can dispatch via a component at +0xC0, and writes through and returns the result pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 384,
+      "name": "TrocTrPostProcessAttackResult_AttackerAck::Execute",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; no in-game validation. int32* fn(request rcx, int32* result rdx, envelope r8); no stack arguments; writes/returns result. RTTI Execute slot +0x10. Validates/deserializes envelope+0x18 and dispatches attacker-side feedback. This is separate from both target acknowledgements; scalar payload meanings and exactly-once relation are unresolved. Client realm inferred. Not an independent confirmed hit or kill event. See docs/research/COMBAT_MAPPING.md for per-build witnesses, scope/thread requirements and live probes. Observation anchor only; do not call from Lua.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrPostProcessAttackResult_AttackerAck@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {"pattern": "rtti .?AVTrocTrPostProcessAttackResult_AttackerAck@pa@@", "ops": ["ptr 0x10", "add 0x2e7", "expect 4C 8D 45 ?? 48 8B D7 E8 ?? ?? ?? ?? 44 89 3B", "add -0x2e7"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "TrocTrPostProcessAttackResult_AttackerAck RTTI slot +0x10 validates and decodes the payload at R8+0x18, then passes an actor scope in RDX and the decoded record in R8 to the attacker-side reaction helper at +0x2EE. The helper gates on the actor and uses its components+0x80 for feedback.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 385,
+      "name": "StatusComponent::ApplyHpDelta",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; no in-game validation. uint8 fn(stat-container rcx, uint64 native-time rdx, int64 requested-delta r8, nullable actor r9, uint8 f0, uint8 f1, uint8 f2, uint8 f3, uint8 f4, uint8 f5, int64* out-hp). Six flags at entry RSP+0x28..0x50, output at +0x58: eleven arguments. ID 10 HP branch calls it; other callers can bypass ID 10. AL is native update result; output first receives queried HP and may be replaced with resulting HP on an update; it is not damage. Uses native actor locks/definitions and handles incapacitation/death: word status+0x272 (2976) / +0x292 (later) may become 1 or 0x100. Stat container is not the status actor component. No standalone mutation safety or complete hit identity established. See docs/research/COMBAT_MAPPING.md for per-build witnesses, scope/thread requirements and live probes. Observation anchor only; do not call from Lua. The calling shape was also checked on 3462/3479; see docs/research/PROTOTYPE_REVIEW.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "u8",
+        "arguments": [
+          {
+            "name": "stat_container",
+            "type": "ptr"
+          },
+          {
+            "name": "native_time",
+            "type": "u64"
+          },
+          {
+            "name": "delta",
+            "type": "i64"
+          },
+          {
+            "name": "source_actor",
+            "type": "ptr"
+          },
+          {
+            "name": "flag0",
+            "type": "u8"
+          },
+          {
+            "name": "flag1",
+            "type": "u8"
+          },
+          {
+            "name": "flag2",
+            "type": "u8"
+          },
+          {
+            "name": "flag3",
+            "type": "u8"
+          },
+          {
+            "name": "flag4",
+            "type": "u8"
+          },
+          {
+            "name": "flag5",
+            "type": "u8"
+          },
+          {
+            "name": "out_hp",
+            "type": "out-pointer"
+          }
+        ],
+        "stack_argument_count": 7,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 4C 89 4C 24 ?? 48 89 54 24 ?? 48 89 4C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 49 8B F8 4C 8B F2 4C 8B E9 41 B9 FB 01 00 00",
+          "ops": [],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "48 89 5C 24 18 4C 89 4C 24 20 48 89 54 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 40 FF FF FF 48 81 EC C0 01 00 00 49 8B F8 4C 8B E2 4C 8B F9 41 BA EC 01 00 00 65 48 8B 04 25 58 00 00 00 4C 8B 00 43 80 3C 02 00 74 14 4C 8B 05 ?? ?? ?? ?? 49 8B 00 48 8B 50 08",
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {
+          "pattern": "48 89 5C 24 18 4C 89 4C 24 20 48 89 54 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 20 FF FF FF 48 81 EC E0 01 00 00 49 8B F8 4C 8B F2 4C 8B E9 41 B9 EB 01 00 00 65 48 8B 04 25 58 00 00 00 4C 8B 00 43 80 3C 01 00 74 14 4C 8B 05 ?? ?? ?? ?? 49 8B 00 48 8B 50 08",
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {
+          "pattern": "4C 8B C0 48 8B D5 48 8B CE E8 ?? ?? ?? ?? EB ?? 48 8B 8C 24 ?? ?? ?? ??",
+          "ops": [
+            "rip 10 14"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The stat dispatcher at 0x194EF80 (3732) or 0x194D0F0 (3663) selects this call at +0xBF when the requested stat key matches the HP definition key loaded from definition+0x78. The callee consumes six byte arguments at entry RSP+0x28 through +0x50, writes queried HP and conditionally updated HP through the pointer at +0x58, returns the update result in AL, and can write 1 or 0x100 to the status word at +0x292.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 386,
+      "name": "CommonStatusActorComponent::HandleDead",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460/3479; no in-game validation. int32* fn(victim-status rcx, int32* result rdx, nullable source-actor r8, uint8 reason r9b, uint8 flag-a, uint8 flag-b, uint8 flag-c, native-record*); stack args at entry RSP+0x28/+0x30/+0x38/+0x40. Returns result and writes zero on completion. Resolves to actual body, not its optional jump thunk. Native write scope sets word status+0x272 (2976) / +0x292 (later) to 0x100. Source callback slot +0x300/+0x2F8; unconditional callback +0x308/+0x300. Already-dead input can still notify. Common client/server path; native-record construction and flag semantics unresolved. See docs/research/COMBAT_MAPPING.md for per-build witnesses, scope/thread requirements and live probes. Observation anchor only; do not call from Lua.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 54 41 55 41 56 41 57 48 83 EC 50 45 0F B6 F9 4C 89 C5 48 89 D6 48 89 CF 41 BC EC 01 00 00 65 48 8B 04 25 58 00 00 00 4C 03 20 4C 8B 35 ?? ?? ?? ?? 45 31 ED 45 38 2C 24 4D 0F 45 F5 E8 ?? ?? ?? ?? 49 01 C6 48 8B 47 08 48 8D 50 08 48 85 C0",
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 54 41 55 41 56 41 57 48 83 EC 50 45 0F B6 F9 4C 89 C6 49 89 D6 48 89 CF 44 8B 25 ?? ?? ?? ?? 41 81 EC B1 4B 29 D2 65 48 8B 04 25 58 00 00 00 4C 03 20 48 8B 2D ?? ?? ?? ?? 45 31 ED 45 38 2C 24 49 0F 45 ED E8 ?? ?? ?? ?? 48 01 C5",
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 54 41 55 41 56 41 57 48 83 EC 50 45 0F B6 F9 4C 89 C6 49 89 D6 48 89 CF 41 BC EB 01 00 00 65 48 8B 04 25 58 00 00 00 4C 03 20 48 8B 2D ?? ?? ?? ?? 45 31 ED 45 38 2C 24 49 0F 45 ED E8 ?? ?? ?? ?? 48 01 C5 48 8B 47 08 48 8D 50 08 48 85 C0",
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 54 41 55 41 56 41 57 48 83 EC 50 45 0F B6 F9 4C 89 C6 49 89 D6 48 89 CF 41 BC EB 01 00 00 65 48 8B 04 25 58 00 00 00 4C 03 20 48 8B 2D ?? ?? ?? ?? 45 31 ED 45 38 2C 24 49 0F 45 ED E8 ?? ?? ?? ?? 48 01 C5 48 8B 47 08 8B 0D ?? ?? ?? ??",
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 54 41 55 41 56 41 57 48 83 EC 50 45 0F B6 F9 4C 89 C6",
+          "source": "Checked 1.0.0.3479 at RVA 0xB660DD0 (cdal suggest; body, not a thunk): movzx r15d,r9b, write scope sets word status+0x292 to 0x100, callbacks at vtable +0x2F8 and +0x300, writes zero to the result and returns it."
+        },
+        {"pattern": "88 44 24 ?? 0F B6 45 ?? 88 44 24 ?? 45 0F B6 CC 4C 89 F2 48 89 D9 E8 ?? ?? ?? ?? 90 4C 89 6D ??", "ops": ["rip 23 27", "add 0xe1", "expect 66 C7 87 92 02 00 00 00 01", "add -0xe1"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 5, "how": "The client death notification handler calls this body with victim status in RCX, result in RDX, the resolved or null source in R8, reason in R9B, and three flags plus a record pointer on the stack. It writes 0x100 at status+0x292 under a native write scope, invokes +0x2F8 only with a source and +0x300 on either path, then writes zero through and returns the result pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 387,
+      "name": "ClientStatusActorComponent::HandleDeadNotification",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; no in-game validation. int32* fn(victim-status rcx, int32* result rdx, uint32 source-key r8d, uint8 reason r9b, uint8 flag-a, uint64 native-time, uint8 flag-b); stack at entry RSP+0x28/+0x30/+0x38. Returns result. Client death acknowledgement supplies decoded fields. Resolves source into an owning scope, substitutes null for invalid lookup, constructs a zeroed native record and calls CommonStatusActorComponent::HandleDead. Forwards its flag-b as common flag-a, flag-a as common flag-b, common flag-c=0. Raw source key is not proven credited killer. Time interpretation of the decoded uint64 is inferred; preserve its bits. Candidate after observation with dead-transition/dedup guards; client thread inferred. See docs/research/COMBAT_MAPPING.md for per-build witnesses, scope/thread requirements and live probes. Observation anchor only; do not call from Lua.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 F1 48 81 EC C0 00 00 00 45 0F B6 E1 49 89 D6 48 89 CB 31 FF 48 8D 55 D7 48 8B 0D ?? ?? ?? ?? 48 8B 49 30 E8 ?? ?? ?? ?? 49 89 C0 4C 8D 2D ?? ?? ?? ?? 4C 89 6D B7 4C 8B 78 08 4C 89 7D BF 0F B6 70 10 40 88 75 C7 0F B6 48 11",
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {
+          "pattern": "rtti .?AVTrocTrNotifyHandleDeadAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func 44 0F B6 4D ?? 44 8B 45 ?? 48 8D 55 ?? 48 8B 49 20 E8 ?? ?? ?? ??",
+            "rip 18 22",
+            "expect E9 ?? ?? ?? ??",
+            "rip 1 5",
+            "find_in_func 45 0F B6 E1 49 89 D6 48 89 CB",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "NotifyHandleDeadAck::Execute selects target components+0x20 and supplies the decoded source key in R8D, reason in R9B, and byte/time/byte stack arguments at +0x2B3, reaching this body through one jump stub. The body resolves or nulls the source, builds a zeroed record, swaps the two byte flags into the common call, sets its third flag to zero, and returns the supplied result pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 388,
+      "name": "ServerStatusActorComponent::NotifyAttributedDeath",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; no in-game validation. Seven-argument callback: rcx victim status, rdx nonnull source actor, r8b opaque reason, r9 native time, stack RSP+0x28 byte flag-a, +0x30 byte flag-b, +0x38 native record pointer. Void return inferred. ServerStatusActorComponent vfunc+0x300 on 2976, +0x2F8 later; called by HandleDead only with a source. Resolves another actor scope and conditionally substitutes its actor before attribution follow-ups. Ultimate killer/owner credit is inferred, not proven. Multiple side effects; observe only, do not synthesize kill notifications. See docs/research/COMBAT_MAPPING.md for per-build witnesses, scope/thread requirements and live probes. Observation anchor only; do not call from Lua. Prologue unchanged; body after it differs on 1.0.0.3840.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVServerStatusActorComponent@pa@@",
+          "ops": [
+            "ptr 0x2f8",
+            "expect 48 8B C4 48 89 58 18 4C 89 48 20 55 56 57 41 54 41 55 41 56 41 57 48 8D 68 88 48 81 EC 40 01 00 00"
+          ],
+          "source": "vtable slot 0x2F8 with the unchanged prologue (test-sig on 3732 and 3840)"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 18 4C 89 48 20 55 56 57 41 54 41 55 41 56 41 57 48 8D 68 88 48 81 EC 40 01 00 00 C5 F8 29 70 B8 C5 F8 29 78 A8 C5 78 29 40 98 C5 78 29 48 88 C5 78 29 90 78 FF FF FF C5 78 29 98 68 FF FF FF 45 0F B6 F8 48 8B FA 48 8B F1 48 8D 4D A0 E8 ?? ?? ?? ?? 90 80 7D B0 00",
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {
+          "pattern": "rtti .?AVServerStatusActorComponent@pa@@",
+          "ops": [
+            "ptr 0x2f8",
+            "find_in_func 45 0F B6 F8 48 8B FA 48 8B F1 48 8D 4D ?? E8 ?? ?? ?? ?? 90 80 7D ?? 00 48 0F 45 7D ??",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "CommonStatusActorComponent::HandleDead calls status vtable+0x2F8 only when R8 supplied a source, passing that actor in RDX, reason in R8B, time in R9 and two bytes plus a record pointer on the stack. The ServerStatusActorComponent slot implementation resolves a secondary actor scope and conditionally substitutes its actor before attribution follow-ups.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 389,
+      "name": "ServerStatusActorComponent::NotifyDead",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; no in-game validation. Five-argument callback: rcx victim status, rdx nullable source actor, r8 native time, r9b reason, entry RSP+0x28 byte flag. Void return inferred. ServerStatusActorComponent vfunc+0x308 on 2976, +0x300 later; HandleDead invokes it regardless of source. Reads victim owner, changes state and runs death follow-ups. Some forwarded arguments are unused by this override. A universal broadcast producer/loot-completion event is not established. Server simulation thread inferred. See docs/research/COMBAT_MAPPING.md for per-build witnesses, scope/thread requirements and live probes. Observation anchor only; do not call from Lua.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 10 48 89 70 18 48 89 78 20 55 41 54 41 55 41 56 41 57 48 8D A8 38 FF FF FF 48 81 EC A0 01 00 00 C5 F8 29 70 C8 C5 F8 29 78 B8 C5 78 29 40 A8 45 0F B6 E1 48 8B F9 48 8B 71 08 65 48 8B 04 25 58 00 00 00 4C 8B 28 B8 EC 01 00 00 4C 8B 35 ?? ?? ?? ?? 42 80 3C 28 00",
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 10 48 89 70 18 48 89 78 20 55 41 54 41 55 41 56 41 57 48 8D A8 28 FF FF FF 48 81 EC B0 01 00 00 C5 F8 29 70 C8 C5 F8 29 78 B8 C5 78 29 40 A8 45 0F B6 E1 48 8B F9 48 8B 71 08 65 48 8B 04 25 58 00 00 00 4C 8B 28 B8 EB 01 00 00 4C 8B 35 ?? ?? ?? ?? 42 80 3C 28 00",
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {
+          "pattern": "rtti .?AVServerStatusActorComponent@pa@@",
+          "ops": [
+            "ptr 0x300",
+            "find_in_func 45 0F B6 E1 48 8B F9 48 8B 71 08",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Both source paths in CommonStatusActorComponent::HandleDead reach vtable+0x300 with victim status in RCX, nullable source in RDX, time in R8, reason in R9B and one byte on the stack. The ServerStatusActorComponent implementation reads the victim owner at RCX+8 and runs death-state follow-ups.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 390,
+      "name": "TrocTrNotifyHandleDeadAck::Execute",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; no in-game validation. int32* fn(request rcx, int32* result rdx, envelope r8); no stack arguments; writes/returns result. RTTI Execute slot +0x10. Length/request gates precede payload decoding from envelope+0x18. Target key lookup obtains actor components+0x20 status and calls ClientStatusActorComponent::HandleDeadNotification with decoded source key, reason, flags and time. Ignored/failed dispatch is not death. Client realm inferred; use decoded handler rather than duplicating wire decoding. See docs/research/COMBAT_MAPPING.md for per-build witnesses, scope/thread requirements and live probes. Observation anchor only; do not call from Lua.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrNotifyHandleDeadAck@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {"pattern": "rtti .?AVTrocTrNotifyHandleDeadAck@pa@@", "ops": ["ptr 0x10", "add 0x2a2", "expect 44 0F B6 4D ?? 44 8B 45 ?? 48 8D 55 ?? 48 8B 49 20 E8 ?? ?? ?? ??", "add -0x2a2"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "TrocTrNotifyHandleDeadAck RTTI slot +0x10 references the Korean log string \"TrocTrNotifyHandleDeadAck 실패! 프로그램팀 확인필요.\" after a failed handler result. Its call at +0x2B3 loads target components+0x20 and passes the decoded source key in R8D, reason in R9B, and the byte, time and byte on the stack.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 391,
+      "name": "ClientStatusActorComponent::Revive",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; no in-game validation. int32* fn(ClientStatusActorComponent* rcx, int32* result rdx, uint64 native-time r8); no stack arguments. RTTI vfunc+0x170. Native caller forwards time; this client override ignores it. Acquires native actor write scope, restores status state, clears dead byte +0x273 (2976) / +0x293 (later) and adjacent incapacitation byte, writes zero and returns result. NotifyHandleReviveAck reaches it through a wrapper. Client completion candidate, not full alive/control/world-ready or player respawn proof. See docs/research/COMBAT_MAPPING.md for per-build witnesses, scope/thread requirements and live probes. Observation anchor only; do not call from Lua.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientStatusActorComponent@pa@@",
+          "ops": [
+            "ptr 0x170"
+          ],
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {
+          "pattern": "rtti .?AVClientStatusActorComponent@pa@@",
+          "ops": [
+            "ptr 0x170",
+            "find_in_func C6 83 93 02 00 00 00",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 55 56 57 41 56 41 57 48 8B EC 48 81 EC ?? ?? ?? ?? C5 F8 29 7C 24",
+          "ops": [],
+          "source": "cdal migrate-signatures, written on 1.0.0.3732 as the fallback for cdal.dll before 0.9"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "ClientStatusActorComponent RTTI slot +0x170 is called by the NotifyHandleReviveAck wrapper with status in RCX, result in RDX and decoded time in R8. The client implementation acquires an actor write scope, clears bytes at status+0x293 and +0x292 and writes zero through and returns the result pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 392,
+      "name": "ServerStatusActorComponent::Revive",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; no in-game validation. int32* fn(ServerStatusActorComponent* rcx, int32* result rdx, uint64 native-time r8); no stack arguments; RTTI vfunc+0x170. Obtains owner scope and can refuse through result. Completed path restores status/HP state, clears dead byte +0x273 (2976) / +0x293 (later), runs callbacks, sends notification, writes zero and returns result. Server thread and time units inferred. Context/ownership/dispatch construction remains unresolved; not an enabled resurrection helper. See docs/research/COMBAT_MAPPING.md for per-build witnesses, scope/thread requirements and live probes. Observation anchor only; do not call from Lua.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVServerStatusActorComponent@pa@@",
+          "ops": [
+            "ptr 0x170"
+          ],
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {
+          "pattern": "rtti .?AVServerStatusActorComponent@pa@@",
+          "ops": [
+            "ptr 0x170",
+            "find_in_func C6 86 93 02 00 00 00",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 4C 89 44 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 ?? 48 81 EC ?? ?? ?? ?? C5 F8 29 B4 24 ?? ?? ?? ?? 4C 8B FA",
+          "ops": [],
+          "source": "cdal migrate-signatures, written on 1.0.0.3732 as the fallback for cdal.dll before 0.9"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "ServerStatusActorComponent RTTI slot +0x170 saves R8, acquires the owner scope and has early refusal result paths. Its success path restores status, clears status+0x293 and +0x292, dispatches with a ToNearSendTargetFinder and the saved time, then stores zero through and returns the result pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 393,
+      "name": "TrocTrNotifyHandleReviveAck::Execute",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; no in-game validation. int32* fn(request rcx, int32* result rdx, envelope r8); no stack arguments; writes/returns result. RTTI Execute slot +0x10. Validates/deserializes envelope+0x18, resolves affected actor, and reaches ClientStatusActorComponent::Revive through one wrapper on every checked build. Separate from TrocTrReviveAck request acknowledgement. Client realm inferred. Observe notification ordering; do not equate it with full player respawn or WORLD_READY. See docs/research/COMBAT_MAPPING.md for per-build witnesses, scope/thread requirements and live probes. Observation anchor only; do not call from Lua.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrNotifyHandleReviveAck@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {"pattern": "rtti .?AVTrocTrNotifyHandleReviveAck@pa@@", "ops": ["ptr 0x10", "add 0x1e3", "expect 4C 8D 4D ?? 4C 8D 45 ?? 48 8B D7 E8 ?? ?? ?? ?? 44 89 3B", "add -0x1e3"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "TrocTrNotifyHandleReviveAck RTTI slot +0x10 validates and decodes R8+0x18, resolves the affected actor and dispatches at +0x1EE. The wrapper reached through that call's jump stub selects components+0x20 and calls ClientStatusActorComponent::Revive with the decoded time in R8.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 394,
+      "name": "TrocTrProcessLootingDeadDropOnceTimer::Execute",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; no in-game validation. int32* fn(request rcx, int32* result rdx, envelope r8); no stack arguments; writes/returns result. RTTI Execute slot +0x10. Reads u32 at envelope payload(+0x18)+3, resolves a server actor scope, checks validity, then routes through actor components+0xC8 with envelope+0 actor/context and zero flags. Zero/missing keys/components can produce no work. RTTI identifies a delayed looting/dead-drop timer; actual item creation, universal death coverage and exactly-once behaviour are not established. Server thread inferred. See docs/research/COMBAT_MAPPING.md for per-build witnesses, scope/thread requirements and live probes. Observation anchor only; do not call from Lua.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrProcessLootingDeadDropOnceTimer@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "CDAL offline combat mapping; unique resolution and disassembly checked on 2976/3392/3424/3446/3460. See docs/research/COMBAT_MAPPING.md and docs/research/witnesses/COMBAT_MAPPING_WITNESSES.tsv."
+        },
+        {
+          "pattern": "rtti .?AVTrocTrProcessLootingDeadDropOnceTimer@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func 49 8B 40 18 8B 48 03 85 C9 75 ?? 89 0A",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        },
+        {
+          "pattern": "48 89 74 24 ?? 55 57 41 56 48 8D 6C 24 ?? 48 81 EC ?? ?? ?? ?? 48 8B FA 49 8B 40 18",
+          "ops": [],
+          "source": "cdal migrate-signatures, written on 1.0.0.3732 as the fallback for cdal.dll before 0.9"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "TrocTrProcessLootingDeadDropOnceTimer RTTI slot +0x10 reads the u32 key at (envelope+0x18 pointer)+3 and resolves the actor scope. After validating it, the handler dispatches through components+0xC8 with the envelope's first pointer and zero flags, and returns its result pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

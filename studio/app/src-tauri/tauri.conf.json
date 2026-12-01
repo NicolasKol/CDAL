@@ -1,0 +1,44 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "CDAL Studio",
+  "version": "0.8.0",
+  "identifier": "dev.cdal.studio",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "title": "CDAL Studio",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 960,
+        "minHeight": 600,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi"],
+    "resources": ["resources/**/*"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico", "icons/icon.png"],
+    "shortDescription": "Onboarding and checks for CDAL mod authors",
+    "publisher": "CDAL",
+    "homepage": "https://github.com/cdal-dev/CDAL",
+    "license": "LicenseRef-CDAL-BSX-Source-Available-1.0",
+    "licenseFile": "../../../LICENSE",
+    "copyright": "CDAL contributors. See LICENSE.",
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": { "installMode": "currentUser", "languages": ["English", "French", "German", "Spanish", "SimpChinese", "Japanese", "Korean"], "displayLanguageSelector": true }
+    }
+  }
+}

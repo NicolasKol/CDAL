@@ -1,0 +1,807 @@
+{
+  "symbols": [
+    {
+      "id": 640,
+      "name": "ItemInfo::GetEffectiveMaxStackCount",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460; no in-game validation. int64 fn(const ItemInfo* row RCX, uint8 holderMode DL), result RAX, no stack arguments. The published address is the native entry jump; its checked destination reads signed MaxStackCount (267). If the base exceeds one or holderMode is zero, it returns the base. Otherwise a TLS-selected definition-root comparison against row+0x428 on 2976 or +0x240 later, together with a 0xFFFF member at +0x42/+0x4A, can select a sign-extended native int32 limit. Preserve this special native policy and all caller-live registers; do not force normally unstackable definitions to stack. This is NOT a universal stack-limit getter: insertion planning, internal-move chunking and cross-storage transfer also read 267 directly. Callers use the result for signed division and occupied-slot accounting as well as vendor capacity. Hooking only this function gives inconsistent limits; no controlled-player context, safe FRAME call, reset or persistence contract is established. Observe only through a native invocation; docs/research/STACK_LIMITS.md records the five-build consumers and unavailable Lua multiplier design. On 1.0.0.3840 the entry jmp thunk is 0x2766550, jumping to 0xD6F3800 (same body: row+0x10 compare, row+0x248 word, TLS check).",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "i64",
+        "arguments": [
+          {
+            "name": "row",
+            "type": "ptr"
+          },
+          {
+            "name": "holder_mode",
+            "type": "u8"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "41 0F B6 D6 48 0F 45 C8 E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 8B D5 48 8B F8",
+          "ops": [
+            "add 8",
+            "call",
+            "expect E9 ?? ?? ?? ??"
+          ],
+          "source": "call site in the insertion planner (0x2446FC0); thunk target prologue mov r9,[rcx+0x10]; mov r10,rcx; cmp r9,1 matches the old body; test-sig on 3840"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 49 8B 8C 24 30 04 00 00 4C 8B 01",
+          "ops": [
+            "call",
+            "expect E9 ?? ?? ?? ??"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: same site instruction, surrounding code 0.49 alike, described offsets present on both builds (also resolves to the 1.0.0.3576 value)"
+        },
+        {
+          "pattern": "48 8B C8 E8 ?? ?? ?? ?? 4C 8B D8 48 8B 44 24 70 48 99 49 F7 FB",
+          "ops": [
+            "add 3",
+            "call",
+            "expect E9 ?? ?? ?? ??"
+          ],
+          "source": "d9-stackmap: unique 2976 insertion-planner call; entry jump, complete effective-limit body and signed division consumer checked. All variants tested on all five images; docs/research/STACK_LIMITS.md."
+        },
+        {
+          "pattern": "48 8B C8 E8 ?? ?? ?? ?? 4C 8B D8 49 8B C4 48 99 49 F7 FB",
+          "ops": [
+            "add 3",
+            "call",
+            "expect E9 ?? ?? ?? ??"
+          ],
+          "source": "d9-stackmap: unique 3392/3424/3446/3460 insertion-planner call; entry jump, complete effective-limit body and signed division consumer checked. All variants tested on all five images; docs/research/STACK_LIMITS.md."
+        },
+        {
+          "pattern": "44 0F B6 7C 24 ?? 41 0F B6 D7 48 8B C8 E8 ?? ?? ?? ?? 4C 8B D8 49 8B C5 48 99 49 F7 FB 48 8B DA",
+          "ops": [
+            "add 0xD",
+            "rip 1 5",
+            "expect E9"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "The matched caller at 0x266F406 on 3732 and 0x266CF56 on 3663 passes the ItemInfo row in RCX and the holder byte in DL, then uses the return in signed division. The native entry JMP leads to a body that returns the qword at row+0x10 in RAX when it exceeds one or DL is zero, and otherwise can select a sign-extended int32 limit after comparing row+0x248 with the TLS-selected definition key and checking row+0x4A for 0xFFFF.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 641,
+      "name": "ItemInfo::ReadDefinition",
+      "kind": "function",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460. Native ItemInfo row reader reached from the lazy cache materializer: reader/context in RCX, native-owned output row in RDX. Reads serialized fields including the signed eight-byte _maxStackCount at 267, numeric key 452 and internal name 457. Address is the checked enclosing function entry, not the _maxStackCount read instruction used as its signature witness. The 2976 witness is entry+0xC0, later entry+0xCF. Stack Master 3548 file 17648 hooks this reader on its supported old layout, forwards and then writes row+0x18; this does not establish compatibility of that ASI with later row layouts. No complete generic reader ABI/prototype, publication lock or exclusive writer contract is supplied. The owning loader publishes the row into manager+0x58 after this call. Do not call from Lua/FRAME, retain borrowed row pointers, write on a guessed success convention or treat parsing as a save-loaded event. Definition writes affect consumers that bypass GetEffectiveMaxStackCount; generation tracking, coexistence and oversized-save/reset safety remain unproven. See docs/research/STACK_LIMITS.md. Used by Stack Master (byte pattern; from CDAL's research records, commit a47b933c). On 1.0.0.3840 the witness is entry+0xD6 (was +0xCF) because the prologue now keeps the ItemInfo vtable in [rax+8]; same reader and fields.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "48 8D 56 10 48 8B 07 41 B8 08 00 00 00 48 8B CF FF 50 28 84 C0 75 0E 33 DB 48 8D 05 ?? ?? ?? ?? E9",
+          "ops": [
+            "add -214",
+            "expect 48 8B C4 48 89 58 10 48 89 68 20 56 57 41 56 48 83 EC 60 48 8B F2 48 8B F9"
+          ],
+          "source": "same _maxStackCount field-read witness as the existing signature; the reader's entry is now witness-0xD6 (was -0xCF) and its prologue saves rbx at [rax+0x10]; test-sig 0x17FCC80 on 3840, expect fails cleanly on 3732"
+        },
+        {
+          "pattern": "48 8B 07 48 8D 56 18 41 B8 08 00 00 00 48 8B CF FF 50 08 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9",
+          "ops": [
+            "add -192",
+            "expect 48 89 5C 24 18 48 89 74 24 20 57 48 83 EC 60 48 8B 01 48 8B F2"
+          ],
+          "source": "d9-stackmap: reuses ID 267's 2976 field witness to identify its enclosing parser; PE exception entry, ItemInfo/key/name fields and materializer caller checked. All variants tested on five images; docs/research/STACK_LIMITS.md."
+        },
+        {
+          "pattern": "48 8D 56 10 48 8B 07 41 B8 08 00 00 00 48 8B CF FF 50 28 84 C0 75 0E 33 DB 48 8D 05 ?? ?? ?? ?? E9",
+          "ops": [
+            "add -207",
+            "expect 48 8B C4 48 89 58 08 48 89 68 20 56 57 41 56 48 83 EC 60 48 8B F2 48 8B F9"
+          ],
+          "source": "d9-stackmap: reuses ID 267's later field witness to identify its enclosing parser; PE exception entry, ItemInfo/key/name fields and materializer caller checked on 3392/3424/3446/3460. All variants tested on five images; docs/research/STACK_LIMITS.md."
+        },
+        {
+          "pattern": "48 8D 56 10 48 8B 07 41 B8 08 00 00 00 48 8B CF FF 50 28 84 C0 75 ?? 33 DB 48 8D 05 ?? ?? ?? ??",
+          "ops": [
+            "add -0xCF",
+            "expect 48 8B C4 48 89 58 ?? 48 89 68 ?? 56 57 41 56 48 83 EC ?? 48 8B F2 48 8B F9"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The function prologue saves the reader from RCX in RDI and the output row from RDX in RSI, and its failure paths name the ItemInfo _stringKey, _key and _maxStackCount fields. The lazy materializer allocates the native row, passes it to this entry in RDX and subsequently stores it at +0x08 of the selected 0x18-byte entry in the array at manager+0x20.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 642,
+      "name": "ItemInfoManager::LoadTable",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460: primary pa::ItemInfoManager vtable (93), slot 4 at +0x20. Native iteminfo table/index loading routine, with manager in RCX. Reads native table data, allocates replacement capacity-sized cache storage, releases the previous cache array and assigns manager+0x58, then rebuilds row-index metadata. It is not the lazy per-row reader (641) and does not mean every row is already materialized. The exact wider ABI, writer synchronization, all invalidation/destruction paths and relation to startup, save-load or region transitions are unproven; no prototype or callback-thread permission is supplied. A successful match is a research/observation anchor, not a safe notification for FRAME-time writes or restoration. Never use a cached row pointer across this operation, force a rebuild, or assume a manager/array address alone detects ABA replacement. Reuse existing 92-95/267/450-452/457 for cache/field identity. docs/research/STACK_LIMITS.md explains why the Lua multiplier remains unavailable and requires live save/reload and foreign-writer checks. On 1.0.0.3663 it is still slot 4 (+0x20) of ID 93; it fills the new entry array, adding one to the u32 count at manager+0x28 per row, and no longer assigns manager+0x58 (see ID 92). The rest of the 1.0.0.3663 body is not re-checked. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. 1.0.0.3840: slot 4 (+0x20) of the ItemInfoManager vtable is at 0x27701E0; the manager is now read through [rcx+0x10] where it used [rcx+8].",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVItemInfoManager@pa@@",
+          "ops": [
+            "ptr 32"
+          ],
+          "source": "d9-stackmap: existing ID 93 RTTI identity, slot 4 and complete native table-load body checked on five images; unique resolution with no ordinal match selection; docs/research/STACK_LIMITS.md."
+        },
+        {
+          "pattern": "rtti .?AVItemInfoManager@pa@@",
+          "ops": [
+            "ptr 0x20",
+            "add 0x35",
+            "expect 4C 8D 05 ?? ?? ?? ?? 48 8B 51 08 48 8D 4D ?? E8",
+            "add -0x35"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Slot 4 (+0x20) of the RTTI-confirmed primary pa::ItemInfoManager vtable passes the literal \"iteminfo\" to the native table opener. It reserves or grows the array at manager+0x20, populates 0x18-byte index entries and increments the u32 count at manager+0x28 after each insertion.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1234,
+      "name": "ItemInfo::EquipTypeInfoRead",
+      "kind": "code",
+      "description": "Offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. In ItemInfo::ReadDefinition (641), this 4-byte LEA prepares the output address for the native read of the definition field named _equipTypeInfo by the following failure message. RSI is the native-owned ItemInfo output row, RDI the binary reader; the instruction sets RDX to RSI+0x42 on 2976 and RSI+0x4A on the later builds. The following call reads the field using that destination and tests AL; a prior field store intervenes on 2976. A mid hook here observes the destination before the read, not a completed or published definition. Do not retain the row, assume a controlled-player item, or write without the native ownership and publication contract.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8D 56 42 48 8B CF 66 89 46 40 E8 ?? ?? ?? ?? 84 C0 75 0C",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w2)"
+        },
+        {
+          "pattern": "48 8D 56 4A 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 0E",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w2)"
+        },
+        {"pattern": "48 8D 56 4A 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 ?? 33 DB 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "Inside the ItemInfo reader, the four-byte LEA sets RDX to the output row at RSI+0x4A and the next MOV supplies the reader from RDI in RCX. The following call tests AL and its failure branch references the ItemInfo _equipTypeInfo error.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1265,
+      "name": "ItemInfo::ReadDefinition_MaxStackCountDestination",
+      "kind": "code",
+      "description": "Four-byte lea rdx, [rsi+offset] in ReadDefinition, selecting the destination of the serialized signed 64-bit _maxStackCount field before an eight-byte reader call. RSI is the native-owned ItemInfo output row and RDI is the reader; the offset is +0x18 on 2976 and +0x10 on 3392/3424/3446/3460/3462/3479 (also available as offset ID 267). On 2976 the reader vtable pointer was loaded before this instruction and the call uses vtable +0x08; on the later builds it is loaded after it and the call uses +0x28. A mid hook here observes the destination before the read, not a completed read or the effective insertion limit. A patch changing the destination or row needs its own byte and lifetime checks; this does not establish safe definition writes. Checked offline on all seven builds; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B 07 48 8D 56 18 41 B8 08 00 00 00 48 8B CF FF 50 08 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9",
+          "ops": [
+            "add 3"
+          ],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w4)"
+        },
+        {
+          "pattern": "48 8D 56 10 48 8B 07 41 B8 08 00 00 00 48 8B CF FF 50 28 84 C0 75 0E 33 DB 48 8D 05 ?? ?? ?? ?? E9",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w4)"
+        },
+        {"pattern": "48 8D 56 10 48 8B 07 41 B8 08 00 00 00 48 8B CF FF 50 28 84 C0 75 ?? 33 DB 48 8D 05 ?? ?? ?? ??", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The ItemInfo _maxStackCount failure reference follows the read that takes RDX from this four-byte LEA at RSI+0x10. The code passes the reader from RDI in RCX, sets R8D to eight and calls reader vtable offset +0x28.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1278,
+      "name": "ItemInfo::ReadDefinition_PrefabDataListField",
+      "kind": "code",
+      "description": "The _prefabDataList field-read setup inside ItemInfo::ReadDefinition (ID 641), checked offline on 2976/3392/3424/3446/3460/3462/3479. The 7-byte lea rdx,[rsi+0x418] on 2976, lea rdx,[rsi+0x230] on 3392-3479 and lea rdx,[rsi+0x238] on 3527 (after a new _repairDataList read at +0x230) addresses the field in the output row; RSI is that native-owned row and RDI is the reader. The following mov rcx,rdi and call pass reader and field address to the field reader; on failure the game references its ItemInfo _prefabDataList error message. A mid hook here runs before the lea and before this field has been read; changing the destination or patching this setup affects the definition being parsed. Row ownership, publication, thread and list lifetime are not established. No in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8D 96 38 02 00 00 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? EB ?? 8B EB",
+          "source": "written from the game's code after 1.0.0.3732 broke the earlier signatures; unique on 1.0.0.3663 and 1.0.0.3732"
+        },
+        {
+          "pattern": "48 8D 96 ?? ?? 00 00 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 09 48 8D 05 ?? ?? ?? ?? EB 3C 8B EB 0F 1F 80 00 00 00 00 8B C5 48 05",
+          "ops": [],
+          "source": "CDAL, 1.0.0.3527 patch day: _prefabDataList moved to +0x238 after a new _repairDataList read at +0x230; checked by the error-message string"
+        },
+        {
+          "pattern": "48 8D 96 18 04 00 00 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 09 48 8D 05 ?? ?? ?? ?? EB 3F 8B EB 90 8B C5 48 8B CF 48 05 14 02 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w5)"
+        },
+        {
+          "pattern": "48 8D 96 30 02 00 00 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 09 48 8D 05 ?? ?? ?? ?? EB 3A 8B EB 0F 1F 44 00 00 8B C5 48 05 20 01 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w5)"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "After the _repairDataList read at RSI+0x230, this seven-byte LEA sets RDX to the output row at RSI+0x238 and passes the reader from RDI in RCX to the field reader. Its AL failure path references the ItemInfo _prefabDataList error.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3497,
+      "name": "Inventory::GetSlotCountForActor",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Gets the current slot count of one of an actor's inventory buckets. RCX is the actor, DX an inventory info row; it returns the word in AX. The actor's inventory holder keeps its bucket pointers at +0x18 (count +0x20); a bucket's inventory info row is the word at +0x10, its used slots the word at +0x12 and its current slot count (raised by expansion) the word at +0x14. Under the holder's read lock it finds the bucket for DX and returns its word at +0x14, or 0 when there is no holder or bucket, so 0 does not tell a missing bucket from an empty one. On 1.0.0.3663 the address is a jump stub into the body. Same contract on 1.0.0.3576 and 1.0.0.3663. The calling thread is not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_CheckInventoryMaxSlotCount@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0x69",
+            "expect E8 ?? ?? ?? ?? 0F B7 D8",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "66 0F 4F C1 48 83 C4 20 5B C3 CC CC CC CC CC CC CC CC CC E9 ?? ?? ?? ??",
+          "ops": [
+            "add 19"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Address is a 5-byte jmp stub (both builds) into a body that calls the actor->holder getter, takes the owner's read lock, finds bucket with word+0x10==DX and returns movzx word +0x14 (0 otherwise). Stub follows GetFreeSlotCount's function end + 9 int3.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3498,
+      "name": "Inventory::GetFreeSlotCountForActor",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Gets the free slots of one of an actor's inventory buckets. RCX is the actor, DX an inventory info row; it returns in AX max(slot count - used slots, 0), with both as signed 16-bit words. The actor's inventory holder keeps its bucket pointers at +0x18 (count +0x20); a bucket's inventory info row is the word at +0x10, its used slots the word at +0x12 and its current slot count (raised by expansion) the word at +0x14. Row 0xFFFF or no matching bucket returns 0. It takes no lock and does not null-check the holder before using it, so the caller must hold the lock and know the actor has a holder. Same on 1.0.0.3576 and 1.0.0.3663. The calling thread is not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_GetInventorySlotFillPercent@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0xB9",
+            "expect E8 ?? ?? ?? ?? 0F B7 F8",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "40 53 48 83 EC 20 0F B7 DA E8 ?? ?? ?? ?? 48 8B C8 B8 FF FF 00 00 66 3B D8 74 27",
+          "ops": [
+            "expect 40 53 48 83 EC 20"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Unlocked: holder from actor, DX==0xFFFF returns 0, scan buckets for word+0x10==DX, returns max(i16 +0x14 - i16 +0x12,0) via cmovg; no holder null check.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3499,
+      "name": "Inventory::HasBucketForActor",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Tests whether an actor has an inventory bucket for a row. RCX is the actor, DX an inventory info row; it returns AL 1 when the actor's holder has a bucket whose word +0x10 equals DX, else 0 (also 0 without a holder). It takes the holder's read lock. It does not look at free space or which items fit. Same on 1.0.0.3576 and 1.0.0.3663. The calling thread is not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonVaryMaxExpandInventorySlotBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "add 0x5A",
+            "expect E8 ?? ?? ?? ?? 84 C0",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 0F B7 DA 48 8B F9 E8 ?? ?? ?? ?? 48 85 C0 75 10",
+          "ops": [
+            "expect 48 89 5C 24 08"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Takes holder read lock, scans buckets for word +0x10 == DX, returns setne; 0 without holder. Called by the buff CanApply.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3500,
+      "name": "CommonVaryMaxExpandInventorySlotBuffProcessor::CanApply",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "The test of the buff that expands an inventory's slots (pa::CommonVaryMaxExpandInventorySlotBuffProcessor). RDX points to a record with the buff reference at +0 and the actor at +0x10; RCX is not used. It resolves the buff data (BuffRecord::ResolveDataEntry, ID 1150), needs its kind byte at +8 to be 0x5C and the actor kind to be 1, 3, 4, 5, 6, 8 or 9, and returns AL 1 when the actor has a bucket for the inventory row in the buff data's word +0x90 (Inventory::HasBucketForActor, ID 3499), else 0. Same on 1.0.0.3576 and 1.0.0.3663. When the game calls it and the calling thread are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. 1.0.0.3840: moved to 0x23A68A0; body unchanged (kind byte 0x5C check).",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonVaryMaxExpandInventorySlotBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "expect 40 53 48 83 EC 20 48 8B 0A 48 8B DA E8"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Vtable slot 1 of CommonVaryMaxExpandInventorySlotBuffProcessor: resolves buff data from [rdx], cmp byte [+8],0x5C, actor kind switch (1,3..9), calls HasBucketForActor with word +0x90 of buff data, returns setne.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3501,
+      "name": "Inventory::AdjustBucketExpansion",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Changes how far an inventory bucket is expanded. RCX is the inventory holder, RDX a pointer to an i32 status, R8W an inventory info row, R9W a signed 16-bit change; it returns RDX in RAX. It takes the holder owner's lock scope, finds the bucket and, for a nonzero change, calls InventoryBucket::AdjustExpansion (ID 1005); for a change of 0 it only tests whether the bucket's slot count equals the row's maximum and writes 0 when it does. A missing bucket writes a nonzero status. The expand-slot buff calls it when the buff is added or removed. Same on 1.0.0.3576 and 1.0.0.3663. Whether the change is saved or sent to the server, and the calling thread, are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonVaryMaxExpandInventorySlotBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x9C",
+            "expect E8 ?? ?? ?? ?? 48 8B 6C 24 ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 48 83 EC 30 41 0F B7 F9 41 0F B7 D8 48 8B EA 48 8B F1 48 8B 41 08 48 8D 50 08 33 C9 48 85 C0 48 0F 44 D1 41 B0 01 48 8B 12 48 8D 4C 24 20 E8 ?? ?? ?? ?? 90 44 0F B7 CF 44 0F B7 C3 48 8B D5 48 8B CE E8 ?? ?? ?? ?? 90",
+          "ops": [
+            "expect 48 89 5C 24 10 48 89 6C 24 18"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Takes owner's lock scope (call then lock-release vcall + xadd), calls the unscoped thunk (ID 3605) with the holder/status/row/change; called by slot 2 of the expand-slot buff processor.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3502,
+      "name": "Inventory::WeightLevel3Threshold",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Address of a signed 32-bit integer (no dereference), 60 on 1.0.0.3576 and 1.0.0.3663. Inventory::GetWeightLevel (ID 3181) converts it to float and returns weight level 3 when the inventory's average fullness reaches it. What writes it at run time and what else a change affects are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "C5 F2 2A 0D ?? ?? ?? ?? C5 F8 2F D1 72 ?? 48 8B 5C 24 ?? B0 03 48 83 C4 ??",
+          "ops": [
+            "rip 4 8"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "C5 C2 5E D0 C5 F8 28 7C 24 30 C5 F0 57 C9 C5 F2 2A 0D ?? ?? ?? ?? C5 F8 2F D1 72 11",
+          "ops": [
+            "add 14",
+            "rip 4 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Global converted with vcvtsi2ss and compared (vcomiss) with the average in the weight-level function; the jb falls to the AL=2 test and fallthrough returns AL=3, so this is the level-3 threshold. Byte value 0x3C=60 read from the image on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3503,
+      "name": "Inventory::WeightLevel2Threshold",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Address of a signed 32-bit integer (no dereference), 30 on 1.0.0.3576 and 1.0.0.3663. When the level 3 test fails, Inventory::GetWeightLevel (ID 3181) converts it to float and returns weight level 2 when the inventory's average fullness reaches it; below it the level is 1 or 0. What writes it at run time and what else a change affects are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "C5 FA 2A 05 ?? ?? ?? ?? C5 F8 2F D0 72 ?? 48 8B 5C 24 ?? B0 02 48 83 C4 ??",
+          "ops": [
+            "rip 4 8"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "C5 F8 57 C0 C5 FA 2A 05 ?? ?? ?? ?? C5 F8 2F D0 72 11",
+          "ops": [
+            "add 4",
+            "rip 4 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Second converted global compared next; success returns AL=2. Initial image bytes are not populated at that address in the dump so 30 was not read directly.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3578,
+      "name": "Inventory::HasGimmickKey",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Tests whether an inventory holds an item linked to a gimmick. RCX is the inventory holder, DX a gimmick key; it returns AL 1 or 0. Under the read scope of the holder's owner it scans two inventory buckets the game sets, and for each item with a positive count walks its 4-byte entries at item+0xB8 (count from the item info's +0x60), returning 1 when an entry's byte +0 is not 0x12 and its word +2 equals DX. Same on 1.0.0.3576 and 1.0.0.3663; three independent research runs found it. Which two buckets these are, what type 0x12 is and the calling thread are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. 1.0.0.3840: moved to 0x2447B70; same prologue, found through the ConditionData_CheckHaveGimmick slot.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_CheckHaveGimmick@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0x29",
+            "expect E8 ?? ?? ?? ?? 34 01",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "4C 8B DC 49 89 5B 10 49 89 6B 18 49 89 73 20 57 41 54 41 55 41 56 41 57 48 83 EC 50 0F B7 DA 4C 8B E9 49 8D 43 C8 49 89 43 B8 33 F6 89 74 24 38 C7 44 24 3C 02 00 00 00",
+          "ops": [
+            "expect 4C 8B DC 49 89 5B 10"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Function with RCX holder, DX key: read-lock, scans buckets, for items with +0x10 count>0 walks entries at item+0xB8 (count from info +0x60) with cmp byte [rsi],0x12 / cmp word [rsi+2],di.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3605,
+      "name": "Inventory::AdjustBucketExpansionUnscoped",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Entry thunk taking RCX=inventory holder, RDX=writable i32 result, R8W=inventory/bucket key, R9W=adjustment. Returns the original result pointer in RAX. Searches holder +0x18/+0x20 for a bucket whose key at +0x10 matches. A zero adjustment is a probe: success only when bucket capacity equals the definition maximum. A nonzero adjustment delegates to existing ID 1005, which interprets it as signed i16 and mutates expansion accounting. Missing buckets produce a native error. Not established: calling thread, holder lifetime, permission to mutate, and complete synchronization requirements. This entry acquires no scope itself. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "44 0F B7 CF 44 0F B7 C3 48 8B D5 48 8B CE E8 ?? ?? ?? ?? 90 48 8B 5C 24 ?? 48 8B 03 33 D2",
+          "ops": [
+            "add 0xE",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 48 83 EC 30 41 0F B7 F9 41 0F B7 D8 48 8B EA 48 8B F1 48 8B 41 08 48 8D 50 08 33 C9 48 85 C0 48 0F 44 D1 41 B0 01 48 8B 12 48 8D 4C 24 20 E8 ?? ?? ?? ?? 90 44 0F B7 CF 44 0F B7 C3 48 8B D5 48 8B CE E8 ?? ?? ?? ?? 90",
+          "ops": [
+            "add 82",
+            "call",
+            "expect E9"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Call target of ID 3501: a jmp stub on both builds; the real body (0xcf6af00 on 3663) loops buckets at holder+0x18/+0x20 on word +0x10==R8W, zero R9W compares capacity, nonzero calls the expansion routine.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3606,
+      "name": "Inventory::GetWeightLevel_AverageCompare",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Four-byte vcomiss xmm2,xmm1, the first classification comparison in existing ID 3181. XMM2.low=calculated average fullness; XMM1.low=first threshold converted from signed i32 to float. The following jb continues to the lower classification; otherwise AL=3 is returned. R14=first bucket, R15=holder, EBP=capacity. Not established: thread, safe alterations, and whether threshold values change in other runtime states. Snapshot values are not universal constants. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "C5 F8 57 C0 C5 FA 2A C5 C5 C2 5E D0 C5 F8 28 7C 24 ?? C5 F0 57 C9 C5 F2 2A 0D ?? ?? ?? ??",
+          "ops": [
+            "add 0x1E",
+            "expect C5 F8 2F D1"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "C5 C2 5E D0 C5 F8 28 7C 24 30 C5 F0 57 C9 C5 F2 2A 0D ?? ?? ?? ?? C5 F8 2F D1 72 11",
+          "ops": [
+            "add 22"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): vcomiss xmm2,xmm1 right after vcvtsi2ss of the first threshold global in the weight-level function; jb continues, else mov al,3.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3607,
+      "name": "Inventory::GetWeightLevel_AverageDivide",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Four-byte vdivss xmm2,xmm7,xmm0 inside existing ID 3181. Before execution, XMM7.low is the accumulated sum of 100 × item amount / effective maximum stack count; XMM0.low is the first bucket’s positive logical capacity converted to float. The instruction produces their average in XMM2.low. R14=first bucket, R15=holder, EBP=capacity. This measures normalized inventory fullness, not physical item mass. Not established: thread and safe mutation. A hook before this instruction sees operands; XMM2 contains the quotient only after execution. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "C5 F8 57 C0 C5 FA 2A C5 C5 C2 5E D0 C5 F8 28 7C 24 ?? C5 F0 57 C9 C5 F2 2A 0D ?? ?? ?? ??",
+          "ops": [
+            "add 8"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "C5 C2 5E D0 C5 F8 28 7C 24 30 C5 F0 57 C9 C5 F2 2A 0D ?? ?? ?? ?? C5 F8 2F D1 72 11",
+          "ops": [
+            "add 0"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): vdivss xmm2,xmm7,xmm0 where xmm0=vcvtsi2ss ebp (capacity) and xmm7 the accumulated sum of 100*amount/maxstack.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3608,
+      "name": "InventoryBucket::Capacity",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Two-byte logical capacity field at bucket+0x14. Free-slot arithmetic and weight averaging treat it as signed i16; the capacity getter returns its raw word in AX. It differs from the allocated/traversed slot length at +0x08 and from the InventoryInfo maximum, which happens to have the same numerical offset in a different object. Not established: lifetime, required synchronization and safe resizing or direct mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_GetInventorySlotFillPercent@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0xB9",
+            "expect E8 ?? ?? ?? ?? 0F B7 F8",
+            "rip 1 5",
+            "add 0x53",
+            "expect 0F BF 4A ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "0F BF 42 12 0F BF 4A 14 2B C8 33 C0 85 C9 66 0F 4F C1",
+          "ops": [
+            "read u8 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Free-slot function reads movsx word [rdx+0x14] as the capacity minus [+0x12].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3609,
+      "name": "InventoryBucket::UsedSlotCount",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Two-byte bucket accounting field at bucket+0x12, read as signed i16 when calculating free slots. The getter computes signed capacity minus this counter, returns zero for a nonpositive difference, otherwise returns the difference through AX. This is separate from existing ID 208’s traversal length at +0x08; it should not be assumed to equal a simple count of nonempty array records. Not established: complete accounting invariants, synchronization, and safe direct writes. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_GetInventorySlotFillPercent@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0xB9",
+            "expect E8 ?? ?? ?? ?? 0F B7 F8",
+            "rip 1 5",
+            "add 0x4F",
+            "expect 0F BF 42 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "0F BF 42 12 0F BF 4A 14 2B C8 33 C0 85 C9 66 0F 4F C1",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Same function subtracts movsx word [rdx+0x12] from capacity, clamped at zero.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3610,
+      "name": "InventoryInfo::IsBlocked",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte serialized InventoryInfo::_isBlocked field at definition +0xA. In existing ID 814, RDI is the output definition; the reader receives its field address and a byte count of one. Not established: downstream blocking rules, nonzero-value normalization, lifetime and safe writes. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. 1.0.0.3840: _isBlocked is at +8 (the loader gained a 4-byte field at +4 and the byte fields moved down).",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "str InventoryInfo의 _isBlocked를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x17",
+            "expect 48 8D 57 ??",
+            "read u8 3"
+          ],
+          "source": "the game's loader: the lea rdx,[rdi+field] 0x17 bytes before the xref of the field's failure string, checked on 1.0.0.3732 and 1.0.0.3840"
+        },
+        {
+          "pattern": "66 89 47 08 48 8D 57 0A 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 ?? 48 8D 05",
+          "ops": [
+            "add 4",
+            "expect 48 8D 57 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8D 57 0A 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0B 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0C 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0D 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0E 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ??",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): InventoryInfo reader reads one byte into [rdi+0xA] and the failure string loaded next is 'InventoryInfo의 _isBlocked'.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3611,
+      "name": "InventoryInfo::IsMoveableInventory",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte InventoryInfo::_isMoveableInventory at definition +0xC. Existing ID 815 demonstrates one effect: nonzero skips inventory-key compatibility checks and proceeds to category-list acceptance checks. It does not bypass those remaining checks or directly prove that an inventory can be moved. Not established: other consumers, broader move permissions, lifetime and safe mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 57 0C 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 ?? 48 8D 05",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "66 89 47 08 48 8D 57 0A 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 ?? 48 8D 05",
+          "ops": [
+            "add 0x4A",
+            "expect 48 8D 57 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8D 57 0A 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0B 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0C 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0D 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0E 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ??",
+          "ops": [
+            "read u8 73"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): InventoryInfo reader reads one byte into [rdi+0xC] and the failure string loaded next is 'InventoryInfo의 _isMoveableInventory'.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3612,
+      "name": "InventoryInfo::IsPushableItemOnlyOne",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte serialized InventoryInfo::_isPushableItemOnlyOne field at definition +0xB. The native name identifies the insertion-policy flag; the loader establishes its address and width. Not established: whether “only one” constrains quantity, item identity, occupied records or another insertion rule; consumers were not fully traced. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 57 0B 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 ?? 48 8D 05",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "66 89 47 08 48 8D 57 0A 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 ?? 48 8D 05",
+          "ops": [
+            "add 0x27",
+            "expect 48 8D 57 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8D 57 0A 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0B 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0C 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0D 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0E 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ??",
+          "ops": [
+            "read u8 38"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): InventoryInfo reader reads one byte into [rdi+0xB] and the failure string loaded next is 'InventoryInfo의 _isPushableItemOnlyOne'.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3613,
+      "name": "InventoryInfo::NeedSaveSlotCount",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte serialized InventoryInfo::_needSaveSlotCount field at definition +0xD. This is a policy field named for saving slot counts; it is not itself a slot-count integer. Not established: which save paths consume it, when they sample it, and whether changing it affects existing saves. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. 1.0.0.3840: _needSaveSlotCount is at +0xB.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "str InventoryInfo의 _needSaveSlotCount를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x17",
+            "expect 48 8D 57 ??",
+            "read u8 3"
+          ],
+          "source": "the game's loader: the lea rdx,[rdi+field] 0x17 bytes before the xref of the field's failure string, checked on 1.0.0.3732 and 1.0.0.3840"
+        },
+        {
+          "pattern": "66 89 47 08 48 8D 57 0A 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 ?? 48 8D 05",
+          "ops": [
+            "add 0x6D",
+            "expect 48 8D 57 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8D 57 0A 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0B 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0C 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0D 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0E 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ??",
+          "ops": [
+            "read u8 108"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): InventoryInfo reader reads one byte into [rdi+0xD] and the failure string loaded next is 'InventoryInfo의 _needSaveSlotCount'.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3614,
+      "name": "InventoryInfo::PushableCheckType",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte serialized InventoryInfo::_pushableCheckType field at definition +0xE. Its native name identifies an insertion-check selector. The loader reads it directly into the definition; it is separate from the following signed two-byte default capacity at +0x10. Not established: selector values, dispatch cases, complete acceptance behavior and safe writes. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. 1.0.0.3840: _pushableCheckType is at +0xC.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "str InventoryInfo의 _pushableCheckType를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x17",
+            "expect 48 8D 57 ??",
+            "read u8 3"
+          ],
+          "source": "the game's loader: the lea rdx,[rdi+field] 0x17 bytes before the xref of the field's failure string, checked on 1.0.0.3732 and 1.0.0.3840"
+        },
+        {
+          "pattern": "66 89 47 08 48 8D 57 0A 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 ?? 48 8D 05",
+          "ops": [
+            "add 0x90",
+            "expect 48 8D 57 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8D 57 0A 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0B 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0C 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0D 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0E 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ??",
+          "ops": [
+            "read u8 143"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): InventoryInfo reader reads one byte into [rdi+0xE] and the failure string loaded next is 'InventoryInfo의 _pushableCheckType'.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3615,
+      "name": "TrocTrVaryExpandedInventorySlotAck::Execute",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX = handler descriptor; RDX = int32 status output; R8 = native execution context. Context +0x18 holds packet pointer and +0x10 a u16 length. Validates framing and complete payload consumption; parses u32 actor key, u16 inventory key, u16 delta, an opaque u64 and two byte flags. Resolves actor and holder, then dispatches the delta path. Returns the status-output pointer; zero status can occur without an inventory change. Not established: sender authorization, request correlation, opaque-field/flag semantics, thread, persistence or proof of successful gameplay completion. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrVaryExpandedInventorySlotAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrVaryExpandedInventorySlotAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 2 of .?AVTrocTrVaryExpandedInventorySlotAck: reads 4,2,2,8,1,1 bytes from packet at context +0x18 (length +0x10 word).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3616,
+      "name": "TrocTrVaryExpandedNoSaveInventorySlotAck::Execute",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Primary vtable slot 2, with RCX=descriptor, RDX=i32 result pointer and R8=execution context; returns the result pointer. Parses actor key, inventory key and a two-byte expansion count. After resolving the holder and normalizing the inventory key, acquires a native scope and passes a nonzero count to existing ID 169’s absolute expansion setter. Zero is skipped, so this handler is not an unconditional “set count, including zero” operation. Its zero result also does not certify that a mutation occurred. Not established: thread, lifetime and save-system consequences. “NoSave” is the native class name; persistence behavior was not traced end to end. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrVaryExpandedNoSaveInventorySlotAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrVaryExpandedNoSaveInventorySlotAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 2 of .?AVTrocTrVaryExpandedNoSaveInventorySlotAck: reads 4,2,2 bytes (actor, inventory key, count); skips zero count.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

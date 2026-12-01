@@ -1,0 +1,692 @@
+"""tools/auto-repair-ai.py, patch day's unattended AI repairs: the queue it keeps, its batches, and the gate that
+checks each batch, with a fake `claude` and the pack fixture's two builds (no game exe, no network, no API)."""
+
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+import textwrap
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "tools" / "auto-repair-ai.py"
+if not SCRIPT.exists():
+    pytest.skip("work repository only", allow_module_level=True)
+
+from cdal_tools import fixture, sourcedb  # noqa: E402
+
+OLD, NEW = "1.0.0.1", "1.0.0.2"
+
+
+def load_runner():
+    spec = importlib.util.spec_from_file_location("auto_repair_ai", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["auto_repair_ai"] = mod  # dataclasses look their module up
+    spec.loader.exec_module(mod)
+    return mod
+
+
+ar = load_runner()
+
+
+# --- Queue and batches (no images needed) -------------------------------------------------------------------
+
+def mini_db(tmp_path, quarantined, values=None, prev_values=None, names=None):
+    db = tmp_path / "db"
+    (db / "symbols").mkdir(parents=True)
+    (db / "builds").mkdir()
+    names = names or {}
+    syms = [{"id": i, "name": names.get(i, f"Class{i % 3}::Func{i}"), "kind": "function",
+             "signatures": [{"pattern": "90 90", "ops": []}]} for i in range(1, 13)]
+    syms[11]["retired"] = True
+    (db / "symbols" / "a.json").write_text(json.dumps({"symbols": syms[:6]}))
+    (db / "symbols" / "b.json").write_text(json.dumps({"symbols": syms[6:]}))
+    for b, ts, vals, q in ((OLD, "0x10", prev_values or {}, {}), (NEW, "0x20", values or {}, quarantined)):
+        (db / "builds" / f"{b}.json").write_text(json.dumps({
+            "build": b, "pe_timestamp": ts, "size_of_image": "0x1000",
+            "values": {str(k): {"value": hex(v)} for k, v in vals.items()}, "quarantined": q}))
+    return sourcedb.load(db)
+
+
+def test_queue_filtering(tmp_path):
+    q = {"1": "no signature matches on this build", "2": "changed meaning on 1.0.0.2: gone",
+         "3": "removed on 1.0.0.2: inlined", "4": "held until BSX is updated", "5": "flagged by the audit: x",
+         "6": "no signature matches on this build"}
+    db = mini_db(tmp_path, q, values={7: 0x100}, prev_values={7: 0x90, 8: 0x91, 12: 0x92})
+    build = next(b for b in db.builds if b.build == NEW)
+    queue = [{"id": i, "tier": t, "nexus_mods": n} for i, t, n in
+             ((1, 0, 0), (2, 0, 0), (3, 1, 4), (4, 1, 2), (5, 1, 9), (6, 2, 0), (7, 1, 1), (8, 1, 3), (12, 0, 0))]
+    said = []
+    got = ar.eligible(queue, db, build, 1, said.append)
+    assert [g["id"] for g in got] == [1, 5, 8]       # 2-4 classified, 6 tier 2, 7 has a value, 12 retired
+    assert "3 classified (2, 3, 4)" in said[0] and "1 above tier 1" in said[0] and "1 has a value" in said[0]
+    assert [g["id"] for g in ar.eligible(queue, db, build, 2, said.append)] == [1, 5, 6, 8]
+    assert [g["id"] for g in ar.eligible(queue, db, build, 0, said.append)] == [1]
+    assert got[0]["file"] == "a.json" and got[2]["file"] == "b.json"
+
+
+def test_a_queue_is_built_from_the_build_file_when_there_is_none(tmp_path):
+    q = {"1": "no signature matches on this build", "2": "changed meaning on 1.0.0.2: gone"}
+    db = mini_db(tmp_path, q, values={7: 0x100}, prev_values={7: 0x90, 8: 0x91, 12: 0x92})
+    b = {x.build: x for x in db.builds}
+    said = []
+    queue = ar.synthesize_queue(db, b[NEW], b[OLD], said.append)
+    assert sorted(x["id"] for x in queue) == [1, 8]   # 8: a value on the previous build and none now; 12 retired
+    assert "1 changed-meaning (2)" in said[0]
+    assert {x["id"]: x["old_value"] for x in queue}[8] == "0x91"
+
+
+def test_batches_follow_tiers_and_keep_classes_together():
+    items = ([{"id": i, "name": f"Big::F{i}", "file": "x.json", "tier": 1, "nexus_mods": 1} for i in range(1, 8)]
+             + [{"id": 20 + i, "name": f"Hot::F{i}", "file": "y.json", "tier": 1, "nexus_mods": 9} for i in range(3)]
+             + [{"id": 40, "name": "Zero::F", "file": "z.json", "tier": 0, "nexus_mods": 0},
+                {"id": 41, "name": "Two::F", "file": "z.json", "tier": 2, "nexus_mods": 0}])
+    b = ar.plan_batches(items, 4)
+    assert [(x["tier"], [q["id"] for q in x["items"]]) for x in b] == [
+        (0, [40]), (1, [20, 21, 22]), (1, [1, 2, 3, 4]), (1, [5, 6, 7]), (2, [41])]
+    assert [x["n"] for x in b] == [1, 2, 3, 4, 5]
+    assert set(ar.manifest(b[1])[0]) == {"id", "name", "kind", "tier", "nexus_mods", "file", "old_value", "why",
+                                         "suggestion"}
+
+
+def test_claude_output_is_read_for_limits():
+    p = ar.Claude._parse
+    ok = p(0, json.dumps({"type": "result", "subtype": "success", "result": "done", "session_id": "s1"}), "")
+    assert ok.limit is None and ok.session == "s1"
+    assert p(1, "", "Claude AI usage limit reached|1764270000").limit.startswith("usage or rate limit")
+    assert p(0, json.dumps({"subtype": "success", "is_error": True, "result": "API Error: 429 rate_limit_error"}),
+             "").limit.startswith("usage or rate limit")
+    turns = p(1, json.dumps({"subtype": "error_max_turns", "is_error": True, "result": ""}), "")
+    assert turns.limit is None                      # out of turns: the gate decides
+    assert p(2, "", "something else broke").limit.startswith("claude failed")
+
+
+def test_pushes_go_only_to_the_work_repository():
+    assert ar.push_url_ok("https://github.com/cdal-dev/CDAL-dev")
+    assert ar.push_url_ok("https://github.com/cdal-dev/CDAL-dev.git")
+    assert not ar.push_url_ok("https://github.com/cdal-dev/CDAL")
+    assert not ar.push_url_ok("https://github.com/someone/CDAL-dev")
+    assert ar.push_url_ok("/tmp/remote.git")
+    assert ar.gh_slug("https://github.com/cdal-dev/CDAL-dev.git") == "cdal-dev/CDAL-dev"
+
+
+# --- The whole run, with the pack fixture's builds ----------------------------------------------------------
+
+FAKE = textwrap.dedent('''
+    import json, os, re, sys
+    from pathlib import Path
+    if "--help" in sys.argv:
+        print("Usage: claude -p --output-format --permission-mode --add-dir --model --resume")
+        sys.exit(0)
+    prompt = sys.stdin.read()
+    state = Path(os.environ["FAKE_STATE"])
+    calls = json.loads(state.read_text()) if state.exists() else []
+    calls.append({"argv": sys.argv[1:], "prompt": prompt[:200]})
+    state.write_text(json.dumps(calls))
+    mode = os.environ["FAKE_MODE"].split(",")[min(len(calls) - 1, len(os.environ["FAKE_MODE"].split(",")) - 1)]
+    if mode == "limit":
+        print("Claude AI usage limit reached|1764270000", file=sys.stderr)
+        sys.exit(1)
+    m = re.search(r"is (\\S+manifest\\.json)", prompt)
+    if m:
+        state.with_suffix(".manifest").write_text(m.group(1))
+    man = json.loads(Path(state.with_suffix(".manifest").read_text()).read_text())
+    db = Path("db")
+    bf = db / "builds" / "1.0.0.2.json"
+    doc = json.loads(bf.read_text())
+    truth = json.loads(os.environ["FAKE_TRUTH"])
+    def store(sid, v):
+        doc["values"][str(sid)] = {"value": v, "status": "resolved"}
+        doc["quarantined"].pop(str(sid), None)
+    for q in man:
+        sid = str(q["id"])
+        if mode in ("good", "guard", "regress", "fixguard") and truth.get(sid):
+            store(sid, truth[sid])
+        elif mode == "wrong" and truth.get(sid):
+            store(sid, "0x1234")
+        elif mode in ("good", "guard", "fixguard") and sid in truth:
+            doc["quarantined"][sid] = "removed on 1.0.0.2: the function is gone"
+    bf.write_text(json.dumps(doc, indent=2))
+    sf = db / "symbols" / "pack.json"
+    syms = json.loads(sf.read_text())
+    ids = {int(q["id"]) for q in man}
+    for s in syms["symbols"]:
+        if mode == "fixguard":
+            s["signatures"] = [g for g in s["signatures"] if g.get("source") != "BADGUARD"]
+        if mode == "guard" and s["id"] in ids:
+            s["signatures"].append(dict(s["signatures"][0], source="BADGUARD"))
+        if mode == "regress" and s["id"] == min(ids):
+            # a second signature that finds another place on the previous build only
+            s["signatures"].append({"pattern": "48 89 5C 24 ?? 57 48 83 EC ?? 8B F9", "ops": ["add 0xc"]})
+    sf.write_text(json.dumps(syms, indent=2))
+    if mode == "forbidden":
+        Path("README.md").write_text("changed")
+    print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "result": "ok",
+                      "session_id": "sess-%d" % len(calls),
+                      "total_cost_usd": 0.01 * (2 if os.environ.get("FAKE_CUMULATIVE") and "--resume" in sys.argv else 1)}))
+''')
+
+
+def sh(cwd, *args):
+    return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True).stdout
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    pytest.importorskip("capstone")
+    pytest.importorskip("numpy")
+    remote = tmp_path / "remote.git"
+    sh(tmp_path, "init", "--quiet", "--bare", "-b", "main", str(remote))
+    work = tmp_path / "work"
+    sh(tmp_path, "clone", "--quiet", str(remote), str(work))
+    for k, v in (("user.name", "Test"), ("user.email", "test@example.invalid"), ("commit.gpgsign", "false")):
+        sh(work, "config", k, v)
+    db = work / "db"
+    (db / "symbols").mkdir(parents=True)
+    (db / "builds").mkdir()
+    syms = [{"id": i, "name": n, "kind": k, "signatures": [{"pattern": p, "ops": o}]}
+            for i, n, k, p, o, *_ in fixture.PACK_SYMBOLS]
+    (db / "symbols" / "pack.json").write_text(json.dumps({"symbols": syms}, indent=2))
+    (db / "ids.lock.json").write_text(json.dumps({"ids": {str(i): {"name": n, "kind": k}
+                                                          for i, n, k, *_ in fixture.PACK_SYMBOLS}}))
+    old = {str(s[0]): {"value": hex(s[6]), "status": "resolved"} for s in fixture.PACK_SYMBOLS}
+    new = {str(s[0]): {"value": hex(s[7]), "status": "resolved"} for s in fixture.PACK_SYMBOLS if s[7] is not None}
+    quarantined = {}
+    for sid in ("1", "2", "6"):               # broken on the new build, the signatures still find them
+        del new[sid]
+        quarantined[sid] = "no signature matches on this build"
+    quarantined["5"] = "no signature matches on this build"       # Pack::Gone: really gone
+    quarantined["4"] = "changed meaning on 1.0.0.2: the call moved"  # classified already: skipped
+    for b, ts, vals, q in ((OLD, fixture.TIMESTAMP, old, None), (NEW, fixture.PACK_NEW_TIMESTAMP, new, quarantined)):
+        doc = {"build": b, "pe_timestamp": f"0x{ts:08X}", "size_of_image": f"0x{fixture.SIZE_OF_IMAGE:X}",
+               "values": vals}
+        if q:
+            doc["quarantined"] = q
+        (db / "builds" / f"{b}.json").write_text(json.dumps(doc, indent=2))
+    (work / "docs" / "pitfalls").mkdir(parents=True)
+    (work / "docs" / "pitfalls" / "README.md").write_text("# Pitfalls\n")
+    (work / "docs" / "reference").mkdir()
+    (work / "docs" / "reference" / "ids.md").write_bytes(b"# IDs\n")   # a generated file, LF as in the repository
+    (work / "README.md").write_text("readme\n")
+    sh(work, "add", "-A")
+    sh(work, "commit", "--quiet", "-m", "start")
+    sh(work, "push", "--quiet", "origin", "main")
+    images = tmp_path / "images"
+    images.mkdir()
+    (images / "old.exe").write_bytes(fixture.build_pack_image(False))
+    (images / "new.exe").write_bytes(fixture.build_pack_image(True))
+    (tmp_path / "claude.py").write_text(FAKE)
+    truth = {str(s[0]): (hex(s[7]) if s[7] is not None else None) for s in fixture.PACK_SYMBOLS}
+    monkeypatch.setenv("FAKE_TRUTH", json.dumps(truth))
+    monkeypatch.setenv("FAKE_STATE", str(tmp_path / "calls.json"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    monkeypatch.setenv("TEMP", str(tmp_path / "temp"))
+    (tmp_path / "temp").mkdir()
+    for k in ("CDAL_BUILD", "CDAL_REPAIR_QUEUE", "CDAL_PREVIOUS_BUILD", "CDAL_REPAIR_BRANCH", "CDAL_REPAIR_PR",
+              "CDAL_NEW_IMAGE", "CDAL_PREVIOUS_IMAGE", "CDAL_REPO", "CDAL_NATIVE_RESOLVER"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setattr(ar, "CHECKS", [("tests", ["-c", GUARD], ".")])
+    monkeypatch.setattr(ar, "native_resolver", lambda repo: None)
+    return {"work": work, "remote": remote, "images": images, "tmp": tmp_path}
+
+
+# Stands in for gen/validate/pytest: fails like test_signature_guards.py would on a flagged signature.
+GUARD = ("import pathlib, sys; t = ''.join(p.read_text() for p in pathlib.Path('db/symbols').glob('*.json')); "
+         "sys.exit('signature guard: BADGUARD' if 'BADGUARD' in t else 0)")
+
+
+def run(repo, mode, *extra):
+    import os
+    os.environ["FAKE_MODE"] = mode
+    i = repo["images"]
+    return ar.main(["--build", NEW, "--repo", str(repo["work"]), "--new-image", str(i / "new.exe"),
+                    "--previous-image", str(i / "old.exe"), "--claude-bin", str(repo["tmp"] / "claude.py"),
+                    "--max-tier", "2", *extra])
+
+
+def remote_log(repo):
+    r = subprocess.run(["git", "-C", str(repo["remote"]), "log", "--format=%s", "repair/1.0.0.2"],
+                       capture_output=True, text=True)
+    return [s for s in r.stdout.splitlines() if s != "start"] if r.returncode == 0 else []
+
+
+def remote_build(repo):
+    return json.loads(sh(repo["remote"], "show", "repair/1.0.0.2:db/builds/1.0.0.2.json"))
+
+
+def calls(repo):
+    p = repo["tmp"] / "calls.json"
+    return json.loads(p.read_text()) if p.exists() else []
+
+
+def test_dry_run_plans_without_claude_or_commits(repo, capsys):
+    assert run(repo, "good", "--dry-run", "--batch-size", "2") == 0
+    out = capsys.readouterr().out
+    assert "4 IDs under review" in out and "in 2 batches of at most 2" in out   # 1, 2, 5, 6; 4 classified
+    assert "already classified: 1 changed-meaning (4)" in out
+    assert calls(repo) == [] and remote_log(repo) == []
+    assert "cdal-auto-repair" not in sh(repo["work"], "worktree", "list")
+
+
+def test_a_good_batch_is_committed_and_pushed(repo):
+    assert run(repo, "good") == 0
+    assert remote_log(repo)[0] == "Repair 1.0.0.2 Tier 2 batch 1 (+3 repaired, 1 classified)"
+    doc = remote_build(repo)
+    assert {k: doc["values"][k]["value"] for k in ("1", "2", "6")} == {"1": "0x1180", "2": "0x1240", "6": "0x2080"}
+    # a label Claude is sure of is written; none of 5's signatures resolves, so the gate takes it
+    assert doc["quarantined"] == {"4": "changed meaning on 1.0.0.2: the call moved",
+                                  "5": "removed on 1.0.0.2: the function is gone"}
+    c = calls(repo)
+    assert len(c) == 1 and "--permission-mode" in c[0]["argv"] and "--max-turns" in c[0]["argv"]
+    assert "Co-Authored-By" not in sh(repo["remote"], "log", "-1", "--format=%B", "repair/1.0.0.2")
+    assert "cdal-auto-repair" not in sh(repo["work"], "worktree", "list")   # cleaned up
+    assert sh(repo["work"], "status", "--porcelain") == ""                  # the checkout is untouched
+
+
+def test_no_push_commits_nothing_remote(repo):
+    assert run(repo, "good", "--no-push") == 0
+    assert remote_log(repo) == []
+
+
+def test_no_push_keeps_the_commits_on_a_local_branch(repo):
+    assert run(repo, "good", "--no-push") == 0
+    subject = sh(repo["work"], "log", "-1", "--format=%s", "repair/1.0.0.2").strip()   # a real branch, not detached
+    assert subject == "Repair 1.0.0.2 Tier 2 batch 1 (+3 repaired, 1 classified)"
+    assert sh(repo["work"], "branch", "--show-current").strip() == "main"             # the checkout is untouched
+    assert sh(repo["work"], "status", "--porcelain") == ""
+    assert "cdal-auto-repair" not in sh(repo["work"], "worktree", "list")
+    text = log_text(repo)
+    assert "kept on the local branch repair/1.0.0.2" in text
+    assert "Nothing was pushed: the verified commits are on the local branch repair/1.0.0.2" in text
+    assert "draft" not in text.split("Auto-Repair AI run on")[-1]                      # no draft-PR line
+    assert "Co-Authored-By" not in sh(repo["work"], "log", "-1", "--format=%B", "repair/1.0.0.2")
+
+
+def test_a_wrong_value_is_retried_once_then_reset(repo):
+    assert run(repo, "wrong") == ar.EXIT_FAILED
+    assert len(calls(repo)) == 2 and calls(repo)[1]["argv"][-2:] == ["--resume", "sess-1"]
+    assert remote_log(repo) == []
+    log = (repo["tmp"] / "local" / "CDAL" / "auto-repair-ai-1.0.0.2.log").read_text()
+    assert "the gate failed again" in log and "stored 0x1234" in log
+    assert f"exit {ar.EXIT_FAILED}: 1 batch(es) run, none committed" in log
+    patch = repo["tmp"] / "local" / "CDAL" / "auto-repair-failed-1.0.0.2-batch1.patch"
+    assert patch.exists() and '"value": "0x1234"' in patch.read_text()   # the edits are kept for a look
+
+
+def test_a_retry_that_fixes_the_batch_is_kept(repo):
+    assert run(repo, "wrong,good") == 0
+    assert remote_log(repo)[0].startswith("Repair 1.0.0.2 Tier 2 batch 1 (+3 repaired")
+
+
+def test_a_previous_build_regression_is_rejected(repo):
+    assert run(repo, "regress") == ar.EXIT_FAILED
+    assert remote_log(repo) == []
+    log = (repo["tmp"] / "local" / "CDAL" / "auto-repair-ai-1.0.0.2.log").read_text()
+    assert "a regression on the previous build" in log
+
+
+def test_a_forbidden_file_is_rejected(repo):
+    assert run(repo, "forbidden") == ar.EXIT_FAILED
+    assert remote_log(repo) == []
+    assert "changed README.md" in (repo["tmp"] / "local" / "CDAL" / "auto-repair-ai-1.0.0.2.log").read_text()
+
+
+def test_a_failing_check_is_rejected(repo):
+    assert run(repo, "guard") == ar.EXIT_FAILED
+    assert remote_log(repo) == []
+    assert "signature guard: BADGUARD" in (repo["tmp"] / "local" / "CDAL" / "auto-repair-ai-1.0.0.2.log").read_text()
+
+
+def test_a_usage_limit_stops_and_keeps_earlier_batches(repo):
+    assert run(repo, "good,limit", "--batch-size", "2") == 0
+    assert len(remote_log(repo)) == 1 and remote_log(repo)[0].startswith("Repair 1.0.0.2 Tier 2 batch 1")
+    assert len(calls(repo)) == 2
+    log = (repo["tmp"] / "local" / "CDAL" / "auto-repair-ai-1.0.0.2.log").read_text()
+    assert "stopped at batch 2: usage or rate limit" in log
+
+
+def test_max_batches_caps_the_run(repo):
+    assert run(repo, "good", "--batch-size", "2", "--max-batches", "1") == 0
+    assert len(calls(repo)) == 1 and len(remote_log(repo)) == 1
+
+
+def test_a_second_run_is_refused_while_one_holds_the_lock(repo):
+    from cdal_tools.patch_day import Lock
+
+    lock = Lock(repo["tmp"] / "local" / "CDAL" / "auto-repair-ai.lock")
+    assert lock.acquire("another run")
+    try:
+        # an OS lock on another open of the file: refused here as it would be in another process
+        assert run(repo, "good") == ar.EXIT_BUSY
+    finally:
+        lock.release()
+
+
+def test_claude_is_found_where_the_desktop_app_keeps_it(tmp_path, monkeypatch):
+    monkeypatch.delenv("CDAL_CLAUDE_BIN", raising=False)
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    assert ar.find_bundled_claude() is None
+    for v in ("2.1.99", "2.1.325", "2.1.4"):
+        d = tmp_path / "Claude" / "claude-code" / v / "abc123"
+        d.mkdir(parents=True)
+        (d / "claude.exe").write_text("")
+    assert ar.find_bundled_claude() == str(tmp_path / "Claude" / "claude-code" / "2.1.325" / "abc123" / "claude.exe")
+    monkeypatch.setenv("CDAL_CLAUDE_BIN", str(tmp_path / "Claude" / "claude-code" / "2.1.4" / "abc123" / "claude.exe"))
+    assert ar.find_bundled_claude().endswith("2.1.4" + __import__("os").sep + "abc123" + __import__("os").sep + "claude.exe")
+
+
+def log_text(repo):
+    return (repo["tmp"] / "local" / "CDAL" / "auto-repair-ai-1.0.0.2.log").read_text()
+
+
+def test_an_empty_queue_exits_ok(repo):
+    q = repo["tmp"] / "queue.json"
+    q.write_text(json.dumps({"queue": []}))
+    assert run(repo, "good", "--queue", str(q)) == ar.EXIT_OK
+    assert calls(repo) == [] and "nothing to repair" in log_text(repo)
+
+
+@pytest.mark.parametrize("extra, monkey, says", [
+    (("--pytest-python", "/no/such/python"), None, "no Python with pytest"),
+    (("--claude-bin", "/no/such/claude"), None, "claude (/no/such/claude) doesn't run"),
+    ((), ("PREFLIGHT_MODULES", ("no_such_module_cdal",)), "can't import no_such_module_cdal"),
+])
+def test_preflight_fails_before_anything_starts(repo, monkeypatch, extra, monkey, says):
+    if monkey:
+        monkeypatch.setattr(ar, *monkey)
+    assert run(repo, "good", *extra) == ar.EXIT_FAILED   # a second --claude-bin overrides run()'s fake one
+    log = log_text(repo)
+    assert "pre-flight failed, nothing was started" in log and says in log
+    assert calls(repo) == [] and "diff-query ready" not in log and "resolving both images" not in log
+    assert "cdal-auto-repair" not in sh(repo["work"], "worktree", "list")
+
+
+def test_an_environment_failure_is_not_retried(repo, monkeypatch):
+    monkeypatch.setattr(ar, "CHECKS", [("tests", ["-c", "import sys; sys.exit('ModuleNotFoundError: No module "
+                                                  "named pytest')"], ".")])
+    assert run(repo, "good", "--batch-size", "2") == ar.EXIT_FAILED
+    assert len(calls(repo)) == 1                       # no retry, and no second batch
+    log = log_text(repo)
+    assert "not retried" in log and "stopped at batch 1: the gate could not run here" in log
+    assert (repo["tmp"] / "local" / "CDAL" / "auto-repair-failed-1.0.0.2-batch1.patch").exists()
+
+
+def test_gen_output_never_counts_against_the_retry(repo, monkeypatch):
+    # gen writes generated files (one tracked, rewritten with CRLF; one new); the retry's scope check must not
+    # see them, and the passing batch commits them.
+    gen = ("import pathlib; d = pathlib.Path('docs/reference'); d.mkdir(parents=True, exist_ok=True); "
+           "(d / 'ids.md').write_bytes(b'# IDs\\r\\n'); (d / 'new.md').write_text('generated')")
+    monkeypatch.setattr(ar, "CHECKS", [("gen", ["-c", gen], "."), ("tests", ["-c", GUARD], ".")])
+    assert run(repo, "guard,fixguard") == ar.EXIT_OK
+    assert len(calls(repo)) == 2
+    assert "new file docs/reference" not in log_text(repo) and "changed docs/reference" not in log_text(repo)
+    assert remote_log(repo)[0].startswith("Repair 1.0.0.2 Tier 2 batch 1 (+3 repaired")
+    files = sh(repo["remote"], "show", "--name-only", "--format=", "repair/1.0.0.2").split()
+    assert "docs/reference/new.md" in files and "docs/reference/ids.md" not in files   # CRLF only: no change
+
+
+def test_line_endings_alone_are_not_a_change(tmp_path):
+    sh(tmp_path, "init", "--quiet")
+    (tmp_path / "a.json").write_bytes(b'{"x": 1}\n')
+    (tmp_path / "b.json").write_bytes(b'{"y": 1}\n')
+    sh(tmp_path, "add", "-A")
+    sh(tmp_path, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "--quiet", "-m", "i")
+    (tmp_path / "a.json").write_bytes(b'{"x": 1}\r\n')
+    (tmp_path / "b.json").write_bytes(b'{"y": 2}\n')
+    (tmp_path / "c.txt").write_text("new")
+    assert ar.changed_paths(tmp_path) == (["b.json"], ["c.txt"])
+    assert ar.normalize_eol(tmp_path) == ["a.json"] and (tmp_path / "a.json").read_bytes() == b'{"x": 1}\n'
+
+
+def test_the_gate_tests_run_in_a_python_with_pytest(monkeypatch):
+    py, tried = ar.find_pytest_python(None)
+    assert py == [sys.executable] and tried == [sys.executable]
+    assert ar.find_pytest_python("/no/such/python") == (None, ["/no/such/python"])
+    assert ar.is_env_failure("tests", 1, "E   assert 1 == 2") is False
+    assert ar.is_env_failure("tests", 1, "No module named pytest") is True
+    assert ar.is_env_failure("tests", 4, "usage error") is True
+    assert ar.is_env_failure("validate", 1, "validate: ID 5 has no game_code") is False
+
+
+# --- Defaults, the tier summary, --min-mods and the cost of a resumed call ---------------------------------
+
+def test_defaults_are_tier_0_one_worker_and_sonnet_only_with_workers():
+    a = ar.parse(["--build", NEW, "--repo", "/tmp"])
+    assert (a.max_tier, a.workers, a.min_mods, a.model) == (0, 1, 0, None)
+    b = ar.parse(["--build", NEW, "--repo", "/tmp", "--workers", "3"])
+    assert (b.workers, b.model) == (3, "sonnet")
+    assert ar.parse(["--build", NEW, "--repo", "/tmp", "--workers", "3", "--model", "opus"]).model == "opus"
+    with pytest.raises(SystemExit):
+        ar.parse(["--build", NEW, "--repo", "/tmp", "--workers", "11"])
+    assert "Bash(" + sys.executable + " *)" in ar.CLAUDE_TOOLS
+    assert not {"Edit", "Write"} & set(ar.RESEARCH_TOOLS)
+
+
+def test_min_mods_leaves_out_rarely_used_ids_but_never_tier_0(tmp_path):
+    db = mini_db(tmp_path, {str(i): "no signature matches on this build" for i in range(1, 6)})
+    build = next(b for b in db.builds if b.build == NEW)
+    queue = [{"id": 1, "tier": 0, "nexus_mods": 0}, {"id": 2, "tier": 1, "nexus_mods": 4},
+             {"id": 3, "tier": 1, "nexus_mods": 1}, {"id": 4, "tier": 2, "nexus_mods": 0},
+             {"id": 5, "tier": 2, "nexus_mods": 9}]
+    said = []
+    assert [g["id"] for g in ar.eligible(queue, db, build, 2, said.append)] == [1, 2, 3, 4, 5]
+    assert "fewer than" not in said[-1]
+    assert [g["id"] for g in ar.eligible(queue, db, build, 2, said.append, min_mods=4)] == [1, 2, 5]
+    assert "2 used by fewer than 4 mods" in said[-1]
+    assert [g["id"] for g in ar.eligible(queue, db, build, 1, said.append, min_mods=2)] == [1, 2]
+    # IDs another thread is repairing are left alone, tier 0 included
+    assert [g["id"] for g in ar.eligible(queue, db, build, 2, said.append, exclude={1, 4})] == [2, 3, 5]
+    assert "2 excluded" in said[-1]
+    assert ar.parse(["--build", NEW, "--repo", "/tmp", "--exclude-ids", "74, 461,1255"]).exclude_ids == [74, 461, 1255]
+
+
+def test_the_summary_breaks_still_under_review_down_by_tier(repo):
+    run(repo, "limit")                    # the first call hits the usage limit: nothing is repaired
+    text = log_text(repo)
+    assert "- IDs still under review on 1.0.0.2: **4** (Tier 0: 0, Tier 1: 0, Tier 2: 4)" in text
+    assert "- classified on 1.0.0.2 in all: 1 changed meaning, 0 removed, 0 held" in text
+    m = re.search(r"IDs found on 1\.0\.0\.2: \*\*(\d+)\*\* of \*\*(\d+)\*\*", text)
+    f, t = map(int, m.groups())
+    assert t == len(fixture.PACK_SYMBOLS) and f + 5 <= t
+    assert f"- IDs the game still uses (found plus still under review): **{f + 4}**" in text
+    assert "**stopped early:**" in text
+
+
+def test_a_resumed_call_counts_only_its_cost_above_the_first(repo, monkeypatch):
+    monkeypatch.setenv("FAKE_CUMULATIVE", "1")      # the retry reports the session's cumulative $0.02
+    assert run(repo, "wrong,good") == 0
+    text = log_text(repo)
+    assert "Claude cost reported: $0.02" in text    # not $0.03
+    assert "per worker: batch 1 $0.02" in text
+
+
+FAKE_RESEARCH = textwrap.dedent('''
+    import json, os, re, sys, time
+    from pathlib import Path
+    if "--help" in sys.argv:
+        print("Usage: claude -p --output-format --permission-mode --add-dir --model --resume")
+        sys.exit(0)
+    prompt = sys.stdin.read()
+    t0 = time.time()
+    m = re.search(r"is (\\S+manifest\\.json)", prompt)
+    o = re.search(r"proposal file is (\\S+proposals\\.json)", prompt) or re.search(r"Write (\\S+proposals\\.json) again", prompt)
+    resumed = "--resume" in sys.argv
+    plan = {int(k): v for k, v in json.loads(os.environ["FAKE_PLAN"]).items()}
+    if m:
+        ids = [q["id"] for q in json.loads(Path(m.group(1)).read_text())]
+        Path(o.group(1)).with_name("ids.json").write_text(json.dumps(ids))
+    else:
+        ids = json.loads(Path(o.group(1)).with_name("ids.json").read_text())
+    time.sleep(float(os.environ.get("FAKE_SLEEP", "0")))
+    if not (os.environ.get("FAKE_BAD_FIRST") and not resumed):
+        rows = [dict(plan.get(i, {"action": "leave"}), id=i) for i in ids]
+        Path(o.group(1)).write_text(json.dumps(rows))
+    rec = {"argv": sys.argv[1:], "cwd": os.getcwd(), "t0": t0, "t1": time.time()}
+    Path(os.environ["FAKE_STATE"]).with_name("research-%d-%d.json" % (os.getpid(), int(t0 * 1000))).write_text(json.dumps(rec))
+    cost = 0.01 * (2 if os.environ.get("FAKE_CUMULATIVE") and resumed else 1)
+    print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "result": "ok",
+                      "session_id": "sess-%d" % os.getpid(), "total_cost_usd": cost}))
+''')
+
+
+def research_calls(repo):
+    # in call order: file names start with the fake's pid, which doesn't sort by time
+    calls = [json.loads(p.read_text()) for p in repo["tmp"].glob("research-*.json")]
+    return sorted(calls, key=lambda c: c["t0"])
+
+
+def par_run(repo, monkeypatch, plan, *extra):
+    (repo["tmp"] / "claude.py").write_text(FAKE_RESEARCH)
+    monkeypatch.setenv("FAKE_PLAN", json.dumps(plan))
+    return run(repo, "good", "--workers", "3", *extra)
+
+
+def good_plan():
+    t = json.loads(os.environ["FAKE_TRUTH"])
+    return {1: {"action": "repair", "value": t["1"], "description_note": "Found again on 1.0.0.2."},
+            2: {"action": "repair", "value": "0x1234"},          # wrong: the gate must drop only this one
+            6: {"action": "repair", "value": t["6"]},
+            5: {"action": "propose-classify", "proposed": "removed", "candidate": None,
+                "evidence": "xrefs-both: no caller on 1.0.0.2"}}
+
+
+def test_parallel_workers_accept_per_id_and_drop_only_the_bad_one(repo, monkeypatch):
+    assert par_run(repo, monkeypatch, good_plan(), "--batch-size", "4") == 0
+    doc = remote_build(repo)
+    assert {k: doc["values"][k]["value"] for k in ("1", "6")} == {"1": "0x1180", "6": "0x2080"}
+    assert "2" not in doc["values"]                                     # dropped, nothing else was
+    assert doc["quarantined"]["2"] == "no signature matches on this build"
+    assert doc["quarantined"]["5"] == "no signature matches on this build"   # only proposed: still under review
+    assert doc["quarantined"]["4"] == "changed meaning on 1.0.0.2: the call moved"
+    assert "1" not in doc["quarantined"] and "6" not in doc["quarantined"]
+    assert remote_log(repo)[0] == "Repair 1.0.0.2 Tier 2 batch 1 (+2 repaired, 0 classified)"
+    assert "| 5 | `Pack::Gone` | removed |  | xrefs-both: no caller on 1.0.0.2 |" in log_text(repo)
+    msg = sh(repo["remote"], "log", "-1", "--format=%B", "repair/1.0.0.2")
+    assert "Left as they were (the proposal failed the gate): 2" in msg
+    assert "Co-Authored-By" not in msg and "Claude-Session" not in msg and "claude.ai" not in msg
+    sym = json.loads(sh(repo["remote"], "show", "repair/1.0.0.2:db/symbols/pack.json"))["symbols"]
+    assert "Found again on 1.0.0.2." in next(x for x in sym if x["id"] == 1)["description"]
+    text = log_text(repo)
+    assert "ID 2 dropped" in text and "stored 0x1234" in text
+    assert "IDs whose proposal failed the gate and were left as they were: **1** (2)" in text
+    c = research_calls(repo)
+    assert len(c) == 1 and c[0]["argv"][c[0]["argv"].index("--model") + 1] == "sonnet"
+    tools = c[0]["argv"][c[0]["argv"].index("--allowedTools") + 1].split(",")
+    assert "Edit" not in tools and "Write" not in tools and "Read" in tools
+    assert "acceptEdits" not in c[0]["argv"] and "research" in c[0]["cwd"]     # not the coordinator's worktree
+    assert sh(repo["work"], "status", "--porcelain") == ""
+    assert "cdal-auto-repair" not in sh(repo["work"], "worktree", "list")
+
+
+def test_parallel_workers_run_at_the_same_time_and_every_good_batch_is_kept(repo, monkeypatch):
+    monkeypatch.setenv("FAKE_SLEEP", "1.0")
+    plan = good_plan()
+    plan[5] = {"action": "removed", "reason": "the function is gone", "evidence": "xrefs-both: no caller"}  # sure
+    assert par_run(repo, monkeypatch, plan, "--batch-size", "1") == 0
+    c = research_calls(repo)
+    assert len(c) == 4                                                  # one worker call per batch of one ID
+    peak = max(sum(1 for y in c if y["t0"] <= x["t0"] < y["t1"]) for x in c)
+    assert peak >= 2                                                    # researched in parallel
+    doc = remote_build(repo)
+    assert set(doc["values"]) >= {"1", "6"} and "2" not in doc["values"]
+    assert doc["quarantined"]["5"] == "removed on 1.0.0.2: the function is gone"   # a sure label is written
+    log = remote_log(repo)
+    # ID 2's batch (a wrong value) commits nothing
+    assert len(log) == 3 and all(s.startswith("Repair 1.0.0.2 Tier 2 batch") for s in log)
+    assert re.search(r"per worker: batch 1 \$0\.01, batch 2 \$0\.01, batch 3 \$0\.01, batch 4 \$0\.01", log_text(repo))
+
+
+def test_a_parallel_worker_that_wrote_no_file_is_asked_once_more_and_its_cost_is_a_delta(repo, monkeypatch):
+    monkeypatch.setenv("FAKE_BAD_FIRST", "1")
+    monkeypatch.setenv("FAKE_CUMULATIVE", "1")
+    assert par_run(repo, monkeypatch, good_plan(), "--batch-size", "4") == 0
+    c = research_calls(repo)
+    assert len(c) == 2 and "--resume" in c[-1]["argv"] and "--resume" not in c[0]["argv"]
+    assert "Claude cost reported: $0.02" in log_text(repo) and "no usable proposals" not in log_text(repo)
+    assert "1" in remote_build(repo)["values"]
+
+
+def test_every_id_refused_means_nothing_is_committed(repo, monkeypatch):
+    plan = {1: {"action": "repair", "value": "0x1234"}, 2: {"action": "repair", "value": "0x1234"}}
+    assert par_run(repo, monkeypatch, plan, "--batch-size", "4") == ar.EXIT_FAILED
+    assert remote_log(repo) == [] and "nothing repaired" in log_text(repo)
+
+
+# --- Applying proposals (no images needed) ------------------------------------------------------------------
+
+def test_new_signatures_go_first_and_game_code_keeps_naming_its_signature():
+    sym = {"id": 7, "name": "A::B", "kind": "function", "description": "Old.",
+           "signatures": [{"pattern": "11 22", "ops": ["slot 5"], "source": "x"}, {"pattern": "33 44"}],
+           "game_code": {"signature": 1, "how": "h"}}
+    p = ar.normalize_proposal({"action": "repair", "value": "0x10", "description_note": "New note.",
+                               "signatures": [{"pattern": "AA BB", "ops": ["add 4"]}, {"pattern": "33 44"}],
+                               "slot_fixes": [{"index": 0, "before": "slot 5", "after": "slot 6"}]}, NEW)
+    out = ar.apply_proposal(sym, p, NEW)
+    assert [g["pattern"] for g in out["signatures"]] == ["AA BB", "11 22", "33 44"]   # "33 44" already there: not added
+    assert out["signatures"][1]["ops"] == ["slot 6"] and "slot 5 -> slot 6" in out["signatures"][1]["source"]
+    assert out["game_code"]["signature"] == 2 and out["signatures"][out["game_code"]["signature"]]["pattern"] == "33 44"
+    assert out["description"] == "Old. New note." and sym["signatures"][0]["ops"] == ["slot 5"]   # input untouched
+    with pytest.raises(ValueError):
+        ar.apply_proposal(sym, dict(p, slot_fixes=[(0, "slot 9", "slot 6")]), NEW)
+
+
+def test_structure_check_allows_a_declared_slot_fix_only():
+    old = {"id": 7, "name": "A", "kind": "function", "signatures": [{"pattern": "11 22", "ops": ["slot 5"]}],
+           "game_code": {"signature": 0}}
+    p = ar.normalize_proposal({"action": "repair", "value": "0x10",
+                               "slot_fixes": [[0, "slot 5", "slot 6"]]}, NEW)
+    new = ar.apply_proposal(old, p, NEW)
+    before = ar.Snapshot({7: old}, {7: "a.json"}, {"values": {}, "quarantined": {"7": "x"}})
+    after = ar.Snapshot({7: new}, {7: "a.json"}, {"values": {"7": {"value": "0x10"}}, "quarantined": {}})
+    assert any("changed or removed" in e for e in ar.check_structure(before, after, {7}, NEW))
+    assert ar.check_structure(before, after, {7}, NEW, {7: {0}}) == []
+
+
+def test_a_worker_labels_when_sure_and_proposes_otherwise():
+    n = ar.normalize_proposal
+    # an old-style label becomes a proposal, worded the way the database would read it, and is never applied
+    p = n({"action": "changed-meaning", "reason": "the call moved", "evidence": "call 0x..."}, NEW)
+    assert p["action"] == "changed-meaning" and p["evidence"] == "call 0x..."
+    assert p["reason"] == "changed meaning on 1.0.0.2: the call moved"
+    assert n({"action": "removed", "reason": "removed on 1.0.0.2: inlined"}, NEW)["reason"] == "removed on 1.0.0.2: inlined"
+    assert n({"action": "held", "reason": "until BSX is updated"}, NEW)["reason"] == "held: until BSX is updated"
+    p = n({"action": "propose-classify", "proposed": "needs in-game check", "candidate": "0xc2ec37",
+           "evidence": "jmp 0x..."}, NEW)
+    assert (p["proposed"], p["candidate"], "reason" in p) == ("needs-in-game-check", "0xC2EC37", False)
+    with pytest.raises(ValueError):
+        n({"action": "propose-classify", "proposed": "deleted"}, NEW)
+    for bad in ({"action": "repair", "value": "zero"}, {"action": "repair", "value": "0x0"},
+                {"action": "repair", "value": "0x1", "signatures": [{"ops": []}]}, {"action": "nope"}):
+        with pytest.raises(ValueError):
+            n(bad, NEW)
+
+
+def test_gate_errors_are_blamed_on_the_id_they_name():
+    by, rest = ar.blame(["ID 2: stored 0x1234, but its signatures give no value",
+                         "ID 9 (not in this batch) no longer resolves to its stored 0x5 on the new image",
+                         "ID 1: the previous build now gives 0x5 instead of 0x6 (a regression on the previous build)",
+                         "db/builds/1.0.0.2.json: the value of 6 changed (only the batch's missing values may be added)",
+                         "gen failed"], {1, 2, 6})
+    assert sorted(by) == [1, 2, 6] and len(rest) == 2
+
+
+def test_a_label_is_refused_while_a_signature_still_resolves():
+    doc = {"quarantined": {"74": "changed meaning on 1.0.0.3840: goes through a tail-calling helper",
+                           "75": "removed on 1.0.0.3840: inlined", "76": "held until BSX is updated",
+                           "77": "no signature matches on this build"}}
+    meta = {"ids": {"74": {"matched": [0], "values": {"0": "0xC2EC37"}}, "75": {"matched": [], "values": {}},
+                    "76": {"matched": [0], "values": {"0": "0x10"}}, "77": {"matched": [0], "values": {"0": "0x20"}}}}
+    found = ar.labelled_but_resolving(doc, meta)
+    assert list(found) == [74] and "still resolves (to 0xC2EC37)" in found[74]
+
+
+def test_the_proposed_table_lists_every_proposal():
+    lines = ar.proposed_table({53: {"proposed": "held", "candidate": None, "evidence": "PF-006 | by value",
+                                    "name": "ItemInfo::GetByRow"}})
+    assert lines[0] == "### Proposed classifications (not sure enough to apply)"
+    assert "| 53 | `ItemInfo::GetByRow` | held |  | PF-006 / by value |" in lines
+    assert ar.proposed_table({}) == []

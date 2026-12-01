@@ -1,0 +1,6 @@
+{
+  "name": "Smart Memory Trim",
+  "version": "1.0.0",
+  "lua_api": 7,
+  "needs_ids": []
+}

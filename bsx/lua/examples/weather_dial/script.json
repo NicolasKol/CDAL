@@ -1,0 +1,11 @@
+{
+  "name": "Weather dial",
+  "version": "1",
+  "lua_api": 3,
+  "changes": true,
+  "needs_ids": [
+    "Weather::GetRainIntensity", "Weather::GetSnowIntensity",
+    "WorldSystem::sInstance", "WorldSystem::RenderManager", "RenderManager::WeatherState",
+    "WeatherState::Resource", "WeatherResource::Climate", "Climate::RainBase", "Climate::SnowBase"
+  ]
+}

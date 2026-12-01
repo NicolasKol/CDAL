@@ -1,0 +1,7 @@
+{
+  "name": "Durability Wear",
+  "version": "1.0.0",
+  "lua_api": 3,
+  "native": true,
+  "needs_ids": ["ItemDurability::ApplyDelta"]
+}

@@ -1,0 +1,919 @@
+{
+  "symbols": [
+    {
+      "id": 760,
+      "name": "UIGamePlayControl::Phase",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "UIGamePlayControl phase byte. Extracted from the after-init path store; open is 0, closed is 3 in the checked paths. Checked offline on 2976/3392/3424/3446/3460/3462; see docs/maintainers/MAINTAINING.md. No in-game validation.",
+      "seen_in": [
+        "BSX"
+      ],
+      "signatures": [
+        {
+          "pattern": "44 88 B9 ?? ?? ?? ?? 0F B6 81 88 01 00 00 0F BA E8 00 88 81 88 01 00 00",
+          "ops": [
+            "read u32 3"
+          ],
+          "source": "Checked 1.0.0.2976 at RVA 0x3D3CD39; docs/maintainers/MAINTAINING.md data gates. Also 1.0.0.3392 RVA 0x402C93A. Also 1.0.0.3424 RVA 0x402E1FA. Also 1.0.0.3446 RVA 0x402FAFA. Also 1.0.0.3460 RVA 0x403362A. Also 1.0.0.3462 RVA 0x4033C0A."
+        },
+        {"pattern": "41 C6 86 6D 02 00 00 00 41 C6 86 81 02 00 00 03 48 85 DB 74 27 E8 ?? ?? ?? ?? B8 FE 01 00 00", "ops": ["add 11", "read u32 0"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a bytes anchor for the stored address, checked by a second review (2026-11-21)"}
+      ],
+      "game_code": {"signature": 1, "how": "Anchored from the stored address (bytes): Offset 0x281 is a byte in a UI object, used as a 4-state phase byte. On 3732 the update function at 0x40BD780 stores 0 (mov [rcx+0x281], r15b, r15=0) and 2; function 0x40BDD90 stores 1 and 3 (and uses the byte as a bit index into the flag bytes at +0x188); function 0x40B8D20 stores 3 (mov byte [r14+0x281],3) right after clearing +0x26D. 3663 has the same code (stores 1/2/3 at 0x40B98A0/0x40B9290/0x40B4830). Open=0 and closed=3 are consistent with those stores. I could not tie the class to the name UIGamePlayControl: it has no RTTI vtable or string anchor", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 761,
+      "name": "UIObject::Script",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "UIObject script pointer member. The checked 0xD8 layout also has the legacy invalid-object test; the 0xE0 path omits it. Checked offline on 2976/3392/3424/3446/3460/3462; see docs/maintainers/MAINTAINING.md. No in-game validation.",
+      "seen_in": [
+        "BSX"
+      ],
+      "signatures": [
+        {
+          "pattern": "44 38 BB 70 02 00 00 0F 94 C0 88 83 61 02 00 00 4C 8D 9C 24 90 00 00 00",
+          "ops": [
+            "add 0x10",
+            "add -267",
+            "expect 48 8b 89 ?? ?? ?? ??",
+            "read u32 3"
+          ],
+          "source": "Checked 1.0.0.2976 at RVA 0x3D3CD8B; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "44 38 BB 82 02 00 00 0F 94 C0 88 83 72 02 00 00 4C 8D 9C 24 90 00 00 00",
+          "ops": [
+            "add 0x10",
+            "add -281",
+            "expect 48 8b 88 ?? ?? ?? ??",
+            "read u32 3"
+          ],
+          "source": "Checked 1.0.0.3392 at RVA 0x402C979; docs/maintainers/MAINTAINING.md data gates. Also 1.0.0.3424 RVA 0x402E239. Also 1.0.0.3446 RVA 0x402FB39. Also 1.0.0.3460 RVA 0x4033669. Also 1.0.0.3462 RVA 0x4033C49."
+        },
+        {"pattern": "48 85 C9 74 ?? 48 8B 49 70 48 85 C9 74 ?? 48 83 B9 E0 00 00 00 00 74 ?? 48 8B 81 ?? ?? ?? ??", "ops": ["read u32 0x1B"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The inherited-script helper at 0x4259D70/0x425E310 tests [RCX+0xE0] and returns that pointer in RAX on the first object with a script. The 3732 caller containing the IUIScriptObject::open log loads the same member directly and dispatches through the resulting script vtable at +0x18.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 762,
+      "name": "UIObjectData::Parent",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "UIObject data parent pointer member, used when walking to an inherited script. Checked offline on 2976/3392/3424/3446/3460/3462; see docs/maintainers/MAINTAINING.md. No in-game validation.",
+      "seen_in": [
+        "BSX"
+      ],
+      "signatures": [
+        {
+          "pattern": "44 38 BB 70 02 00 00 0F 94 C0 88 83 61 02 00 00 4C 8D 9C 24 90 00 00 00",
+          "ops": [
+            "add 0x10",
+            "add -250",
+            "expect 48 8b 48 ??",
+            "read u8 3"
+          ],
+          "source": "Checked 1.0.0.2976 at RVA 0x3D3CD9C; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "44 38 BB 82 02 00 00 0F 94 C0 88 83 72 02 00 00 4C 8D 9C 24 90 00 00 00",
+          "ops": [
+            "add 0x10",
+            "add -257",
+            "expect 48 8b 48 ??",
+            "read u8 3"
+          ],
+          "source": "Checked 1.0.0.3392 at RVA 0x402C991; docs/maintainers/MAINTAINING.md data gates. Also 1.0.0.3424 RVA 0x402E251. Also 1.0.0.3446 RVA 0x402FB51. Also 1.0.0.3460 RVA 0x4033681. Also 1.0.0.3462 RVA 0x4033C61."
+        },
+        {"pattern": "48 8B 89 A0 00 00 00 48 85 C9 74 ?? 48 8B 49 ?? 48 85 C9 74 ?? 48 83 B9 E0 00 00 00 00", "ops": ["read u8 0xF"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The inherited-script loop at 0x4259D70/0x425E310 replaces RCX with the object’s [RCX+0xA0] data pointer and then with [RCX+0x70], the parent object. It null-checks both links and repeats the script check on the resulting object.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 763,
+      "name": "ClientInputActorComponent::BlockFlags",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "ClientInputActorComponent blocking-flags byte tested by the player-input control gate. Checked offline on 2976/3392/3424/3446/3460/3462; see docs/maintainers/MAINTAINING.md. No in-game validation.",
+      "seen_in": [
+        "BSX"
+      ],
+      "signatures": [
+        {
+          "pattern": "45 33 E4 44 38 A7 ?? ?? ?? ?? 74 ?? 48 8B 05 ?? ?? ?? ?? 48 89 47 48 E9 ?? ?? ?? ?? 48 85 DB 74 ?? 48 8B 53 08 48 8D 8D B0 00 00 00 E8",
+          "ops": [
+            "add 3",
+            "expect 44 38 a7",
+            "read u32 3"
+          ],
+          "source": "cdal suggest, 1.0.0.3663, checked by disassembly (pattern extended): same cmp byte [rdi+0x178], r12b between RefreshBlocking and ReadLockScope::Acquire; also matches 1.0.0.3576"
+        },
+        {
+          "pattern": "80 BF ?? ?? ?? ?? 00 74 ?? 48 8B 05 ?? ?? ?? ?? 48 89 47 48 EB ?? 48 85 DB 74 ?? 48 8B 53 08 48 8D 4D 70 E8 ?? ?? ?? ?? 90 0F B6 9B 58 01 00 00",
+          "ops": [
+            "add 0",
+            "expect 80 bf",
+            "read u32 2"
+          ],
+          "source": "Checked 1.0.0.2976 at RVA 0xA64573; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "44 38 A7 ?? ?? ?? ?? 74 ?? 48 8B 05 ?? ?? ?? ?? 48 89 47 48 E9 ?? ?? ?? ?? 48 85 DB 74 ?? 48 8B 53 08 48 8D 8D B0 00 00 00 E8 ?? ?? ?? ?? 90 0F B6 9B 90 01 00 00",
+          "ops": [
+            "add 0",
+            "expect 44 38 a7",
+            "read u32 3"
+          ],
+          "source": "Checked 1.0.0.3392 at RVA 0xB6ACB4; docs/maintainers/MAINTAINING.md data gates. Also 1.0.0.3424 RVA 0xB6B4B4. Also 1.0.0.3446 RVA 0xB6B574. Also 1.0.0.3460 RVA 0xB6C504. Also 1.0.0.3462 RVA 0xB6C504."
+        },
+        {"pattern": "rtti .?AVClientInputActorComponent@pa@@", "ops": ["ptr 0x108", "add 0xE4", "expect 44 38 A7 ?? ?? ?? ?? 74", "read u32 3"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 3, "how": "ClientInputActorComponent slot 33 preserves this in RDI and tests [RDI+0x178] at 0xBA4B74/0xBA55C4. A nonzero byte makes the method write the default vector and skip the MoveAnalog input read.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 764,
+      "name": "ClientInputActorComponent::PlayerInputMode",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Immediate compared against BL immediately before ControlGateBranch; this is a mode value, not an address. Checked offline on 2976/3392/3424/3446/3460/3462; see docs/maintainers/MAINTAINING.md. No in-game validation.",
+      "seen_in": [
+        "BSX"
+      ],
+      "signatures": [
+        {
+          "pattern": "80 FB 05 75 10 48 8D 55 70 E8 ?? ?? ?? ?? 48 8B 08 48 89 4F 48",
+          "ops": [
+            "add 3",
+            "add -3",
+            "expect 80 FB ??",
+            "read u8 2"
+          ],
+          "source": "Checked 1.0.0.2976 at RVA 0xA645AF; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "FF 50 20 80 FB 08 0F 85 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 48 8B 08 41 8B 44 0D 00",
+          "ops": [
+            "add 6",
+            "add -3",
+            "expect 80 FB ??",
+            "read u8 2"
+          ],
+          "source": "Checked 1.0.0.3392 at RVA 0xB6ACF9; docs/maintainers/MAINTAINING.md data gates. Also 1.0.0.3424 RVA 0xB6B4F9. Also 1.0.0.3446 RVA 0xB6B5B9. Also 1.0.0.3460 RVA 0xB6C549. Also 1.0.0.3462 RVA 0xB6C549."
+        },
+        {"pattern": "rtti .?AVClientInputActorComponent@pa@@", "ops": ["ptr 0x108", "add 0x129", "expect 80 FB ?? 0F 85", "read u8 2"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "ClientInputActorComponent slot 33 loads the input mode into EBX and compares BL at 0xBA4BB9/0xBA5609. The immediately following JNE skips the MoveAnalog input read on a mismatch.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 765,
+      "name": "ClientRequest::EquipPacketKind",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Equip packet kind extracted from the native typed builder header store. Sender acceptance is not application completion. Checked offline on 2976/3392/3424/3446/3460/3462; see docs/maintainers/MAINTAINING.md. No in-game validation. On 1.0.0.3840 (game 2.06) the game renumbered its packet kinds: this one is 0xAF2 (was 0xB40 on 1.0.0.3732). The sender's header store and the +0xC kind of the descriptor whose initializer installs the TrocTrEquipItemReq RTTI vtable both give 0xAF2, and the typed packet registration still loads that descriptor at the same place. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": [
+        "BSX"
+      ],
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 18 89 54 24 10 55 57 41 54 41 56 41 57 48 8D AC 24 A0 80 FF FF 8B 05 ?? ?? ?? ?? 05 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 29 C4 4C 89 CF 48 89 CB 31 F6 66 89 75 90 C6 45 92 FF 4C 8D 3D ?? ?? ?? ?? 4C 89 7C 24 60 C6 44 24 68 01 4C 8D 25 ?? ?? ?? ?? 4C 89 64 24 60 48 8D 45 95 48 89 44 24 70 48 C7 44 24 78 C1 7F 00 00 40 88 75 80 41 0F B7 00",
+          "ops": [
+            "add 305",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.3527 at RVA 0x9DD3601 (the stack-probe size is now a protector table load); docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 18 89 54 24 10 55 57 41 54 41 56 41 57 48 8D AC 24 A0 80 FF FF B8 60 80 00 00 E8 ?? ?? ?? ?? 48 29 C4 4C 89 CF 48 89 CB 31 F6 66 89 75 90 C6 45 92 FF 4C 8D 3D ?? ?? ?? ?? 4C 89 7C 24 60 C6 44 24 68 01 4C 8D 25 ?? ?? ?? ?? 4C 89 64 24 60 48 8D 45 95 48 89 44 24 70 48 C7 44 24 78 C1 7F 00 00 40 88 75 80 41 0F B7 00",
+          "ops": [
+            "add 286",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.2976 at RVA 0xA44C59E; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 18 89 54 24 10 55 57 41 54 41 56 41 57 48 8D AC 24 A0 80 FF FF B8 60 80 00 00 E8 ?? ?? ?? ?? 48 29 C4 4C 89 CF 48 89 CB 31 F6 66 89 75 90 C6 45 92 FF 4C 8D 3D ?? ?? ?? ?? 4C 89 7C 24 60 C6 44 24 68 01 4C 8D 25 ?? ?? ?? ?? 4C 89 64 24 60 48 8D 45 95 48 89 44 24 70 48 C7 44 24 78 C1 7F 00 00 40 88 75 80 41 0F B7 00",
+          "ops": [
+            "add 288",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.3392 at RVA 0x9FA8080; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 18 89 54 24 10 55 57 41 54 41 56 41 57 48 8D AC 24 A0 80 FF FF B8 60 80 00 00 E8 ?? ?? ?? ?? 48 29 C4 4C 89 CF 48 89 CB 31 F6 66 89 75 90 C6 45 92 FF 4C 8D 3D ?? ?? ?? ?? 4C 89 7C 24 60 C6 44 24 68 01 4C 8D 25 ?? ?? ?? ?? 4C 89 64 24 60 48 8D 45 95 48 89 44 24 70 48 C7 44 24 78 C1 7F 00 00 40 88 75 80 41 0F B7 00",
+          "ops": [
+            "add 292",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.3424 at RVA 0xA11B554; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 18 89 54 24 10 55 57 41 54 41 56 41 57 48 8D AC 24 A0 80 FF FF B8 60 80 00 00 E8 ?? ?? ?? ?? 48 29 C4 4C 89 CF 48 89 CB 31 F6 66 89 75 90 C6 45 92 FF 4C 8D 3D ?? ?? ?? ?? 4C 89 7C 24 60 C6 44 24 68 01 4C 8D 25 ?? ?? ?? ?? 4C 89 64 24 60 48 8D 45 95 48 89 44 24 70 48 C7 44 24 78 C1 7F 00 00 40 88 75 80 41 0F B7 00",
+          "ops": [
+            "add 287",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.3446 at RVA 0x9EA3E0F; docs/maintainers/MAINTAINING.md data gates. Also 1.0.0.3462 RVA 0x9E7418F."
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 18 89 54 24 10 55 57 41 54 41 56 41 57 48 8D AC 24 A0 80 FF FF B8 60 80 00 00 E8 ?? ?? ?? ?? 48 29 C4 4C 89 CF 48 89 CB 31 F6 66 89 75 90 C6 45 92 FF 4C 8D 3D ?? ?? ?? ?? 4C 89 7C 24 60 C6 44 24 68 01 4C 8D 25 ?? ?? ?? ?? 4C 89 64 24 60 48 8D 45 95 48 89 44 24 70 48 C7 44 24 78 C1 7F 00 00 40 88 75 80 41 0F B7 00",
+          "ops": [
+            "add 293",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.3460 at RVA 0x9E41D75; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "B9 40 0B 00 00 66 89 4D ?? 88 45 ?? 0F B7 45 ?? 66 83 C0 05",
+          "ops": [
+            "read u16 1"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "48 8D 55 20 E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 44 0F B7 05 ?? ?? ?? ?? 48 8D 05 ?? ?? ?? ?? FF 05 ?? ?? ?? ?? 4C 8D 4D 18 48 89 45 18 48 8D 55 20 48 8D 05 ?? ?? ?? ?? 48 89 45 20 48 8D 45 28 48 89 44 24 38 48 8D 45 F0 48 89 44 24 30 48 8D 45 10 48 89 44 24 28 E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 44 0F B7 05 ?? ?? ?? ?? 48 8D 05 ?? ?? ?? ?? FF 05 ?? ?? ?? ?? 4C 8D 4D 18 48 89 45 18 48 8D 55 20 48 8D 05 ?? ?? ?? ?? 48 89 45 20 48 8D 45 28 48 89 44 24 38 48 8D 45 F0 48 89 44 24 30 48 8D 45 10 48 89 44 24 28 E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ??",
+          "ops": [
+            "add 0xAB",
+            "call",
+            "add 0x109",
+            "expect 48 8D 05",
+            "rip 3 7",
+            "read u16 0xC"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the typed packet registration loads the TrocTrEquipItemReq descriptor (checked against its RTTI initializer on 1.0.0.3732 and 1.0.0.3840); its u16 kind is at +0xC"
+        }
+      ],
+      "game_code": {"signature": 7, "how": "The typed packet registration (reached from its unique caller +0xAB) loads the TrocTrEquipItemReq descriptor at +0x109, the global whose initializer installs that class's RTTI vtable; the u16 at descriptor +0xC is the kind the sender stores in the packet header.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 766,
+      "name": "ClientRequest::UnequipPacketKind",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Unequip packet kind extracted from the native typed builder header store, including its mov/XOR encoding on 3460. Sender acceptance is not completion. Checked offline on 2976/3392/3424/3446/3460/3462; see docs/maintainers/MAINTAINING.md. No in-game validation. On 1.0.0.3663 the builder's header store holds 0x90F, read by the same signature and its check of the bytes. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. On 1.0.0.3840 (game 2.06) the game renumbered its packet kinds: this one is 0xBC3 (was 0x90F on 1.0.0.3732). The sender's header store and the +0xC kind of the descriptor whose initializer installs the TrocTrUnequipItemReq RTTI vtable both give 0xBC3, and the typed packet registration still loads that descriptor at the same place. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": [
+        "BSX"
+      ],
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 18 89 54 24 10 55 57 41 56 48 8D AC 24 A0 80 FF FF B8 60 80 00 00 E8 ?? ?? ?? ?? 48 29 C4 4D 89 C1 48 89 CB 31 FF 66 89 7D 90 C6 45 92 FF 48 8D 35 ?? ?? ?? ?? 48 89 74 24 60 C6 44 24 68 01 4C 8D 35 ?? ?? ?? ?? 4C 89 74 24 60 48 8D 45 95 48 89 44 24 70 48 C7 44 24 78 C1 7F 00 00 40 88 7D 80 48 8B 44 24 60 4C 8B 50 08 48 8D 05 ?? ?? ?? ?? 41 B8 02 00 00 00 4C 89 CA 48 8D 4C 24 60 49 39 C2 75 ?? E8 ?? ?? ?? ?? EB ?? 41 FF D2 0F B7 44 24 7C 66 89 45 93",
+          "ops": [
+            "add 181",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.2976 at RVA 0xA44CD95; docs/maintainers/MAINTAINING.md data gates. Also 1.0.0.3462 RVA 0x9E743F5."
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 18 89 54 24 10 55 57 41 56 48 8D AC 24 A0 80 FF FF B8 60 80 00 00 E8 ?? ?? ?? ?? 48 29 C4 4D 89 C1 48 89 CB 31 FF 66 89 7D 90 C6 45 92 FF 48 8D 35 ?? ?? ?? ?? 48 89 74 24 60 C6 44 24 68 01 4C 8D 35 ?? ?? ?? ?? 4C 89 74 24 60 48 8D 45 95 48 89 44 24 70 48 C7 44 24 78 C1 7F 00 00 40 88 7D 80 48 8B 44 24 60 4C 8B 50 08 48 8D 05 ?? ?? ?? ?? 41 B8 02 00 00 49 44 2B 05 ?? ?? ?? ?? 4C 89 CA 48 8D 4C 24 60 49 39 C2 75 ?? E8 ?? ?? ?? ?? EB ?? 41 FF D2 0F B7 44 24 7C",
+          "ops": [
+            "add 188",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.3392 at RVA 0x9FA820C; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 18 89 54 24 10 55 57 41 56 48 8D AC 24 A0 80 FF FF B8 60 80 00 00 E8 ?? ?? ?? ?? 48 29 C4 4D 89 C1 48 89 CB 31 FF 66 89 7D 90 C6 45 92 FF 48 8D 35 ?? ?? ?? ?? 48 89 74 24 60 C6 44 24 68 01 4C 8D 35 ?? ?? ?? ?? 4C 89 74 24 60 48 8D 45 95 48 89 44 24 70 48 C7 44 24 78 C1 7F 00 00 40 88 7D 80 48 8B 44 24 60 4C 8B 50 08 48 8D 05 ?? ?? ?? ?? 44 8B 05 ?? ?? ?? ?? 41 81 C0 02 B4 CE 05 4C 89 CA 48 8D 4C 24 60 49 39 C2 75 ?? E8 ?? ?? ?? ?? EB ?? 41 FF D2 0F B7 44 24 7C",
+          "ops": [
+            "add 189",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.3424 at RVA 0xA11BF4D; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 18 89 54 24 10 55 57 41 56 48 8D AC 24 A0 80 FF FF B8 3C 38 73 5B 03 05 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 29 C4 4D 89 C1",
+          "ops": [
+            "add 187",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.3446 at RVA 0x9EA4B6B; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 18 89 54 24 10 55 57 41 56 48 8D AC 24 A0 80 FF FF B8 60 80 00 00 E8 ?? ?? ?? ?? 48 29 C4 4D 89 C1 48 89 CB 31 FF 66 89 7D 90 C6 45 92 FF 48 8D 35 ?? ?? ?? ?? 48 89 74 24 60 C6 44 24 68 01 4C 8D 35 ?? ?? ?? ?? 4C 89 74 24 60 48 8D 45 95 48 89 44 24 70 48 C7 44 24 78 C1 7F 00 00 40 88 7D 80 48 8B 44 24 60 4C 8B 50 08 48 8D 05 ?? ?? ?? ?? 41 B8 02 00 00 00 4C 89 CA 48 8D 4C 24 60 49 39 C2 75 ?? E8 ?? ?? ?? ?? EB ?? 41 FF D2 0F B7 44 24 7C 66 89 45 93",
+          "ops": [
+            "add 181",
+            "expect B9 ?? ?? ?? ?? 33 0D ?? ?? ?? ??",
+            "read xor32 0"
+          ],
+          "source": "Checked 1.0.0.3460 at RVA 0x9E422F5; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "41 B8 02 00 00 00 4C 89 CA 48 8D 4C 24 ?? 49 39 C2 75 ?? E8 ?? ?? ?? ?? EB ?? 41 FF D2",
+          "ops": [
+            "add 0x3B",
+            "expect B9 ?? ?? 00 00 66 89 4D ?? 88 45",
+            "read u16 1"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "48 8D 55 20 E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 44 0F B7 05 ?? ?? ?? ?? 48 8D 05 ?? ?? ?? ?? FF 05 ?? ?? ?? ?? 4C 8D 4D 18 48 89 45 18 48 8D 55 20 48 8D 05 ?? ?? ?? ?? 48 89 45 20 48 8D 45 28 48 89 44 24 38 48 8D 45 F0 48 89 44 24 30 48 8D 45 10 48 89 44 24 28 E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 44 0F B7 05 ?? ?? ?? ?? 48 8D 05 ?? ?? ?? ?? FF 05 ?? ?? ?? ?? 4C 8D 4D 18 48 89 45 18 48 8D 55 20 48 8D 05 ?? ?? ?? ?? 48 89 45 20 48 8D 45 28 48 89 44 24 38 48 8D 45 F0 48 89 44 24 30 48 8D 45 10 48 89 44 24 28 E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ??",
+          "ops": [
+            "add 0xAB",
+            "call",
+            "add 0x1FC",
+            "expect 48 8D 05",
+            "rip 3 7",
+            "read u16 0xC"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the typed packet registration loads the TrocTrUnequipItemReq descriptor (checked against its RTTI initializer on 1.0.0.3732 and 1.0.0.3840); its u16 kind is at +0xC"
+        }
+      ],
+      "game_code": {"signature": 5, "how": "The sender at 0xA03EDB5/0x9CDFAC5 stores the low word of ECX into the packet header after its peer selector check. The header kind matches the descriptor +0xC for TrocTrUnequipItemReq, as identified by its RTTI vtable initializer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 767,
+      "name": "ClientRequest::UseItemPacketKind",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Use-item packet kind extracted from the native typed builder header store. No amount or effect completion meaning is implied. Checked offline on 2976/3392/3424/3446/3460/3462/3479, and on 3663 and 3732 (0xB80; PF-014 and 2026-11-20); see docs/maintainers/MAINTAINING.md. No in-game validation. On 1.0.0.3840 (game 2.06) the game renumbered its packet kinds: this one is 0xB82 (was 0xB80 on 1.0.0.3732). The sender's header store and the +0xC kind of the descriptor whose initializer installs the TrocTrUseItemReq RTTI vtable both give 0xB82, and the typed packet registration still loads that descriptor at the same place. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": [
+        "BSX"
+      ],
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 18 48 89 74 24 20 89 54 24 10 55 57 41 54 41 56 41 57 48 8D AC 24 A0 80 FF FF B8 60 80 00 00 E8 ?? ?? ?? ?? 48 29 C4 4C 89 CB 4D 89 C2",
+          "ops": [
+            "add 639",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.3576 at RVA 0x9E336AF (builder 0x9E33430, same shape, 30 bytes less code before the store); docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "48 89 5C 24 18 48 89 74 24 20 89 54 24 10 55 57 41 54 41 56 41 57 48 8D AC 24 A0 80 FF FF B8 60 80 00 00 E8 ?? ?? ?? ?? 48 29 C4 4C 89 CB 4D 89 C2",
+          "ops": [
+            "add 669",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.3527 at RVA 0x9DD411D; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "48 89 5C 24 18 48 89 74 24 20 89 54 24 10 55 57 41 54 41 56 41 57 48 8D AC 24 A0 80 FF FF B8 60 80 00 00 E8 ?? ?? ?? ?? 48 29 C4 4C 89 CB 4D 89 C2",
+          "ops": [
+            "add 637",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.2976 at RVA 0xA44E31D; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "48 89 5C 24 18 48 89 74 24 20 89 54 24 10 55 57 41 54 41 56 41 57 48 8D AC 24 A0 80 FF FF B8 60 80 00 00 E8 ?? ?? ?? ?? 48 29 C4 4C 89 CB 4D 89 C2",
+          "ops": [
+            "add 641",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.3392 at RVA 0x9FAD811; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "48 89 5C 24 18 48 89 74 24 20 89 54 24 10 55 57 41 54 41 56 41 57 48 8D AC 24 A0 80 FF FF B8 33 40 9C 48 33 05 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 29 C4",
+          "ops": [
+            "add 637",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.3424 at RVA 0xA12101D; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "48 89 5C 24 18 48 89 74 24 20 89 54 24 10 55 57 41 54 41 56 41 57 48 8D AC 24 A0 80 FF FF B8 60 80 00 00 E8 ?? ?? ?? ?? 48 29 C4 4C 89 CB 4D 89 C2",
+          "ops": [
+            "add 640",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.3446 at RVA 0x9EA65F0; docs/maintainers/MAINTAINING.md data gates. Also 1.0.0.3460 RVA 0x9E42D40."
+        },
+        {
+          "pattern": "48 89 5C 24 18 48 89 74 24 20 89 54 24 10 55 57 41 54 41 56 41 57 48 8D AC 24 A0 80 FF FF B8 60 80 00 00 E8 ?? ?? ?? ?? 48 29 C4 4C 89 CB 4D 89 C2",
+          "ops": [
+            "add 625",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.3462 at RVA 0x9E76E21; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "48 89 5C 24 18 48 89 74 24 20 89 54 24 10 55 57 41 54 41 56 41 57 48 8D AC 24 A0 80 FF FF B8 60 80 00 00 E8 ?? ?? ?? ?? 48 29 C4 4C 89 CB 4D 89 C2",
+          "ops": [
+            "add 649",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.3479 at RVA 0x9F85D99 (builder 0x9F85B10, reached from ID 126 and calling sender 335); docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "48 89 5C 24 18 48 89 74 24 20 89 54 24 10 55 57 41 54 41 56 41 57 48 8D AC 24 A0 80 FF FF B8 60 80 00 00 E8 ?? ?? ?? ?? 48 29 C4 4C 89 CB 4D 89 C2",
+          "ops": [
+            "add 632",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "written from the game's code (Claude, BSX gap-map work) on 1.0.0.3732, 2026-11-20; offline disassembly against 1.0.0.3576: same builder shape, 7 bytes less code before the store; kind 0xB80, as the two 1.0.0.3663 runs of PF-014 found"
+        },
+        {
+          "pattern": "48 8D 55 20 E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 44 0F B7 05 ?? ?? ?? ?? 48 8D 05 ?? ?? ?? ?? FF 05 ?? ?? ?? ?? 4C 8D 4D 18 48 89 45 18 48 8D 55 20 48 8D 05 ?? ?? ?? ?? 48 89 45 20 48 8D 45 28 48 89 44 24 38 48 8D 45 F0 48 89 44 24 30 48 8D 45 10 48 89 44 24 28 E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 44 0F B7 05 ?? ?? ?? ?? 48 8D 05 ?? ?? ?? ?? FF 05 ?? ?? ?? ?? 4C 8D 4D 18 48 89 45 18 48 8D 55 20 48 8D 05 ?? ?? ?? ?? 48 89 45 20 48 8D 45 28 48 89 44 24 38 48 8D 45 F0 48 89 44 24 30 48 8D 45 10 48 89 44 24 28 E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ??",
+          "ops": [
+            "add 0xAB",
+            "call",
+            "add 0x2EF",
+            "expect 48 8D 05",
+            "rip 3 7",
+            "read u16 0xC"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 9, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Resolved from unique caller anchor +0xAB into typed packet registration (0x2CDC9A0 on 3732, 0x2CD7F10 on 3663) +0x2EF (lea rax, [TrocTrUseItemReq descriptor]) and read u16 kind at +0xC.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 768,
+      "name": "ClientRequest::StatInputPacketKind",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Accumulated-stat-input packet kind extracted from the native typed builder header store. Observation only; not permission to request stat changes. Checked offline on 2976/3392/3424/3446/3460/3462/3479, and on 3663 and 3732 (0x8EC; PF-014 and 2026-11-20); see docs/maintainers/MAINTAINING.md. No in-game validation. On 1.0.0.3840 (game 2.06) the game renumbered its packet kinds: this one is 0xB9B (was 0x8EC on 1.0.0.3732). The sender's header store and the +0xC kind of the descriptor whose initializer installs the TrocTrVaryStatByAccInputReq RTTI vtable both give 0xB9B, and the typed packet registration still loads that descriptor at the same place. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": [
+        "BSX"
+      ],
+      "signatures": [
+        {
+          "pattern": "48 89 44 24 20 4C 8D 4D 08 4C 8D 85 ?? 01 00 00 48 8B CB E8 ?? ?? ?? ?? B8 01 00 00 00 83 E0 FE",
+          "ops": [
+            "add 19",
+            "call",
+            "expect E9 ?? ?? ?? ??",
+            "call",
+            "add 291",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.3576 at RVA 0x9DB1443 (builder 0x9DB1320, same code as 1.0.0.3527 plus one 11-byte protector junk instruction); docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "48 89 44 24 20 4C 8D 4D 08 4C 8D 85 ?? 01 00 00 48 8B CB E8 ?? ?? ?? ?? B8 01 00 00 00 83 E0 FE",
+          "ops": [
+            "add 19",
+            "call",
+            "expect E9 ?? ?? ?? ??",
+            "call",
+            "add 311",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.2976 at RVA 0xA38C3A7; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "48 89 44 24 20 4C 8D 4D 08 4C 8D 85 ?? 01 00 00 48 8B CB E8 ?? ?? ?? ?? B8 01 00 00 00 83 E0 FE",
+          "ops": [
+            "add 19",
+            "call",
+            "expect E9 ?? ?? ?? ??",
+            "call",
+            "add 287",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.3392 at RVA 0x9F228AF; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "48 89 44 24 20 4C 8D 4D 08 4C 8D 85 ?? 01 00 00 48 8B CB E8 ?? ?? ?? ?? B8 01 00 00 00 83 E0 FE",
+          "ops": [
+            "add 19",
+            "call",
+            "expect E9 ?? ?? ?? ??",
+            "call",
+            "add 293",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.3424 at RVA 0xA085745; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "48 89 44 24 20 4C 8D 4D 08 4C 8D 85 ?? 01 00 00 48 8B CB E8 ?? ?? ?? ?? B8 01 00 00 00 83 E0 FE",
+          "ops": [
+            "add 19",
+            "call",
+            "expect E9 ?? ?? ?? ??",
+            "call",
+            "add 280",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.3446 at RVA 0x9E1ED68; docs/maintainers/MAINTAINING.md data gates. Also 1.0.0.3462 RVA 0x9DD7218."
+        },
+        {
+          "pattern": "48 89 44 24 20 4C 8D 4D 08 4C 8D 85 ?? 01 00 00 48 8B CB E8 ?? ?? ?? ?? B8 01 00 00 00 83 E0 FE",
+          "ops": [
+            "add 19",
+            "call",
+            "expect E9 ?? ?? ?? ??",
+            "call",
+            "add 292",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.3460 at RVA 0x9DC2334; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "48 89 44 24 20 4C 8D 4D 08 4C 8D 85 ?? 01 00 00 48 8B CB E8 ?? ?? ?? ?? B8 01 00 00 00 83 E0 FE",
+          "ops": [
+            "add 19",
+            "call",
+            "expect E9 ?? ?? ?? ??",
+            "call",
+            "add 293",
+            "expect 8B 0D ?? ?? ?? ?? 81 E9 ?? ?? ?? ??",
+            "read sub32 0"
+          ],
+          "source": "Checked 1.0.0.3479 at RVA 0x9EE5635 (mov ecx,[0xB86B088]; sub ecx,0x480822C0); docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "48 89 44 24 20 4C 8D 4D 08 4C 8D 85 ?? 01 00 00 48 8B CB E8 ?? ?? ?? ?? B8 01 00 00 00 83 E0 FE",
+          "ops": [
+            "add 19",
+            "call",
+            "expect E9 ?? ?? ?? ??",
+            "call",
+            "add 294",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "written from the game's code (Claude, BSX gap-map work) on 1.0.0.3732, 2026-11-20; offline disassembly against 1.0.0.3576: the same thunk chain to the builder; kind 0x8EC, as the two 1.0.0.3663 runs of PF-014 found"
+        },
+        {
+          "pattern": "66 89 42 20 FF 43 08 48 8B 5C 24 60 48 8B 6C 24 68",
+          "ops": [
+            "add 0x2E",
+            "call",
+            "add 0x5C8",
+            "expect 48 8D 05",
+            "rip 3 7",
+            "read u16 0xC"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 8, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Resolved from unique anchor +0x2E into StatInput typed registration (0x2C422E0 on 3732, 0x2C3D850 on 3663) +0x5C8 (lea rax, [TrocTrVaryStatByAccInputReq descriptor]) and read u16 kind at +0xC.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 769,
+      "name": "TrocTrVaryStatCheatReq::Descriptor",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Native TrocTrVaryStatCheatReq receiver descriptor, not a packet or callable entry. Its u16 kind at +0xC is checked against RTTI construction; observation only. Checked offline on 2976/3392/3424/3446/3460/3462; see docs/maintainers/MAINTAINING.md. No in-game validation. On 1.0.0.3840 the descriptor is at 0x70E1200, the global the TrocTrVaryStatCheatReq RTTI initializer writes, and its u16 kind at +0xC is 0xA33 (was 0x858: 2.06 renumbered the packet kinds). Signature 3 also checked the old kind word, so a copy without that check was added. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": [
+        "BSX"
+      ],
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? FF 05 ?? ?? ?? ?? 48 8D 05",
+          "ops": [
+            "rip 1 5",
+            "add 0x15b",
+            "expect 8D 05 ?? ?? ?? ??",
+            "rip 2 6"
+          ],
+          "source": "cdal suggest, 1.0.0.3663"
+        },
+        {
+          "pattern": "40 55 48 83 EC 20 48 8B EA 8B 85 B4 00 00 00 83 E0 01 85 C0 74 ?? 83 A5 B4 00 00 00 FE 48 8D 8D 30 01 00 00 E8 ?? ?? ?? ?? 48 83 C4 20 5D C3 48 8D 8A 20 01 00 00",
+          "ops": [
+            "add 12100",
+            "expect 48 8d 0d ?? ?? ?? ??",
+            "rip 3 7",
+            "add 12",
+            "expect 8f 0a",
+            "add -12"
+          ],
+          "source": "Checked 1.0.0.2976 at RVA 0x4D518E0; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "40 55 48 83 EC 20 48 8B EA 8B 85 C4 00 00 00 83 E0 01 85 C0 74 ?? 83 A5 C4 00 00 00 FE 48 8D 8D 40 01 00 00 E8 ?? ?? ?? ?? 48 83 C4 20 5D C3 48 8D 8A 30 01 00 00",
+          "ops": [
+            "add 16772",
+            "expect 48 8d 0d ?? ?? ?? ??",
+            "rip 3 7",
+            "add 12",
+            "expect 16 09",
+            "add -12"
+          ],
+          "source": "Checked 1.0.0.3392 at RVA 0x50C25D0; docs/maintainers/MAINTAINING.md data gates. Also 1.0.0.3424 RVA 0x50C4260. Also 1.0.0.3446 RVA 0x50C5E90. Also 1.0.0.3460 RVA 0x50CA190. Also 1.0.0.3462 RVA 0x50CA7F0."
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? FF 05",
+          "ops": [
+            "add 5",
+            "call",
+            "add 0x15A",
+            "expect 48 8D 05 ?? ?? ?? ?? FF 05",
+            "rip 3 7",
+            "add 0xC",
+            "expect 58 08",
+            "add -0xC"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? FF 05",
+          "ops": [
+            "add 5",
+            "call",
+            "add 0x15A",
+            "expect 48 8D 05 ?? ?? ?? ?? FF 05",
+            "rip 3 7"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): signature 3 without its check of the kind word, which 2.06 renumbered"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "The receiver registration (the call after the unique run of calls) takes the address of this global at +0x15A; the TrocTrVaryStatCheatReq RTTI initializer writes the class vtable to it.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 770,
+      "name": "TrocTrUseItemReserveSlotReq::Descriptor",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Native TrocTrUseItemReserveSlotReq receiver descriptor, not a packet or callable entry. Its u16 kind at +0xC is checked against RTTI construction; observation only. Checked offline on 2976/3392/3424/3446/3460/3462, and on 3663 (0x6F3E1C0, PF-014) and 3732 (0x6F441C0, 2026-11-20), kind 0x838 on both; see docs/maintainers/MAINTAINING.md. No in-game validation. On 1.0.0.3840 the descriptor is at 0x70E8940, the global the TrocTrUseItemReserveSlotReq RTTI initializer writes, still loaded by the typed packet registration at +0xDB1; its u16 kind at +0xC is 0xA5B (was 0x838: 2.06 renumbered the packet kinds). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": [
+        "BSX"
+      ],
+      "signatures": [
+        {
+          "pattern": "40 55 48 83 EC 20 48 8B EA 8B 85 B4 00 00 00 83 E0 01 85 C0 74 ?? 83 A5 B4 00 00 00 FE 48 8D 8D 30 01 00 00 E8 ?? ?? ?? ?? 48 83 C4 20 5D C3 48 8D 8A 20 01 00 00",
+          "ops": [
+            "add 33268",
+            "expect 48 8d 0d ?? ?? ?? ??",
+            "rip 3 7",
+            "add 12",
+            "expect d8 0a",
+            "add -12"
+          ],
+          "source": "Checked 1.0.0.2976 at RVA 0x4D56B90; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "40 55 48 83 EC 20 48 8B EA 8B 85 C4 00 00 00 83 E0 01 85 C0 74 ?? 83 A5 C4 00 00 00 FE 48 8D 8D 40 01 00 00 E8 ?? ?? ?? ?? 48 83 C4 20 5D C3 48 8D 8A 30 01 00 00",
+          "ops": [
+            "add 50308",
+            "expect 48 8d 0d ?? ?? ?? ??",
+            "rip 3 7",
+            "add 12",
+            "expect 47 08",
+            "add -12"
+          ],
+          "source": "Checked 1.0.0.3392 at RVA 0x50CA8D0; docs/maintainers/MAINTAINING.md data gates. Also 1.0.0.3424 RVA 0x50CC560. Also 1.0.0.3446 RVA 0x50CE190."
+        },
+        {
+          "pattern": "40 55 48 83 EC 20 48 8B EA 8B 85 C4 00 00 00 83 E0 01 85 C0 74 ?? 83 A5 C4 00 00 00 FE 48 8D 8D 40 01 00 00 E8 ?? ?? ?? ?? 48 83 C4 20 5D C3 48 8D 8A 30 01 00 00",
+          "ops": [
+            "add 50532",
+            "expect 48 8d 0d ?? ?? ?? ??",
+            "rip 3 7",
+            "add 12",
+            "expect 47 08",
+            "add -12"
+          ],
+          "source": "Checked 1.0.0.3460 at RVA 0x50D2570; docs/maintainers/MAINTAINING.md data gates. Also 1.0.0.3462 RVA 0x50D2BD0."
+        },
+        {
+          "pattern": "40 55 48 83 EC 20 48 8B EA 8B 85 C4 00 00 00 83 E0 01 85 C0 74 ?? 83 A5 C4 00 00 00 FE 48 8D 8D 40 01 00 00 E8 ?? ?? ?? ?? 48 83 C4 20 5D C3 48 8D 8A 30 01 00 00",
+          "ops": [
+            "add 50836",
+            "expect 48 8d 0d ?? ?? ?? ?? e9",
+            "rip 3 7",
+            "add 12",
+            "expect 38 08",
+            "add -12"
+          ],
+          "source": "written from the game's code (Claude, BSX gap-map work) on 1.0.0.3732, 2026-11-20; offline disassembly against 1.0.0.3576: the thunk that passes the descriptor; its static initializer stores the vtable of RTTI .?AVTrocTrUseItemReserveSlotReq@pa@@ there; kind 0x838, as on 1.0.0.3663 (PF-014)"
+        },
+        {
+          "pattern": "48 8D 55 20 E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 44 0F B7 05 ?? ?? ?? ?? 48 8D 05 ?? ?? ?? ?? FF 05 ?? ?? ?? ?? 4C 8D 4D 18 48 89 45 18 48 8D 55 20 48 8D 05 ?? ?? ?? ?? 48 89 45 20 48 8D 45 28 48 89 44 24 38 48 8D 45 F0 48 89 44 24 30 48 8D 45 10 48 89 44 24 28 E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 44 0F B7 05 ?? ?? ?? ?? 48 8D 05 ?? ?? ?? ?? FF 05 ?? ?? ?? ?? 4C 8D 4D 18 48 89 45 18 48 8D 55 20 48 8D 05 ?? ?? ?? ?? 48 89 45 20 48 8D 45 28 48 89 44 24 38 48 8D 45 F0 48 89 44 24 30 48 8D 45 10 48 89 44 24 28 E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ??",
+          "ops": [
+            "add 0xAB",
+            "call",
+            "add 0xDB1",
+            "expect 48 8D 05",
+            "rip 3 7"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Resolved from unique caller anchor +0xAB into typed packet registration (0x2CDC9A0 on 3732, 0x2CD7F10 on 3663) +0xDB1 (lea rax, [descriptor]); raw u16 kind at +0xC is 0x838 on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 771,
+      "name": "ClientRequest::UseByInfoPacketKind",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Use-by-definition packet kind extracted from the native typed builder header store. Observation only; not a Lua request helper. Checked offline on 2976/3392/3424/3446/3460/3462; see docs/maintainers/MAINTAINING.md. No in-game validation. On 1.0.0.3663 the builder's header store holds 0x8A1, read by the same signature and its check of the bytes. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. On 1.0.0.3840 (game 2.06) the game renumbered its packet kinds: this one is 0xBEF (was 0x8A1 on 1.0.0.3732). The sender's header store and the +0xC kind of the descriptor whose initializer installs the TrocTrUseItemByItemInfoReq RTTI vtable both give 0xBEF, and the typed packet registration still loads that descriptor at the same place. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": [
+        "BSX"
+      ],
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 18 89 54 24 10 55 57 41 54 41 56 41 57 48 8D AC 24 A0 80 FF FF B8 60 80 00 00 E8 ?? ?? ?? ?? 48 2B E0 49 8B F9 4D 8B D0 48 8B D9 33 F6 66 89 75 90 C6 45 92 FF 4C 8D 3D ?? ?? ?? ?? 4C 89 7C 24 60 C6 44 24 68 01 4C 8D 25 ?? ?? ?? ?? 4C 89 64 24 60 48 8D 45 95 48 89 44 24 70 48 C7 44 24 78 C1 7F 00 00 40 88 75 80 48 8B 44 24 60 4C 8B 48 08 4C 8D 35 ?? ?? ?? ?? 41 B8 04 00 00 00 49 8B D2 48 8D 4C 24 60 4D 3B CE 75 ?? E8 ?? ?? ?? ?? EB ?? 41 FF D1 8B 07 89 85 98 7F 00 00 48 8B 44 24 60 4C 8B 48 08 41 B8 04 00 00 00 48 8D 95 98 7F 00 00 48 8D 4C 24 60 4D 3B CE 75 ?? E8 ?? ?? ?? ?? EB ?? 41 FF D1 48 8B 44 24 60 4C 8B 48 08 41 B8 01 00 00 00 48 8B 95 B0 7F 00 00 48 8D 4C 24 60 4D 3B CE 75 ??",
+          "ops": [
+            "add 337",
+            "expect B9 ?? ?? ?? ?? 66 89 4D 90 88 45 92",
+            "read u32 1"
+          ],
+          "source": "Checked 1.0.0.2976 at RVA 0xBB7E81; docs/maintainers/MAINTAINING.md data gates. Also 1.0.0.3392 RVA 0xCD9C91. Also 1.0.0.3424 RVA 0xCDA491. Also 1.0.0.3446 RVA 0xCDA551. Also 1.0.0.3460 RVA 0xCDB991. Also 1.0.0.3462 RVA 0xCDB991."
+        },
+        {
+          "pattern": "B9 A1 08 00 00 66 89 4D ?? 88 45 ?? 0F B7 45 ?? 66 83 C0 05",
+          "ops": [
+            "read u16 1"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "48 8D 55 20 E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 44 0F B7 05 ?? ?? ?? ?? 48 8D 05 ?? ?? ?? ?? FF 05 ?? ?? ?? ?? 4C 8D 4D 18 48 89 45 18 48 8D 55 20 48 8D 05 ?? ?? ?? ?? 48 89 45 20 48 8D 45 28 48 89 44 24 38 48 8D 45 F0 48 89 44 24 30 48 8D 45 10 48 89 44 24 28 E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 44 0F B7 05 ?? ?? ?? ?? 48 8D 05 ?? ?? ?? ?? FF 05 ?? ?? ?? ?? 4C 8D 4D 18 48 89 45 18 48 8D 55 20 48 8D 05 ?? ?? ?? ?? 48 89 45 20 48 8D 45 28 48 89 44 24 38 48 8D 45 F0 48 89 44 24 30 48 8D 45 10 48 89 44 24 28 E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ??",
+          "ops": [
+            "add 0xAB",
+            "call",
+            "add 0x338",
+            "expect 48 8D 05",
+            "rip 3 7",
+            "read u16 0xC"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the typed packet registration loads the TrocTrUseItemByItemInfoReq descriptor (checked against its RTTI initializer on 1.0.0.3732 and 1.0.0.3840); its u16 kind is at +0xC"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The typed packet registration (reached from its unique caller +0xAB) loads the TrocTrUseItemByItemInfoReq descriptor at +0x338, the global whose initializer installs that class's RTTI vtable; the u16 at descriptor +0xC is the kind the sender stores in the packet header.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 772,
+      "name": "TimeWrap::CooldownSeconds",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "TimeWrap core absolute cooldown deadline member, extracted from the cmp rdx,[rbx+displacement] before CooldownDecision. Observation only; field-time refusal still applies. Checked offline on 2976/3392/3424/3446/3460/3462; see docs/maintainers/MAINTAINING.md. No in-game validation. On 1.0.0.3840 the deadline is at +0x218 (was +0x1F8): the core check compares cmp rdx, [rbx+0x218] before TimeWrap::CooldownDecision (581), which is why the audit saw +0x1F8 gone from TimeWrap::CheckCanTimeWrapCore (580). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": [
+        "BSX"
+      ],
+      "signatures": [
+        {
+          "pattern": "48 3B 93 ?? 01 00 00 48 8B 4C 24 50 B2 01 48 8B 01 73 10 FF 50 20 32 C0 48 8B 5C 24 58 48 83 C4 40 5F C3 FF 50 20 B0 01",
+          "ops": [
+            "expect 48 3B 93 ?? ?? ?? ??",
+            "read u32 3"
+          ],
+          "source": "Checked 1.0.0.2976 at RVA 0x17E6AF2; docs/maintainers/MAINTAINING.md data gates. Also 1.0.0.3392 RVA 0x191D022. Also 1.0.0.3424 RVA 0x191E282. Also 1.0.0.3446 RVA 0x191EE52. Also 1.0.0.3460 RVA 0x1921F62. Also 1.0.0.3462 RVA 0x1921F62."
+        },
+        {
+          "pattern": "rtti .?AVConditionData_CheckCanTimeWrap@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "find_in_func E8 ?? ?? ?? ?? 0F B6 D8 80 F3 01",
+            "call",
+            "find_in_func 48 3B 93 ?? ?? ?? ?? 48 8B 4C 24 ?? B2 01",
+            "read u32 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        },
+        {
+          "pattern": "48 3B 93 ?? ?? 00 00 48 8B 4C 24 50 B2 01 48 8B 01 73 10 FF 50 20 32 C0 48 8B 5C 24 58 48 83 C4 40 5F C3 FF 50 20 B0 01",
+          "ops": [
+            "read u32 3"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): signature 0 with the deadline's high byte left open"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Evaluate slot 21 of ConditionData_CheckCanTimeWrap calls the core check, which computes current field time in seconds. The compare at 0x1989892/0x198B722 uses [RBX+0x1F8] as the absolute deadline and refuses when the current time is below it.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 773,
+      "name": "TimeWrap::RequesterReturn",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Return site immediately after the native client requester calls CheckCanTimeWrapCore. Caller classification only, not an ordinary-sleep ownership guarantee. Checked offline on 2976/3392/3424/3446/3460/3462; see docs/maintainers/MAINTAINING.md. No in-game validation.",
+      "seen_in": [
+        "BSX"
+      ],
+      "signatures": [
+        {
+          "pattern": "84 C0 74 ?? 48 8B 4B 08 4C 8D 44 24 58 E8 ?? ?? ?? ?? 48 83 C4 40 5B C3 CC CC CC CC CC CC CC CC CC CC CC 48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 30 48 8B FA 48 8B 41 68 48 8B 98 68 01 00 00",
+          "ops": [],
+          "source": "Checked 1.0.0.2976 at RVA 0x50B0ED; docs/maintainers/MAINTAINING.md data gates. Also 1.0.0.3392 RVA 0x5BF80D. Also 1.0.0.3424 RVA 0x5C009D. Also 1.0.0.3446 RVA 0x5C010D. Also 1.0.0.3460 RVA 0x5C0AED. Also 1.0.0.3462 RVA 0x5C0AED."
+        },
+        {"pattern": "48 8B CB E8 ?? ?? ?? ?? 84 C0 74 ?? 48 8B 4B 08 4C 8D 44 24 ?? E8 ?? ?? ?? ?? 48 83 C4 ??", "ops": ["add 8"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "This is the TEST AL, AL following the requester’s core-check call. On success the caller passes [RBX+8] and a pointer to its saved argument to the native builder, whose header kind matches TrocTrSetTimeWrapCoolTimeReq.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 774,
+      "name": "TimeWrap::ReceiverReturn",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Return site immediately after the native server receiver calls CheckCanTimeWrapCore. Caller classification only, not permission to call the receiver. Checked offline on 2976/3392/3424/3446/3460/3462; see docs/maintainers/MAINTAINING.md. No in-game validation.",
+      "seen_in": [
+        "BSX"
+      ],
+      "signatures": [
+        {
+          "pattern": "84 C0 74 ?? 8B 55 7F 49 8B CE E8 ?? ?? ?? ?? 4C 8D 35 ?? ?? ?? ?? 4C 89 75 F7 C6 45 FF 00 48 8D 05 ?? ?? ?? ?? 48 89 45 F7 48 89 7D 07 48 85 F6 74 ?? 48 8B 06 48 8B CE FF 90 E8 00 00 00 48 89 45 07",
+          "ops": [],
+          "source": "Checked 1.0.0.2976 at RVA 0x29CFE3B; docs/maintainers/MAINTAINING.md data gates."
+        },
+        {
+          "pattern": "84 C0 74 ?? 8B 55 7F 49 8B CE E8 ?? ?? ?? ?? 4C 8D 35 ?? ?? ?? ?? 4C 89 75 F7 C6 45 FF 00 48 8D 05 ?? ?? ?? ?? 48 89 45 F7 48 89 5D 07 48 85 F6 74 ?? 48 8B 06 48 8B CE FF 90 E8 00 00 00 48 89 45 07",
+          "ops": [],
+          "source": "Checked 1.0.0.3392 at RVA 0x2C47333; docs/maintainers/MAINTAINING.md data gates. Also 1.0.0.3424 RVA 0x2C48AC3. Also 1.0.0.3446 RVA 0x2C4A413. Also 1.0.0.3460 RVA 0x2C4DD53. Also 1.0.0.3462 RVA 0x2C4E083."
+        },
+        {
+          "pattern": "rtti .?AVTrocTrSetTimeWrapCoolTimeReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func E8 ?? ?? ?? ?? 84 C0 74 ?? 8B 55 ?? 49 8B CE E8",
+            "add 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Receiver slot 2 of TrocTrSetTimeWrapCoolTimeReq calls the same core as ConditionData_CheckCanTimeWrap with RCX=R14. The first instruction after that call tests AL before proceeding with the decoded request argument.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 775,
+      "name": "LoadingManager::TerminalState",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "A constant, not a member offset: the LoadingManager::Progress (ID 248) value that LoadingManager::Finish writes, and Update writes when a load is done. It is 0x18 on builds up to 1.0.0.3576 and 0x19 on 1.0.0.3663, where Update writes 0x18 on the way (RVA 0x883003) and 0x19 on its separate finishing path (0x883070) before it drains callbacks and publishes the completion property. BSX completion events and the self-test world trace treat progress == this value and BlockingActorCount (ID 249) == 0 as the loading manager's terminal state. Values for builds before 3663 are the constant BSX used before this ID existed, covered by the fixed-contract comparisons in docs/research/BUILD_EVIDENCE.md. Offline evidence only; not a readiness proof.",
+      "seen_in": [
+        "BSX"
+      ],
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 18 48 89 74 24 20 88 54 24 10 57 48 83 EC 50 0F B6 F2 48 8B F9 48 8D 4C 24 60 FF 15 ?? ?? ?? ?? C6 87 ?? ?? ?? ?? ??",
+          "ops": [
+            "read u8 0x2A"
+          ],
+          "source": "Codex report-only research checked by maintainer review, 2026-11-13: unique once in 1.0.0.3576 and 1.0.0.3663 (LoadingManager::Finish prologue; the progress store mov byte [rdi+disp32],imm8 at +0x24: 3576 RVA 0x859754, 3663 RVA 0x8865E4)."
+        },
+        {"pattern": "C6 87 4C 02 00 00 ?? 83 BF 38 01 00 00 00 76 ?? 48 8D 54 24 ?? 48 8D 8F 30 01 00 00", "ops": ["read u8 6"], "source": "CDAL, from the game's code alone on 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Finish stores 0x19 into the progress byte [RDI+0x24C] at 0x8865E4/0x886D04. The update state machine writes the same final value to [R13+0x24C] at 0x883070/0x883790 before dispatching completion.", "checked_builds": ["1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 776,
+      "name": "LoadingManager::ActorManager",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Byte offset of the loading actor-manager pointer in LoadingManager. Update loads it into RAX from RCX and reads the local actor at that object's +0x50: [[manager+offset]+0x50]. 0xB8 on builds up to 1.0.0.3576, 0x1A8 on 1.0.0.3663 (3576 RVA 0x855C8E, 3663 RVA 0x8825EE). BSX completion compares the field-entry actor with this local actor. Values for builds before 3663 are the constant BSX used before this ID existed, covered by the fixed-contract comparisons in docs/research/BUILD_EVIDENCE.md. Offline evidence only. On 1.0.0.3840 the offset is still 0x1A8: Update loads [rcx+0x1A8] into RAX and the local actor from [rax+0x50], now into R12 (was RSI). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": [
+        "BSX"
+      ],
+      "signatures": [
+        {
+          "pattern": "44 89 64 24 50 48 8B 81 ?? ?? ?? ?? 48 8B 70 50",
+          "ops": [
+            "read u32 8"
+          ],
+          "source": "Codex report-only research checked by maintainer review, 2026-11-13: unique once in 1.0.0.3576 and 1.0.0.3663 (mov rax,[rcx+disp32] then mov rsi,[rax+0x50] in LoadingManager::Update)."
+        },
+        {
+          "pattern": "48 8B 81 ?? ?? ?? ?? 48 8B 70 50 48 89 74 24 ?? 48 85 F6 74 ?? BA 04 00 00 00 41 B8 10 00 00 00",
+          "ops": [
+            "read u32 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "48 8B 81 ?? ?? ?? ?? 4C 8B 60 50 4D 85 E4",
+          "ops": [
+            "read u32 3"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): Update loads [rcx+N] and the local actor at +0x50 into R12 (1.0.0.3840)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "LoadingManager::Update loads [rcx+N] into RAX and the local actor from [rax+0x50] (into RSI up to 1.0.0.3732, R12 on 1.0.0.3840), then null-checks it.", "checked_builds": ["1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 777,
+      "name": "PlayerCameraComponent::Script",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Byte offset of the camera script pointer in PlayerCameraComponent, read from RDI in the body that contains PlayerCameraComponent::AfterApply (ID 186) before its virtual call at +0x18. 0x340 on builds up to 1.0.0.3576, 0x370 on 1.0.0.3663 (3576 RVA 0xD590E8, 3663 RVA 0xD91F68). BSX completion requires it nonzero for a camera witness. Values for builds before 3663 are the constant BSX used before this ID existed, covered by the fixed-contract comparisons in docs/research/BUILD_EVIDENCE.md. Offline evidence only.",
+      "seen_in": [
+        "BSX"
+      ],
+      "signatures": [
+        {
+          "pattern": "48 8B 8F ?? ?? ?? ?? 48 8B 01 FF 50 18 48 8B D0 48 8D 4D 50 E8 ?? ?? ?? ?? 48 8D 55 50 48 8D 4D A0",
+          "ops": [
+            "read u32 3"
+          ],
+          "source": "Codex report-only research checked by maintainer review, 2026-11-13: unique once in 1.0.0.3576 and 1.0.0.3663."
+        },
+        {"pattern": "48 8B 8F ?? ?? ?? ?? 48 8B 01 FF 50 18 48 8B D0 48 8D 4D ?? E8 ?? ?? ?? ?? 48 8D 55 ??", "ops": ["read u32 3"], "source": "CDAL, from the game's code alone on 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The function referencing ::pa::gameClientScript::createPlayerCameraComponentScript stores the resulting script at [RDI+0x370]. At 0xD91F68/0xD929B8 it reads that member into RCX and calls the script vtable at +0x18.", "checked_builds": ["1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

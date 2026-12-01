@@ -1,0 +1,24 @@
+{
+  "name": "Heal on load",
+  "version": "1.0.0",
+  "lua_api": 3,
+  "changes": true,
+  "needs_ids": [
+    "WorldSystem::sInstance",
+    "WorldSystem::ActorManager",
+    "ClientActorManager::ControlledActor",
+    "pa::ClientActorManager::vftable",
+    "pa::ClientNormalInGameActor::vftable",
+    "pa::ClientChildOnlyInGameActor::vftable",
+    "Actor::Components",
+    "ActorComponents::Status",
+    "pa::ClientStatusActorComponent::vftable",
+    "CommonStatusActorComponent::StatContainer",
+    "StatusComponent::StatEntries",
+    "StatEntry::Current",
+    "StatDefinitions::ClientRoot",
+    "StatDefinitions::ServerRoot",
+    "GameTime::Now",
+    "StatusComponent::ApplyStatDelta"
+  ]
+}

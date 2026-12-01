@@ -1,0 +1,24 @@
+{
+  "symbols": [
+    {
+      "id": 1887,
+      "name": "UiControl::DescriptorLink",
+      "kind": "offset",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479: displacement of the descriptor pointer in the object reached through a UI control's +0xA0 member. The getter at ID 323 reads it at +0x10 on 2976 and +0x28 on the six later images, then tests the descriptor phase and speed. This is a layout witness, not a UI ownership or lifetime guarantee. See bsx/lua/recipes/r6-combat.md. No in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 30 48 8B 41 38 C5 F8 29 74 24 20 C5 FA 10 35 ?? ?? ?? ?? 48 8B 38 8B 40 08 4C 8D 34 C7",
+          "ops": [
+            "add 0x54",
+            "expect 48 8B 5B ?? EB 03 48 8B DD",
+            "read u8 3"
+          ],
+          "source": "CDAL p4-b: ID 323 getter entry pattern and descriptor load checked in all seven supplied images."
+        },
+        {"pattern": "48 8B 9E A0 00 00 00 48 85 DB 74 ?? 48 8B 5B ?? EB ?? 48 8B DD 0F B6 83 81 02 00 00 3C 04", "ops": ["read u8 0xF"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The getter at 0x39191C0 (3663) and 0x391D710 (3732) walks the control list at RCX+0x38 and loads [RSI+0xA0] followed by [RBX+0x28], then filters on the descriptor phase byte at +0x281 and compares the speed from its +0x118 object's virtual slot 47 or the float at +0x24C against 1.0. The calls at 0xC160EC and 0xC16B3C respectively pass the list owner in RCX and test whether the returned float in XMM0 is within float epsilon of 1.0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

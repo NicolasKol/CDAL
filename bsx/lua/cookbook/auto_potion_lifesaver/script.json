@@ -1,0 +1,21 @@
+{
+  "name": "Auto-Eat & Food Lifesaver",
+  "version": "1.0.0",
+  "author": "BSX Example",
+  "lua_api": 7,
+  "changes": true,
+  "uses": ["ui", "player", "inventory", "definitions", "snapshots", "server_commands"],
+  "needs_ids": [
+    "pa::ClientActorManager::vftable",
+    "pa::ClientNormalInGameActor::vftable",
+    "pa::ClientChildOnlyInGameActor::vftable",
+    "ActorComponents::Equipment",
+    "pa::ClientEquipSlotActorComponent::vftable",
+    "Inventory::GetHolder",
+    "Inventory::GetItem",
+    "Inventory::GetBucketForItemRow",
+    "UsableItem::Use",
+    "ClientRequest::UseItemPacketKind",
+    "ClientRequest::SendPacket"
+  ]
+}

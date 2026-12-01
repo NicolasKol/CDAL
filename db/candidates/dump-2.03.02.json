@@ -1,0 +1,16 @@
+{
+  "comment": "Sites found on a cdal-dump of game 2.03.02 (exe 1.0.0.2976) for existing ids whose meaning can't be confirmed without an in-game test. Not compiled. Each signature matches exactly once on the dump. Promote one into db/symbols and db/builds/1.0.0.2976.json once a test in game confirms it.",
+  "candidates": [
+    {
+      "id": 30,
+      "name": "DragonSummon::VillageRestrict_Branch",
+      "kind": "code",
+      "pattern": "84 DB 0F 84 ?? ?? ?? ?? 8B 1D ?? ?? ?? ?? EB ?? 8B 1D ?? ?? ?? ?? 85 DB 0F 84",
+      "ops": ["add 2"],
+      "value": "0x7FD131",
+      "derivation": "Near je in the dragon summon check (function 0x7FCD90, which also holds id 29). Taking it skips a restriction exit that loads a message id, shows it and stores the error code in [r13]. Patching 0F 84 to 90 E9 would always take it. It sits 0x36D before the roof test; in 1.0x the village branch was about 0x309 before it.",
+      "doubt": "bl comes from a call that reads a stat, and a second path joins when bytes +0x272/+0x273 of a component are set, so this may be a dragon state check rather than the village check. Three other restriction exits come earlier in the function (0x7FCDFF, 0x7FCE1E, 0x7FCEEA). Don't patch it without a test in a village.",
+      "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+    }
+  ]
+}

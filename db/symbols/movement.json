@@ -1,0 +1,197 @@
+{
+  "symbols": [
+    {
+      "id": 3949,
+      "name": "AIFunction_ResetSprint::Execute",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Primary slot 7. RDX is writable u32 result storage; R8 is native execution context. Loads a handle through context+0x70, acquires its referenced lock scope, clears the handled object’s qword +0x498 and byte +0x4A8, releases the scope, writes result zero and returns the original result pointer in RAX. Incoming RCX is unused. Not established: safe external invocation, required execution phase, context lifetime or meaning of the second cleared byte. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVAIFunction_ResetSprint@pa@@",
+          "ops": [
+            "ptr 0x38",
+            "expect 48 89 5C 24 08 48 89 74 24 18 57 48 83 EC 30 48 8B FA 49"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVAIFunction_ResetSprint@pa@@",
+          "ops": [
+            "ptr 0x38",
+            "expect 48 89 5C 24 08 48 89 74"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Primary slot 7; clears [obj+0x498] and byte +0x4A8 under a lock scope via context+0x70, writes 0 to RDX storage and returns RDX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3950,
+      "name": "CharacterProxyInfo::SwimEndHeightRatio",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Offset of the four-byte serialized _swimEndHeightRatio member relative to CharacterProxyInfo. Same reader contract as the start member, with RDX=RSI+0x74 and R8D=4. Not established: numeric representation beyond four-byte storage, runtime hysteresis equation, units, range and safe mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 56 6C 48 8B 07 45 8B C5 48 8B CF FF 50 28 84 C0 75 ?? 33 DB 48 8D 05 ?? ?? ?? ??",
+          "ops": [
+            "add 0x47",
+            "expect 48 8D 56 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8D 56 70 48 8B 07 41 B8 04 00 00 00 48 8B CF FF 50 28 84 C0 75 0E 33 DB 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 56 74 48 8B 07 41 B8 04 00 00 00 48 8B CF FF 50 28 84 C0 75 0E 33 DB 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 56 78",
+          "ops": [
+            "read u8 40"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): CharacterProxyInfo parser: reads 4 bytes into RSI+0x74 right after the read into RSI+0x70, failure string names _swimEndHeightRatio.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3951,
+      "name": "CharacterProxyInfo::SwimStartHeightRatio",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Offset of the four-byte serialized _swimStartHeightRatio member relative to a CharacterProxyInfo record. At the parser site RSI is the destination record, RDI is the reader; RDX receives RSI+0x70, R8D=4 and reader virtual +0x28 performs the read. Not established: numeric representation beyond four-byte storage, runtime consumer equation, units, valid range and definition lifetime. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 56 6C 48 8B 07 45 8B C5 48 8B CF FF 50 28 84 C0 75 ?? 33 DB 48 8D 05 ?? ?? ?? ??",
+          "ops": [
+            "add 0x22",
+            "expect 48 8D 56 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8D 56 70 48 8B 07 41 B8 04 00 00 00 48 8B CF FF 50 28 84 C0 75 0E 33 DB 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 56 74 48 8B 07 41 B8 04 00 00 00 48 8B CF FF 50 28 84 C0 75 0E 33 DB 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 56 78",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): CharacterProxyInfo parser: reads 4 bytes into RSI+0x70, failure string names _swimStartHeightRatio.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3952,
+      "name": "FallDamageIgnoreState::AddTargetKey",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the source component used by the named handler; EDX is a target actor key. Resolves a server character scope for that key and checks validity. Under native referenced locking, rejects duplicate keys, grows the component’s u32 vector if necessary, appends the key and increments its count. It subsequently adds reverse bookkeeping on the target. No useful scalar return is established. Not established: full actor-identity/generation contract, lifetime, thread, safe invocation or actual damage-calculation coverage. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTriggerCustomGamePlayEventHandler_IgnoreFallingDamageToTargetServer@pa@@",
+          "ops": [
+            "ptr 0x2E0",
+            "add 0x6D",
+            "expect E8",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 08 55 56 57 48 83 EC 60 8B DA 48 8B F9 44 8B C2 48 8D 54 24 40 48 8B 0D ?? ?? ?? ?? 48 8B 49 50 E8 ?? ?? ?? ?? 90 80 7C 24 50 00",
+          "ops": [
+            "expect 48 89 5C 24 08 55 56 57"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called from phase 0 of the IgnoreFallingDamage dispatch (slot 92); appends a u32 key to a vector at +0x558 after a duplicate check, under a lock scope.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3953,
+      "name": "FallDamageIgnoreState::RemoveTargetKey",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the source component; EDX is the target actor key. Resolves and validates the target scope, searches the source’s u32 vector under native locking, and removes a found key by copying the last element into its position and decrementing count. The found-key path also removes reverse bookkeeping on the target. No useful scalar return is established. Not established: teardown guarantees, stale-key behavior, thread, safe calls or when damage behavior changes. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTriggerCustomGamePlayEventHandler_IgnoreFallingDamageToTargetServer@pa@@",
+          "ops": [
+            "ptr 0x2E0",
+            "add 0x4D",
+            "expect E8",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 18 48 89 74 24 20 57 48 83 EC 50 8B DA 48 8B F1 44 8B C2 48 8D 54 24 30 48 8B 0D ?? ?? ?? ?? 48 8B 49 50 E8 ?? ?? ?? ??",
+          "ops": [
+            "expect 48 89 5C 24 08 48 89 6C"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called from phase 2 of the same dispatch; removes a found key from the u32 vector by moving the last element.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3954,
+      "name": "SprintState::EnableThreshold",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Direct four-byte global read with movsxd; its sign-extended value supplies the threshold for the condition’s unsigned qword comparison. Both supplied dumps contain decimal 5000. It is not a pointer slot. Not established: units, initialization/configuration source, other consumers or consequences of changing it. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVAICondition_CheckEnableSprint@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "add 0x2C",
+            "expect 48 63 3D",
+            "rip 3 7"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8B DA 48 8B 42 08 48 8D 50 08 33 C9 48 85 C0 48 0F 44 D1 48 8B 12 48 8D 4C 24 38 E8 ?? ?? ?? ?? 90 48 63 3D ?? ?? ?? ?? 48 8B 43 08 48 8B 48 68 48 8B 41 58 48 8B 98 98 04 00 00",
+          "ops": [
+            "add 0x22",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Global read by movsxd in slot 1 of AICondition_CheckEnableSprint and compared (setae) with qword [obj+0x498], the field ResetSprint clears. Value 5000 on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3955,
+      "name": "TriggerCustomGamePlayEventHandler_IgnoreFallingDamageToTargetServer::Dispatch",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Primary slot 92. RDX is writable u32 result storage; R8 supplies the source actor; R9 supplies a target actor whose +0x60 u32 is forwarded as its key. Argument 5, at entry RSP+0x28, points to a phase byte. Phase 0 calls AddTargetKey; phase 2 calls RemoveTargetKey. Those branches write result zero and return its pointer. Missing source or other phases copy native error values instead. Not established: phase names beyond numeric 0/2, error meanings, actual damage suppression, thread or safe calls. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTriggerCustomGamePlayEventHandler_IgnoreFallingDamageToTargetServer@pa@@",
+          "ops": [
+            "ptr 0x2E0",
+            "expect 40 53 48 83 EC 20 48 8B DA 4D 85 C0 75 11 8B 05"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVTriggerCustomGamePlayEventHandler_IgnoreFallingDamageToTargetServer@pa@@",
+          "ops": [
+            "ptr 0x2E0",
+            "expect 40 53 48 83 EC 20 48 8B"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 92; reads phase byte at [RSP+0x28 at entry], 0 calls AddTargetKey, 2 calls RemoveTargetKey, writes 0 and returns RDX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

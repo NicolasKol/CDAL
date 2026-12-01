@@ -1,0 +1,80 @@
+{
+  "symbols": [
+    {
+      "id": 1502,
+      "name": "FrameTimer::BeforeMenuTimeScaleSamples",
+      "kind": "code",
+      "description": "Checked offline on 2976/3392/3424/3446/3460/3462/3479. This is FrameTimer::Update (140) +0x1F, the vmovaps [rax-0x48],xmm7 in its prologue, before either native call to GetMenuTimeScale (323). RCX is the borrowed frame owner, RAX is the entry RSP, and current RSP is entry RSP-0x1D8. The previous instruction saved XMM6; XMM7 and later nonvolatile XMM registers are not yet saved. Instant Menu Pause 1.3 locates the corresponding later-build instruction for its extra filtered getter call and smoothing-field write. The same instruction is present on 2976. This is an instruction/phase witness, not a callable entry, safe callback or thread/lifetime guarantee; preserve all registers, flags and native prologue/unwind behavior, and see docs/research/calls/ui.md. On 1.0.0.3840 FrameTimer::Update's prologue saves rsi and r13 as well, so the xmm7 save is at entry+0x24 (was +0x1F); xmm6 is saved just before it, and xmm9/xmm14 are saved instead of xmm10.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "C5 F8 29 78 B8 C5 78 29 40 A8 C5 78 29 48 98 C5 78 29 58 88 C5 78 29 A0 78 FF FF FF C5 78 29 A8 68 FF FF FF C5 78 29 B0 58 FF FF FF 48 8B F9 48 8B 51 68 8B 42 6C",
+          "source": "FrameTimer::Update (ID 140, now 0xC699B0) prologue: vmovaps [rax-0x48],xmm7 right after the xmm6 save, followed by the same mov rdi,rcx; mov rdx,[rcx+0x68]; mov eax,[rdx+0x6c] body. test-sig 0xC699D4 on 3840, not found on 3732"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 10 48 89 68 18 56 57 41 54 41 56 41 57 48 81 EC B0 01 00 00",
+          "ops": [
+            "add 0x1F",
+            "expect C5 F8 29 78 B8 C5 78 29 40 A8 C5 78 29 50 98 C5 78 29 58 88"
+          ],
+          "source": "CDAL c2-ui, reuses the unique FrameTimer::Update entry and checks the prologue on seven supplied images; the Instant Menu Pause 1.3 locator provides the mod lead."
+        },
+        {
+          "pattern": "C5 78 29 A0 ?? ?? ?? ?? C5 78 29 A8 ?? ?? ?? ?? 48 8B F9 48 8B 51 68 8B 42 6C 89 42 68",
+          "ops": [
+            "add -0x14",
+            "expect C5 F8 29 78 B8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The function that samples QueryPerformanceCounter and references UITimeScale_0 calls the same scalar getter twice (0x39191C0 on 3663, 0x391D710 on 3732), using its XMM0 results for the UI scale and smoothing. At entry +0x1F, vmovaps [rax-0x48],xmm7 follows the XMM6 save and precedes both getter calls and the later XMM saves, with RCX still holding the frame owner, RAX holding entry RSP and RSP lowered by 0x1D8.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1503,
+      "name": "Movie::Open_ByteStreamFactoryReturn",
+      "kind": "code",
+      "description": "Checked offline on 2976/3392/3424/3446/3460/3462/3479. The test eax,eax immediately after Movie::Open calls imported MFCreateMFByteStreamOnStream; it is the return address used to identify that factory call. The preceding RCX is the source IStream pointer and RDX points to the output IMFByteStream pointer in the caller frame; EAX holds HRESULT on return. The successful path writes bytes through the stream vtable at Movie::Open_WriteCall (59), 0x26 bytes after this return site on the checked images. No-Intro-Splash 0.6 matches this factory-call context, filters by its return address, then observes and redirects the selected stream class Write. This is an instruction/caller identity, not a function entry, stream lifetime or startup timing guarantee. See docs/research/calls/ui.md. Used by No-Intro-Splash (Skip Startup - Splash Videos) (byte pattern; from CDAL's research records, commit 7c6bdc01).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8D 54 24 60 48 8B 4D A8 FF 15 ?? ?? ?? ?? 85 C0 0F 88 ?? ?? ?? ?? 44 89 AD 78 11 00 00 48 8B 4C 24 60 48 8B 01 4C 8D 8D 78 11 00 00 44 8B 45 94 48 8B 55 88 FF 50 60",
+          "ops": [
+            "add 15",
+            "expect 85 C0 0F 88"
+          ],
+          "source": "No-Intro-Splash 0.6 by Gametism: factory-caller scan; CDAL c2-ui matched the signature uniquely and checked the MFPlat import and ID 59 on each of seven supplied images."
+        },
+        {"pattern": "48 8D 54 24 ?? 48 8B 4D ?? FF 15 ?? ?? ?? ?? 85 C0 0F 88 ?? ?? ?? ?? 44 89 AD ?? ?? ?? ??", "ops": ["add 0xF", "add 0x26", "expect FF 50 60", "add -0x26"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The import table identifies the immediately preceding call as MFPlat.DLL!MFCreateMFByteStreamOnStream, with RCX loaded from the IStream out slot filled by CreateStreamOnHGlobal and RDX pointing to the caller's IMFByteStream out slot. The return instruction tests the HRESULT in EAX, and the success path loads that output stream and calls its Write slot at vtable +0x60, exactly 0x26 bytes after the test.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1504,
+      "name": "UiPhaseManager::EnqueueMenuAction",
+      "kind": "function",
+      "description": "Checked offline on 2976/3392/3424/3446/3460/3462/3479; not validated in game. Normal function entry selected by reproducing Quick Menu Hotkeys 1.11.0 close resolver: two aligned native caller sites per image agree on this target and a root+0x98 manager route. RCX is a borrowed manager; DL and R8B are copied into bytes +8 and +9 of an allocated native request which is transferred to manager+0x68 on 2976 or +0x78 later, under a native scope. The observed mod passes zero in both byte arguments. Fifteen direct caller instructions were identified on each image. This is a shared request path, not proof of a panel close, permission to bypass eligibility, a controlled-player identity, UI-thread safety, or a complete callable prototype. Argument meanings, return, reference ownership, indirect callers and calling context remain incomplete. See docs/research/calls/ui.md. Used by Quick Menu Hotkeys (byte pattern; from CDAL's research records, commit 7c6bdc01).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 07 44 88 77 08 40 88 6F 09 EB 03 48 8B FB 48 89 5C 24 50 48 8B C3 48 85 FF 48 0F 45 C7 48 89 44 24 50 48 8D 4E 68 48 8D 54 24 50 E8 ?? ?? ?? ?? 90",
+          "ops": [
+            "add -0x8F",
+            "expect 48 89 5C 24 10 48 89 6C 24 18 56 57 41 56 48 83 EC 30"
+          ],
+          "source": "CDAL c2-ui: Quick Menu Hotkeys 1.11.0 close-resolver lead; independent caller and function-body witnesses on seven supplied images. See docs/research/calls/ui.md."
+        },
+        {
+          "pattern": "48 89 07 44 88 77 08 40 88 6F 09 EB 03 48 8B FB 48 89 5C 24 50 48 8B C3 48 85 FF 48 0F 45 C7 48 89 44 24 50 48 8D 4E 78 48 8D 54 24 50 E8 ?? ?? ?? ?? 90",
+          "ops": [
+            "add -0x93",
+            "expect 48 89 5C 24 10 48 89 6C 24 18 56 57 41 56 48 83 EC 30"
+          ],
+          "source": "CDAL c2-ui: Quick Menu Hotkeys 1.11.0 close-resolver lead; independent caller and function-body witnesses on seven supplied images. See docs/research/calls/ui.md."
+        },
+        {"pattern": "rtti .?AVUIGamePlayControl_Root_DemoPlayTimer@uiCommonScript@pa@@", "ops": ["ptr 0x120", "add 0xC4", "expect 41 B0 01 33 D2 48 8B 89 98 00 00 00 E8", "add 0xC", "rip 1 5", "expect 48 89 5C 24 ?? 48 89 6C 24 ?? 56 57 41 56 48 83 EC ?? 41 0F B6 E8 44 0F B6 F2"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "DemoPlayTimer slot 36 and a second native caller both reference DemoPlayDescPanel and call this entry with RCX loaded from [root+0x98] and DL=0, using R8B=1 and R8B=0 respectively. The callee sets the pa::UIPhaseData vtable, stores those argument bytes at +0x8 and +0x9, and passes the record to the append routine for the manager's +0x78 array, which stores the pointer and increments the count.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

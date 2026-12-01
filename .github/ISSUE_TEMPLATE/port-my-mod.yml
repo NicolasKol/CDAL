@@ -1,0 +1,43 @@
+name: Port my mod
+description: Ask the maintainer to port your mod to CDAL for you, so it keeps working after game patches
+labels: ["port request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The maintainer ports your mod to CDAL and sends it back to you as a pull request or a zip, built and tested in game. You stay the author, and nothing is published without your OK. What happens step by step is in `docs/guides/MOD_AUTHORS.md`, section "We can port it for you". If you'd rather not use GitHub, ask on the [CDAL Discord server](https://discord.gg/Ucyp39ayUX) instead.
+  - type: input
+    id: mod
+    attributes:
+      label: Your mod
+      description: Its name, and its Nexus Mods page if it has one.
+      placeholder: My Mod, https://www.nexusmods.com/crimsondesert/mods/1234
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Where the source is
+      description: A link to the repository or a download (a private link is fine), or say how you'd like to share it. A mod can only be ported from its source.
+    validations:
+      required: true
+  - type: textarea
+    id: build
+    attributes:
+      label: How you build it
+      description: For example "Visual Studio 2022, open the .sln, Release x64" or "CMake". Leave empty if you don't know.
+  - type: dropdown
+    id: back
+    attributes:
+      label: How you want it back
+      options:
+        - a pull request to my repository
+        - a zip with the changed source
+        - either
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Features that matter most, hooks you know clash with other mods, or anything the port should leave alone.

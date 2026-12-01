@@ -1,0 +1,341 @@
+{
+  "symbols": [
+    {
+      "id": 3157,
+      "name": "CommonStatusActorComponent::CharacterInfoRow",
+      "kind": "offset",
+      "description": "u16 compact CharacterInfo ordinal at CommonStatusActorComponent+0x30. StatusComponent::GetStatEntry (47) dereferences its RCX stat container once to this status component, reads this word (2976 passes its address), and calls CharacterInfo::GetByRow. This is neither the Actor::Key nor a StatusInfo ordinal. It does not select the controlled actor or confer ownership. Checked by Claude: each signature resolves once on every listed build. No in-game validation. On 1.0.0.3840 the ordinal is still at +0x30; GetStatEntry passes it by value to the CharacterInfo table lookup (no u16* adapter, PF-074). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527, 1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "0F B7 90 ?? ?? ?? ?? E8 ?? ?? ?? ?? 8B D3 48 8B F8 E8 ?? ?? ?? ?? 8B 50 ?? 48 8B 47 ?? 8B 0C 90 83 F9 FF",
+          "ops": [
+            "add -9",
+            "expect 0F B7 50 ??",
+            "read u8 3"
+          ],
+          "source": "Codex static review for BSX Lua (l8s, checked by Claude)"
+        },
+        {
+          "pattern": "0F B7 90 ?? ?? ?? ?? 66 89 54 24 38 E8 ?? ?? ?? ?? 48 8D 4C 24 38 66 89 5C 24 38 48 8B F8 E8 ?? ?? ?? ?? 8B 48 ?? 48 8B 47 ?? 8B 14 88 83 FA FF",
+          "ops": [
+            "add -14",
+            "expect 48 83 C1 ??",
+            "read u8 3"
+          ],
+          "source": "Codex static review for BSX Lua (l8s, checked by Claude)"
+        },
+        {
+          "pattern": "48 8B 01 4C 8B F9 48 8B 50 08 48 8B 42 68 48 8B 48 20 48 83 C1 ?? E8 ?? ?? ?? ?? 48 8D 4C 24 40 0F B7 90 ?? ?? ?? ?? 66 89 54 24 40 E8 ?? ?? ?? ?? 33 DB 4C 8B F0 8B 70 38",
+          "ops": [
+            "read u8 21"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        },
+        {
+          "pattern": "48 8B 01 48 8B 0D ?? ?? ?? ?? 0F B7 50 ?? E8",
+          "ops": [
+            "read u8 13"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): StatusComponent::GetStatEntry (47) reads the word for the CharacterInfo table lookup"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "StatusComponent::GetStatEntry dereferences its container once to the status component and reads this word as the CharacterInfo ordinal for the table lookup.", "checked_builds": ["1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 3158,
+      "name": "CharacterInfo::StatusGroupInfo",
+      "kind": "offset",
+      "description": "u16 compact StatusGroupInfo ordinal in CharacterInfo: +0x5B8 on 1.0.0.2976, +0x3A6 on the eight reviewed later builds. The CharacterInfo parser names the member _statusGroupInfo; GetStatEntry (47) loads it from the CharacterInfo row returned for the status component and looks up that group. This is an ordinal in a different table, not a status ordinal or a stat-entry index. Checked by Claude: each signature resolves once on every listed build. No in-game validation. On 1.0.0.3840 the CharacterInfo reader still stores _statusGroupInfo at +0x3A6 (the fields before it moved up by 4 with the shorter row header, PF-074, and the alignment padding absorbed it). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527, 1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "0F B7 90 ?? ?? ?? ?? E8 ?? ?? ?? ?? 8B D3 48 8B F8 E8 ?? ?? ?? ?? 8B 50 ?? 48 8B 47 ?? 8B 0C 90 83 F9 FF",
+          "ops": [
+            "read u32 3"
+          ],
+          "source": "Codex static review for BSX Lua (l8s, checked by Claude)"
+        },
+        {
+          "pattern": "0F B7 90 ?? ?? ?? ?? 66 89 54 24 38 E8 ?? ?? ?? ?? 48 8D 4C 24 38 66 89 5C 24 38 48 8B F8 E8 ?? ?? ?? ?? 8B 48 ?? 48 8B 47 ?? 8B 14 88 83 FA FF",
+          "ops": [
+            "read u32 3"
+          ],
+          "source": "Codex static review for BSX Lua (l8s, checked by Claude)"
+        },
+        {
+          "pattern": "48 8B 01 4C 8B F9 48 8B 50 08 48 8B 42 68 48 8B 48 20 48 83 C1 ?? E8 ?? ?? ?? ?? 48 8D 4C 24 40 0F B7 90 ?? ?? ?? ?? 66 89 54 24 40 E8 ?? ?? ?? ?? 33 DB 4C 8B F0 8B 70 38",
+          "ops": [
+            "read u32 35"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        },
+        {
+          "pattern": "str CharacterInfo의 _statusGroupInfo를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x1e",
+            "expect 48 8D ??",
+            "read u32 3"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the _statusGroupInfo read before CharacterInfo's failure message, on 1.0.0.3732 and 1.0.0.3840"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The CharacterInfo reader passes the row field to the reader (lea rdx, [reg+N]) just before the failure message that names _statusGroupInfo; the signature starts from that message's one use.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 3159,
+      "name": "StatusInfo::GroupMappingIndex",
+      "kind": "offset",
+      "description": "u32 _statusIndexXXXXX member of a StatusInfo definition: +0x14 on 1.0.0.2976, +0x2C on the eight reviewed later builds. GetStatEntry (47) uses it to index the selected StatusGroupInfo i32 mapping. The mapped value, rather than this field, selects the 0x90-byte StatEntry. Distinct from the compact StatusInfo ordinal and serialized DefinitionRow::Key. Checked by Claude: each signature resolves once on every listed build. No in-game validation. GroupMappingIndex is +0x28 on 1.0.0.3840 (was +0x2C).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527, 1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "48 0F 45 C8 48 8B 47 50 8B 49 ?? 8B 14 88 83 FA FF 75 12 33 C0",
+          "ops": [
+            "add 8",
+            "expect 8B 49 ??",
+            "read u8 2"
+          ],
+          "source": "GetStatEntry (ID 47, 0x19E0F10) on 1.0.0.3840: rcx = StatusInfo row (cmovne), mov ecx,[rcx+0x28]; mov edx,[rax+rcx*4]; cmp edx,-1 (was [rax+0x2C] on 3732)"
+        },
+        {
+          "pattern": "0F B7 90 ?? ?? ?? ?? E8 ?? ?? ?? ?? 8B D3 48 8B F8 E8 ?? ?? ?? ?? 8B 50 ?? 48 8B 47 ?? 8B 0C 90 83 F9 FF",
+          "ops": [
+            "add 22",
+            "expect 8B 50 ??",
+            "read u8 2"
+          ],
+          "source": "Codex static review for BSX Lua (l8s, checked by Claude)"
+        },
+        {
+          "pattern": "0F B7 90 ?? ?? ?? ?? 66 89 54 24 38 E8 ?? ?? ?? ?? 48 8D 4C 24 38 66 89 5C 24 38 48 8B F8 E8 ?? ?? ?? ?? 8B 48 ?? 48 8B 47 ?? 8B 14 88 83 FA FF",
+          "ops": [
+            "add 35",
+            "expect 8B 48 ??",
+            "read u8 2"
+          ],
+          "source": "Codex static review for BSX Lua (l8s, checked by Claude)"
+        },
+        {
+          "pattern": "89 75 7F 48 8D 4D 7F E8 ?? ?? ?? ?? 8B 48 ?? 48 8B 43 ?? 44 39 3C 88 7C 6D 48 8B 47 68 48 8B 48 20 48 8B 79 18 E8 ?? ?? ?? ?? 48 8B D8",
+          "ops": [
+            "read u8 14"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched in the Breath StatusInfo lookup (0xA6244D on 3732 / 0xA61BCD on 3663) at `mov ecx, dword ptr [rax + 0x2c]` right after StatusInfo::GetByRow; `read u8 14` extracts 0x2C on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3160,
+      "name": "StatusGroupInfo::RegeneratingEntryMap",
+      "kind": "offset",
+      "description": "Pointer member in a StatusGroupInfo row to the i32 mapping consumed by GetStatEntry (47): +0x58 on 1.0.0.2976, +0x50 on the eight reviewed later builds. Index with StatusInfo::GroupMappingIndex; -1 takes the native no-entry return, otherwise the mapped dword selects container StatEntries plus index*0x90. The lookup itself does not validate the mapping-array length, entry-array bounds, entry ordinal, controlled identity or lifetime. Do not replace this map with ordinal*0x90. Checked by Claude: each signature resolves once on every listed build. No in-game validation. on 1.0.0.3840 GetStatEntry reaches rows through inlined cmovne default-row fallbacks; the mapping pointer is still at +0x50",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527, 1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "48 0F 45 C8 48 8B 47 50 8B 49 28 8B 14 88 83 FA FF",
+          "ops": [
+            "add 4",
+            "expect 48 8B 47 ??",
+            "read u8 3"
+          ],
+          "source": "GetStatEntry on 1.0.0.3840 still reads the mapping pointer at [row+0x50], indexed by dword, -1 meaning no entry; test-sig gives 0x50 on 3840"
+        },
+        {
+          "pattern": "0F B7 90 ?? ?? ?? ?? E8 ?? ?? ?? ?? 8B D3 48 8B F8 E8 ?? ?? ?? ?? 8B 50 ?? 48 8B 47 ?? 8B 0C 90 83 F9 FF",
+          "ops": [
+            "add 25",
+            "expect 48 8B 47 ??",
+            "read u8 3"
+          ],
+          "source": "Codex static review for BSX Lua (l8s, checked by Claude)"
+        },
+        {
+          "pattern": "0F B7 90 ?? ?? ?? ?? 66 89 54 24 38 E8 ?? ?? ?? ?? 48 8D 4C 24 38 66 89 5C 24 38 48 8B F8 E8 ?? ?? ?? ?? 8B 48 ?? 48 8B 47 ?? 8B 14 88 83 FA FF",
+          "ops": [
+            "add 38",
+            "expect 48 8B 47 ??",
+            "read u8 3"
+          ],
+          "source": "Codex static review for BSX Lua (l8s, checked by Claude)"
+        },
+        {
+          "pattern": "89 75 7F 48 8D 4D 7F E8 ?? ?? ?? ?? 8B 48 ?? 48 8B 43 ?? 44 39 3C 88 7C 6D 48 8B 47 68 48 8B 48 20 48 8B 79 18 E8 ?? ?? ?? ?? 48 8B D8",
+          "ops": [
+            "read u8 18"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched in the same Breath StatusGroupInfo lookup at `mov rax, qword ptr [rbx + 0x50]` loading the i32 entry mapping pointer; `read u8 18` extracts 0x50 on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3161,
+      "name": "StatusGroupInfo::sTable",
+      "kind": "data",
+      "description": "Address of the StatusGroupInfo table pointer slot used by GetStatEntry (47). Dereference once to the native table; its u32 capacity is at DefinitionTable::Capacity (+8), and DefinitionTable::CachedRows (+0x58) points to the qword array of borrowed row pointers indexed by compact group ordinal. A null slot is unloaded. The native lookup references resource statusgroupinfo and may load it; this ID grants no native call, ownership, lock or cache-completeness guarantee. Checked by Claude: each signature resolves once on every listed build. No in-game validation. On 1.0.0.3663 the manager layout changed, as for ItemInfoManager (92) and CharacterInfoManager (52): the u32 row count is at +0x28 and the rows are 0x18-byte entries at +0x20, with the row pointer at entry +0x08 (null until the native lookup loads the row). The +0x08 count and +0x58 row-pointer array above are for 1.0.0.3576 and earlier. DefinitionTable::Capacity and CachedRows (450, 451) describe the older layout and have no 1.0.0.3663 value. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): on 1.0.0.3840 slot 2 of StatusGroupInfoManager (0x2976B10) is mov [0x73FA2E8],rcx; ret, and StatusComponent::GetStatEntry (0x19E0F42) loads it.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527, 1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "48 8B F1 0F B7 DA 48 8B 09 48 83 C1 30 E8 ?? ?? ?? ?? 48 8D 4C 24 ?? 0F B7 90 A6 03 00 00",
+          "ops": [
+            "add 0x23",
+            "call",
+            "expect 48 83 EC ?? 44 0F B7 01 48 8B 0D ?? ?? ?? ??",
+            "add 8",
+            "rip 3 7"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked: the same number of code references to the global as on 1.0.0.3576"
+        },
+        {
+          "pattern": "0F B7 90 ?? ?? ?? ?? E8 ?? ?? ?? ?? 8B D3 48 8B F8 E8 ?? ?? ?? ?? 8B 50 ?? 48 8B 47 ?? 8B 0C 90 83 F9 FF",
+          "ops": [
+            "add 7",
+            "call",
+            "add 21",
+            "expect 48 8B 1D ?? ?? ?? ??",
+            "rip 3 7"
+          ],
+          "source": "Codex static review for BSX Lua (l8s, checked by Claude)"
+        },
+        {
+          "pattern": "0F B7 90 ?? ?? ?? ?? 66 89 54 24 38 E8 ?? ?? ?? ?? 48 8D 4C 24 38 66 89 5C 24 38 48 8B F8 E8 ?? ?? ?? ?? 8B 48 ?? 48 8B 47 ?? 8B 14 88 83 FA FF",
+          "ops": [
+            "add 12",
+            "call",
+            "add 21",
+            "expect 48 8B 1D ?? ?? ?? ??",
+            "rip 3 7"
+          ],
+          "source": "Codex static review for BSX Lua (l8s, checked by Claude)"
+        },
+        {
+          "pattern": "48 8B 01 4C 8B F9 48 8B 50 08 48 8B 42 68 48 8B 48 20 48 83 C1 ?? E8 ?? ?? ?? ?? 48 8D 4C 24 40 0F B7 90 ?? ?? ?? ?? 66 89 54 24 40 E8 ?? ?? ?? ?? 33 DB 4C 8B F0 8B 70 38",
+          "ops": [
+            "add 44",
+            "call",
+            "add 8",
+            "rip 3 7"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        },
+        {
+          "pattern": "rtti .?AVStatusGroupInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: an independent RE pass, checked again with diff-query on 1.0.0.3732 and 1.0.0.3840 (2026-11-28)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched StatusComponent::GetStatEntry and followed the call at +44 into StatusGroupInfo::GetByRow (0x725720 / 0x725390), resolving its RIP-relative table load at +8 to 0x7254000 (3732) / 0x724DE20 (3663).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3162,
+      "name": "Breath::StatusNameReference",
+      "kind": "data",
+      "description": "Address of a pointer slot initialized from the native narrow string Breath and read by the name-resolved StatusInfo path. Dereference the slot once to the native string holder, then dereference its first pointer for characters; both are borrowed and may be unavailable or replaced. The name is a dynamic lookup input, not a numeric StatusInfo ordinal, a serialized key, a controlled-player selector, or proof that ordinal 0x18 means oxygen. The native lookup can invoke registered callbacks. Checked offline on 1.0.0.3392/3424/3446/3460/3462/3479/3527/3576 only; no gameplay validation. Checked by Claude: each signature resolves once on every listed build. No in-game validation. on 1.0.0.3840 the existing signature 0 (hash of Breath, 41 B8 B5 2C 4E 54) resolves once to 0x7385698",
+      "seen_in": "1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527, 1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "41 B8 B5 2C 4E 54 48 8D 0D",
+          "ops": [
+            "add 0x22",
+            "rip 2 6"
+          ],
+          "source": "cdal suggest, 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8B 0D ?? ?? ?? ?? 48 8B 09 E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 4C 8B 1D ?? ?? ?? ?? 45 39 6B 6C",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "Codex static review for BSX Lua (l8t, checked by Claude)"
+        },
+        {
+          "pattern": "33 FF 44 38 7D 7F 0F 84 ?? ?? ?? ?? 44 89 7D 6F 48 8D 55 6F 48 8B 0D ?? ?? ?? ?? 48 8B 09 E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 4C 8B 1D ?? ?? ?? ??",
+          "ops": [
+            "add 20",
+            "rip 3 7"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the Breath name-resolution site (0xA62356 on 3732 / 0xA61AD6 on 3663) and resolved `mov rcx, qword ptr [rip + disp32]` at +20 to the slot holding the \"Breath\" string holder pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3163,
+      "name": "Breath::StatusRead_Call",
+      "kind": "code",
+      "description": "CALL StatusComponent::GetValueByKey in the native path that resolves the string Breath through registered name lookup and the StatusInfo table, validates the selected actor's character/group mapping, and then reads that actor's value. At this instruction RCX and RDI hold the actor's stat container, R8W the dynamically looked-up StatusInfo compact ordinal, RDX points to an output i64 at RSP+0x20, R9 is the native time, and R14 is the actor passed into this path. One checked caller obtains that actor from a validity-checked scope through its manager's user actor at +0x58 and the user's +0xD8 character pointer; the association with the active controlled character across possession changes and teardown remains to be established. This is one native consumer, not every Breath read; its selector is not proven to be 0x18 and its side effects, lifetimes and gameplay effect require further review. Checked offline on 1.0.0.3392/3424/3446/3460/3462/3479/3527/3576 only; no gameplay validation. Checked by Claude: each signature resolves once on every listed build. No in-game validation.",
+      "seen_in": "1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527, 1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "4C 8B CB 45 0F B7 C6 48 8D 55 ?? 48 8B CF E8 ?? ?? ?? ?? 90 48 8B 4D ?? 48 8B 01 B2 01 FF 50 20",
+          "ops": [
+            "add 14"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: same site instruction, surrounding code 0.76 alike, described offsets present on both builds"
+        },
+        {
+          "pattern": "4C 8B CB 44 0F B7 C5 48 8D 54 24 20 48 8B CF E8 ?? ?? ?? ?? 90 48 8B 8C 24 F0 00 00 00 48 8B 01 B2 01 FF 50 20 C5 F8 57 C0 C4 E1 FA 2A 44 24 20",
+          "ops": [
+            "add 15"
+          ],
+          "source": "Codex static review for BSX Lua (l8t, checked by Claude)"
+        },
+        {
+          "pattern": "4C 8B CB 45 0F B7 C6 48 8D 55 97 48 8B CF E8 ?? ?? ?? ?? 90 48 8B 4D 8F 48 8B 01 B2 01 FF 50 20 C5 F8 57 C0",
+          "ops": [
+            "add 14"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the StatusComponent::GetValueByKey call site in the Breath reader (0xA62499 on 3732 / 0xA61C19 on 3663) plus add 14 to land on the E8 call instruction.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3164,
+      "name": "pa::AICondition_InDrowning::Slot1",
+      "kind": "function",
+      "description": "Second slot (vtable +0x8) of the RTTI-identified pa::AICondition_InDrowning. Its body reads a pointer at RDX+0x68, loads that object's first pointer into RCX, and calls its virtual +0x310 on 1.0.0.2976 or +0x338 on 1.0.0.3392/3424/3446/3460/3462/3479/3527/3576; it tests AL and returns the inverted zero test in AL. The virtual target, complete argument and return contract, actor identity, ownership, and thread requirements are not established. This named predicate is not an oxygen decrement site and does not establish the Breath selector or numeric status 0x18. Static disassembly only; no gameplay validation. Checked by Claude: each signature resolves once on every listed build. No in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527, 1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVAICondition_InDrowning@pa@@",
+          "ops": [
+            "ptr 0x8"
+          ],
+          "source": "Codex static review for BSX Lua (l8t, checked by Claude)"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Scripted blind run from the name alone: slot 1 (+0x8) of the RTTI-identified AICondition_InDrowning vtable holds exactly the stored address on 1.0.0.3663 and 1.0.0.3732.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3165,
+      "name": "DefinitionKeyResolver::NameCallback",
+      "kind": "function",
+      "description": "Body of a native callback registered with the game's string-to-key resolver. RCX is the callback's registry object, RDX points to a writable u32 result, and R8 points to an input narrow string. If the result is already nonzero the body leaves it alone. Otherwise, for a nonempty input it copies and lowercases the string, then calls Hash::Bytes32, searches the registry's hash buckets at +0x48 and entry-pointer array at +0x50, and on a hash match copies the matched record's dword +8 to the result. The registry's +0x38/+0x3C govern the bucket lookup. This is a generic name-to-key path: registry contents, complete return contract, other registered callbacks, object lifetime and safe calling context are not established. It does not prove any fixed Breath key, status ordinal or oxygen behavior and is not permission for a script to call it. Checked offline on 1.0.0.2976/3392/3424/3446/3460/3462/3479/3527/3576; no gameplay validation. Checked by Claude: each signature resolves once on every listed build. No in-game validation. On 1.0.0.3663 the registry fields moved down by 8: the bucket lookup reads +0x30/+0x34, the buckets are at +0x40 and the entry-pointer array is at +0x48. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): same body on 1.0.0.3840; the frame size and one register changed, which the new signature wildcards.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527, 1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 20 49 8B F0 4C 8B E2 4C 8B E9 83 3A 00 0F 85 ?? ?? ?? ??",
+          "ops": [],
+          "source": "Codex static review for BSX Lua (l8t, checked by Claude)"
+        },
+        {
+          "pattern": "48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 20 49 8B F0 4C 8B E2 4C 8B E9 83 3A 00 0F 85 ?? ?? ?? ?? 33 FF 48 89 7C 24 78 48 8D 05 ?? ?? ?? ??",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        },
+        {
+          "pattern": "48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 83 EC ?? 49 8B ?? 4C 8B E2 4C 8B E9 83 3A 00 0F 85",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: an independent RE pass, checked again with diff-query on 1.0.0.3732 and 1.0.0.3840 (2026-11-28)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the 52-byte prologue of the u32-result name-to-key resolver callback (verified by the `[rdx+8]` dword copy to `[r12]` at +0x1BE..+0x1C0 and registry offsets +0x30/+0x34/+0x40/+0x48). Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

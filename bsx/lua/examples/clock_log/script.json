@@ -1,0 +1,15 @@
+{
+  "name": "Clock Log",
+  "version": "1.0.0",
+  "lua_api": 3,
+  "needs_ids": [
+    "FieldTime::sClientTime",
+    "WorldSystem::sInstance",
+    "WorldSystem::RenderManager",
+    "RenderManager::WeatherState",
+    "WeatherState::Resource",
+    "WeatherResource::Climate",
+    "Climate::RainBase",
+    "Climate::SnowBase"
+  ]
+}

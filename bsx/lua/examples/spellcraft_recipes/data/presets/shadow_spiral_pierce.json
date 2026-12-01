@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "shadow_spiral_pierce",
+  "name": "Shadow Spiral Pierce",
+  "element": "Shadow",
+  "cooldown": 0.8,
+  "mp_cost": 22,
+  "damage_mult": 1.1,
+  "sfx": "proc",
+  "cast": {
+    "terms": ["shadow_vortex", "shadow", "dark", "void"],
+    "prefer_level": true,
+    "socket_prefs": ["hand_r", "weapon_r"],
+    "scale": 0.75,
+    "duration": 0.6
+  },
+  "motion": {
+    "mode": "spiral",
+    "terms": ["shadow_vortex", "shadow", "dark", "blood"],
+    "prefer_level": true,
+    "speed": 22.0,
+    "spiral_radius": 0.45,
+    "spiral_freq": 10.0,
+    "pierce_count": 2,
+    "scale": 1.0,
+    "max_lifetime": 3.0,
+    "trail": {
+      "terms": ["shadow", "dark", "void"],
+      "prefer_level": false,
+      "interval": 0.08,
+      "scale": 0.55
+    }
+  },
+  "impact": {
+    "terms": ["shadow_vortex", "shadow", "dark"],
+    "prefer_level": false,
+    "scale": 1.25,
+    "duration": 1.8,
+    "radius": 4.2
+  },
+  "triggers": [{ "type": "combat_damage" }]
+}

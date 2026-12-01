@@ -1,0 +1,8 @@
+# CDAL.Probe sites for game 2.03.02 (exe 1.0.0.2976): the candidates in db/candidates/dump-2.03.02.json.
+# Copy to CDAL\probe.txt next to CrimsonDesert.exe, with CDAL.Probe.asi and cdal.dll in the game folder.
+build 0x6AB28F00 0x173AB000
+delay 20
+
+# Id 30, DragonSummon::VillageRestrict_Branch. Try to summon the dragon inside a village, then
+# outside one. bl is the condition the je tests (bl = 0 takes the jump past the restriction exit).
+0x7FD131 id30-candidate rbx r13

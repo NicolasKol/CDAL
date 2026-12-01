@@ -1,0 +1,68 @@
+{
+  "symbols": [
+    {
+      "id": 1218,
+      "name": "UIGamePlayControlRootNpcSellStore::HandleControl",
+      "kind": "function",
+      "description": "A control callback on the NPC sell-store UI root. RTTI identifies the class as pa::uiCommonScript::UIGamePlayControlRootNpcSellStore and the entry as primary vtable slot 116 on 2976 and slot 118 on the other six listed builds. On 3462 it compares RDX with the control pointer at RCX+0x170, branches on R8B and can call InventoryOperation::PrepareItemForNpcStore (ID 1091) and ClientActorScope::Release (ID 305). The original UI event, control identity, complete calling shape, outcome, ownership and thread are unconfirmed. The call to ID 1091 does not prove a sale completed. Offline checks only; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 18 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 D9 48 81 EC A0 00 00 00 4D 8B E1",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop DLC-scan follow-up, dlc2)"
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootNpcSellStore@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x3B0",
+            "find_in_func 48 3B 91 70 01 00 00 0F 85 ?? ?? ?? ?? 45 84 C0 0F 85 ?? ?? ?? ??",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "The primary vtable of pa::uiCommonScript::UIGamePlayControlRootNpcSellStore points from slot 118 to this function entry on both builds. It compares RDX with [RCX+0x170] and tests R8B, and one matching-control path passes an item record array to the inventory-operation helper via the object pointer chain through +0x68 and +0xD0 before releasing the stack-local actor scopes.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1219,
+      "name": "NpcStoreModal::UpdateMessage",
+      "kind": "function",
+      "description": "Updates an NPC-store modal presentation path. On 3462 the function references NpcStoreModalMessage, KeyGuide, Currency and RightRowCoin3, calls UiControl::SetText (ID 177), reads WorldSystem::sInstance (ID 1), and has direct callers in ten functions. The modal name describes these observed controls; the native owning class and full UI event are not recovered. Inputs, result, ownership, lifetime and thread remain unconfirmed. The message and Currency references and calls to ID 177 are present on all seven listed builds. Offline checks only; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 41 54 41 55 41 56 41 57 48 8D AC 24 50 FE FF FF 48 81 EC B0 02 00 00 49 8B F1",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop DLC-scan follow-up, dlc2)"
+        },
+        {"pattern": "4C 8D 05 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? 48 8B F8 48 85 C0 75 ?? 88 85 ?? ?? ?? ?? 88 85", "ops": ["add -0x126", "expect 48 89 5C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 55 41 54"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The sole code reference to NpcStoreModalMessage passes it in R8 to a control lookup, and the same function references KeyGuide, Currency and RightRowCoin3 and passes text in RDX to UiControl::SetText. On each build, eleven direct call sites in ten functions target this exception-table entry.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1398,
+      "name": "UIGamePlayControlRootCooking2::ProcessTaggedPayload",
+      "kind": "function",
+      "description": "Processes a tagged payload in the cooking UI root. RTTI identifies pa::uiCommonScript::UIGamePlayControlRootCooking2 and the entry as primary vtable slot 144 on 2976 and slot 146 on the other six listed builds. On 3462 the code examines the first byte of the R9 payload for tag 0x12, iterates its records, compares CraftTool and calls UiControl::SetText (ID 177) and ClientActorScope::Release (ID 305); those string and call witnesses appear on all seven builds. The original event, payload ownership, full calling shape, outcome and thread remain unconfirmed. Offline checks only; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 60 FF FF FF 48 81 EC A0 01 00 00 49 8B D9",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop DLC-scan follow-up, dlc2)"
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootCooking2@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x490",
+            "find_in_func 0F B6 03 3C 12 0F 85 ?? ?? ?? ?? 4C 8B 7B 08 8B 43 10 48 8D 0C 40 49 8D 04 CF",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Primary vtable slot 146 of pa::uiCommonScript::UIGamePlayControlRootCooking2 points to this function entry on both builds. It tests byte [R9] for tag 0x12, traverses 0x18-byte records, compares the record text with CraftTool, and can call UiControl::SetText on [this+0x248] and release the acquired actor scope.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

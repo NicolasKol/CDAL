@@ -1,0 +1,570 @@
+{
+  "symbols": [
+    {
+      "id": 335,
+      "name": "ClientRequest::SendPacket",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation of this mapping. Shared client packet sender reached by native use/equip/unequip/swap/discard builders. int32_t* fn(Framework* rcx, int32_t* result rdx, uint32 session_index r8d, const byte* packet r9, uint16 byte_count [entry rsp+0x28], uint8 outer_flag [+0x30], uint16 selector [+0x38]); returns result. Checked builders pass index 4, flag 0, selector 0x10. Copies the complete typed packet into a native 0x8030-byte allocation and transfers that allocation to the framework queue; it does not retain packet or result pointers. Result 0 means queue acceptance, not server execution or mutation success. A valid initialized framework, session and readable bounded packet are required; copy occurs before the downstream capacity error path and session_index has no bounds check. Caller thread/reentrancy/unload safety is unproven; use the native validated action, not arbitrary packets. See docs/research/REQUEST_PIPELINE.md. This is a native research contract, not a callable BSX/Lua helper. The calling shape was also checked on 3462/3479; see docs/research/PROTOTYPE_REVIEW.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "framework",
+            "type": "ptr"
+          },
+          {
+            "name": "result",
+            "type": "out-pointer"
+          },
+          {
+            "name": "session_index",
+            "type": "u32"
+          },
+          {
+            "name": "packet",
+            "type": "ptr"
+          },
+          {
+            "name": "byte_count",
+            "type": "u16"
+          },
+          {
+            "name": "outer_flag",
+            "type": "u8"
+          },
+          {
+            "name": "selector",
+            "type": "u16"
+          }
+        ],
+        "stack_argument_count": 3,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 4C 89 4C 24 20 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 20 45 8B E0 4C 8B F2 4C 8B E9",
+          "source": "CDAL d5-map-requests: one unique resolution and matching disassembly on 2976/3392/3424/3446/3460; RTTI primary slot/caller identity checked, no gameplay validation. See docs/research/REQUEST_PIPELINE.md."
+        },
+        {"pattern": "FF 90 68 01 00 00 3C FF 74 ?? B9 71 09 00 00 66 89 4D ?? 88 45 ?? 0F B7 45 ?? 66 83 C0 05", "ops": ["add 0x50", "expect E8 ?? ?? ?? ?? 90", "rip 1 5", "expect 48 89 5C 24 ?? 4C 89 4C 24 ?? 55 56 57 41 54 41 55 41 56 41 57"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The discard builder calls this entry with the framework, status pointer, index 4, packet pointer, packet length, flag 0 and selector 0x10. The callee copies the packet into a 0x8030-byte allocation, pushes it through framework+0xE0 and returns the status pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 336,
+      "name": "ClientRequest::Framework",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation of this mapping. Address of the global Framework* slot used by the equipment-swap sender and the other checked request builders; dereference once. Borrowed lifecycle-bound pointer, not a server actor manager. Native builders test framework+0x112 before SendPacket; that flag alone does not prove session lifetime or thread safety. No lazy initialization or teardown synchronization is supplied by this ID. See docs/research/REQUEST_PIPELINE.md. This is a native research contract, not a callable BSX/Lua helper.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "89 3D ?? ?? ?? ?? 48 8D 8B 20 01 00 00",
+          "ops": [
+            "rip 2 6"
+          ],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "4C 8D 4C 24 78 4C 8D 44 24 70 48 8B 4F 08 E8 ?? ?? ?? ?? 89 2B 48 8B C3",
+          "ops": [
+            "add 14",
+            "call",
+            "add 0xE2",
+            "expect B9 ?? ?? 00 00 66 89 4D 90 88 45 92",
+            "add 20",
+            "rip 3 7"
+          ],
+          "source": "CDAL d5-map-requests: one unique resolution and matching disassembly on 2976/3392/3424/3446/3460; RTTI primary slot/caller identity checked, no gameplay validation. See docs/research/REQUEST_PIPELINE.md."
+        },
+        {
+          "pattern": "FF 90 68 01 00 00 3C FF 74 ?? B9 71 09 00 00 66 89 4D ?? 88 45 ?? 0F B7 45 ?? 66 83 C0 05",
+          "ops": [
+            "add 0x1E",
+            "expect 48 8B 0D ?? ?? ?? ?? 80 B9 12 01 00 00 00",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The discard builder loads RCX once from this RIP-relative slot, tests the resulting object at +0x112, and passes the same RCX directly to the packet sender.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 337,
+      "name": "ClientRequest::DrainSendQueue",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation of this mapping. Native client send-queue drain: void fn(Framework* rcx, uint8 transfer_packet_ownership dl); no stack arguments and no application result. Pops framework+0xE0, checks packet session index and saved session epochs, then uses the session vfunc+0x30. On the virtual-session ownership path the queued allocation passes to the peer; the synchronous path frees it locally. Stale or failed packets can be discarded after SendPacket returned success. Internal loop/hook anchor only: do not manually drain a live game queue or free its packets. Actual FRAME/transport thread identity requires a trace. See docs/research/REQUEST_PIPELINE.md. This is a native research contract, not a callable BSX/Lua helper.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 53 55 56 57 41 54 41 56 41 57 48 81 EC 90 00 00 00 44 0F B6 FA 48 8B F1 45 33 E4 4C 89 60 18 4C 8D 40 18 48 8D 50 08 48 8B 89 E0 00 00 00 E8 ?? ?? ?? ?? 44 39 20 0F 85 ?? ?? ?? ??",
+          "source": "CDAL d5-map-requests: one unique resolution and matching disassembly on 2976/3392/3424/3446/3460; RTTI primary slot/caller identity checked, no gameplay validation. See docs/research/REQUEST_PIPELINE.md."
+        },
+        {"pattern": "8B 83 10 80 00 00 48 8B 7C C6 38 48 85 FF 0F 84 ?? ?? ?? ?? 0F B7 83 14 80 00 00", "ops": ["add -0x60", "expect 48 8B C4 53 55 56 57 41 54 41 56 41 57 48 81 EC ?? ?? ?? ?? 44 0F B6 FA"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The routine takes the framework in RCX and the ownership flag in DL, then pops framework+0xE0. It checks the saved session index and epochs, calls peer vtable+0x30 on the normal send path and tests DL to decide whether to free the allocation locally.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 338,
+      "name": "ServerActorManager::CharacterManagerRoot",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation of this mapping. Address of the global wrapper-pointer slot used by the stat-cheat and accumulated-input receivers for keyed character lookup. Dereference twice: slot -> wrapper -> manager. The 3460 slot is RVA 0x71B61A8, not 0x71B61C8. This slot is 0x20 bytes below existing CharacterManager::sInstance (175) on every checked build; they are not proven interchangeable. Borrowed server-realm manager; not WorldSystem::ActorManager or a stable client-to-server actor pointer. Manager naming is inferred from the checked server callers; lifecycle and cross-thread access are not established. See docs/research/REQUEST_PIPELINE.md. This is a native research contract, not a callable BSX/Lua helper.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "44 8B 03 48 8D 54 24 60 48 8B 0D ?? ?? ?? ?? 48 8B 09 E8 ?? ?? ?? ?? 90 4C 8D 3D ?? ?? ?? ?? 4C 89 7D 38 4C 8B 70 08 4C 89 75 40",
+          "ops": [
+            "add 8",
+            "rip 3 7"
+          ],
+          "source": "CDAL d5-map-requests: one unique resolution and matching disassembly on 2976/3392/3424/3446/3460; RTTI primary slot/caller identity checked, no gameplay validation. See docs/research/REQUEST_PIPELINE.md."
+        },
+        {
+          "pattern": "rtti .?AVTrocTrVaryStatByAccInputReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func 44 8B 45 ?? 48 8D 55 ?? 48 8B 0D ?? ?? ?? ?? 48 8B 09 E8 ?? ?? ?? ??",
+            "add 0x8",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "The server receiver loads the slot and then dereferences the resulting wrapper at +0 before passing the manager in RCX to the lookup that constructs a ScopeAttacher<pa::ServerActor>.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 339,
+      "name": "ServerActorManager::FindCharacterScope",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation of this mapping. Scope* fn(Manager* rcx, Scope* uninitialized_out rdx, uint32 full_actor_key r8d); no stack arguments, returns out. Output is 0x20 bytes aligned to 8: vptr+0, actor+8, valid byte+0x10, mode+0x11, state+0x18. Holds manager+0x68 read lock during hash lookup, masks low 20 bits for indexing, checks the character predicate, then passes the original full key to actor vfunc+0xB8 with selectors 4 and 0x10 to acquire a reference. Unlocks manager before return. Require valid and nonnull actor; even an invalid scope must be released with existing ClientActorScope::Release (ID 305). A reference does not lock actor fields: take ReadLockScope::Acquire separately and copy values before releasing both scopes. Controlled-client/server-key correspondence and safe caller thread remain live probes. See docs/research/REQUEST_PIPELINE.md. This is a native research contract, not a callable BSX/Lua helper. The complete prototype shape was rechecked on 2976/3392/3424/3446/3460/3462/3479; scope ownership, required release and thread restrictions above still apply.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "44 8B 03 48 8D 54 24 60 48 8B 0D ?? ?? ?? ?? 48 8B 09 E8 ?? ?? ?? ?? 90 4C 8D 3D ?? ?? ?? ?? 4C 89 7D 38 4C 8B 70 08 4C 89 75 40",
+          "ops": [
+            "add 18",
+            "call"
+          ],
+          "source": "CDAL d5-map-requests: one unique resolution and matching disassembly on 2976/3392/3424/3446/3460; RTTI primary slot/caller identity checked, no gameplay validation. See docs/research/REQUEST_PIPELINE.md."
+        },
+        {
+          "pattern": "rtti .?AVTrocTrVaryStatByAccInputReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func 44 8B 45 ?? 48 8D 55 ?? 48 8B 0D ?? ?? ?? ?? 48 8B 09 E8 ?? ?? ?? ??",
+            "add 0x12",
+            "rip 1 5",
+            "expect 44 89 44 24 ?? 48 89 54 24 ?? 53 55 56 57 41 56"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "manager",
+            "type": "ptr"
+          },
+          {
+            "name": "scope",
+            "type": "out-pointer"
+          },
+          {
+            "name": "actor_key",
+            "type": "u32"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The server receiver passes the manager in RCX, out scope in RDX and full actor key in R8D. The callee locks manager+0x68, hashes the low 20 bits, checks the actor predicate and passes the original key to actor vtable+0xB8 with 4 and 0x10 before unlocking and returning the scope.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 340,
+      "name": "ServerRequest::DispatchPacket",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation of this mapping. Native received-packet dispatcher: int32_t* fn(Dispatcher* rcx, int32_t* result rdx, Session* r8, const byte* packet r9, uint16 byte_count [entry rsp+0x28], uint8 outer_flag [+0x30]); returns result. Validates packet routing, finds the registered Troc descriptor, acquires native context scopes. Descriptor+0x1C==1 normally copies bytes into an owned native event and queues dispatcher+0x38; the allocation-failure branch falls through to immediate execution. Other modes execute through Troc::Execute (ID 176). Result is dispatch/parsing status, not gameplay acknowledgement. Requires native server session/TLS/lifetime context; never call this from FRAME as a server-thread shortcut. See docs/research/REQUEST_PIPELINE.md. This is a native research contract, not a callable BSX/Lua helper. The calling shape was also checked on 3462/3479; see docs/research/PROTOTYPE_REVIEW.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "dispatcher",
+            "type": "ptr"
+          },
+          {
+            "name": "result",
+            "type": "out-pointer"
+          },
+          {
+            "name": "session",
+            "type": "ptr"
+          },
+          {
+            "name": "packet",
+            "type": "ptr"
+          },
+          {
+            "name": "byte_count",
+            "type": "u16"
+          },
+          {
+            "name": "outer_flag",
+            "type": "u8"
+          }
+        ],
+        "stack_argument_count": 2,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 4C 89 4C 24 20 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 E9 48 81 EC B0 00 00 00 4D 8B E9 4D 8B F8 4C 8B E2 33",
+          "source": "CDAL d5-map-requests: one unique resolution and matching disassembly on 2976/3392/3424/3446/3460; RTTI primary slot/caller identity checked, no gameplay validation. See docs/research/REQUEST_PIPELINE.md."
+        },
+        {"pattern": "41 83 7D 1C 01 0F 85 ?? ?? ?? ?? 8B D6 E8 ?? ?? ?? ?? 48 8B D8 48 85 C0 0F 84 ?? ?? ?? ??", "ops": ["add -0x406", "expect 48 89 5C 24 ?? 4C 89 4C 24 ?? 48 89 4C 24 ?? 55 56 57"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The native receive loop passes the dispatcher, status pointer, session and packet in RCX through R9, with packet length and flag on the stack. The route and descriptor checks lead to an owned packet copy queued at dispatcher+0x38 for descriptor mode 1, while other modes and allocation failure go to immediate execution.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 341,
+      "name": "ServerRequest::ExecuteQueuedEvent",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation of this mapping. Native queued-event executor. Four register arguments: opaque/reserved rcx, NativeEvent* rdx, reserved uint8 r8b, uint8* continue_loop r9; no stack arguments. RCX and R8B are homed but not consumed as plugin inputs in the checked body; preserve all arguments when hooking. Writes continue_loop=0 for a null event descriptor, otherwise 1; return register is not an application result. Reads event descriptor+0x60, session+0x48, key/generation+0x50/+0x54, packet length+0x68 and packet pointer+0x70. Reacquires scopes, rejects stale generations, constructs a temporary execution context, calls Troc::Execute, and releases scopes/auxiliary context storage. The caller owns native event destruction. Not post(callback, user): a fabricated event does not establish TLS, registration, lifetime or shutdown safety. See docs/research/REQUEST_PIPELINE.md. This is a native research contract, not a callable BSX/Lua helper.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 44 88 44 24 18 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 D9 48 81 EC D0 00 00 00 4C 8B FA 33 FF 41 C6 01 01 4C 8B 6A 60",
+          "source": "CDAL d5-map-requests: one unique resolution and matching disassembly on 2976/3392/3424/3446/3460; RTTI primary slot/caller identity checked, no gameplay validation. See docs/research/REQUEST_PIPELINE.md."
+        },
+        {"pattern": "41 C6 01 01 4C 8B 6A 60 4D 85 ED 75 ?? 41 88 39 E9 ?? ?? ?? ?? 48 8B 72 48 4C 8D 25 ?? ?? ?? ??", "ops": ["add -0x2B", "expect 48 89 5C 24 ?? 44 88 44 24 ?? 48 89 4C 24 ?? 55 56 57"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The simulation loop passes the event in RDX and its continue byte pointer in R9. The executor clears the byte for a null descriptor at event+0x60, otherwise checks the saved session and generation, constructs the execution context from event+0x68 and +0x70, and invokes the descriptor through the shared slot-2 dispatch wrapper.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 342,
+      "name": "TrocTrUseItemReq::Receive",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation of this mapping. TrocTrUseItemReq primary-vtable slot 2 receiver, not the client UsableItem::Use builder. int32_t* fn(Descriptor* rcx, int32_t* result rdx, ExecutionContext* r8); no stack arguments, returns result. Packet 0xB27 on 2976, 0xBF4 on 3392/3424/3446/3460. Parses ten payload fields with widths 4,8,4,2,2,8,4,1,4,1 after the five-byte request header; includes a full actor key, item instance identity and native inventory selectors. Descriptor route mode 1 requests simulation-queue dispatch. Native item/actor/state validation and resulting inventory/use branches are required; receiver success is not proof the effect applied. Use existing ID 126 only with its full native call contract, not this receiver on the client thread. See docs/research/REQUEST_PIPELINE.md. This is a native research contract, not a callable BSX/Lua helper. On 1.0.0.3840 the prologue is mov [rsp+8],rbx; push rbp...; frame lea rbp,[rsp-0x60], sub rsp,0x170.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrUseItemReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57"
+          ],
+          "source": "RTTI primary slot 2; prologue now saves only rbx before push rbp (test-sig on 3840)"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrUseItemReq@pa@@",
+          "ops": [
+            "ptr 16"
+          ],
+          "source": "CDAL d5-map-requests: one unique resolution and matching disassembly on 2976/3392/3424/3446/3460; RTTI primary slot/caller identity checked, no gameplay validation. See docs/research/REQUEST_PIPELINE.md."
+        },
+        {
+          "pattern": "rtti .?AVTrocTrUseItemReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 ?? 48 89 4C 24 ?? 55 56 57 41 54 41 55"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Primary vtable slot 2 of pa::TrocTrUseItemReq reads the packet via R8+0x18, validates the header length against R8+0x10, and deserializes the use-item payload while preserving the status pointer from RDX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 343,
+      "name": "TrocTrEquipItemReq::Receive",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation of this mapping. TrocTrEquipItemReq primary-vtable slot 2 receiver. int32_t* fn(Descriptor* rcx, int32_t* result rdx, ExecutionContext* r8); no stack arguments, returns result. Packet 0x86D on 2976, 0x87B later; payload is three uint16 fields: external inventory bucket, index, equipment tag. Actor selection comes from native session/execution context rather than an explicit actor key in this payload. Descriptor route mode 1. Handler execution and later equip/storage acknowledgement are distinct from parsing success. Client ID 280 requires an indexed InventoryItemView and ultimately reaches the matching sender through ID 34. Protected receiver bodies can move independently of this stable entry. See docs/research/REQUEST_PIPELINE.md. This is a native research contract, not a callable BSX/Lua helper.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrEquipItemReq@pa@@",
+          "ops": [
+            "ptr 16"
+          ],
+          "source": "CDAL d5-map-requests: one unique resolution and matching disassembly on 2976/3392/3424/3446/3460; RTTI primary slot/caller identity checked, no gameplay validation. See docs/research/REQUEST_PIPELINE.md."
+        },
+        {"pattern": "rtti .?AVTrocTrEquipItemReq@pa@@", "ops": ["ptr 0x10", "expect E9 ?? ?? ?? ??"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Primary vtable slot 2 of pa::TrocTrEquipItemReq starts at a jump to the receiver body. The body checks the packet from R8, decodes three 16-bit fields and uses the actor from the execution context.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 344,
+      "name": "TrocTrUnequipItemReq::Receive",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation of this mapping. TrocTrUnequipItemReq primary-vtable slot 2 receiver. int32_t* fn(Descriptor* rcx, int32_t* result rdx, ExecutionContext* r8); no stack arguments, returns result. Packet 0x848 on 2976, 0x92F later; payload is one uint16 equipment tag. Actor comes from native session/execution context. Descriptor route mode 1. Native client ID 35 builds this request; parsing/dispatch success is not completion and fallback equipment remains possible. Preserve native ownership and context rather than invoking a server receiver from FRAME. See docs/research/REQUEST_PIPELINE.md. This is a native research contract, not a callable BSX/Lua helper.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrUnequipItemReq@pa@@",
+          "ops": [
+            "ptr 16"
+          ],
+          "source": "CDAL d5-map-requests: one unique resolution and matching disassembly on 2976/3392/3424/3446/3460; RTTI primary slot/caller identity checked, no gameplay validation. See docs/research/REQUEST_PIPELINE.md."
+        },
+        {"pattern": "rtti .?AVTrocTrUnequipItemReq@pa@@", "ops": ["ptr 0x10", "expect E9 ?? ?? ?? ??"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Primary vtable slot 2 of pa::TrocTrUnequipItemReq starts at a jump to the receiver body. The body checks the packet from R8, decodes one 16-bit equipment field and uses the actor from the execution context.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 345,
+      "name": "TrocTrDiscardItemReq::Receive",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation of this mapping. TrocTrDiscardItemReq primary-vtable slot 2 receiver. int32_t* fn(Descriptor* rcx, int32_t* result rdx, ExecutionContext* r8); no stack arguments, returns result. Packet 0xAA5 on 2976, 0xA42 later. Reads uint16 external inventory bucket, uint16 index, int64 amount and a structured native discard descriptor; actor/session context and native validation are required. Descriptor route mode 1. This is the server receiver for SendDiscardItem, not an inventory-record destructor. Parsing success does not confirm removal, a spawned world item or a saved mutation. See docs/research/REQUEST_PIPELINE.md. This is a native research contract, not a callable BSX/Lua helper.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrDiscardItemReq@pa@@",
+          "ops": [
+            "ptr 16"
+          ],
+          "source": "CDAL d5-map-requests: one unique resolution and matching disassembly on 2976/3392/3424/3446/3460; RTTI primary slot/caller identity checked, no gameplay validation. See docs/research/REQUEST_PIPELINE.md."
+        },
+        {"pattern": "rtti .?AVTrocTrDiscardItemReq@pa@@", "ops": ["ptr 0x10", "expect 48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Primary vtable slot 2 of pa::TrocTrDiscardItemReq validates the context packet and decodes two 16-bit selectors, a 64-bit amount and the structured discard payload before invoking the server-side item path.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 346,
+      "name": "ClientRequest::SendDiscardItem",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation of this mapping. Native discard request builder: void fn(Actor* rcx, uint32 reserved edx, const uint16* external_bucket r8, const uint16* inventory_index r9, const int64* amount [entry rsp+0x28], const NativeDiscardDescriptor* [+0x30]). No meaningful result is returned. Serializes the three scalars and a rich descriptor, obtains routing byte from actor vfunc+0x168, rejects 0xFF and uses SendPacket with index 4, flag 0, selector 0x10. The descriptor layout changes: the 2976 serializer reads byte +0xE0, while 3392/3424/3446/3460 read byte +0xDD with different nested fields. These are minimum observed extents, not complete object sizes or a common construction contract; a position vector or zeroed buffer is invalid. Inputs are copied synchronously, but native descriptor construction, actor/item lifetime, client calling thread and acknowledgement must be proven before exposing a drop helper. See docs/research/REQUEST_PIPELINE.md. This is a native research contract, not a callable BSX/Lua helper.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 18 89 54 24 10 55 57 41 54 41 56 41 57 48 8D AC 24 A0 80 FF FF B8 60 80 00 00 E8 ?? ?? ?? ?? 48 2B E0 49 8B F9 48 8B D9 33 F6 66 89 75 90 C6 45 92 FF 4C 8D 3D ?? ?? ?? ?? 4C 89 7C 24 60 C6 44 24 68 01 4C 8D 25 ?? ?? ?? ?? 4C 89 64 24 60 48 8D 45 95 48 89 44 24 70 48 C7 44 24 78 C1 7F 00 00 40 88 75 80 41 0F B7 00 66 89 85 98 7F 00 00 48 8B 44 24 60 4C 8B 48 08 4C 8D 35 ?? ?? ?? ?? 41 B8 02 00 00 00 48 8D 95 98 7F 00 00 48 8D 4C 24 60 4D 3B CE 75 ?? E8 ?? ?? ?? ?? EB ?? 41 FF D1 48 8B 44 24 60 4C 8B 48 08 41 B8 02 00 00 00 48 8B D7 48 8D 4C 24 60 4D 3B CE 75 ?? E8 ?? ?? ?? ?? EB ?? 41 FF D1 48 8B 44 24 60 4C 8B 48 08 41 B8 08 00 00 00 48 8B 95 B0 7F 00 00 48 8D 4C 24 60 4D 3B CE 75 ?? E8 ?? ?? ?? ?? EB ?? 41 FF D1 48 8B 95 B8 7F 00 00",
+          "source": "CDAL d5-map-requests: one unique resolution and matching disassembly on 2976/3392/3424/3446/3460; RTTI primary slot/caller identity checked, no gameplay validation. See docs/research/REQUEST_PIPELINE.md."
+        },
+        {"pattern": "FF 90 68 01 00 00 3C FF 74 ?? B9 71 09 00 00 66 89 4D ?? 88 45 ?? 0F B7 45 ?? 66 83 C0 05", "ops": ["add -0x11F", "expect 48 89 5C 24 ?? 48 89 74 24 ?? 89 54 24 ?? 55 57 41 54 41 56 41 57"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The builder serializes the two 16-bit selectors, 64-bit amount and discard descriptor for packet 0x971. It gets the route from actor vtable+0x168, rejects 0xFF and calls the shared sender with index 4, flag 0 and selector 0x10.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 347,
+      "name": "TrocTrVaryStatCheatReq::Receive",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation of this mapping. TrocTrVaryStatCheatReq primary-vtable slot 2 receiver. int32_t* fn(Descriptor* rcx, int32_t* result rdx, ExecutionContext* r8); no stack arguments, returns result. Packet 0xA8F on 2976, 0x916 later; route mode 1. Payload widths 4,4,1,4,1,1: actor key, external stat key, operation byte, signed amount, two mode bytes. Handler checks a native capability component/vfunc, looks up the target by key, maps the external stat key to a row, and has fixed-point and percentage branches including calls to ApplyStatDelta. These are not a complete HP/stamina enum or a permission bypass; mode semantics and native client builder remain incomplete. Never invoke on FRAME or fabricate a caller context. See docs/research/REQUEST_PIPELINE.md. This is a native research contract, not a callable BSX/Lua helper.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrVaryStatCheatReq@pa@@",
+          "ops": [
+            "ptr 16"
+          ],
+          "source": "CDAL d5-map-requests: one unique resolution and matching disassembly on 2976/3392/3424/3446/3460; RTTI primary slot/caller identity checked, no gameplay validation. See docs/research/REQUEST_PIPELINE.md."
+        },
+        {"pattern": "rtti .?AVTrocTrVaryStatCheatReq@pa@@", "ops": ["ptr 0x10", "expect 48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Primary vtable slot 2 of pa::TrocTrVaryStatCheatReq checks the context packet and decodes fields of widths 4, 4, 1, 4, 1 and 1. It passes the decoded actor and stat keys and operation fields into the server-side handler and returns the RDX status pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 348,
+      "name": "TrocTrVaryStatByAccInputReq::Receive",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation of this mapping. TrocTrVaryStatByAccInputReq primary-vtable slot 2 receiver. int32_t* fn(Descriptor* rcx, int32_t* result rdx, ExecutionContext* r8); no stack arguments, returns result. Packet 0x885 on 2976, 0xA05 later; payload uint32 actor key, uint32 external stat key, int64 accumulated input. Descriptor route mode 0 executes in dispatcher context, unlike the mode-1 requests. Looks up a referenced server character, maps the external key to uint16 row, obtains status/container and passes a scalar int64 to a native stat mutator with a realm-dependent timestamp and null fifth argument. This is not the pointer-valued stat setter or a proven general heal/rest API. Requires a separate live thread/TLS and semantic probe. See docs/research/REQUEST_PIPELINE.md. This is a native research contract, not a callable BSX/Lua helper.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrVaryStatByAccInputReq@pa@@",
+          "ops": [
+            "ptr 16"
+          ],
+          "source": "CDAL d5-map-requests: one unique resolution and matching disassembly on 2976/3392/3424/3446/3460; RTTI primary slot/caller identity checked, no gameplay validation. See docs/research/REQUEST_PIPELINE.md."
+        },
+        {"pattern": "rtti .?AVTrocTrVaryStatByAccInputReq@pa@@", "ops": ["ptr 0x10", "expect 48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Primary vtable slot 2 of pa::TrocTrVaryStatByAccInputReq decodes two 32-bit keys and a 64-bit value. It resolves the actor through the server scope lookup, then maps the stat key and forwards the scalar accumulated input.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 349,
+      "name": "ServerRequest::DrainSimulationQueue",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation of this mapping. Native simulation-event queue loop, not a callback-post API. Five arguments: opaque/reserved rcx (not used as a dispatcher), const uint32* thread_id rdx, KeyedQueue* r8, int32* pending_count r9, int32* active_count [entry rsp+0x28]. Returns only when the native stop event clears continue_loop; no meaningful application return. Pops the keyed queue, updates counters, calls ExecuteQueuedEvent, then destroys owned native event data. The native thread wrapper sets server realm context and waits for dispatcher readiness before entering. This is an internal observation anchor; do not call it, steal queue entries, fabricate events or run Lua on this thread. Exact scheduling, TLS identity and concurrent worker count need a live trace. See docs/research/REQUEST_PIPELINE.md. This is a native research contract, not a callable BSX/Lua helper.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 18 48 89 50 10 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 50 4D 8B E1 4D 8B E8 48 8B FA 48 C7 40 B0 00 00 00 00 41 B6 01 44 88 70 08 65 48 8B 04 25 58 00 00 00 4C 8B 38 B9 B0 01",
+          "source": "CDAL d5-map-requests: one unique resolution and matching disassembly on 2976/3392/3424/3446/3460; RTTI primary slot/caller identity checked, no gameplay validation. See docs/research/REQUEST_PIPELINE.md."
+        },
+        {"pattern": "F0 41 FF 0C 24 F0 FF 45 ?? 4C 8D 8C 24 ?? ?? ?? ?? 48 8B 7C 24 ?? 48 8B D7 E8 ?? ?? ?? ??", "ops": ["add -0x144", "expect 48 8B C4 48 89 58 ?? 48 89 50 ?? 48 89 48 ?? 55 56 57 41 54"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The native simulation worker passes the keyed queue in R8, the pending counter in R9 and the active counter as argument five. The loop pops an event, moves the count from pending to active, calls the queued executor and destroys owned event data before testing the continue byte to loop again.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1060,
+      "name": "TrocTrRotateActorReq::Handle",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. Slot 2 of the RTTI-identified pa::TrocTrRotateActorReq. RCX is the handler, RDX points to a four-byte status output and R8 points to a message descriptor. The body checks message lengths and parses the payload, writes a status and returns the RDX pointer in RAX. The class name suggests an actor rotation request; the instructions do not prove gameplay completion, ownership or a safe calling thread. On 2976 the corresponding RTTI slot is distinct from the RotateActorAck class.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrRotateActorReq@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 4)"
+        },
+        {
+          "pattern": "48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 50 FF FF FF 48 81 EC C0 01 00 00 49 8B F0 48 8B FA 48 8B D9 4D 8B 70 18 41 0F B7 4E 03 41 0F B7 40 10 48 83 E8 05",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 4)"
+        },
+        {"pattern": "rtti .?AVTrocTrRotateActorReq@pa@@", "ops": ["ptr 0x10", "expect 48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "Primary vtable slot 2 of pa::TrocTrRotateActorReq takes the execution context in R8, checks packet length and parses its payload. The entry writes and returns the four-byte status pointer supplied in RDX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1062,
+      "name": "TrocTrNotifyHandleFatalAck::Handle",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. Slot 2 of the RTTI-identified pa::TrocTrNotifyHandleFatalAck. RCX is the handler, RDX points to a four-byte status output and R8 points to a message descriptor. The body validates message lengths, parses the payload, writes status and returns the RDX pointer in RAX. The acknowledgement class name does not establish a death event, kill credit, gameplay completion or a safe calling thread. On 2976 a shorter entry pattern also matches a different function; the RTTI slot identifies the target.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrNotifyHandleFatalAck@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 4)"
+        },
+        {
+          "pattern": "48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 D0 48 81 EC 40 01 00 00 49 8B D8 48 8B FA 48 8B F1 45 33 FF 4D 8B 70 18 41 0F B7 4E 03 41 0F B7 40 10 48 83 E8 05 48 3B C1 0F 85 ?? ?? ?? ?? 45 38 78 38 75 0E B8 C1 7F 00 00 66 3B C1 0F 82 ?? ?? ?? ?? 44 38 7E 21 74 08 44 89 3A E9 ?? ?? ?? ?? 44 89 BD 88 00 00 00 44 89 7D B0",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 4)"
+        },
+        {"pattern": "rtti .?AVTrocTrNotifyHandleFatalAck@pa@@", "ops": ["ptr 0x10", "expect 48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "Primary vtable slot 2 of pa::TrocTrNotifyHandleFatalAck reads the packet from the R8 context, checks its length and decodes the acknowledgement. It writes a four-byte status through RDX and returns that pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1148,
+      "name": "TrocTrInitializeNPCScheduleAck::Receive",
+      "kind": "function",
+      "description": "Packet receiver at primary vtable slot +0x10 of pa::TrocTrInitializeNPCScheduleAck, identified by RTTI. RCX is the receiver descriptor, RDX writable status storage and R8 the native execution context. It reads the packet pointer from context+0x18 and compares the 16-bit packet-header length at packet+3 with the 16-bit context length at +0x10 minus five. It dereferences the packet pointer before checking the length; the caller must provide a valid context and packet. It reads fields including a bounded ten-entry list, resolves an actor through ClientActorManager::FindActorScope (304), uses the actor component and releases the scope (305). It returns the status pointer; a zero status does not by itself establish that a schedule was applied. NPC schedule acknowledgement is the RTTI class name, while the fields and precise gameplay effect are not fully classified. Native lifetime, dispatch context and thread are unproven. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrInitializeNPCScheduleAck@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w5)"
+        },
+        {"pattern": "rtti .?AVTrocTrInitializeNPCScheduleAck@pa@@", "ops": ["ptr 0x10", "expect 48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Primary vtable slot 2 of pa::TrocTrInitializeNPCScheduleAck compares the header word at packet+3 with the context word at R8+0x10 minus five. It decodes a list bounded to ten entries, resolves and releases the actor scope and returns the RDX status pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1207,
+      "name": "VaryResource::ProcessRequest",
+      "kind": "function",
+      "description": "Native resource-request processing body called by the RTTI-backed TrocTrVaryResourceReq receiver. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is a component reached through the receiver actor, RDX points to a writable status dword, R8D and R9D carry two decoded request values, and further inputs are passed on the stack. The body obtains a field-time snapshot, resolves records, constructs and copies item values, and on different paths calls ItemOperation::AppendCheckedEntries (1055) and InventoryOperation::RemoveSlotRecords (1007), with native locks and cleanup. The class name is descriptive from the caller, not recovered RTTI for this component. The precise meanings of the values, currency, ownership, thread and completion semantics are unestablished; do not treat this as a safe standalone resource transfer API.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 48 89 4C 24 08 55 41 54 41 55 41 56 41 57 48 8D AC 24 10 FF FF FF 48 81 EC F0 01 00 00 41 8B F9 41 8B D8 4C 8B E2 4C 8B F9",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w8)"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 48 89 4C 24 08 55 41 54 41 55 41 56 41 57 48 8D AC 24 00 FF FF FF 48 81 EC 00 02 00 00 41 8B F9 41 8B D8 4C 8B E2 4C 8B F9 33 F6 89 75 D0 48 89 75 98",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w8)"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrVaryResourceReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func 0F B6 45 ?? 88 44 24 ?? 48 8B 45 ?? 48 89 44 24 ?? 44 8B 4D ?? 44 8B 45 ?? 48 8D 55 ?? 48 8B 49 18 E8 ?? ?? ?? ??",
+            "add 0x21",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "After deserialization and session checks, pa::TrocTrVaryResourceReq slot 2 calls this entry with a resource component and the decoded fields. Its body resolves records, constructs item values and branches into the checked append and slot-removal paths before releasing native state.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1208,
+      "name": "TrocTrVaryResourceReq::Receive",
+      "kind": "function",
+      "description": "Slot 2 (+0x10) of the primary pa::TrocTrVaryResourceReq vtable, the native received-request handler called by Troc::Execute (176). Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. It checks the framed payload length, decodes two four-byte values, an eight-byte value and a byte, checks its actor/context path, and calls VaryResource::ProcessRequest (1207). RCX is the request descriptor, RDX a status output and R8 the native execution context. The request class identifies the family, not the meanings or permitted manipulation of its individual fields; ownership, calling thread and gameplay completion are not established.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrVaryResourceReq@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w8)"
+        },
+        {
+          "pattern": "48 8B 81 88 00 00 00 80 78 01 01 75 3A 80 B9 96 00 00 00 00 74 31 48 8B 41 68 48 8B 88 88 01 00 00 0F B6 45 77 88 44 24 28 48 8B 45 FF 48 89 44 24 20 44 8B 4D F7 44 8B 45 7F 48 8D 55 7F 48 8B 49 18 E8 ?? ?? ?? ?? 89 3B 4C 89 65 C7 4C 89 7D C7",
+          "ops": [
+            "add -0x184",
+            "expect 48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 D9"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w8)"
+        },
+        {
+          "pattern": "48 8B 81 88 00 00 00 80 78 01 01 75 3A 80 B9 96 00 00 00 00 74 31 48 8B 41 68 48 8B 88 88 01 00 00 0F B6 45 77 88 44 24 28 48 8B 45 DF 48 89 44 24 20 44 8B 4D D7 44 8B 45 7F 48 8D 55 7F 48 8B 49 18 E8 ?? ?? ?? ?? 89 3B 4C 89 65 FF 4C 89 7D FF",
+          "ops": [
+            "add -0x17B",
+            "expect 48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 D9"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w8)"
+        },
+        {"pattern": "rtti .?AVTrocTrVaryResourceReq@pa@@", "ops": ["ptr 0x10", "expect 48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 3, "how": "Primary vtable slot 2 of pa::TrocTrVaryResourceReq checks the R8 packet context, decodes the resource fields, and delegates the operation after testing the session state. The receiver writes and returns the RDX status pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

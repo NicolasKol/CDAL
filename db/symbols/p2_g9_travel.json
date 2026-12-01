@@ -1,0 +1,50 @@
+{
+  "symbols": [
+    {
+      "id": 1860,
+      "name": "StatEntry::ApplyDelta_PostWrite",
+      "kind": "code",
+      "description": "Inside StatEntry::ApplyDelta (223), after the native value update and only on a branch where a time setting is nonzero. The four-byte instruction mov rax,[rsi+0x08] reads the stored current value; RSI points to the StatEntry and +0x18 is its maximum. On 2976 the next instruction is mov rcx,rsi; on the later builds a comparison with entry+0x28 follows immediately. The byte at entry+0 is the first byte of the native stat selector: a zero byte does not identify a controlled player or prove an HP-only edit. This site does not run for all changes. Map Marker Teleport 13617 scans this site only on 2976 and gates a copy of +0x18 to +0x08. Corresponding instructions and RSI context were checked offline on 2976/3392/3424/3446/3460/3462/3479; later equivalence is inferred from the shared native dataflow, not compatibility or gameplay proof. See bsx/lua/recipes/r9-travel.md. Used by Map Marker Teleport (byte pattern; from CDAL's research records, commit 7c6bdc01). On 1.0.0.3840 the guard before the instruction is cmp qword ptr [rcx+0x40],0 (was [rax+0x48]) and the following code re-reads the setting through a cached getter with a global fallback; mov rax,[rsi+8] and the cmp with entry+0x28 are unchanged.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 83 79 40 00 76 ?? 48 8B 46 08 48 39 46 28 75 ?? 0F B7 16 48 8B 0D",
+          "ops": [
+            "add 7",
+            "expect 48 8B 46 08 48 39 46 28"
+          ],
+          "source": "1.0.0.3840 StatEntry::ApplyDelta (0xB5151E0): cmp qword ptr [rcx+0x40],0; jbe; mov rax,[rsi+8]; cmp [rsi+0x28],rax; jne; ... mov [rsi+0x40],rcx. Same post-write site as before with the nonzero check on [rcx+0x40]. test-sig 0xB51529B on 3840, not found on 3732"
+        },
+        {
+          "pattern": "48 83 78 48 00 76 ?? 48 8B 46 08 48 89 F1 48 39 46 28 75 ?? E8 ?? ?? ?? ?? 48 8B 40 48",
+          "ops": [
+            "add 7"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: same site instruction, surrounding code 0.84 alike, described offsets present on both builds"
+        },
+        {
+          "pattern": "48 83 78 20 00 76 ?? 48 8B 46 08 48 89 F1 48 39 46 28 75 ?? E8 ?? ?? ?? ?? 48 8B 40 20",
+          "ops": [
+            "add 7"
+          ],
+          "source": "p2-g9: ApplyDelta post-write instruction and branch context, checked offline on 2976"
+        },
+        {
+          "pattern": "48 83 78 48 00 76 ?? 48 8B 46 08 48 39 46 28 75 ?? 0F B7 16 E8 ?? ?? ?? ?? 48 8B 40 48",
+          "ops": [
+            "add 7"
+          ],
+          "source": "p2-g9: ApplyDelta post-write instruction and branch context, checked offline on 3392/3424/3446/3460/3462/3479"
+        },
+        {
+          "pattern": "48 89 F1 E8 ?? ?? ?? ?? 48 83 78 48 00 76 ?? 48 8B 46 08 48 89 F1 48 39 46 28 75 ??",
+          "ops": [
+            "add 0xF"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "On both builds, the direct caller (3663: 0xB7F667B, 3732: 0xB3B1A7B) passes the looked-up StatEntry in RCX and the signed delta in R8, and ApplyDelta keeps the entry in RSI and calls a writer that clamps the sum using the base maximum at entry+0x18 and stores it at entry+0x08. ApplyDelta then looks up settings by the 16-bit selector at entry+0 and reaches the four-byte mov rax,[rsi+0x08] only when the duration at settings+0x48 is nonzero, with mov rcx,rsi between the reload and the comparison against entry+0x28 on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

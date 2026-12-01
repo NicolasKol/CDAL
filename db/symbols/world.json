@@ -1,0 +1,1096 @@
+{
+  "symbols": [
+    {
+      "id": 1,
+      "name": "WorldSystem::sInstance",
+      "kind": "data",
+      "description": "Address of the global WorldSystem pointer (dereference once). WorldSystem+0x30 is the pa::ClientActorManager. On 2.03.02 the ClientActorManager's +0x28 holds an embedded pa::WindowsConditionVariable (its first field is that class's vtable), not a pointer to the local player: read in game on 2026-10-28, where the local player was loaded and [[WorldSystem+0x30]+0x28] was the vtable of pa::WindowsConditionVariable.",
+      "seen_in": "1.00.02-1.01.03, 2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 83 EC 28 48 8B 0D ?? ?? ?? ?? 48 8B 49 ?? E8 ?? ?? ?? ?? 84 C0 0F 94 C0 48 83 C4 28 C3",
+          "ops": [
+            "add 4",
+            "rip 3 7"
+          ],
+          "source": "blizz3010/CrimsonDesertCoop@c0a8938 include/cdcoop/core/game_structures.h:737 (from tkhquang EquipHide)"
+        },
+        {
+          "pattern": "80 B8 ?? ?? ?? ?? 00 75 ?? 48 8B 05 ?? ?? ?? ?? 48 8B 88 ?? ?? ?? ??",
+          "ops": [
+            "add 9",
+            "rip 3 7"
+          ],
+          "source": "blizz3010/CrimsonDesertCoop@c0a8938 include/cdcoop/core/game_structures.h:742 (from tkhquang EquipHide)"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 50 33 ED 48 8B 05 ?? ?? ?? ?? 48 8B 58 58 48 8D 54 24 30 48 8B CB E8 ?? ?? ?? ?? 90 40 38 6C 24 40 74 ?? 8B 43 20 85 C0 75 04 32 C9 EB 0C 8B 4B 68 85 C9",
+          "ops": [
+            "add 22",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976): the world pointer read of id 60"
+        },
+        {
+          "pattern": "48 89 54 24 ?? 53 48 83 EC 30 48 8B DA C7 44 24 20 00 00 00 00 48 8B 05 ?? ?? ?? ?? 48 8B 50 30 48 8B 52 50 48 8B CB E8",
+          "ops": [
+            "add 0x15",
+            "rip 3 7"
+          ],
+          "source": "XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:615 kSig_InvCoreGlobal; old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        },
+        {"pattern": "48 8B 05 ?? ?? ?? ?? 48 8B 48 30 48 8B 81 F0 00 00 00 8B 88 50 01 00 00 8B C7 F0 0F C1 05", "ops": ["rip 3 7"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 4, "how": "The function that references ClientActorManager::onLogoutActor_Detail loads the RIP-relative global, then reads its +0x30 manager pointer. That pointer is also passed as this to the manager methods in the actor lookup path.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 2,
+      "name": "PlayerBase::sInstance",
+      "kind": "data",
+      "description": "Address of the global player root pointer (dereference once). On 2.03.02, per tkhquang: [g] -> +0x18 pa::NwVirtualAsyncSession -> +0xA0 pa::ServerUserActor -> +0xD0 the controlled character (pa::ServerChildOnlyInGameActor). bbfox0703's 1.01.03 table read party members at +slot behind +0xD0 (0x68 Kliff, 0xE0 Oongka, 0x168 Damiane).",
+      "seen_in": "1.01.03, 2.03.02",
+      "signatures": [
+        {
+          "pattern": "8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 83 7C 24 ?? 00 74",
+          "ops": [
+            "rip 2 6"
+          ],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "48 8B F9 E8 ?? ?? ?? ?? 45 33 FF 4C 89 3D ?? ?? ?? ?? 48 8B 9F F8 00 00 00 48 85 DB 74 ?? E8 ?? ?? ?? ?? B9 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00",
+          "ops": [
+            "add 11",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update)"
+        },
+        {
+          "pattern": "4C 89 3D ?? ?? ?? ?? 48 8B 8F F8 00 00 00 41 BC ?? ?? 00 00 48 85 C9",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "tkhquang/CrimsonDesertTools@9964525 CrimsonDesertLiveTransmog/src/aob_resolver.hpp:2380 (PlayerStatic_P1, the writer of the global)"
+        },
+        {
+          "pattern": "48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 41 B0 01 48 8B 53 08 48 8D 4C 24 40",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "blizz3010/CrimsonDesertCoop@c0a8938 include/cdcoop/core/game_structures.h:818 (from bbfox0703 CT)"
+        },
+        {
+          "pattern": "C6 87 0A 01 00 00 00 48 89 3D ?? ?? ?? ?? EB ?? 49 8B FF 48 3B BE 00 03 00 00 74 ??",
+          "ops": [
+            "add 0x7",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "The local-server constructor publishes the freshly initialized root to this RIP-relative pointer and stores the same pointer at server+0x300. Setup passes that root to the routine that puts the RTTI-identified pa::NwVirtualAsyncSession at root+0x18.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3,
+      "name": "CombatState::sInstance",
+      "kind": "data",
+      "description": "Address of the global combat-state pointer (dereference once). See CombatState::bInCombat. Retired: 2.03.02 has no such global (searched a dump of the clean game). Its 1.0x pattern was community-sourced. To track combat, hook Hud::SetBattleStateClass (id 80).",
+      "seen_in": "1.00.02-1.01.03",
+      "signatures": [],
+      "retired": true
+    },
+    {
+      "id": 4,
+      "name": "CombatState::bInCombat",
+      "kind": "offset",
+      "description": "Byte offset of the in-combat flag (1 = in combat) inside CombatState. Retired: 2.03.02 has no such global (searched a dump of the clean game). Its 1.0x pattern was community-sourced. To track combat, hook Hud::SetBattleStateClass (id 80).",
+      "seen_in": "1.00.02-1.01.03",
+      "signatures": [],
+      "retired": true
+    },
+    {
+      "id": 5,
+      "name": "Map::ApplyWaypoint_Write",
+      "kind": "code",
+      "description": "Fast travel applies a waypoint: copies the source waypoint's position into the destination. On 1.01.03: movsd [r14+D8],xmm0 with r14 = destination entity (+0xD8 XY double, +0xE0 Z), r15 = source. On 2.03.02: vmovsd [rdi+E0],xmm0 with rdi = destination, r15 = source, whose +0x1C holds three floats (X, Y, Z). On 1.0.0.3392 and 1.0.0.3424: vmovsd [r14+E0],xmm0 with r14 = destination and rsi = source (same +0x1C). Waypoint copy now uses r15 as destination (vmovsd [r15+0xE0],xmm0, source rsi+0x1C); hook address moved to 0x106E47B on 1.0.0.3840.",
+      "seen_in": "1.01.03, 2.03.02",
+      "signatures": [
+        {
+          "pattern": "C5 FB 10 46 1C C4 C1 7B 11 87 E0 00 00 00 8B 46 24 41 89 87 E8 00 00 00 48 8B 46 28 49 89 87 10 01 00 00",
+          "ops": [
+            "add 5"
+          ],
+          "source": "fast-travel waypoint copy: vmovsd [r15+0xE0],xmm0 after vmovsd xmm0,[rsi+0x1C], then mov [r15+0xE8],eax / mov [r15+0x110],rax, same instruction sequence as old with r14->r15"
+        },
+        {
+          "pattern": "C5 FB 10 46 1C C4 C1 7B 11 86 E0 00 00 00 8B 46 24 41 89 86 E8 00 00 00 48 8B 46 28 49 89 86 10 01 00 00",
+          "ops": [
+            "add 5"
+          ],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update)"
+        },
+        {
+          "pattern": "F2 41 0F 11 86 D8 00 00 00 ?? ?? ?? ?? 41 89 86 E0 00 00 00",
+          "ops": [],
+          "source": "blizz3010/CrimsonDesertCoop@c0a8938 include/cdcoop/core/game_structures.h:969 (from bbfox0703 CT)"
+        },
+        {
+          "pattern": "C4 C1 7B 10 47 1C C5 FB 11 87 ?? ?? 00 00 41 8B 47 24 89 87 ?? ?? 00 00 49 8B 47 28",
+          "ops": [
+            "add 6"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976); confirmed in game with CDAL.Probe.asi, 2026-10-27"
+        },
+        {
+          "pattern": "C5 FB 10 46 1C C4 C1 7B 11 86 E0 00 00 00 8B 46 24 41 89 86 E8 00 00 00 48 8B 46 28",
+          "ops": [
+            "add 0x5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "R14 is the destination and RSI the source waypoint. The VMOVSD instruction copies the packed XY from source+0x1C into destination+0xE0, then the following dword store copies Z from source+0x24 to destination+0xE8.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 60,
+      "name": "WorldSystem::sInstance_Read",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "mov rax, [WorldSystem::sInstance]; mov rbx, [rax+0x58]: a read of the world pointer that Crimson FastLoad checks to confirm id 1 before it reads the world.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 50 33 ED 48 8B 05 ?? ?? ?? ?? 48 8B 58 58 48 8D 54 24 30 48 8B CB E8 ?? ?? ?? ?? 90 40 38 6C 24 40 74 ?? 8B 43 20 85 C0 75 04 32 C9 EB 0C 8B 4B 68 85 C9",
+          "ops": [
+            "add 22"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976): the start of the function holding the read that Ratty123/Crimson-FastLoad@2aca8d6 src/game.cpp:121 witnesses"
+        },
+        {"pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 50 33 ED 48 8B 05 ?? ?? ?? ?? 48 8B 58 58 48 8D 54 24 30", "ops": ["add 0x16"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a bytes anchor for the stored address, checked by a second review (2026-11-21)"}
+      ],
+      "game_code": {"signature": 1, "how": "Anchored from the stored address (bytes): Both builds: mov rax,[rip+disp] (global at 0x72451C0 / 0x724B350) followed by mov rbx,[rax+0x58] in a small lambda (condition callback; address referenced only by lea at 0x3D4332 in a table builder of lambdas stored at [obj+0xe8]). Contract confirmed. No string/RTTI/unique-caller anchor found: the builder is called once from protected code, the lambdas have no strings. Signature is the 37 byte lambda prologue through the +0x58 load, rel32 wildcarded, add 0x16; unique on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 80,
+      "name": "Hud::SetBattleStateClass",
+      "kind": "function",
+      "description": "Swaps the HUD's battle-state style classes when the player enters or leaves combat. fn(void* hud rcx, bool in_battle dl). The engine calls it on each change, so a function hook that records dl tracks whether the player is in combat (tkhquang's combat-state research). It replaces the retired ids 3 and 4.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 4C 89 74 24 20 55 48 8B EC 48 81 EC 80 00 00 00 4C 8B F1 48 8D 45 ?? 48 89 45 ?? 33 C9 89 4D ?? C7 45 ?? 03 00 00 00",
+          "ops": [],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+        },
+        {
+          "pattern": "C7 45 ?? 03 00 00 00 48 8D 45 ?? 48 89 45 ?? 89 4D ?? C7 45 ?? 03 00 00 00 84 D2 0F 84",
+          "ops": [
+            "add -0x2F"
+          ],
+          "source": "tkhquang/CrimsonDesertTools@9964525 docs/research/combat-state-research.md:190 (HudSetBattleState_P2), offset for 2.03.02"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 4C 89 74 24 20 55 48 8B EC 48 81 EC 80 00 00 00 4C 8B F1 48 8D 45 D0",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "void",
+        "arguments": [
+          {
+            "name": "hud",
+            "type": "ptr"
+          },
+          {
+            "name": "in_battle",
+            "type": "u8"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "none",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Located via battle-state HUD class logic testing in_battle (dl) and accessing HUD style pointers at +0x378/+0x3F8. Matched uniquely by a 37-byte prologue pattern on both 1.0.0.3732 and 1.0.0.3663.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 135,
+      "name": "TodEngine::sInstance",
+      "kind": "data",
+      "description": "Retired: the old signature identified an inline lock-family object, not an engine singleton. Checked old RVAs: 0x6FA8490 on 1.0.0.2976, 0x73F44F0 on 1.0.0.3392 and 0x73F62E0 on 1.0.0.3424. Initialization writes lock vtables into the object itself; callers pass its address as this and update counters at +0x08/+0x0C. Its slot 8 is a no-op, not a render-manager getter. Values and signatures have been withdrawn. Use the separately identified Engine::sInstance for the engine pointer and read its new contract; do not reuse this ID or its old dereference/member-offset assumptions.",
+      "signatures": [],
+      "seen_in": "2.03.02",
+      "retired": true
+    },
+    {
+      "id": 136,
+      "name": "FieldTime::GetTime",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. rcx = live field/common-field object, rdx = writable 32-byte output; returns that output pointer in rax, no other incoming or stack arguments. Calls object vfunc+0x60 to get a uint16 field key; an enabled table override (+0x6A) supplies its snapshot at +0x48. Otherwise copies sServerTime or sClientTime according to TLS+0x1EC on 2976 or +0x1EB later. Unless object+0x17C disables extrapolation, it advances a local copy using GameClock::GetMilliseconds plus the client realm offset, uint16 speed at snapshot+0x16 and uint64 stamp at +0x18, through EncodeProgressMilliseconds/DecodeProgressMilliseconds. Output layout: uint32 day/hour/minute/second/millisecond at +0/+4/+8/+0xC/+0x10, uint8 weekday at +0x14, unknown byte +0x15, speed +0x16, stamp +0x18. Does not store the extrapolated result back to either global. Requires valid object/TLS/table lifetime; no snapshot synchronization or null safety is established. On 1.0.0.3840 the prototype is unchanged (RCX field object, RDX 32-byte output, returns RDX). Four layouts moved: the table override flag is the row byte +0x72 (was +0x6A) and its snapshot is at row +0x50 (was +0x48), read through the table lookup (PF-074); the server/client realm flag is TLS+0x1FB (was +0x1EB), and the object's no-extrapolation byte is +0x154 (was +0x17C). Crimson FastLoad's time of day reads the TLS byte at +0x1EB itself and needs +0x1FB on this build. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 57 48 83 EC 60 48 8B 01 48 8B FA 48 8D 54 24 70",
+          "ops": [],
+          "source": "CDAL, from the patterns of Crimson Weather and 8 other mods on Nexus; XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h kSig_FieldTimeRealm matches inside it (the server/client vmovups pair)"
+        },
+        {
+          "pattern": "C5 F2 58 41 2C C5 FA 11 41 2C 80 79 28 00 0F 84 ?? ?? ?? ?? 80 79 2B 00 0F 85 ?? ?? ?? ??",
+          "ops": [
+            "add 0x29",
+            "expect E8 ?? ?? ?? ?? 45 33 F6",
+            "call",
+            "expect 48 89 5C 24 ?? 57 48 83 EC ?? 48 8B 01 48 8B FA"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "seen_in": "2.03.02",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "context",
+            "type": "ptr"
+          },
+          {
+            "name": "result",
+            "type": "out-pointer"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "FieldTime::Tick passes a 32-byte stack output in RDX to the getter. It calls the object vtable at +0x60, reads the enabled override at +0x6A, otherwise copies a TLS-selected snapshot and optionally advances the copy using the +0x16 speed and +0x18 timestamp before returning RDX’s original pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 140,
+      "name": "FrameTimer::Update",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. rcx = frame owner, the same object used by FrameLoop::Update; no other incoming or stack arguments are consumed by the checked body. FrameLoop::TimerData selects the live timer pointer. Acquires or overrides elapsed seconds, stores RawDelta, then composes world scale, UiControlManager::GetMenuTimeScale, smoothing, gameplay scaling and Mode/Scale into GameDelta and UnscaledDelta. Mode 2 zeros both; mode 3 steps Scale/60 then returns to mode 2. Updates shared GameClock state. Existing consumers use different delta fields, so scaling only one field is not a complete slow-motion or pause implementation. Preserve native menu/gameplay composition and use the new timer offset IDs across the 2976/later layout change. No useful return or arbitrary-thread safety is established. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. Used by Instant Menu Pause, XeTrinityz/Trinity (byte pattern; from CDAL's research records, commit 05b82969). 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): on 1.0.0.3840 the body moved 0xD bytes further from the anchor; signature 2 now checks the prologue.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 10 48 89 68 18 56 57 41 54 41 56 41 57 48 81 EC B0 01 00 00",
+          "ops": [],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976) at the address the patterns of Instant Menu Pause and Trinity on Nexus point to"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 ?? 48 89 68 ?? 56 57 41 54 41 56 41 57 48 81 EC B0 01 00 00 C5 F8 29 70 C8",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "48 8B 51 68 8B 42 6C 89 42 68 80 3D ?? ?? ?? ?? 00 74 ?? 48 8B 41 18 48 8B 40 30 48 8B 51 68",
+          "ops": [
+            "add -0x46",
+            "expect 48 8B C4"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "48 8B 51 68 8B 42 6C 89 42 68 80 3D ?? ?? ?? ?? 00 74 ?? 48 8B 41 18 48 8B 40 30 48 8B 51 68",
+          "ops": [
+            "add -0x53",
+            "expect 48 8B C4"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: an independent RE pass, checked again with diff-query on 1.0.0.3732 and 1.0.0.3840 (2026-11-28)"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "void",
+        "arguments": [
+          {
+            "name": "timer_owner",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "none",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "The prologue saves RCX as the frame owner, and the body updates its +0x68 timer from elapsed counter seconds, applies world and UITimeScale_0 scaling, then handles timer modes 2 and 3 by zeroing or stepping both deltas. The tail updates shared clock state.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 141,
+      "name": "Weather::GetRainIntensity",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. rcx = live weather state, returns float in xmm0; no other or stack arguments. Reads the resource at state+0x60 and its climate data pointer at resource+0x18 on 2976, +0x20 later; rain is climate+0x16C or +0x170 respectively. If state+0x31 is zero, also reads another resource block and state+0xE8 (2976) or +0x100 (later) to attenuate rain by temperature; it is not always a direct field read. Not null-safe: null selection leads to low addresses (0x40/0x48 and further sentinels) that are then dereferenced. Guard live state and all dependencies. This reads intensity; it does not request a weather change. Used by Crimson Weather, XeTrinityz/Trinity (byte pattern; from CDAL's research records, commit 05b82969).",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 8B 51 60 4C 8B D1 48 85 D2 B9 48 00 00 00 48 8D 42 20 48 0F 44 C1 41 80 7A 31 00 4C 8B 08 4D 8D 81 70 01 00 00 74 ?? 4D 85 C9 B8 98 01 00 00 4C 0F 44 C0 C4 C1 7A 10 00 C3",
+          "ops": [],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update)"
+        },
+        {"pattern": "rtti .?AVWeatherEffectScriptComponent@scriptComponent@pa@@", "ops": ["ptr 0x38", "add 0xCC", "expect E8 ?? ?? ?? ?? C5 78 2F D0", "call", "expect 48 8B 51 60"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "f32",
+        "arguments": [
+          {
+            "name": "state",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "XMM0",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "WeatherEffectScriptComponent slot 7 calls this scalar getter. It loads climate through [[RCX+0x60]+0x20], selects climate+0x170 and conditionally attenuates the value using weather state+0x31 and +0x100.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 142,
+      "name": "Weather::GetSnowIntensity",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. rcx = live weather state, returns float in xmm0; no other or stack arguments. Same dependency and temperature-attenuation flow as GetRainIntensity, reading climate+0x168 on 2976 or +0x16C later. The null branches select low addresses that are still read; neither state nor its dependencies are null-safe. This getter is not a native weather-change request. Used by XeTrinityz/Trinity, Crimson Desert Enhanced - DLC - Inventory Editor - Trainer - V11 (byte pattern; from CDAL's research records, commit 05b82969).",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 8B 51 60 4C 8B D1 48 85 D2 B9 48 00 00 00 48 8D 42 20 48 0F 44 C1 41 80 7A 31 00 4C 8B 08 4D 8D 81 6C 01 00 00 74 ?? 4D 85 C9 B8 94 01 00 00 4C 0F 44 C0 C4 C1 7A 10 00 C3",
+          "ops": [],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update)"
+        },
+        {"pattern": "rtti .?AVWeatherEffectScriptComponent@scriptComponent@pa@@", "ops": ["ptr 0x38", "add 0x36F", "expect E8 ?? ?? ?? ??", "call", "expect 48 8B 51 60"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "f32",
+        "arguments": [
+          {
+            "name": "state",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "XMM0",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "WeatherEffectScriptComponent slot 7 calls this scalar getter. It uses the same resource and attenuation flow as rain, with the base intensity at climate+0x16C.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 143,
+      "name": "Weather::GetDustIntensity",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. rcx = live weather state, returns float in xmm0; no other or stack arguments. Reads climate through [[state+0x60]+0x18] on 2976 or +0x20 later. Base dust is max(0,min(60, climate+0x138 plus climate+0x1A4 on 2976 or +0x1AC later)), using float fields. When state+0x31 is zero, returns the maximum of that and climate+0x158 times state+0x4001E8 on 2976, or climate+0x15C times state+0x100218 later. The final result is therefore not universally clamped to 60. Null branches select low addresses and still dereference them: not null-safe. This getter does not request weather changes. Used by Crimson Weather, XeTrinityz/Trinity (byte pattern; from CDAL's research records, commit 05b82969).",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 8B 41 60 41 B8 48 00 00 00 48 85 C0 41 B9 60 01 00 00 48 8D 50 20 B8 D4 01 00 00 49 0F 44 D0 4C 8B 02 4D 85 C0 49 8D 90 AC 01 00 00 48 0F 44 D0 49 8D 80 38 01 00 00",
+          "ops": [],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update)"
+        },
+        {"pattern": "rtti .?AVWeatherEffectScriptComponent@scriptComponent@pa@@", "ops": ["ptr 0x38", "add 0x420", "expect E8 ?? ?? ?? ??", "call", "expect 48 8B 41 60"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "f32",
+        "arguments": [
+          {
+            "name": "state",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "XMM0",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "WeatherEffectScriptComponent slot 7 calls this getter. It resolves the climate block, adds the floats at +0x138 and +0x1AC, clamps the base to [0,60], then conditionally takes the maximum with an additional term.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 144,
+      "name": "Weather::GetWindPack",
+      "kind": "function",
+      "description": "Fills a wind/cloud output structure: rcx = weather-state object, rdx = writable output. Checked on 1.0.0.2976, 1.0.0.3392 and 1.0.0.3424: the state is dereferenced immediately; when its first pointer is null, the inspected path selects address 0x40 and reads it, so neither pointer is documented as null-safe. Output +0/+4 come from source +0x18/+0x1C, +8 from +0x60, and +0x0C is scaled. Output writes require at least 0xF0 bytes on 2976 (last field +0xEC), but at least 0x120 bytes on both 3392 and 3424 (field +0x11C). A 2976-sized buffer is unsafe on the later builds. Used by Crimson Weather, XeTrinityz/Trinity (byte pattern; from CDAL's research records, commit 05b82969).",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 57 48 83 EC 20 48 8B 01 48 8B D9 48 85 C0",
+          "ops": [],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976) at the address the patterns of Crimson Weather and Trinity on Nexus point to"
+        },
+        {"pattern": "48 89 5C 24 ?? 57 48 83 EC ?? 48 8B 01 48 8B D9 48 85 C0 48 8B FA B9 40 00 00 00 4C 8D 40 18", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "void",
+        "arguments": [
+          {
+            "name": "state",
+            "type": "ptr"
+          },
+          {
+            "name": "result",
+            "type": "out-pointer"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "none",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The routine reads the source via [RCX], supplying address 0x40 to the first read on the null branch. It copies source+0x18/+0x1C and +0x60 to RDX+0/+4/+8, computes the scaled +0x0C field and writes the extended output through at least +0x11C.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 158,
+      "name": "FieldTime::Tick",
+      "kind": "function",
+      "description": "Updates field-time state. Checked on 1.0.0.2976, 1.0.0.3392 and 1.0.0.3424: rcx = field-time manager, xmm1 = float delta added to +0x2C. That accumulator is threshold-tested and reset around a UITimeOfDayEvent; it is not the stored calendar. The function separately calls FieldTime::GetTime and has an elapsed-clock path using the timestamp at +0x48, independent of xmm1. Setting the delta to zero only stops additions to the event accumulator; it does not establish a world-clock freeze. Day-length scaling or freezing through this hook has not been validated in game.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 4C 89 74 24 ?? 55 48 8B EC 48 83 EC ?? 48 8B F9 C5 F2 58 41 2C C5 FA 11 41 2C",
+          "ops": [],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update)"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 4C 89 64 24 ?? 55 41 56 41 57 48 8B EC 48 83 EC 70 48 8B F9 C5 F2 58 41 2C",
+          "ops": [],
+          "source": "Trinity (XeTrinityz) pattern on Nexus; name and arguments from XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:1150 kSig_FieldTimeTick"
+        },
+        {
+          "pattern": "48 8B F9 C5 F2 58 41 2C C5 FA 11 41 2C",
+          "ops": [
+            "add -0x20",
+            "expect 48 89 5C 24"
+          ],
+          "source": "Longer Days (YGSnaffy) pattern on Nexus, at the accumulator add 0x20 bytes in"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 55 41 56 41 57 48 8B EC 48 83 EC 70 48 8B F9 C5 F2 58 41 2C",
+          "ops": [],
+          "source": "XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:1150 kSig_FieldTimeTick; old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        },
+        {"pattern": "C5 F2 58 41 2C C5 FA 11 41 2C 80 79 28 00 0F 84 ?? ?? ?? ?? 80 79 2B 00 0F 85 ?? ?? ?? ??", "ops": ["add -0x1F"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "void",
+        "arguments": [
+          {
+            "name": "manager",
+            "type": "ptr"
+          },
+          {
+            "name": "delta",
+            "type": "f32"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "none",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 4, "how": "The function adds XMM1 to the manager’s +0x2C, calls the field-time getter and separately advances a copy using manager+0x48. Its threshold path resets +0x2C and dispatches the RTTI-identified pa::UITimeOfDayEvent.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 172,
+      "name": "Map::SetDestinationMarker",
+      "kind": "function",
+      "description": "Moves the map's destination marker. bool fn(rcx = the marker controller, rdx = float3* position). If the position differs from the stored one (+0xE0, +0xE4, +0xE8) by more than a small tolerance, it stores it, sets the changed flag at +0x1EF and updates the marker; returns al = 0 when nothing changed. On 1.0.0.2976, 21 direct call sites in 10 functions, including the world-map UI. Trinity hooks it to read the marker for its map-marker teleport (destination-marker-setter).",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 57 48 83 EC 20 C5 FA 10 81 E0 00 00 00",
+          "ops": [],
+          "source": "Trinity (XeTrinityz) pattern on Nexus (destination-marker-setter)"
+        },
+        {
+          "pattern": "48 83 79 28 00 C5 FB 10 02 C5 FB 11 81 E0 00 00 00 8B 42 08 89 81 E8 00 00 00",
+          "ops": [
+            "add -0x77",
+            "expect 48 89 5C 24 10 57"
+          ],
+          "source": "Trinity (XeTrinityz) pattern on Nexus (destination-marker-setter, the store 0x77 bytes in)"
+        },
+        {"pattern": "48 89 5C 24 ?? 57 48 83 EC ?? C5 FA 10 81 E0 00 00 00 C5 FA 5C 1A C5 FA 10 15 ?? ?? ?? ?? C5 F8 2F D3", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "bool",
+        "arguments": [
+          {
+            "name": "controller",
+            "type": "ptr"
+          },
+          {
+            "name": "position",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "The function takes RCX and an RDX float3, compares all axes against the controller’s +0xE0/+0xE4/+0xE8 with tolerance and returns AL=0 when unchanged. The changed branch copies the position, sets +0x1EF and dispatches a controller update.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 173,
+      "name": "Travel::ToGimmickNode",
+      "kind": "function",
+      "description": "Starts a fast travel to a node of a level gimmick scene (the world map's travel). bool fn(rcx = unused, edx = scene id in LevelGimmickSceneObjectInfo, r8d = node index, r9d = 0). It checks the node index against the scene's node count (+0x28 of the scene row on 1.0.0.2976, +0x60 on 1.0.0.3392) and starts the travel. The function also calls LoadingManager::QueueRequest. The map passes edx = r8d = -1 with r9d nonzero for a different kind of travel. Trinity calls it for its fast-travel menu (the fast-travel trigger). From 1.0.0.3663 on, use Travel::StartMapTravel (3450). On 1.0.0.3840 the caller signature (0) resolved to 0x787650 by mistake: that is ID 3450 Travel::StartMapTravel with the 1.0.0.3663 contract. Its expect now checks the old prologue (mov [rsp+8],rcx right after the rbx store), so it finds nothing on 1.0.0.3840, and 173 is unavailable there as on 1.0.0.3663 and 1.0.0.3732.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? C7 ?? FF FF FF FF C7 ?? ?? ?? ?? ?? FF FF FF FF EB ??",
+          "ops": [
+            "call",
+            "expect 48 89 5C 24 ?? 48 89 4C 24 08"
+          ],
+          "source": "CDAL, world-map travel caller checked on the 1.0.0.2976 and 1.0.0.3392 dump and exe"
+        },
+        {
+          "pattern": "48 89 5C 24 18 89 54 24 10 48 89 4C 24 08 55 56 57 41 56 41 57 48 8D AC 24 50 FE FF FF 48 81 EC B0 02 00 00 41 8B F9 45 8B F8 33 DB 45 85 C9",
+          "ops": [],
+          "source": "Trinity (XeTrinityz) pattern on Nexus (fast-travel trigger; CD Enhanced uses the same bytes); arguments from XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:383 kSig_TravelToNode and its two callers in the map UI"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 18 89 50 10 48 89 48 08 57 48 81 EC 80 00 00 00",
+          "ops": [],
+          "source": "XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:383 kSig_TravelToNode; old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        }
+      ]
+    },
+    {
+      "id": 174,
+      "name": "Wanted::EvaluateState",
+      "kind": "function",
+      "description": "Works out a character's wanted (crime) level from its crime records. u8 fn(rcx = the record owner: 0x38-byte records at +0x40, count at +0x48; rdx = current time). Records that are still active count: those of type 1 (byte +0x2C) add their amount (+0x20) to a total, others raise the level to the highest type seen. It returns the highest level seen, 7 meaning none; when the type 1 total is over a global threshold the result is at least 1. 9 callers, among them the AI detection code. Trinity and CD Enhanced hook it to clear bounties (evaluate-wanted-state).",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 8B 41 40 45 33 D2 8B 49 48 48 8B DA 4C 6B D9 38 41 B0 07",
+          "ops": [],
+          "source": "Trinity (XeTrinityz) pattern on Nexus (evaluate-wanted-state; CD Enhanced hooks the same function)"
+        },
+        {"pattern": "48 89 5C 24 ?? 48 8B 41 40 45 33 D2 8B 49 48 48 8B DA 4C 6B D9 38 41 B0 07 4C 03 D8 49 3B C3 74 ??", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "u8",
+        "arguments": [
+          {
+            "name": "owner",
+            "type": "ptr"
+          },
+          {
+            "name": "time",
+            "type": "u64"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The evaluator walks 0x38-byte crime records at owner+0x40, with their count at +0x48, and checks timestamps against RDX. It sums active type-1 amounts and chooses the highest other active type, with 7 as the no-level return.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 193,
+      "name": "WorldSystem::ActorManager",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Pointer member of WorldSystem to pa::ClientActorManager. Dereference WorldSystem::sInstance once, then dereference this member once. The caller of the ScopeAttacher<ClientActor> getter reads it at RVAs 0x39A0FF / 0x3EAC2F / 0x3EAD2F on 2976 / 3392 / 3424 (checked). Value 0x30 on all three. This is the client actor manager; its +0x28 is an embedded WindowsConditionVariable, not a player pointer.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424",
+      "signatures": [
+        {
+          "pattern": "48 8B 0D ?? ?? ?? ?? 48 8B 49 ?? E8 ?? ?? ?? ?? 90 41 BE 01 00 00 00 40 38 7C 24 70 0F 84 ?? ?? ?? ?? 48 8B 4E 08 48 8B 01 FF 90 78 01 00 00 84 C0 0F 84 ?? ?? ?? ?? 48 8D 44 24 48 48 89 44 24",
+          "ops": [
+            "add 7",
+            "expect 48 8B 49 ??",
+            "read u8 3"
+          ],
+          "source": "Checked by disassembly on 1.0.0.2976, 1.0.0.3392 and installed 1.0.0.3424; offline evidence only"
+        },
+        {"pattern": "48 8B 05 ?? ?? ?? ?? 48 8B 48 30 48 8B 81 F0 00 00 00 8B 88 50 01 00 00 8B C7 F0 0F C1 05", "ops": ["read u8 10"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The logout-detail function loads the world global and reads the manager pointer at +0x30. The RTTI-identified ClientActorManager constructor initializes its +0x10 embedded object, whose constructor installs the WindowsConditionVariable vtable at a further +0x18.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 224,
+      "name": "FieldTime::sServerTime",
+      "kind": "data",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Address of the inline 32-byte server field-time snapshot; do not dereference it as a pointer. FieldTime::GetTime copies this blob with the first RIP-relative vmovups when the thread-local realm flag is nonzero. That flag is TLS+0x1EC on 2976 and +0x1EB on later builds. The server/client labels follow the existing getter's realm interpretation; the checked contract is the branch-selected 32-byte data address. The getter may use a field override or advance its copied result, so these raw bytes are not necessarily the final time returned to a caller. Trinity, Longer Days and time/weather tools locate these operands. No writable field schema or thread-safe snapshot API is implied. Checked layout is documented under FieldTime::GetTime and docs/guides/MOD_AUTHORS.md: five uint32 calendar fields, uint8 weekday, unknown byte, uint16 speed and uint64 clock stamp. Decode with the progress converters; direct writes still bypass native requests and ownership. Used by XeTrinityz/Trinity, Longer Days (byte pattern; from CDAL's research records, commit 72454707). On 1.0.0.3840 FieldTime::GetTime still copies this 32-byte snapshot with the first vmovups on the nonzero realm-flag branch. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "BA ?? 01 00 00 48 8B 08 0F B6 04 0A 84 C0 74 0A C5 FC 10 05 ?? ?? ?? ?? EB 08 C5 FC 10 05 ?? ?? ?? ??",
+          "ops": [
+            "add 16",
+            "rip 4 8"
+          ],
+          "source": "CDAL, Trinity/Longer Days field-time pattern from the lab dossier; RIP operand, branch and data placement checked on all five images"
+        },
+        {
+          "pattern": "0F B6 04 0A 84 C0 74 ?? C5 FC 10 05 ?? ?? ?? ?? EB ?? C5 FC 10 05 ?? ?? ?? ?? 80 BB 7C 01 00 00",
+          "ops": [
+            "add 0x8",
+            "rip 4 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "0F B6 04 0A 84 C0 74 ?? C5 FC 10 05 ?? ?? ?? ?? EB ?? C5 FC 10 05 ?? ?? ?? ?? 80 BB ?? ?? 00 00",
+          "ops": [
+            "add 0x8",
+            "rip 4 8"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): signature 1 with the field the getter tests next left open"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "FieldTime::GetTime chooses this inline 32-byte VMOVUPS source on the nonzero TLS realm-flag branch; the instruction loads the snapshot bytes directly.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 225,
+      "name": "FieldTime::sClientTime",
+      "kind": "data",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Address of the inline 32-byte client field-time snapshot; do not dereference it as a pointer. FieldTime::GetTime copies this blob with the second RIP-relative vmovups when the thread-local realm flag is zero. That flag is TLS+0x1EC on 2976 and +0x1EB on later builds. The server/client labels follow the existing getter's realm interpretation; the checked contract is the branch-selected 32-byte data address. The getter may use a field override or advance its copied result, so these raw bytes are not necessarily the final time returned to a caller. Trinity, Longer Days and time/weather tools locate these operands. No writable field schema or thread-safe snapshot API is implied. Checked layout is documented under FieldTime::GetTime and docs/guides/MOD_AUTHORS.md: five uint32 calendar fields, uint8 weekday, unknown byte, uint16 speed and uint64 clock stamp. Decode with the progress converters; direct writes still bypass native requests and ownership. Used by XeTrinityz/Trinity, Longer Days (byte pattern; from CDAL's research records, commit 72454707).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "11 05 ?? ?? ?? ?? 49 8B D4 49 8B CD",
+          "ops": [
+            "rip 2 6"
+          ],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "BA ?? 01 00 00 48 8B 08 0F B6 04 0A 84 C0 74 0A C5 FC 10 05 ?? ?? ?? ?? EB 08 C5 FC 10 05 ?? ?? ?? ??",
+          "ops": [
+            "add 26",
+            "rip 4 8"
+          ],
+          "source": "CDAL, Trinity/Longer Days field-time pattern from the lab dossier; RIP operand, branch and data placement checked on all five images"
+        },
+        {
+          "pattern": "0F B6 04 0A 84 C0 74 ?? C5 FC 10 05 ?? ?? ?? ?? EB ?? C5 FC 10 05 ?? ?? ?? ?? 80 BB 7C 01 00 00",
+          "ops": [
+            "add 0x12",
+            "rip 4 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "FieldTime::GetTime chooses this inline 32-byte VMOVUPS source on the zero TLS+0x1EB branch. The instruction loads the snapshot bytes directly.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 226,
+      "name": "ObjectRefList::FindOrNearby",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "bool fn(owner in RCX, uint32 table id in EDX, const 16-byte key* in R8, uint8 *out in R9). Looks up the table and finds its entry whose key equals the input; if none, returns false and leaves *out alone. On 2976 the table getter takes a pointer to the id in RCX; from 3392 the getter is DataTable::Get (ID 227), taking the id in EDX. The entry stride/key offset are 0xD8/+0x38 on 2976, 0xD0/+0x28 later; table entries/count are +0x20/+0x28 on 2976, +0x58/+0x60 later. Then it walks the owner reference list (pointer +0x38, u32 count +0x40, stride 0x30: table id +0x0, key +0x8, entry index +0x28) in order. For each reference with a valid entry, if the table radius (float +0x64 on 2976, +0x34 later) is above 0, the referenced entry has a different key, the same u16 at +0x10 and lies closer than the radius (positions +0x84/+0x88/+0x8C on 2976, +0x74/+0x78/+0x7C later), it sets *out = 0 and returns true; if the reference itself is (table id, key), it sets *out = 1 and returns true. Otherwise *out = 0, false. After a save load the game calls it once per world object, so its cost grows with the square of the object count: about 5 s on a post-DLC save with 17,400 references. Crimson FastLoad replaces it with an indexed version that returns the same results. The 2976 address and changed layouts are checked offline; no new in-game validation. On 1.0.0.3663 (2.05) the table entries are 0xC0 bytes (key still at +0x28), the shared u16 moved from +0x10 to +0xB8 and the positions from +0x74/+0x78/+0x7C to +0x64/+0x68/+0x6C; the radius (+0x34), the table's entries/count (+0x58/+0x60) and the owner reference list are unchanged. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. On 1.0.0.3840 the entry stride is 0xC0 (was 0xD0) and table entries/count are +0x50/+0x58 (were +0x58/+0x60); function at 0x1A18670.",
+      "seen_in": "1.0.0.3392",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 18 48 89 6C 24 20 56 41 54 41 56 48 83 EC 40 4C 8B F1 4D 8B E1 48 8B 0D ?? ?? ?? ?? 49 8B F0 8B DA E8 ?? ?? ?? ??",
+          "source": "same function: calls DataTable::Get (0x5B1FF0) with the global in rcx, then walks entries comparing the 16-byte key at entry+0x28..+0x34 (stride 0xC0, entries +0x50, count +0x58)"
+        },
+        {
+          "pattern": "48 89 5C 24 18 48 89 6C 24 20 56 41 54 41 56 48 83 EC 40 4D 8B E1 49 8B F0 8B DA 48 8B E9 E8 ?? ?? ?? ?? 33 D2 44 8B 40 60 45 85 C0 74 46 4C 8B 50 58 44 8B 1E 66 66 66 0F 1F 84 00 00 00 00 00 8B C2 4C 69 F0 D0 00 00 00",
+          "ops": [],
+          "source": "Crimson FastLoad load-time research: found by sampling the main thread during the post-load freeze on 1.0.0.3460; pattern checked offline on the 3392 dump and the 3424, 3446 and 3460 exes; not found on 2976"
+        },
+        {
+          "pattern": "75 09 45 85 C0 0F 84 ?? ?? ?? ?? 4C 8D 4D B0 4C 8D 45 E0 8B D3 49 8B CE E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? BB FF FF FF FF",
+          "ops": [
+            "add 24",
+            "call"
+          ],
+          "source": "Codex offline gaps review: common caller of the object-reference lookup"
+        },
+        {
+          "pattern": "89 54 24 ?? 53 55 56 41 54 41 56 48 83 EC ?? 48 8B E9 4D 8B E1 48 8D 4C 24 ?? 49 8B F0 8B DA E8",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The function saves RCX, EDX, R8 and R9 as the owner, row, 16-byte key and output byte. It searches the row’s 0xC0-byte entries, then walks the owner’s +0x38/+0x40 reference array at stride 0x30 and distinguishes an exact key from a different eligible entry within the radius.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 227,
+      "name": "DataTable::Get",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Table* fn(unused RCX, uint32 table id in EDX): returns the loaded data table for an id from the global table registry (array +0x58 indexed by id, bound +0x8), loading it on first use. The table holds its entries at +0x58 (u32 count +0x60). Called first by ObjectRefList::FindOrNearby (ID 226), which is how the signature finds it; many functions share its exact bytes with other registries. On 2976 the corresponding LevelGimmickSceneObjectInfo table lookup at 0x4A2630 takes a pointer to a u32 id in RCX; it does not satisfy this ID's EDX-by-value contract and is not stored as ID 227. From 1.0.0.3663 on, use LevelGimmickSceneObjectInfo::GetByRow (5631).",
+      "seen_in": "1.0.0.3392",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 18 48 89 6C 24 20 56 41 54 41 56 48 83 EC 40 4D 8B E1 49 8B F0 8B DA 48 8B E9 E8 ?? ?? ?? ?? 33 D2 44 8B 40 60 45 85 C0 74 46 4C 8B 50 58 44 8B 1E 66 66 66 0F 1F 84 00 00 00 00 00 8B C2 4C 69 F0 D0 00 00 00",
+          "ops": [
+            "add 30",
+            "call"
+          ],
+          "source": "Crimson FastLoad load-time research: found by sampling the main thread during the post-load freeze on 1.0.0.3460; pattern checked offline on the 3392 dump and the 3424, 3446 and 3460 exes; not found on 2976"
+        }
+      ]
+    },
+    {
+      "id": 5631,
+      "name": "LevelGimmickSceneObjectInfo::GetByRow",
+      "kind": "function",
+      "description": "LevelGimmickSceneObjectInfoRow* fn(const u32* row in RCX): looks up a LevelGimmickSceneObjectInfo row in the table behind LevelGimmickSceneObjectInfoManager::sInstance (682). It reads the u32 through RCX, checks it against the count at manager+0x28, takes the row pointer at +0x08 of the 0x18-byte entry in the array at manager+0x20, loads a missing row on first use (the loader references the LevelGimmickSceneObjectInfo string) and returns the table's fallback row when the index is out of range or the load fails. RAX is a borrowed row; ObjectRefList::FindOrNearby (226) passes the address of a saved u32 and reads the row's entries at +0x58 (count +0x60). Thread and lifetime requirements are not established. Replaces DataTable::Get (227) from 1.0.0.3663 on. Values on 1.0.0.3663, 1.0.0.3732. Two independent research runs agreed on the address; no in-game validation. 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): on 1.0.0.3840 it is a real wrapper taking RCX = const u32* key: it loads the manager (ID 682), calls the by-value lookup and returns the fallback row through cmovne when the key is not found. A hook here sees only the callers that still call this wrapper, not the many direct by-value calls.",
+      "seen_in": "1.0.0.3663, 1.0.0.3732",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 33 D2 44 8B 40 60 45 85 C0 74 ?? 4C 8B 50 58 44 8B 0E",
+          "ops": [
+            "rip 1 5",
+            "expect 48 83 EC ?? 44 8B 01"
+          ],
+          "source": "written from the game's code by two independent research runs on 1.0.0.3732; both runs' signatures land on the same address"
+        },
+        {
+          "pattern": "4D 8B E1 48 8D 4C 24 ?? 49 8B F0 8B DA E8 ?? ?? ?? ?? 33 D2 44 8B 40 60 45 85 C0",
+          "ops": [
+            "add 0xD",
+            "rip 1 5",
+            "expect 48 83 EC ?? 44 8B 01 48 8B 0D ?? ?? ?? ?? 44 3B 41 28"
+          ],
+          "source": "written from the game's code by two independent research runs on 1.0.0.3732; both runs' signatures land on the same address"
+        },
+        {
+          "pattern": "89 54 24 ?? 53 55 56 41 54 41 56 48 83 EC ?? 48 8B E9 4D 8B E1 48 8D 4C 24 ?? 49 8B F0 8B DA E8",
+          "ops": [
+            "add 0x1F",
+            "expect E8 ?? ?? ?? ?? 33 D2 44 8B 40 60",
+            "call"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "C5 F8 11 85 F0 02 00 00 48 8D 4C 24 78 E8 ?? ?? ?? ?? 4C 8D 44 24 50 48 8D 95 F0 02 00 00 48 8B C8",
+          "ops": [
+            "add 0xD",
+            "rip 1 5",
+            "expect 48 83 EC 28 8B 11 48 8B 0D ?? ?? ?? ?? E8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: an independent RE pass, checked again with diff-query on 1.0.0.3732 and 1.0.0.3840 (2026-11-28)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The body reads the requested row index through RCX, checks the manager’s +0x28 count and looks up its +0x20 array of 0x18-byte entries. The miss path reaches the LevelGimmickSceneObjectInfo named loader, and callers use the returned row’s +0x58 entries and +0x60 count.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1021,
+      "name": "WeatherEffectScriptComponent::Update",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. Slot 7 of RTTI-identified pa::scriptComponent::WeatherEffectScriptComponent. RCX is the component and XMM1 supplies a float that is added to the component field at +0xC8. The body calls Weather::GetRainIntensity, Weather::GetSnowIntensity and Weather::GetDustIntensity and updates effect-related state. Update scheduling and the units of the float are inferred, not established; the return, object lifetime and calling thread are unclassified. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "40 53 48 81 EC C0 00 00 00 C5 F2 58 81 C8 00 00 00 C5 F8 29 B4 24 B0 00 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 1)"
+        },
+        {
+          "pattern": "rtti .?AVWeatherEffectScriptComponent@scriptComponent@pa@@",
+          "ops": [
+            "ptr 0x38"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "rtti .?AVWeatherEffectScriptComponent@scriptComponent@pa@@", "ops": ["ptr 0x38", "expect 40 53 48 81 EC ?? ?? ?? ?? C5 F2 58 81 C8 00 00 00"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "Slot 7 of pa::scriptComponent::WeatherEffectScriptComponent adds XMM1 to component+0xC8. The body calls the separately identified rain, snow and dust intensity getters.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1084,
+      "name": "VehicleRegion::ContainsRelatedKey",
+      "kind": "function",
+      "description": "Offline disassembly checked on 1.0.0.2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX supplies a hierarchy source and RDX points to a descriptor containing an array of u16 keys and a count. It obtains source keys and, before each source key's parent walk, skips that source key if it was already encountered. It appends each traversed key, but does not recheck each parent against the seen list; a cyclic parent chain could fail to terminate. It returns AL=1 when a row key list contains one of the supplied keys, else AL=0. Row parent/list/count are +0x50/+0x80/+0x88 on 2976 and +0x16/+0x68/+0x70 on later images. A caller is the RTTI-identified ConditionData_IsVehicleAllowedInEnteredRegion; the vehicle/region context is inferred from that caller. Which keys represent permission or refusal, ownership and safe calling threads remain unknown. On 1.0.0.3840 the walk is the same, but rows come from the table lookup and moved with the shorter row header (PF-074): parent +0x14 (was +0x16), key list +0x60 (was +0x68), count +0x68 (was +0x70). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "48 83 EC 38 48 8B 41 18 48 89 44 24 20 8B 41 20 89 44 24 28 48 8B 82 28 08 00 00 48 8D 54 24 20 48 8B 48 68 48 8B 89 A0 01 00 00 48 8B 49 38 E8 ?? ?? ?? ?? 48 83 C4 38 C3",
+          "ops": [
+            "add 0x2f",
+            "call"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w6)"
+        },
+        {
+          "pattern": "rtti .?AVConditionData_IsVehicleAllowedInEnteredRegion@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0x2F",
+            "expect E8 ?? ?? ?? ?? 48 83 C4 ?? C3",
+            "call"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "ConditionData_IsVehicleAllowedInEnteredRegion slot 21 passes the source from the actor context and a u16 key-list descriptor. Its callee walks parents at row+0x16 and returns AL=1 if a row’s +0x68 list, counted at +0x70, matches a requested key.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1088,
+      "name": "KeyedInstanceMap::ForwardFloat",
+      "kind": "function",
+      "description": "Offline disassembly checked on 1.0.0.2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX points to a keyed container, EDX is a u32 key and XMM2 carries a float. The split body hashes and looks up that key; if a referenced object passes native pointer and flag checks, it walks a 0x310-byte-stride array and calls a helper for each element with the float in XMM1. One checked caller is in a weather-related component, but the map class, parameter meaning, result and other uses are unproven. The called helper enters protected code; preserve the native behavior, ownership and calling context. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "89 54 24 10 53 48 83 EC 30 83 79 0C 00 48 8B D9 C5 F8 29 74 24 20 C5 F8 28 F2",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w6)"
+        },
+        {
+          "pattern": "89 54 24 ?? 53 48 83 EC 30 83 79 0C 00 48 8B D9",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "rtti .?AVWeatherEffectScriptComponent@scriptComponent@pa@@", "ops": ["ptr 0x38", "add 0x17C", "expect E8 ?? ?? ?? ??", "call", "expect 89 54 24 ?? 53 48 83 EC ?? 83 79 0C 00"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "WeatherEffectScriptComponent slot 7 passes a dword key in EDX and an effect float in XMM2. The callee hashes the key, checks the resolved object and walks its 0x310-byte array, forwarding the float in XMM1.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1152,
+      "name": "FactionScheduleInfo::ReadDefinition",
+      "kind": "function",
+      "description": "Reads a FactionScheduleInfo definition row; the type and field names come from native failure messages, not from the mod description. RCX is the reader and RDX the destination. It reads _scheduleType, _schedulePlayList, _activeStateData, _deliveringItemList, time and operation fields and further nested records; it calls BinaryReader::ReadString (813) for some later fields on newer builds. AL reports failure or success of the read, and failure may leave a partially populated destination. The caller materializes a sequence of rows. The schema, lifetime and safe calling context are not fully established. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. Function moved to 0x17E8CB0 on 1.0.0.3840; body unchanged apart from addresses.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 20 55 56 57 41 56 41 57 48 83 EC 60 48 8B EA 48 8B F1 4C 8D 3D ?? ?? ?? ??",
+          "source": "same prologue as old (mov rax,rsp ... sub rsp,0x60; lea r15,[rip+..] string table), 0.82 body similarity over 150 instructions"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 84 C0 74 73 8B 4B 08 8B 43 0C 3B C1 77 1E",
+          "ops": [
+            "rip 1 5"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: same site instruction, surrounding code 1.00 alike, described offsets present on both builds (also resolves to the 1.0.0.3576 value)"
+        },
+        {
+          "pattern": "48 8D 95 C2 00 00 00 48 8B CE E8 ?? ?? ?? ?? 84 C0 75 09 48 8D 05 ?? ?? ?? ?? EB 21 48 8D 95 C8 00 00 00",
+          "ops": [
+            "add -0x439",
+            "expect 48 8B C4 48 89 58 20 55 56 57 41 56 41 57"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w5)"
+        },
+        {
+          "pattern": "40 53 56 57 48 83 EC 60 48 8B 01 41 B8 01 00 00 00 48 8B F2 48 8B F9 FF 50 08 84 C0 75 4D 48 8D 05 ?? ?? ?? ?? 33 DB 48 8D 3D ?? ?? ?? ?? 48 89 44 24 58 4C 8B CF C7 44 24 50 06 00 00 00 B1 01 89 5C 24 48 48 89 7C 24 40 89 5C 24 38 48 89 7C 24 30 48 89 7C 24 28 48 89 7C 24 20 E8 ?? ?? ?? ?? 32 C0 48 83 C4 60 5F 5E 5B C3 48 8D 56 08 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 09 48 8D 05 ?? ?? ?? ?? EB A1 48 8D 56 18 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 09 48 8D 05 ?? ?? ?? ?? EB 88 48 8D 56 30 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 0C 48 8D 05",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w5)"
+        },
+        {
+          "pattern": "48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 55 18 48 8B CE E8 ?? ?? ?? ?? 84 C0 75 ?? 33 DB 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 55 30 48 8B CE E8 ?? ?? ?? ?? 84 C0 75 ?? 33 DB 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 55 40",
+          "ops": [
+            "add -0x6A"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "The reader’s field-specific failure paths reference FactionScheduleInfo’s _scheduleType, _schedulePlayList and _activeStateData diagnostics. It holds the reader and destination separately, reads the nested fields and returns the read status in AL.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1168,
+      "name": "SceneObject::PrepareDispatchAndCollectKeys",
+      "kind": "function",
+      "description": "A scene-related preparation and dispatch path that can collect 32-bit values from returned records that resolves a 16-byte key and collects 32-bit values from related records. RCX is a context, RDX is writable four-byte status returned in RAX, R8 is forwarded to a helper, and R9 points to a request/result object: ID 1072 looks up the 16 bytes at R9, and R9+0x40 holds the result array pointer and +0x48 its count. After a native read scope (ID 319), the function invokes scene-related helpers and, for each returned record whose +0x20 byte is nonzero, appends the dword at [[record+0x18]+0x60]. It cleans up scopes including ID 305 and stops on reported errors. SyncSceneObjectDataAttacher RTTI appears in the scope cleanup on 3479. SceneObjectQuery and related keys are descriptive labels; these dwords may be actor keys, but the record types, complete operation, status codes, ownership and thread are not established. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation or complete prototype. It calls ServerActorSpawn::PrepareContext (ID 1159), checks its status, then invokes the context's vtable slot +0x88; this overlaps the preparation/dispatch pattern in ID 1158. A read-only query and the actual gameplay effect are not established. 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): on 1.0.0.3840 the frame size changed; signature 0 now wildcards it and signature 1 checks the prologue.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? FF FF 48 81 EC ?? ?? 00 00 4D 8B F9 4D 8B E0 4C 8B F2 48 8B F1 48 8D 54 24 70 48 8B 49 08 E8 ?? ?? ?? ?? 90 80 7D 80 00 75 15",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w4)"
+        },
+        {
+          "pattern": "80 7B 20 00 74 ?? 48 8B 5B 18 8B 5B 60 8B 4F 08 8B 47 0C 3B C1 77 ?? 8D 14 45 01 00 00 00 03 D0",
+          "ops": [
+            "add -0x396",
+            "expect 48 89 5C 24 10"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "A scene read scope and status check precede the context’s virtual +0x88 dispatch. Its output loop tests record+0x20 and appends the dword at [[record+0x18]+0x60], with RTTI for pa::SyncSceneObjectDataAttacher in the scope cleanup.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1237,
+      "name": "FrameTimer::PreservePreviousGameDelta",
+      "kind": "code",
+      "description": "Offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. This 4-byte mov rdx,[rcx+offset] in FrameTimer::Update (140) loads the timer-data pointer from the frame owner in RCX (and RDI). The offset is +0x60 on 2976 and +0x68 on the later builds. The next two instructions copy the prior GameDelta's 32 bits from timer+0x64 to +0x60 on 2976, or from +0x6C to +0x68 later, before the new delta is acquired and scaled. A mid hook at this instruction observes the old value before the copy, not the new frame delta. Changing one field here does not establish a pause or world-clock freeze; native timer modes, world, UI and gameplay scaling still apply. See FrameLoop::TimerData and FrameTimer::GameDelta.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B 51 60 8B 42 64 89 42 60 80 3D ?? ?? ?? ?? 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w2)"
+        },
+        {
+          "pattern": "48 8B 51 68 8B 42 6C 89 42 68 80 3D ?? ?? ?? ?? 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w2)"
+        },
+        {"pattern": "48 8B 51 68 8B 42 6C 89 42 68 80 3D ?? ?? ?? ?? 00 74 ?? 48 8B 41 18 48 8B 40 30 48 8B 51 68", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "In FrameTimer::Update, MOV RDX,[RCX+0x68] loads the timer pointer. The following two instructions copy its prior +0x6C dword to +0x68 before elapsed time is acquired.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1240,
+      "name": "FieldTime::EventAccumulatorAdd",
+      "kind": "code",
+      "description": "Offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. In FieldTime::Tick (158), this 5-byte vaddss xmm0,xmm1,[rcx+0x2C] adds the incoming float delta in XMM1 to the field-time manager's event accumulator; RCX and RDI hold the manager. The next 5-byte vmovss stores XMM0 back to +0x2C. That accumulator is threshold-tested and reset around a UITimeOfDayEvent; it is not the stored calendar. The separate elapsed-clock path uses the timestamp at +0x48, so changing XMM1 here or patching the add/store does not establish a world-clock freeze or day-length scaling. A mid hook at the add sees the old accumulator and incoming delta before the result exists.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "C5 F2 58 41 2C C5 FA 11 41 2C 80 79 28 00 0F 84 ?? ?? ?? ?? 80 79 2B 00 0F 85",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w2)"
+        },
+        {"pattern": "C5 F2 58 41 2C C5 FA 11 41 2C 80 79 28 00 0F 84 ?? ?? ?? ?? 80 79 2B 00 0F 85 ?? ?? ?? ??", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "At the start of the function that constructs pa::UITimeOfDayEvent, VADDSS adds XMM1 to [RCX+0x2C]. The next VMOVSS stores the sum, and the threshold path later resets that field.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1253,
+      "name": "FrameTimer::Update_WorldScale",
+      "kind": "code",
+      "description": "Before FrameTimer::Update applies its world scale to the frame delta. The four-byte instruction is mov rax,[rdi+0x18], with RDI holding the frame owner. The following instructions select a world-scale source through [RAX+0x60], load its float at +0x24C, and multiply the timer delta by it. The timer pointer is owner+0x60 on 2976 and owner+0x68 on later checked builds; the delta field is timer+0x64 or +0x6C respectively. A mid hook here observes this path before scaling; changing it affects this step, while later menu, gameplay and mode composition still apply. It is not a complete pause or slow-motion contract. Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. The label world scale is inferred from this multiplication of the frame delta; the source object's identity and the factor's global scope are not established. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. Register allocation changed on 1.0.0.3840: world-scale source is loaded into r13 instead of rdx; the hook is still the mov rax,[rdi+0x18] at the start of this path.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B 47 18 4C 8B 68 60 48 8B 47 68 C4 C1 7A 10 85 4C 02 00 00 C5 FA 59 48 6C",
+          "source": "FrameTimer::Update: mov rax,[rdi+0x18] then world-scale source via [rax+0x60] (now into r13), vmovss +0x24C, vmulss with [rax+0x6C]"
+        },
+        {
+          "pattern": "48 8B 47 18 48 8B 50 60 48 8B 47 ?? C5 FA 10 82 4C 02 00 00 C5 FA 59 48 ?? C5 FA 11 48 ?? 48 8B 4F ?? 8B 41 ?? 89 41 ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w3)"
+        },
+        {
+          "pattern": "48 8B 47 18 48 8B 50 60 48 8B 47 68 C5 FA 10 82 4C 02 00 00",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "48 8B 47 18 48 8B 50 60 48 8B 47 68 C5 FA 10 82 4C 02 00 00 C5 FA 59 48 6C C5 FA 11 48 6C",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "In FrameTimer::Update, MOV RAX,[RDI+0x18] starts the world-scale path. The next instructions load [[RAX+0x60]+0x24C] as a float and multiply it into the timer’s +0x6C delta.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1248,
+      "name": "Map::SetDestinationMarker_Changed",
+      "kind": "code",
+      "description": "The changed-position path of Map::SetDestinationMarker, after its tolerance checks and before it copies the requested position. The five-byte instruction is cmp qword ptr [rcx+0x28],0: RCX is the marker controller and RDX points to the requested three floats. The following instructions copy the first two floats to controller+0xE0, the third to +0xE8 and set its changed byte; the comparison flags feed a later branch. A mid hook here observes only calls taking the changed path and can observe the incoming position before the copy; patching the compare affects the later branch, not the tolerance checks. This is not a player-identity or teleport contract. Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 83 79 28 00 C5 FB 10 02 C5 FB 11 81 E0 00 00 00 8B 42 08 89 81 E8 00 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w3)"
+        },
+        {"pattern": "48 83 79 28 00 C5 FB 10 02 C5 FB 11 81 E0 00 00 00 8B 42 08 89 81 E8 00 00 00 C6 81 EF 01 00 00 01", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "After the tolerance checks, this CMP tests controller+0x28 before the copies from RDX to +0xE0 and +0xE8 and the write of 1 to +0x1EF. The later JE consumes these flags.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1350,
+      "name": "FrameTimer::Update_CurveScaleStore",
+      "kind": "code",
+      "description": "Eight-byte vmovss [rbx+0xCE0],xmm0 on 2976 or vmovss [rbx+0xCF8],xmm0 on 3392/3424/3446/3460/3462/3479. Immediately after FrameTimer::AdvanceScaleCurve (1045) with DL=0, XMM0.low contains that curve array's combined float; RBX is the curve context, and RDI the frame owner passed to FrameTimer::Update. The instruction stores this result; the next call advances the DL=1 array. The subsequent division uses the stored first result as its denominator, and separately the first result multiplies GameDelta. A mid hook here can observe or alter the first result, affecting these calculations; it is only one part of native time scaling, not a complete pause or speed policy. Checked offline on all seven builds; no in-game validation. The curve, scale and GameDelta labels are descriptive inferences from the interpolation and timer dataflow; native field names and the complete time-scaling semantics are unconfirmed.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "C5 FA 11 83 E0 0C 00 00 C5 F8 28 D6 B2 01 48 8B CB E8 ?? ?? ?? ?? C5 FA 10 8B E0 0C 00 00 C5 FA 5E C1 C5 FA 11 83 E4 0C 00 00 48 8B 47 60 C5 F2 59 40 64 C5 FA 11 40 64",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w6)"
+        },
+        {
+          "pattern": "C5 FA 11 83 F8 0C 00 00 C5 F8 28 D6 B2 01 48 8B CB E8 ?? ?? ?? ?? C5 FA 10 8B F8 0C 00 00 C5 FA 5E C1 C5 FA 11 83 FC 0C 00 00 48 8B 47 68 C5 F2 59 40 6C C5 FA 11 40 6C",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w6)"
+        },
+        {"pattern": "C5 F8 28 D6 33 D2 48 8B CB E8 ?? ?? ?? ?? C5 FA 11 83 F8 0C 00 00 C5 F8 28 D6 B2 01 48 8B CB", "ops": ["add 0xE"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The update calls the same curve helper with DL=0 and DL=1. Between those calls, VMOVSS stores the first result at [RBX+0xCF8], which is then the division denominator and the multiplier for the timer’s +0x6C delta.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1287,
+      "name": "ScheduleCompleteConditionData::VisitSerializedFields",
+      "kind": "function",
+      "description": "Field-serialization method at primary vtable slot 12 of RTTI-identified pa::ScheduleCompleteConditionData; the CheckDeadOrRetreat-derived table has the same entry on all seven checked builds. RCX is the condition object and RDX a stream-like interface. It passes a byte initialized to 5 and then the AL result of object virtual slot +0x70 separately through stream virtual slot +8, each with length 1. A separate helper receives the stream and the field at object+8. It then passes fields at +0x10 (1 byte), +0x18 (8 bytes), +0x20 and +0x21 (1 byte each) through stream virtual slot +8, and tail-jumps through object virtual slot +0x80. The field meanings, stream direction, return and object lifetime are unknown. This is a field visitor, not a schedule-completion action. Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVScheduleCompleteConditionData@pa@@",
+          "ops": [
+            "ptr 0x60"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop DLC-scan follow-up, dlc1)"
+        },
+        {
+          "pattern": "48 8B CB FF 50 08 48 8B 07 48 8B CF FF 50 70 88 44 24 30 41 B8 01 00 00 00 48 8B 03 48 8D 54 24 30 48 8B CB FF 50 08 48 8D 57 08",
+          "ops": [
+            "add -0x23",
+            "expect 48 89 5C 24 10 57 48 83 EC 20 48 8B 02 48 8B DA 48 8B F9"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop DLC-scan follow-up, dlc1)"
+        },
+        {"pattern": "rtti .?AVScheduleCompleteConditionData@pa@@", "ops": ["ptr 0x60", "expect 48 89 5C 24 ?? 57 48 83 EC ?? 48 8B 02 48 8B DA 48 8B F9 C6 44 24 ?? 05"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "Primary slot 12 writes byte 5 and the result of object virtual +0x70 through stream slot +8. It then visits object fields +8, +0x10, +0x18, +0x20 and +0x21, and tail-jumps through virtual +0x80.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

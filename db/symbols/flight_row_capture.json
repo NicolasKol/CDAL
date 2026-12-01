@@ -1,0 +1,33 @@
+{
+  "symbols": [
+    {
+      "id": 1888,
+      "name": "MercenaryClan::TimedStatusRowMemberLoad",
+      "kind": "code",
+      "description": "MOVZX EDX,word [RAX+0x20] on 2976 or [RAX+0x24] on 3392/3424/3446/3460/3462/3479, inside MercenaryClan::CheckMemberTimedStatus (1085), after its natural call to OwnedMercenaryMap::FindByMercenaryNo (732) and its null test. RAX is the returned row at this instruction; EDX receives the u16 member after it. The member, status, row identity and lifetime are not established as Blackstar's. A capture here precedes the separate lookup made by the inspected Flight Freedom ASI after the function returns and is not necessarily equivalent. Checked offline on seven builds; no gameplay or calling-thread validation. See bsx/lua/recipes/r5-flight.md.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "48 8D 4D 18 48 8B D3 4C 03 F0 E8 ?? ?? ?? ?? 48 85 C0 75 0A 8B 05 ?? ?? ?? ?? 89 06 EB 3F 0F B7 50 ?? 4D 8B C6 48 8B CD E8 ?? ?? ?? ?? 48 85 C0 75 28",
+          "ops": [
+            "add 30"
+          ],
+          "source": "CDAL pass-5 context research; independently checked on seven supplied PE images"
+        },
+        {
+          "pattern": "rtti .?AVCommonMercenaryClanActorComponent@pa@@",
+          "ops": [
+            "ptr 0x148",
+            "find_in_func 4C 8B C3 48 8D 54 24 ?? 49 8B CE E8 ?? ?? ?? ?? 8B 00 85 C0",
+            "add 0xB",
+            "rip 1 5",
+            "find_in_func 48 8D 4D 18 48 8B D3 4C 03 F0 E8 ?? ?? ?? ?? 48 85 C0 75 0A 8B 05 ?? ?? ?? ?? 89 06 EB ?? 0F B7 50 24 4D 8B C6 48 8B CD E8",
+            "add 0x1E"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "On both builds, pa::CommonMercenaryClanActorComponent vtable slot 41 calls the timed check, whose error paths use the globals registered as eErrNoInvalidMercenaryNo and eErrNoCallVehicleCoolTimeExist. The check calls the owned-mercenary map lookup with RCX = this+0x18 and RDX = MercenaryNo, and its non-null branch lands directly on MOVZX EDX, word ptr [RAX+0x24] with the returned row still in RAX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

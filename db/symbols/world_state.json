@@ -1,0 +1,948 @@
+{
+  "symbols": [
+    {
+      "id": 320,
+      "name": "FieldTime::DecodeProgressMilliseconds",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Decodes the nonuniform field-clock progress counter into a caller-owned 32-byte snapshot. rcx = writable snapshot, rdx = uint64 progress milliseconds; no stack arguments or useful scalar return. Writes uint32 day/hour/minute/second/millisecond at +0/+4/+8/+0xC/+0x10 and uint8 day modulo 7 at +0x14; preserves +0x15, uint16 speed at +0x16 and uint64 clock stamp at +0x18. An internal day is 75,600,000 units: displayed 00:00-03:00 and 21:00-24:00 progress at twice the daytime rate. No allocation, calls, globals or locks. This converts a buffer; it does not set game time. Input bounds and calendar epoch are not established; see the world-state section of docs/guides/MOD_AUTHORS.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "4C 8B D2 48 B8 E3 B2 16 8F F4 9B 9F 71 48 F7 E2",
+          "ops": [],
+          "source": "CDAL d5-map-world: offline instructions, callers and data flow checked on all five builds"
+        },
+        {"pattern": "0F B7 4F 16 48 0F AF D1 48 03 D0 4C 89 4F 18 48 8B CF E8 ?? ?? ?? ?? 32 DB EB ??", "ops": ["add 0x12", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "CopyScopedSnapshot calls this leaf with RCX pointing to the output snapshot and RDX holding updated progress. The leaf divides by 75,600,000, applies the inverse piecewise day transform, and writes the five dwords at +0 through +0x10 and weekday byte at +0x14.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 321,
+      "name": "FieldTime::EncodeProgressMilliseconds",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479; no in-game verification. rcx = readable field-time snapshot (reads five uint32 fields through +0x10); returns uint64 progress milliseconds in rax. No other or stack arguments, writes, calls, globals or locks. Let T = ((hour*60+minute)*60+second)*1000+millisecond. Returns day*75,600,000 plus T/2 below 03:00, T-5,400,000 from 03:00 through before 21:00, or (T+64,800,000)/2 from 21:00. Division truncates. Does not read the speed or timestamp. This is not linear calendar milliseconds; validate normalized fields before use.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "8B 41 04 48 6B D0 3C 8B 41 08 48 03 D0 8B 41 0C 4C 6B C2 3C",
+          "ops": [],
+          "source": "CDAL d5-map-world: offline instructions, callers and data flow checked on all five builds"
+        },
+        {"pattern": "4C 8B 57 18 4D 3B CA 76 ?? 48 8B CF E8 ?? ?? ?? ?? 49 8B D1 49 2B D2 0F B7 4F 16", "ops": ["add 0xC", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "u64",
+        "arguments": [
+          {
+            "name": "field_time",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "CopyScopedSnapshot passes its snapshot in RCX and adds the returned RAX to the elapsed contribution. The leaf reads five dwords at +0 through +0x10 and returns day × 75,600,000 plus the selected T/2, T−5,400,000, or (T+64,800,000)/2 term.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 322,
+      "name": "FieldTime::RequestTimeChange",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Native time-change dispatcher. rcx = live field-time manager (the FieldTime::Tick owner), rdx = readable 32-byte snapshot, r8b = bypass the actor-request path; r9b is homed but not otherwise consumed. Entry [rsp+0x28] = byte selecting the staged request branch, [rsp+0x30] = uint32 request key used by that branch. Preserve all six ABI slots; flag meanings beyond the checked branch effects are inferred. Acquires an actor scope through [[manager+0x10]+0x50], vfunc+0xC0(4,0x10), and releases it. Depending on that scope and flags, dispatches an actor request/staged work or applies the snapshot, then updates manager state and dispatches an event. Only the no-scoped-actor branch directly copies the blob to the TLS-selected server/client global. No useful success/completion return. Requires live manager dependencies and correct game-thread/realm ownership; no null safety, arbitrary-thread safety, synchronous completion or script-ready write contract is established.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 44 88 4C 24 20 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 41 0F B6 D8 4C 8B E2 4C 8B E9",
+          "ops": [],
+          "source": "CDAL d5-map-world: offline instructions, callers and data flow checked on all five builds"
+        },
+        {"pattern": "44 2A C9 44 89 64 24 ?? 49 8B CF 44 88 4C 24 ?? 48 89 7C 24 ?? C6 44 24 ?? 01 E8 ?? ?? ?? ??", "ops": ["add 0x1A", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The dispatcher referencing \"FieldTime\" homes R9B, uses the two stack arguments and acquires the actor via [[RCX+0x10]+0x50], calling vtable +0xC0 with 4 and 0x10. The no-actor branch copies the 32-byte RDX snapshot to one of two TLS-selected globals, and the scoped paths release their scope.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 323,
+      "name": "UiControlManager::GetMenuTimeScale",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479; no in-game verification. rcx = live UI control-list owner; returns float in xmm0; no other incoming or stack arguments. Walks the list behind owner+0x38 (pointer array at +0, uint32 count at +8) in order, selects the first eligible sample unequal to 1.0 (including NaN), then reacquires and reevaluates that control before returning its current speed, or 1.0. The selected script can therefore run twice per call; a later state refusal returns 1.0 without resuming the list. See docs/research/MENU_PAUSE.md. Eligibility uses the control descriptor state byte: only 0/1 pass. A non-1.0 script virtual result takes precedence over the descriptor speed. On 2976 the descriptor is [[control+0xA0]+0x10], state +0x26F, speed +0x23C, script vfunc +0x168; later builds use +0x28, +0x281, +0x24C and +0x178. Descriptor script pointer stays +0x118. Calls script code and assumes valid owner/list/descriptors; not a pure or null-safe read. A 1.0 result does not prove no menu is open, and this is not a cutscene predicate. UiControlManager name is inferred from UI callers.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 30 48 8B 41 38 C5 F8 29 74 24 20 C5 FA 10 35 ?? ?? ?? ?? 48 8B 38 8B 40 08 4C 8D 34 C7",
+          "ops": [],
+          "source": "CDAL d5-map-world: offline instructions, callers and data flow checked on all five builds"
+        },
+        {"pattern": "48 8B 47 18 48 8B 88 88 00 00 00 48 8B 49 78 48 8B 09 E8 ?? ?? ?? ?? C5 F8 28 C8", "ops": ["add 0x12", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "f32",
+        "arguments": [
+          {
+            "name": "control_list_owner",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "XMM0",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The frame timer calls this with the UI owner in RCX. It walks the pointer array and count behind owner+0x38, filters descriptor state at +0x281, samples the script's vtable +0x178 before falling back to descriptor+0x24C, and reacquires the first non-1.0 sample, including NaN, before returning in XMM0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 324,
+      "name": "WeatherController::SetTriggerOverride",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Native weather trigger override operation, reached from RTTI-confirmed TriggerEventHandler_GameWeather slots 84/86. rcx = live controller, rdx = readable trigger record (at least 0x3C bytes when enabling), r8 = readable 16-byte identity key, r9b = enable; no stack arguments or useful return. Enable copies the key and float precipitation/humidity/cloudiness/wind-direction-degrees/wind-speed from trigger+0x28/+0x2C/+0x30/+0x34/+0x38 into a newly allocated 40-byte entry (direction multiplied by pi/180), appends it to the pointer/count at controller+0x78/+0x80 on 2976 or +0x80/+0x88 later, then refreshes interpolation endpoints. Disable removes the first matching key and refreshes when removing the last entry. The native trigger callers obtain the controller through [global root]+0x70; this is not the Weather intensity getter object. No ownership token, duplicate prevention, input range checks or list synchronization is supplied. Preserve the existing base entry, pair each owned key once, and use the native trigger thread/lifetime. Controller name is inferred; visible weather ranges/timing and scripted use need live checks.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 57 41 54 41 55 41 56 41 57 48 83 EC ?? 4D 8B F0 48 8B EA",
+          "ops": [],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "48 83 EC 38 48 8B 42 60 41 B8 00 02 00 00 41 B1 01 48 8B 50 08 48 85 D2 48 8D 82 D8 01 00 00 48 8B D1 48 8B 0D ?? ?? ?? ?? 49 0F 44 C0 4C 8D 44 24 20 C5 F8 10 00 48 8B 49 70 C5 F8 11 44 24 20 E8 ?? ?? ?? ?? 48 83 C4 38 C3",
+          "ops": [
+            "add 0x40",
+            "call",
+            "expect 48 89 5C 24"
+          ],
+          "source": "CDAL d5-map-world: offline instructions, callers and data flow checked on all five builds"
+        },
+        {
+          "pattern": "rtti .?AVTriggerEventHandler_GameWeather@pa@@",
+          "ops": [
+            "ptr 0x2A0",
+            "find_in_func 48 8B 49 70 C5 F8 11 44 24 ?? E8 ?? ?? ?? ??",
+            "add 0xA",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "TriggerEventHandler_GameWeather slots 84 and 86 pass the controller from [global root]+0x70 in RCX, the trigger in RDX, a 16-byte key in R8 and enable/disable in R9B. The callee copies trigger+0x28 through +0x38, converts +0x34 to radians, appends the 40-byte entry or removes the first matching key, and refreshes endpoints on append or last removal.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 325,
+      "name": "FrameLoop::TimerData",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Byte offset of the timer-data pointer in the rcx owner shared by FrameLoop::Update (217) and FrameTimer::Update (140): 0x60 on 2976, 0x68 later. Read the pointer once from owner+offset. It is not an offset in Engine::sInstance. Owner validity/lifetime and thread affinity must be established before use.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B F9 48 8B 51 ?? 8B 42 ?? 89 42 ?? 80 3D ?? ?? ?? ?? 00 74",
+          "ops": [
+            "read u8 6"
+          ],
+          "source": "CDAL d5-map-world: offline instructions, callers and data flow checked on all five builds"
+        },
+        {"pattern": "48 8B 51 ?? 8B 42 ?? 89 42 ?? 80 3D ?? ?? ?? ?? 00 74 ?? 48 8B 41 18", "ops": ["read u8 3"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The frame loop at 0xC17AC0 / 0xC17070 passes its own RCX unchanged to the timer update and subsequently loads the same owner field for the frame delta. The timer's entry loads the timer-data pointer once from [RCX+0x68].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 326,
+      "name": "FrameTimer::Mode",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Byte offset of the uint8 mode inside the timer data reached through FrameLoop::TimerData: 0x50 on 2976, 0x58 later. FrameTimer::Update mode 1 scales both game and secondary deltas by Scale; mode 2 zeros both; mode 3 uses Scale/60 for one update then changes the mode to 2. Other values bypass that branch. Earlier menu/world scaling and later threshold/override logic still apply. This is a timer mode, not a universal pause/menu/cutscene flag. No write permission or conflict ownership is implied. 1.0.0.3840: offset unchanged (0x58); the timer code was recompiled (registers) so signatures wildcard them.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "C5 EA 59 40 ?? C5 FA 11 40 ?? 48 8B 47 ?? C6 40 ?? 02 48 8B 47 ?? C5 78 2F ?? ??",
+          "ops": [
+            "read u8 16"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3732 and 1.0.0.3840 (auto-repair research 2026-11-28); checked with test-sig on both builds"
+        },
+        {
+          "pattern": "0F B6 48 ?? 80 F9 01 75 ?? C5 FA 10 48 ??",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3732 and 1.0.0.3840 (auto-repair research 2026-11-28); checked with test-sig on both builds"
+        },
+        {
+          "pattern": "48 8B 47 ?? 0F B6 48 ?? 80 F9 01 75 ?? C5 FA 10 48 ?? C4 C1 72 5C D4",
+          "ops": [
+            "read u8 7"
+          ],
+          "source": "CDAL d5-map-world: offline instructions, callers and data flow checked on all five builds"
+        },
+        {
+          "pattern": "C5 EA 59 40 ?? C5 FA 11 40 ?? 48 8B 47 ?? C6 40 ?? 02 48 8B 47 ?? C5 78 2F 58 ??",
+          "ops": [
+            "read u8 16"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The timer loads the byte at timer-data+0x58 to select its scale, zero, and one-step branches. After a mode-3 step it writes 2 to that same byte.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 327,
+      "name": "FrameTimer::Scale",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Byte offset of the float scale in the timer data: 0x54 on 2976, 0x5C later. Used by FrameTimer::Update when Mode is 1 or 3; mode 3 supplies Scale/60 as a one-step delta. Existing world, UI, smoothing and gameplay multipliers are separate. Not a global field-time speed setting. Reading requires a live FrameLoop::TimerData pointer; writing safely requires coordination with native mode/scale writers, which is not established. 1.0.0.3840: offset unchanged (0x5C); the timer code was recompiled so signatures wildcard registers.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "C5 EA 59 40 ?? C5 FA 11 40 ?? 48 8B 47 ?? C6 40 ?? 02 48 8B 47 ?? C5 78 2F ?? ??",
+          "ops": [
+            "read u8 4"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3732 and 1.0.0.3840 (auto-repair research 2026-11-28); checked with test-sig on both builds"
+        },
+        {
+          "pattern": "0F B6 48 ?? 80 F9 01 75 ?? C5 FA 10 48 ??",
+          "ops": [
+            "read u8 13"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3732 and 1.0.0.3840 (auto-repair research 2026-11-28); checked with test-sig on both builds"
+        },
+        {
+          "pattern": "48 8B 47 ?? 0F B6 48 ?? 80 F9 01 75 ?? C5 FA 10 48 ?? C4 C1 72 5C D4",
+          "ops": [
+            "read u8 17"
+          ],
+          "source": "CDAL d5-map-world: offline instructions, callers and data flow checked on all five builds"
+        },
+        {
+          "pattern": "C5 EA 59 40 ?? C5 FA 11 40 ?? 48 8B 47 ?? C6 40 ?? 02 48 8B 47 ?? C5 78 2F 58 ??",
+          "ops": [
+            "read u8 4"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The mode-1 path loads its float multiplier from timer-data+0x5C for both deltas. Mode 3 multiplies that same field by 1/60 and writes the result to both fields.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 328,
+      "name": "FrameTimer::GameDelta",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Byte offset of the float game delta in the timer data: 0x64 on 2976, 0x6C later. FrameTimer::Update initially writes elapsed seconds then applies world/UI/gameplay scaling and timer modes. It copies the prior value to offset 0x60/0x68 before recomputing it. Read after that update for the composed value; changing it at function entry can be overwritten. A zero value is not by itself a menu/cutscene predicate.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B F9 48 8B 51 ?? 8B 42 ?? 89 42 ?? 80 3D ?? ?? ?? ?? 00 74",
+          "ops": [
+            "read u8 9"
+          ],
+          "source": "CDAL d5-map-world: offline instructions, callers and data flow checked on all five builds"
+        },
+        {"pattern": "48 8B 51 ?? 8B 42 ?? 89 42 ?? 80 3D ?? ?? ?? ?? 00 74 ?? 48 8B 41 18", "ops": ["read u8 6"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The timer copies the previous float bits from timer-data+0x6C to +0x68, writes elapsed seconds or the override to +0x6C, then applies the world and subsequent scaling to +0x6C.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 329,
+      "name": "FrameTimer::RawDelta",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Byte offset of the float pre-scaling delta: 0x6C on 2976, 0x74 later. FrameTimer::Update copies the newly acquired frame delta here before multiplying GameDelta by the world scale. The timing override branch may supply the input instead of QueryPerformanceCounter. This field does not follow the mode-2 zeroing of GameDelta and UnscaledDelta; raw means before the inspected scaling, not guaranteed wall-clock time. 1.0.0.3840: offset unchanged (0x74); the timer code was recompiled so the signature wildcards registers.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B 4F ?? 8B 41 ?? 89 41 ?? 48 8B 47 18 ?? 8B ?? 60 48 8B 47 ??",
+          "ops": [
+            "read u8 9"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3732 and 1.0.0.3840 (auto-repair research 2026-11-28); checked with test-sig on both builds"
+        },
+        {
+          "pattern": "48 8B 4F ?? 8B 41 ?? 89 41 ?? 48 8B 47 18 48 8B 50 60 48 8B 47 ?? C5 FA 10 82 ?? ?? ?? ?? C5 FA 59 48 ?? C5 FA 11 48 ??",
+          "ops": [
+            "read u8 9"
+          ],
+          "source": "CDAL d5-map-world: offline instructions, callers and data flow checked on all five builds"
+        },
+        {
+          "pattern": "48 8B 4F ?? 8B 41 ?? 89 41 ?? 48 8B 47 18 48 8B 50 60 48 8B 47 ?? C5 FA 10 82 4C 02 00 00",
+          "ops": [
+            "read u8 9"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "After choosing elapsed seconds from QueryPerformanceCounter or the override, the timer copies the fresh +0x6C value into timer-data+0x74 immediately before world scaling. Mode 2 clears +0x6C and +0x70.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 330,
+      "name": "FrameTimer::UnscaledDelta",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Byte offset of the float secondary delta: 0x68 on 2976, 0x70 later. Copied from RawDelta before world/UI/gameplay scaling, but still changed by timer Mode/Scale and the inspected large-delta clamp. The Unscaled name describes its relation to world/UI scaling only; it is not unaffected real time. Mode 2 zeros it; Mode 3 sets Scale/60 for one step.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B 4F ?? 8B 41 ?? 89 41 ?? 48 8B 47 ?? C5 FA 10 40 ?? C5 F8 2F 05 ?? ?? ?? ?? 72 ?? C7 40 ?? 00 00 00 40",
+          "ops": [
+            "read u8 9"
+          ],
+          "source": "CDAL d5-map-world: offline instructions, callers and data flow checked on all five builds"
+        },
+        {"pattern": "C5 EA 59 40 ?? C5 FA 11 40 ?? 48 8B 47 ?? C6 40 ?? 02 48 8B 47 ?? C5 78 2F 58 ??", "ops": ["read u8 9"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The timer copies raw +0x74 to timer-data+0x70. The clamp and mode logic write +0x70, including setting it to zero in mode 2 and Scale/60 in mode 3.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 331,
+      "name": "WorldSystem::RenderManager",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Byte offset 0xE0 of the render/environment-manager pointer in the live object obtained by dereferencing WorldSystem::sInstance once. Checked weather callers then read RenderManager::WeatherState and call Weather::GetDustIntensity. The RenderManager name follows that consumer chain and is inferred, not RTTI-confirmed. Guard each pointer and its lifetime; the accessor chain is not a world-ready predicate.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B 05 ?? ?? ?? ?? 48 8B 88 ?? ?? ?? ?? 48 8B 89 ?? ?? ?? ?? C5 F8 77 E8 ?? ?? ?? ?? C4 C1 7A 5E CA",
+          "ops": [
+            "read u32 10"
+          ],
+          "source": "CDAL d5-map-world: offline instructions, callers and data flow checked on all five builds"
+        },
+        {"pattern": "48 8B 05 ?? ?? ?? ?? 48 8B 88 ?? ?? ?? ?? 48 8B 89 ?? ?? ?? ?? 48 8B 41 60 48 8D 50 20", "ops": ["read u32 10"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "At 0x3BB34F / 0x3BAF3F the caller loads the world singleton from one RIP-relative global and reads its +0xE0 pointer before loading +0xF70 as RCX for the dust getter. The getter's return value also drives the effect using the resource registered as fx_weather_a__desertdust.system.effect.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 332,
+      "name": "RenderManager::WeatherState",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Byte offset of the weather-state pointer in the render/environment manager: 0xF68 on 2976, 0xF70 later. The checked WorldSystem::RenderManager consumer passes that pointer as rcx to Weather::GetDustIntensity. This object also owns the rain/snow getters; it is not WeatherController::SetTriggerOverride's controller. Guard all pointers; the getters are not null-safe. On 1.0.0.3840 the weather-state pointer is at +0xF48 (was +0xF70): both signatures still find the dust-getter caller and the desert-dust update, which load [manager+0xF48] into RCX for the getter. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B 05 ?? ?? ?? ?? 48 8B 88 ?? ?? ?? ?? 48 8B 89 ?? ?? ?? ?? C5 F8 77 E8 ?? ?? ?? ?? C4 C1 7A 5E CA",
+          "ops": [
+            "read u32 17"
+          ],
+          "source": "CDAL d5-map-world: offline instructions, callers and data flow checked on all five builds"
+        },
+        {
+          "pattern": "48 8B 05 ?? ?? ?? ?? 48 8B 88 ?? ?? ?? ?? 48 8B 89 ?? ?? ?? ?? 48 8B 41 60 48 8D 50 20",
+          "ops": [
+            "read u32 17"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "At 0x3BB35D / 0x3BAF4D the caller loads +0xF70 from the manager already read through world+0xE0 and retains it in RCX for the dust getter. The desert-dust effect update independently loads the same +0xF70 field and calls that getter.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 333,
+      "name": "GameClock::GetMilliseconds",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. No incoming or stack arguments; returns the realm-sensitive uint64 clock stamp used by FieldTime::GetTime in rax. Depending on a global mode byte, TLS realm and a base value, returns base+accumulated_microseconds/1000 or tail-calls the elapsed-clock reader. The frame timer maintains those globals. FieldTime::GetTime adds a separate client realm offset before comparing with snapshot+0x18. Not UTC, not a calendar value, and not an unconditional real-time clock. The GameClock name and desired execution thread are inferred from callers; preserve their TLS context. Calling shape, native callers and the tail target were also checked on 3462/3479; see docs/research/PROTOTYPE_REVIEW.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "u64",
+        "arguments": [],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "80 3D ?? ?? ?? ?? 00 75 ?? 65 48 8B 04 25 58 00 00 00 BA ?? 01 00 00 48 8B 08 80 3C 0A 00 75 ?? 4C 8B 05 ?? ?? ?? ?? 4D 85 C0",
+          "ops": [],
+          "source": "CDAL d5-map-world: offline instructions, callers and data flow checked on all five builds"
+        },
+        {"pattern": "48 8B 1D ?? ?? ?? ?? 33 C0 38 04 0A 48 0F 45 D8 C5 F8 77 E8 ?? ?? ?? ?? 4C 8D 0C 18", "ops": ["add 0x13", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "This no-argument leaf checks the mode byte and TLS realm, returns base plus accumulated microseconds divided by 1,000, or tail-jumps to the elapsed-clock reader. The timer updates both globals, and FieldTime's getter applies the separate realm adjustment before comparing with the +0x18 stamp.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 334,
+      "name": "ClientActor::GetCutsceneHandle",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. rcx = live client in-game actor, rdx = writable uint64 output; returns rdx in rax, with no other incoming or stack arguments. Reads the owner at [[[actor+0x68]+0xA8]+0x18], acquires/releases its native read scope, and copies owner+0x278 on 2976 or +0x2B8 later. RTTI-confirmed ClientChildOnlyInGameActor slot 127 on 2976, slot 140 later. The AICondition_IsCutScenePlaying evaluator invokes that virtual slot and tests the returned low 29 bits (mask 0x1FFFFFFF); zero/nonzero is a checked handle condition, not verified coverage of every cinematic. The same slot on ServerChildOnlyInGameActor returns zero. Requires the correct client actor and live dependencies; not a null-safe or lock-free getter, not a bool return, and not proof a script may safely mutate the world. On 1.0.0.3663 it copies owner+0x2C0, and it is index 142 (+0x470) of the client actor vtables, one later than index 141 (+0x468) on 1.0.0.3576, because 2.05 inserted a slot at index 118. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 57 48 83 EC 40 48 8B FA 45 33 C0 44 89 44 24 20 48 8B 41 68 48 8B 88 A8 00 00 00 48 8B 59 18 48 8D 53 08 48 85 DB 49 0F 44 D0 48 8B 12 48 8D 4C 24 28 E8 ?? ?? ?? ?? 90 48 89 5C 24 30 B9 01 00 00 00 89 4C 24 20 48 8B 83 ?? ?? ?? ?? 48 89 07",
+          "ops": [],
+          "source": "CDAL d5-map-world: offline instructions, callers and data flow checked on all five builds"
+        },
+        {
+          "pattern": "rtti .?AVClientChildOnlyInGameActor@pa@@",
+          "ops": [
+            "ptr 0x470",
+            "expect 48 89 5C 24 ?? 57 48 83 EC ?? 48 8B FA 45 33 C0 44 89 44 24 ?? 48 8B 41 68",
+            "find_in_func 48 8B 83 C0 02 00 00 48 89 07",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "ClientChildOnlyInGameActor slot 142 follows [[[RCX+0x68]+0xA8]+0x18], acquires its read scope, copies owner+0x2C0 to [RDX], releases the scope and returns the output pointer in RAX. The matching server slot writes zero.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1211,
+      "name": "FieldTime::CopyScopedSnapshot",
+      "kind": "function",
+      "description": "Copies a 32-byte field-time snapshot from an actor-associated time object, checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is the time object and RDX is writable output. The body acquires a native scope through virtual +0x140; on the scoped path it calls FieldTime::GetTime (136), copies the result and returns AL=1. Otherwise it copies an enabled keyed override or the object snapshot, advancing the latter with GameClock::GetMilliseconds (333) and FieldTime encode/decode (321/320), and returns AL=0. Both branches write output, so AL=0 does not mean no bytes were written. TimeWrap::CheckCanTimeWrapCore (580) is one caller. The owner class and thread/lock requirements are not fully established; do not call it using an arbitrary object or from Lua.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 57 48 83 EC 70 48 8B FA 48 8B D9 48 8B 01 48 8D 54 24 40 FF 90 40 01 00 00 90 80 7C 24 50 00 0F 85 ?? ?? ?? ?? 0F B7 53 28 81 FA FF FF 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w8)"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 70 48 8B FA 48 8B F1 48 8B 01 48 8D 54 24 40 FF 90 40 01 00 00 90 80 7C 24 50 00 0F 85 ?? ?? ?? ?? B8 FF FF 00 00 66 39 46 28 74 28 48 8D 4E 28 E8 ?? ?? ?? ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w8)"
+        },
+        {
+          "pattern": "rtti .?AVConditionData_CheckCanTimeWrap@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "find_in_func 48 8B 89 68 01 00 00 E8 ?? ?? ?? ?? 0F B6 D8",
+            "add 7",
+            "rip 1 5",
+            "find_in_func 48 8B 89 A0 01 00 00 E8 ?? ?? ?? ?? 84 C0",
+            "add 7",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "CheckCanTimeWrap slot 21 reaches this function through the actor's time-wrap check with the time object in RCX and a 32-byte output in RDX. It calls virtual +0x140 to acquire scope, returns AL=1 after copying FieldTime::GetTime on success, and returns AL=0 after copying its keyed override or advancing its local snapshot via the clock and encode/decode calls.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3545,
+      "name": "ActorWeather::GetStateMask",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Reads the weather mask where an actor is. RCX is the actor, RDX a pointer to a u32 mask, R8 a pointer to a byte. It sets the mask to 0, takes the actor's field scope and, when it is valid, copies the field object's u32 at +0x178 (FieldWeather::StateMask, ID 3547) under its read lock. When a global override is on and the component's virtual +0x180 succeeds with a float of at most 15.0, it replaces the mask with 0x20 (sunny) and writes 1 to the byte; the byte is not written on the other paths. No useful return value. Same on 1.0.0.3576 and 1.0.0.3663. What the virtual's float and the override switch are, and the calling thread, are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the field object's weather mask is at +0x150 (was +0x178); the rest of the body is the same. FieldWeather::StateMask (3547) names that field. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_Weather@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0x48",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 48 83 EC 60 49 8B F0 48 8B DA 33 ED 48 8B 41 68 48 8B B8 A0 01 00 00 89 2A 48 8D 54 24 28 48 8B 4F 08 E8 ?? ?? ?? ?? 90 40 38 6C 24 38",
+          "ops": [
+            "expect 48 89 5C 24 10 48 89 6C 24 18"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called from ConditionData_Weather slot 21 with (actor, &mask, &byte): sets mask 0, reads the field object u32 at +0x178, then with a global switch on and virtual +0x180 float under a limit writes mask 0x20 and byte 1.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3546,
+      "name": "FieldWeather::UpdateStateMask",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Turns a weather sample into the field's gameplay weather mask. RCX is the field object, RDX points to six floats s0 to s5. It writes the mask to the u32 at +0x178 (FieldWeather::StateMask, ID 3547) and leaves it in EAX (the callers ignore it). The base is 2 (snowy) when s1 > 0, else 1 (rainy) when s0 > 0, else 0x20 (sunny). It adds 8 (fog) when s4 >= 0.15, 0x10 (cloudy) when s3 >= 0.4, 4 (windy) when s5 >= 4.5, and 0x40 (storm) when s0 >= 0.89 and s3 >= 0.73; s2 is not used. The thresholds are read from globals and have these values on both builds. Same on 1.0.0.3576 and 1.0.0.3663. Whether changing the mask alone changes the weather you see, and the calling thread, are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. 1.0.0.3840: function at 0x23ED9B0; the mask moved to field +0x150 (existing RTTI signature still resolves it).",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "C7 81 ?? ?? 00 00 00 00 00 00 C5 FA 10 42 04 C5 F0 57 C9 C5 F8 2F C1",
+          "source": "CDAL, from the game's code alone on 1.0.0.3732 and 1.0.0.3840 (auto-repair research 2026-11-28); checked with test-sig on both builds"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrSyncWeatherStateReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x280",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "c7 81 78 01 00 00 00 00 00 00 c5 fa 10 42 04 c5 f0 57 c9 c5 f8 2f c1",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the entry bytes of FieldWeather::UpdateStateMask clearing dword [rcx+0x178] and converting the weather floats into the gameplay weather mask. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3547,
+      "name": "FieldWeather::StateMask",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Offset 0x178 of the u32 gameplay weather mask in the field object (not in the actor): bit 0 rainy, 1 snowy, 2 windy, 3 fog, 4 cloudy, 5 sunny, 6 storm. FieldWeather::UpdateStateMask (ID 3546) writes it and ActorWeather::GetStateMask (ID 3545) reads it under the field's read lock. 0x178 on 1.0.0.3576 and 1.0.0.3663. Whether a mod may write it is not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. 1.0.0.3840: the weather state mask moved from +0x178 to +0x150.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "C7 81 ?? ?? 00 00 00 00 00 00 C5 FA 10 42 04 C5 F0 57 C9 C5 F8 2F C1",
+          "ops": [
+            "read u32 2"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3732 and 1.0.0.3840 (auto-repair research 2026-11-28); checked with test-sig on both builds"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrSyncWeatherStateReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x280",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "expect C7 81 ?? ?? ?? ?? 00 00 00 00",
+            "read u32 2"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8B 44 24 30 8B 88 78 01 00 00 89 0B 48 8B 4C 24 70 48 8B 01 B2 01 FF 50 20 80 3D ?? ?? ?? ?? 00 74 38",
+          "ops": [
+            "read u32 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): The u32 that ActorWeather::GetStateMask reads from the field object (mov ecx,[rax+0x178]) and stores to the caller mask.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3548,
+      "name": "TriggerEventHandler_GameWeather::Enter",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Called when a weather trigger area is entered (pa::TriggerEventHandler_GameWeather). RCX is the handler record, RDX the trigger's event context. It copies a 16-byte identity from [[RDX+0x60]+8]+0x1D8 and calls WeatherController::SetTriggerOverride (ID 324) with the controller at [the root of ID 626]+0x70, the record, that identity and R9B 1, which adds an override with the record's floats at +0x28 to +0x38 (+0x34 in degrees). No useful return value. Same on 1.0.0.3576 and 1.0.0.3663. The calling thread and what happens with a missing context are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the identity fallback constant is 0x1F0 and the row offset 0x1C8; same behaviour, same slot.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTriggerEventHandler_GameWeather@pa@@",
+          "ops": [
+            "ptr 0x2A0",
+            "expect 48 83 EC 38 48 8B 42 60 41 B8 ?? ?? 00 00 41 B1 01"
+          ],
+          "source": "vtable slot 0x2A0; prologue kept, r8d constant 0x200 became 0x1F0 on 1.0.0.3840 (test-sig on 3732 and 3840)"
+        },
+        {
+          "pattern": "rtti .?AVTriggerEventHandler_GameWeather@pa@@",
+          "ops": [
+            "ptr 0x2A0",
+            "expect 48 83 EC 38 48 8B 42 60 41 B8 00 02 00 00 41 B1 01 48 8B"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVTriggerEventHandler_GameWeather@pa@@",
+          "ops": [
+            "ptr 0x2A0",
+            "expect 48 83 EC 38 48 8B 42 60 41 B8 00 02 00 00 41 B1 01"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): TriggerEventHandler_GameWeather vtable slot 84: copies 16 bytes from [[RDX+0x60]+8]+0x1d8 and calls a controller function ([global]+0x70) with R9B=1.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3549,
+      "name": "TriggerEventHandler_GameWeather::Exit",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Called when a weather trigger area is left (pa::TriggerEventHandler_GameWeather). Same registers and identity as TriggerEventHandler_GameWeather::Enter (ID 3548); it calls WeatherController::SetTriggerOverride (ID 324) with R9B 0, which removes the first override with that identity. No useful return value. Same on 1.0.0.3576 and 1.0.0.3663. Whether identities are unique and the calling thread are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the identity fallback constant is 0x1F0 and the row offset 0x1C8; same behaviour.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTriggerEventHandler_GameWeather@pa@@",
+          "ops": [
+            "ptr 0x2B0",
+            "expect 48 83 EC 38 48 8B 42 60 41 B8 ?? ?? 00 00 48 8B 50 08"
+          ],
+          "source": "vtable slot 0x2B0; same body as Enter without r9b 1 (test-sig on 3732 and 3840)"
+        },
+        {
+          "pattern": "rtti .?AVTriggerEventHandler_GameWeather@pa@@",
+          "ops": [
+            "ptr 0x2B0",
+            "expect 48 83 EC 38 48 8B 42 60 41 B8 00 02 00 00 48 8B 50 08 48"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVTriggerEventHandler_GameWeather@pa@@",
+          "ops": [
+            "ptr 0x2B0",
+            "expect 48 83 EC 38 48 8B 42 60 41 B8 00 02 00 00 48 8B 50 08"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 86: same identity copy and the same call with R9D=0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3550,
+      "name": "ClientChangeWeatherBuffProcessor::ApplyTransition",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Applies or removes the change-weather buff on the client (pa::ClientChangeWeatherBuffProcessor). RDX points to a 4-byte result, R8 and R9 to the old and new buff records (either may be null); RCX is not used. Each record is resolved (BuffRecord::ResolveDataEntry, ID 1150) and its data's kind byte at +8 must be 0x3B, else it writes the error 0x81CF297B. Removing calls a world system interface ([WorldSystem]+0xE0, virtual +0x168, then the returned interface's virtual +8) with the float 0; adding calls it with the float at data+0x90. It returns RDX in RAX and writes 0 on success. Same on 1.0.0.3576 and 1.0.0.3663. What the float means (it is not shown to be a weather type), the interface's type and the calling thread are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientChangeWeatherBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 49 8B F9 49"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVClientChangeWeatherBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 49 8B F9"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): ClientChangeWeatherBuffProcessor vtable slot 2: checks both buff records data kind byte +8 == 0x3B, else writes an error dword; remove calls [WorldSystem+0xE0] virtual +0x168 then the result virtual +8 with 0.0, add passes the float at data+0x90; writes 0 on success.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3740,
+      "name": "ClientWeatherEffectState::AdjustReferenceCount",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the live client component reached as [[actor+0x68]+0x60] by the buff caller. DL is the effect index; R8B=1 adds one and R8B=0 subtracts one. Acquires the native owner lock, follows component +8 to actor, actor +0x68 to components, then +0xF0 to state. Updates byte [state+0x27C+index] with wrapping arithmetic. Effect work runs only on 0→1 or 1→0 edges. It includes wet/dry parameter operations and a separate index-zero parameter update. No useful scalar return is established. Not established: clientWeatherEffectState is an inferred name, not recovered RTTI. Complete effect enumeration, valid index/count ranges, external lock ordering, thread, object lifetime and all downstream effects remain unestablished. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientWeatherEffectBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x3F",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 18 48 89 74 24 20 57 48 81 EC 80 00 00 00 41 0F B6 D8 0F B6 F2 48 8B F9 48 8B 41 08 48 8D 50 08 33 ED 48 85 C0 48 0F 44 D5 41 B0 01 48 8B 12 48 8D 4C 24 30 E8 ?? ?? ?? ??",
+          "ops": [
+            "expect 48 89 5C 24 08 48 89 6C 24 18"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called from slot 2 of ClientWeatherEffectBuffProcessor with RCX=[[actor+0x68]+0x60], DL=byte [def+0x90], R8B=1 on apply and 0 on remove; body follows [rcx+8], [+0x68], [+0xF0] and updates byte [state+0x27C+index] with add bl,bl; dec bl (+1/-1).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3741,
+      "name": "CommonChangeWeatherBuffProcessor::AcceptsActorType1",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RDX points to a context whose +0x10 holds the actor pointer. Reads the actor’s descriptor pointer at +0x88, then compares descriptor byte +1 with 1. Returns boolean AL=1 for equality, otherwise 0. Incoming RCX is unused. No null checks, writes or callees occur. This is a boolean eligibility gate, not the condition system’s inverted result convention. Not established: a stronger semantic name for actor category 1, context lifetime, thread and safe external invocation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonChangeWeatherBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "expect 48 8B 42 10 48 8B 88 88 00 00 00 80 79 01 01 0F 94 C0 C3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVCommonChangeWeatherBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "expect 48 8B 42 10 48 8B 88 88 00 00 00 80 79 01 01"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Vtable slot 1 of CommonChangeWeatherBuffProcessor: mov rax,[rdx+0x10]; mov rcx,[rax+0x88]; cmp byte [rcx+1],1; sete al; ret.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3742,
+      "name": "CommonChangeWeatherBuffProcessor::ValidateTransition",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Narrower than a general transition validator: RDX is writable uint32 result storage; R8/R9 are nullable old/new buff records. Each nonnull record is resolved through ID 1150 and must yield definition byte +8 == 0x3B. Writes zero when both pass or are null; otherwise writes the native error global, 0x81CF297B in both captures. Returns the output pointer in RAX. RCX is unused. It does not apply weather changes or call the actor-category gate. The client override repeats these checks rather than calling this common function. Not established: error symbol name, thread/lifetime, and safe invocation with arbitrary records. Nonnull records must resolve successfully; returned definition pointers are not null-checked. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonChangeWeatherBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 57 48 83 EC 20 49 8B F9 48 8B DA 4D 85 C0"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVCommonChangeWeatherBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 57 48 83 EC 20"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Vtable slot 2: R8/R9 nullable records each resolved through a call and checked byte [rax+8]==0x3B; writes 0 to [rdx] when both pass, else a global dword; returns rdx.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3743,
+      "name": "FieldWeather::CloudyThreshold",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Inline float32 threshold, 0.4f in both captures. An ordered input [RDX+0x0C] ≥ threshold adds Cloudy mask 0x10 to field [RCX+0x178]. It neither selects nor clears the Rainy/Snowy/Sunny base bit. The Storm cloud comparison uses a separate global. Not established: global update ownership, supported ranges, thread synchronization and visual-cloud effects. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. 1.0.0.3840: threshold global at 0x7374ED8 (0.4f); the store offset in the classifier changed to +0x150.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "C5 F8 2F 05 ?? ?? ?? ?? 72 09 83 C8 10 89 81 ?? ?? 00 00",
+          "ops": [
+            "rip 4 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3732 and 1.0.0.3840 (auto-repair research 2026-11-28); checked with test-sig on both builds"
+        },
+        {
+          "pattern": "C5 FA 10 42 0C C5 F8 2F 05 ?? ?? ?? ?? 72 ?? 83 C8 10 89 81 78 01 00 00",
+          "ops": [
+            "add 5",
+            "rip 4 8"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "C5 F8 2F 05 ?? ?? ?? ?? 72 09 83 C8 10 89 81 78 01 00 00",
+          "ops": [
+            "rip 4 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Field weather classifier (stores mask to [rcx+0x178], reads six floats from rdx): vcomiss of [rdx+0xC] against this float, then or eax,0x10; float bytes CD CC CC 3E = 0.4.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3744,
+      "name": "FieldWeather::FogThreshold",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Address of an inline float32 threshold, 0.15f in both captures; not a pointer variable. Classifier 0x231BDE0 compares input float [RDX+0x10] against it. An ordered value ≥ threshold adds mask 0x08 to [RCX+0x178]. Lower or unordered comparisons skip that bit. Not established: other writers/readers of the global, supported ranges, synchronization and visible fog behavior. FieldWeather is a descriptive owner name. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. 1.0.0.3840: threshold global at 0x7374F78 (0.15f); the store offset in the classifier changed to +0x150.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "C5 F8 2F 05 ?? ?? ?? ?? 72 09 83 C8 08 89 81 ?? ?? 00 00",
+          "ops": [
+            "rip 4 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3732 and 1.0.0.3840 (auto-repair research 2026-11-28); checked with test-sig on both builds"
+        },
+        {
+          "pattern": "C5 FA 10 42 10 C5 F8 2F 05 ?? ?? ?? ?? 72 ?? 83 C8 08 89 81 78 01 00 00",
+          "ops": [
+            "add 5",
+            "rip 4 8"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "C5 F8 2F 05 ?? ?? ?? ?? 72 09 83 C8 08 89 81 78 01 00 00",
+          "ops": [
+            "rip 4 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Field weather classifier (stores mask to [rcx+0x178], reads six floats from rdx): vcomiss of [rdx+0x10] against this float, then or eax,8 (0.15 = 9A 99 19 3E on 3732).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3745,
+      "name": "FieldWeather::StoreBaseMask",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Six-byte instruction mov dword ptr [rcx+0x178],eax. RCX is the field object; RDX points to six input floats; EAX contains the selected base mask: Snowy 0x02 if input +4 is ordered >0, otherwise Rainy 0x01 if input +0 is ordered >0, otherwise Sunny 0x20. Snow takes precedence. Subsequent tests accumulate additional bits using EAX, so changing only the destination memory can be overwritten later. Not established: field lifetime, calling thread, synchronization outside native callers and downstream replication behavior. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. 1.0.0.3840: mov [rcx+0x150],eax at 0x23ED9E7 (the field is now +0x150).",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "41 B8 01 00 00 00 41 0F 47 C0 89 81 ?? ?? 00 00",
+          "ops": [
+            "add 0xA",
+            "expect 89 81 ?? ?? 00 00"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3732 and 1.0.0.3840 (auto-repair research 2026-11-28); checked with test-sig on both builds"
+        },
+        {
+          "pattern": "41 0F 47 C0 89 81 78 01 00 00 C5 FA 10 42 10 C5 F8 2F 05 ?? ?? ?? ??",
+          "ops": [
+            "add 4",
+            "expect 89 81 78 01 00 00"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "41 B8 01 00 00 00 41 0F 47 C0 89 81 78 01 00 00",
+          "ops": [
+            "add 0xA",
+            "expect 89 81 78 01 00 00"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Snow(2) if [rdx+4]>0, else Rainy(1) if [rdx]>0 else Sunny(0x20) via cmova, then this mov [rcx+0x178],eax; later tests or into eax.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3746,
+      "name": "FieldWeather::StormCloudThreshold",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Inline float32, approximately 0.730000019 on both builds. After the rain comparison succeeds, the classifier requires sample +0xC to meet this threshold before ORing Storm bit 0x40. It is separate from the 0.4 Cloudy threshold. Not established: formal input-field name, other consumers, safe range, synchronization and visible-weather consequences. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrSyncWeatherStateReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x280",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "add 0x98",
+            "expect C5 F8 2F 05 ?? ?? ?? ??",
+            "rip 4 8"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "72 18 C5 FA 10 42 0C C5 F8 2F 05 ?? ?? ?? ?? 72 09 83 C8 40",
+          "ops": [
+            "rip 11 15"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Field weather classifier (stores mask to [rcx+0x178], reads six floats from rdx): second Storm comparison of [rdx+0xC] before or eax,0x40; bytes 48 E1 3A 3F = 0.73.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3747,
+      "name": "FieldWeather::StormRainThreshold",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Inline float32, approximately 0.889999986 on both builds. This is the first of two required comparisons for Storm: rain sample +0 must meet this threshold, and sample +0xC must meet StormCloudThreshold, before bit 0x40 is ORed. Not established: other consumers or writers, safe range, thread synchronization and effect on actual storm visuals or hazards. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrSyncWeatherStateReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x280",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "add 0x89",
+            "expect C5 F8 2F 05 ?? ?? ?? ??",
+            "rip 4 8"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "C5 FA 10 02 C5 F8 2F 05 ?? ?? ?? ?? 72 18 C5 FA 10 42 0C",
+          "ops": [
+            "rip 8 12"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Field weather classifier (stores mask to [rcx+0x178], reads six floats from rdx): first Storm comparison of [rdx+0] (rain); bytes 0A D7 63 3F = 0.89.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3748,
+      "name": "FieldWeather::WindyDustThreshold",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Inline float32 equal to 4.5 on both builds. Sample +0x14 at least this threshold causes the classifier to OR Windy bit 4. The inspected producer fills this sample field with Weather::GetDustIntensity; this is not established as a wind-speed threshold. Not established: other consumers, safe range, synchronization and any direct relationship to visual wind speed. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. 1.0.0.3840: threshold global at 0x7374F28 (4.5f); the store offset in the classifier changed to +0x150.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "C5 F8 2F 05 ?? ?? ?? ?? 72 09 83 C8 04 89 81 ?? ?? 00 00",
+          "ops": [
+            "rip 4 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3732 and 1.0.0.3840 (auto-repair research 2026-11-28); checked with test-sig on both builds"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrSyncWeatherStateReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x280",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "add 0x72",
+            "expect C5 F8 2F 05 ?? ?? ?? ??",
+            "rip 4 8"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "C5 F8 2F 05 ?? ?? ?? ?? 72 09 83 C8 04 89 81 78 01 00 00",
+          "ops": [
+            "rip 4 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Field weather classifier (stores mask to [rcx+0x178], reads six floats from rdx): vcomiss of [rdx+0x14] against this float, then or eax,4; bytes 00 00 90 40 = 4.5.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3749,
+      "name": "GimmickOnTimeData::ContainsTime",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX points to a 16-byte record containing four uint32 fields: on-hour +0, on-minute +4, off-hour +8, off-minute +0xC. EDX is the queried hour; R8D is minute. Returns boolean AL=1 inside the schedule. Uses unsigned lexicographic hour/minute comparisons: [on,off) when on < off; time≥on OR time<off when on > off. Equal endpoints produce an empty interval. No range normalization, global reads, record writes or callees occur. Reported addresses are decrypted implementation entries; original thunks are 0x19B0AF0 and 0x194B260. Not established: record ownership/lifetime, supported malformed hour/minute values and runtime hook safety in protected code. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 44 8B 51 08 45 30 DB 44 8B 09 45 39 D1 77 ?? 75 ?? 8B 41 0C 39 41 04",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5c 24 08 44 8b 51 08 45 30 db 44 8b 09 45 39 d1",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the prologue bytes of the decrypted GimmickOnTimeData::ContainsTime leaf implementation loading off-hour [rcx+8] and on-hour [rcx] and comparing unsigned schedule intervals. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+@echo off
+setlocal
+rem Pinned source: @BSX_LUAJIT_COMMIT@ (a pin change invalidates this build step).
+rem Also work when NoDefaultCurrentDirectoryInExePath disables implicit lookup.
+set "PATH=@lj_build@/src;@vs_installer@;%PATH%"
+call "@vc_aux@/vcvars64.bat" >nul
+if errorlevel 1 exit /b 1
+cd /d "@lj_build@/src"
+if errorlevel 1 exit /b 1
+rem /MD matches CMake's release CRT, but the Lua engine itself is STATIC.
+set "CL=/MD /DLUAJIT_ENABLE_CHECKHOOK"
+set "_CL_="
+if exist lua51.lib del /q lua51.lib
+if exist luajit.exe del /q luajit.exe
+call .\msvcbuild.bat static
+if errorlevel 1 exit /b 1
+rem Upstream's batch failure path can return success: require BOTH final outputs.
+if not exist lua51.lib exit /b 1
+if not exist luajit.exe exit /b 1
+.\luajit.exe -e "assert(jit.status())"
+exit /b %errorlevel%

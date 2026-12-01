@@ -1,0 +1,96 @@
+# Interoperability and Load Order
+
+Mods written in Lua and C++ (`.asi` plugins) can share functions, hook channels, and game-overlay state without overwriting each other. This guide covers each layer.
+
+## 1. Lua-to-Lua exports and load order
+
+Any BSX Lua script (`"lua_api": 4` or higher) can publish helper functions for other scripts to consume:
+
+```lua
+-- Producer script: BSX/scripts/my_library/main.lua
+local handle = bsx.export("get_profile", function(key)
+    return { tier = key or "default" }
+end)
+```
+
+In the consumer's `script.json`, list `"my_library"` in `"requires"`:
+
+```json
+{
+  "name": "Consumer Mod",
+  "version": "1.0.0",
+  "lua_api": 5,
+  "requires": ["my_library"]
+}
+```
+
+- **Topological startup**: `BSX.Lua` loads every dependency in `"requires"` before starting the consumer. Missing dependencies or cycles disable the consumer with a clear message and never crash the host.
+- **Consumer lookup**:
+  ```lua
+  local lib = bsx.mods.get("my_library")
+  if lib then
+      local profile = lib.get_profile("custom")
+  end
+  ```
+- **Event bus**: For loose publish/subscribe messaging between unrelated scripts, use `bsx.bus.on(topic, fn)` and `bsx.bus.emit(topic, payload)` (no `"requires"` dependency needed).
+
+## 2. Shared Lua gameplay hooks and `BSX/lua_overrides.ini`
+
+When two scripts tweak the same mechanic (for example, `on_move_speed` or `on_damage` with `target = "dealt"`), `game.hooks.add(...)` and `tweaks.json` compose sequentially instead of racing:
+
+```
+acc = 1.0
+for entry in active_entries_sorted_by(effective_priority, script_id):
+    acc = acc * entry.mult + entry.add
+```
+
+- **Higher priority runs last** (`priority` in `-1000..1000`), so a higher-priority `add` or scaling factor dominates the final value pushed to the game.
+- **Resolving conflicts without editing mods**:
+  - In-game via the BSX Overlay (`Status -> Conflicts & Load Order`), press `-`/`+` to nudge a script's priority or `Mute`/`Unmute` to silence one mod on that channel.
+  - From CDAL Studio (`Inspector -> Hooks & Conflicts`), view shared channels and override priorities/mutes live over DevBridge.
+  - Persistent overrides are saved to `bin64/BSX/lua_overrides.ini` under `[HookOverrides]`:
+    ```ini
+    [HookOverrides]
+    on_move_speed|mod_a=prio=10,muted=0
+    ```
+
+## 3. C++ / `.asi` plugins calling BSX services
+
+BSX plugins (`api->get_service(...)`, defined in [bsx/lua/service.h](../../bsx/lua/service.h)) and standalone `.asi` mods can cooperate cleanly with BSX Lua and the overlay without touching Lua states directly:
+
+- **`"BSX.Lua.UI/5"`** (`bsx_lua_ui_service_v5`): Thread-safe `snapshot()` of active `bsx.ui.mcm` / `bsx.ui.panel` widgets plus `submit_action()` to queue player edits back onto `BSX.Lua`'s `FRAME` thread.
+- **`"BSX.Lua.Settings/1"`** (`bsx_lua_settings_service_v1`): Thread-safe `list_entries()` and atomic `set_entry()` for each script's `settings.ini`.
+- **`"BSX.Lua.Conflicts/1"`** (`bsx_lua_conflicts_service_v1`): Read-only JSON snapshot (`snapshot_json`) of shared hook channels and overrides, plus `set_hook_override` / `clear_overrides` to adjust priorities/mutes programmatically.
+- **`"BSX.World/1"`** (`bsx_world_service_v1`, defined in [bsx/include/bsx/world.h](../../bsx/include/bsx/world.h)): `FRAME` and `WORLD_READY`-gated actor/player snapshots (`SnapshotProvider=1`) and queued server actions (`ServerCommands=1`).
+- **`"BSX.Overlay.State/2"`**, **`"BSX.Overlay.State/1"`**, and **`"BSX.ExternalMenu.State/1"`** (`bsx_overlay_state_service_v2`, `bsx_overlay_state_service_v1`): Return whether the BSX Overlay or an external menu bridge is currently open (`is_open`), whether overlay panels are hovered (`is_ui_hovered`), and overlay mouse coordinates/buttons (`mouse_state`) for Safe-tier scripts such as `bsx.ui.mouse()`.
+- **`"BSX.Status/1"`** (`bsx_status_service_v1`, defined in [bsx/include/bsx/status.h](../../bsx/include/bsx/status.h)): Read-only copied status rows for loaded BSX plugins and scripts.
+
+Standalone `.asi` mods (such as an external mod menu) that are not BSX plugins can look up these same public services through `BSX.asi`'s `bsx_get_service` export (`bsx_get_service_fn` in [bsx/include/bsx/bsx.h](../../bsx/include/bsx/bsx.h)):
+
+```c
+HMODULE bsx = NULL;
+if (GetModuleHandleExA(0, "BSX.asi", &bsx) && bsx) {
+    bsx_get_service_fn get_svc = (bsx_get_service_fn)GetProcAddress(bsx, "bsx_get_service");
+    if (get_svc) {
+        const bsx_lua_ui_service_v5* ui =
+            (const bsx_lua_ui_service_v5*)get_svc(BSX_LUA_UI_SERVICE_V5);
+        // Check ui != NULL && ui->struct_size >= sizeof(*ui) && ui->api_version >= BSX_LUA_UI_V5_VERSION
+    }
+    FreeLibrary(bsx);
+}
+```
+
+`bsx_get_service` returns `NULL` before BSX finishes initializing, when a service is unavailable, or for internal services (`BSX.WindowInput/1`, `BSX.Lua.Approval/1`, `BSX.Lua.Approval/2`, `BSX.Lua.Console/1`). External mod menus should bridge Safe-tier BSX Lua mods through `"BSX.Lua.UI/5"` and `"BSX.Lua.Settings/1"` instead of passing Lua FFI callbacks into native render or host threads. BSX plugins query services (including internal overlay/approval services) via `bsx->get_service`.
+
+## 4. C++ `.asi` hook chains and `CDAL/hooks.log`
+
+All C++ `.asi` mods should hook through `cdal::hooks` (`FunctionHook`, `MidHook`, `Patch`) with their mod name as owner:
+
+```cpp
+static cdal::hooks::FunctionHook<MyFn> g_hook;
+std::string err;
+if (!g_hook.install(cdal::ids::..., &my_detour, {"My ASI Mod", 0}, &err)) { /* disable feature */ }
+```
+
+- **Shared chains**: When two `.asi` mods hook the same ID through CDAL, CDAL chains both hooks cleanly in registration/priority order.
+- **Diagnosing overlaps**: CDAL writes every hook, chain change, foreign patch, and refusal to `bin64/CDAL/hooks.log`. Open **CDAL Studio -> Inspector -> Hooks & Conflicts** (`C++ / .asi Hook Overlaps`) or **Live log** to see multi-owner hook chains, foreign (non-CDAL) patches, and refused byte overlaps.

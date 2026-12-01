@@ -1,0 +1,8 @@
+{
+  "name": "HUD Overlay",
+  "version": "1.0.0",
+  "lua_api": 4,
+  "native": false,
+  "changes": false,
+  "uses": ["ui", "player", "snapshots", "positions"]
+}

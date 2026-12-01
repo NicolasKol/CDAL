@@ -1,0 +1,172 @@
+{
+  "symbols": [
+    {
+      "id": 580,
+      "name": "TimeWrap::CheckCanTimeWrapCore",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 1.0.0.2976/3392/3424/3446/3460; no in-game validation. bool fn(void* component RCX), result in AL, no other or stack arguments and no caller-owned output. The LET ME SLEEP lead (2976 RVA 0x17E6A60) is a cooldown predicate, not an enum of all sleep refusals. Calls a field-time helper on [[component+8]+0x68]->+0x1A0; false from that helper returns false even though it fills a 32-byte snapshot. Otherwise takes the owning actor's native read lock and compares unsigned calendar seconds against component+0x1A8 on 2976, +0x1F8 on 3392-3460. Below deadline returns false; equality or above returns true; both paths release the lock. The two false causes are indistinguishable in AL. No combat, quest, location or controlled-player identity check occurs in this body. Its three checked callers include a condition evaluator and client/server cooldown bookkeeping. Never force every false result true, call it from Lua/FRAME or infer thread safety from this prototype. Use CooldownDecision and the restricted design in docs/research/SLEEP.md; runtime policy remains unproven. Used by LET ME SLEEP (byte pattern; from CDAL's research records, commit c74b1ed7). On 1.0.0.3840 the core check has the same shape and size: the field-time helper on [[component+8]+0x68]->+0x1A0, the actor read lock, and cmp rdx, [rbx+0x218] (the deadline moved from +0x1F8, TimeWrap::CooldownSeconds, 772) at +0x92, with the decision at +0x99. Prototype unchanged: bool fn(component RCX). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "bool",
+        "arguments": [
+          {
+            "name": "component",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 57 48 83 EC 40 48 8B D9 33 FF 48 89 7C 24 20 48 89 7C 24 28 89 7C 24 30 40 88 7C 24 34 B8 0C 00 00 00 66 89 44 24 36 48 89 7C 24 38 48 8B 41 08 48 8B 48 68 48 8D 54 24 20 48 8B 89 A0 01 00 00 E8 ?? ?? ?? ?? 84 C0 74 5A",
+          "ops": [],
+          "source": "CDAL d7 sleep mapping: unique executable-section match and complete body/caller disassembly on all five supplied images; docs/research/SLEEP.md. LET ME SLEEP 355 v1.2 supplied the initial lead."
+        },
+        {
+          "pattern": "rtti .?AVConditionData_CheckCanTimeWrap@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "find_in_func 48 8B 44 24 28 48 8B 48 68 48 8B 89 68 01 00 00 E8 ?? ?? ?? ?? 0F B6 D8 80 F3 01",
+            "add 0x10",
+            "rip 1 5",
+            "expect 48 89 5C 24 10 57 48 83 EC 40 48 8B D9 33 FF",
+            "find_in_func 48 3B 93 F8 01 00 00 48 8B 4C 24 50 B2 01 48 8B 01 73 ??",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        },
+        {
+          "pattern": "rtti .?AVConditionData_CheckCanTimeWrap@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "find_in_func E8 ?? ?? ?? ?? 0F B6 D8 80 F3 01",
+            "call",
+            "expect 48 89 5C 24 10 57 48 83 EC 40 48 8B D9 33 FF",
+            "find_in_func 48 3B 93 ?? ?? ?? ?? 48 8B 4C 24 50 B2 01 48 8B 01 73 ??",
+            "func_start"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): slot 21 of the condition calls the core check; the deadline compare left open"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Slot 21 of pa::ConditionData_CheckCanTimeWrap calls this function right before movzx ebx, al; xor bl, 1; inside it, cmp rdx, [rbx+deadline] precedes the lock release.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 581,
+      "name": "TimeWrap::CooldownDecision",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460. Mid-hook site at CheckCanTimeWrapCore+0x99, the mov rcx,[rsp+0x50] immediately after cmp rdx,[rbx+deadline]. RBX is the borrowed component, RDX is unsigned calendar seconds, CF=1 means below deadline; the native actor read lock is already held. Field-time failure returns before this site. The following mov dl,1 destroys the low byte of the seconds value; MOV instructions preserve flags until jae at core+0xA3. A narrowly authorized native policy can clear only CF to take the existing true path, which still releases the lock. Preserve every other flag/register, stack slot, memory byte and cleanup call; do not skip to a return or call Lua, allocate, acquire a lock, query a global actor or write the deadline here. At this unmodified native frame [RSP+0x48] is the caller continuation; ConditionCheckReturn identifies only the checked scoped condition path. A changed trampoline/caller must fail closed. This is an instruction witness, not proof of an ordinary sleep action, local-player identity, calling thread or safe runtime hook relocation; see docs/research/SLEEP.md and keep the public policy unavailable until its acceptance gates pass. On 1.0.0.3840 the core check has the same shape and size: the field-time helper on [[component+8]+0x68]->+0x1A0, the actor read lock, and cmp rdx, [rbx+0x218] (the deadline moved from +0x1F8, TimeWrap::CooldownSeconds, 772) at +0x92, with the decision at +0x99. The bytes BSX checks before its mid hook (48 8B 4C 24 50 B2 01 48 8B 01 73 10) are the same. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 3B 93 ?? 01 00 00 48 8B 4C 24 50 B2 01 48 8B 01 73 10 FF 50 20 32 C0 48 8B 5C 24 58 48 83 C4 40 5F C3 FF 50 20 B0 01",
+          "ops": [
+            "add 7"
+          ],
+          "source": "CDAL d7 sleep mapping: unique compare/cleanup witness on all five images; only the deadline displacement byte changes (A8 to F8); docs/research/SLEEP.md."
+        },
+        {
+          "pattern": "rtti .?AVConditionData_CheckCanTimeWrap@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "find_in_func 48 8B 44 24 28 48 8B 48 68 48 8B 89 68 01 00 00 E8 ?? ?? ?? ?? 0F B6 D8 80 F3 01",
+            "add 0x10",
+            "rip 1 5",
+            "expect 48 89 5C 24 10 57 48 83 EC 40 48 8B D9 33 FF",
+            "find_in_func 48 3B 93 F8 01 00 00 48 8B 4C 24 50 B2 01 48 8B 01 73 ??",
+            "add 0x7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        },
+        {
+          "pattern": "rtti .?AVConditionData_CheckCanTimeWrap@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "find_in_func E8 ?? ?? ?? ?? 0F B6 D8 80 F3 01",
+            "call",
+            "expect 48 89 5C 24 10 57 48 83 EC 40 48 8B D9 33 FF",
+            "find_in_func 48 3B 93 ?? ?? ?? ?? 48 8B 4C 24 50 B2 01 48 8B 01 73 ??",
+            "add 7"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the instruction after the deadline compare in the core check, the deadline left open"
+        },
+        {
+          "pattern": "48 3B 93 ?? ?? 00 00 48 8B 4C 24 50 B2 01 48 8B 01 73 10 FF 50 20 32 C0 48 8B 5C 24 58 48 83 C4 40 5F C3 FF 50 20 B0 01",
+          "ops": [
+            "add 7"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): signature 0 with the deadline's high byte left open"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The mov rcx, [rsp+0x50] right after cmp rdx, [rbx+deadline] in the core check that slot 21 of pa::ConditionData_CheckCanTimeWrap calls.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 582,
+      "name": "TimeWrap::ConditionCheckReturn",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460. Continuation immediately after ConditionData_CheckCanTimeWrap vtable slot 21 calls CheckCanTimeWrapCore: movzx ebx,al; xor bl,1. A caller-identity marker, not a callable function or a generic success override. The evaluator obtains a native controlled-character scope through context+0x828, root+0xA0, user actor+0xD0, checks scope+0x10, and supplies [[scope.actor+0x68]+0x168]. It releases that scope after the call. It returns byte 0 for core true, 1 for either core false cause, or 2 for invalid scope; 1 does not uniquely mean recent sleep. This proves the native scoped controlled-character route, not current local-client identity, a sleep-only action or FRAME affinity. Use only with CooldownDecision and the additional fail-closed policy gates in docs/research/SLEEP.md. Other core callers update/receive cooldown requests and must remain unchanged in the proposed condition-only policy.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B 44 24 28 48 8B 48 68 48 8B 89 68 01 00 00 E8 ?? ?? ?? ?? 0F B6 D8 80 F3 01 48 8D 05 ?? ?? ?? ?? 48 89 44 24 20 48 8D 4C 24 20",
+          "ops": [
+            "add 21"
+          ],
+          "source": "CDAL d7 sleep mapping: unique scoped-condition call/continuation on all five images; RTTI ConditionData_CheckCanTimeWrap slot 21; docs/research/SLEEP.md."
+        },
+        {
+          "pattern": "rtti .?AVConditionData_CheckCanTimeWrap@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "find_in_func 48 8B 44 24 28 48 8B 48 68 48 8B 89 68 01 00 00 E8 ?? ?? ?? ?? 0F B6 D8 80 F3 01",
+            "add 0x15"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Slot 21 of pa::ConditionData_CheckCanTimeWrap acquires the controlled-actor scope through context+0x828, root+0xA0 and user actor+0xD0, tests scope+0x10 and passes [[scope.actor+0x68]+0x168] to the core. The call returns to movzx ebx,al followed by xor bl,1, then scope cleanup and a return of 0 for core true, 1 for core false or 2 for an invalid scope.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1009,
+      "name": "TimeWrap::SetCooldownDeadline",
+      "kind": "function",
+      "description": "Sets the time-wrap cooldown deadline when a field-time snapshot succeeds, checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is the time-wrap component and EDX is a zero-extended 32-bit duration in seconds. The code obtains a field-time snapshot and a native scope, computes calendar seconds and adds the duration, then stores the deadline at component +0x1A8 on 2976 or +0x1F8 on later builds. The comparison in TimeWrap::CheckCanTimeWrapCore (580) uses that member. This is cooldown bookkeeping, not evidence of ordinary-sleep ownership or a safe repeated-sleep policy. Return, lifetime and calling thread remain unclassified; no prototype is supplied. See docs/research/SLEEP.md. Same function; recompiled on 1.0.0.3840 with different registers or addresses.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5c 24 10 48 89 74 24 18 57 48 83 ec 50 8b fa 48 8b d9 33 f6 48 89 74 24 30 48 89 74 24 38 89 74 24 40 40 88 74 24 44 b8 0c 00 00 00 66 89 44 24 46 48 89 74 24 48 48 8b 41 08 48 8b 48 68 48 8d 54 24 30 48 8b 89 a0 01 00 00 e8 ?? ?? ?? ?? 84 c0 0f 84 ?? ?? ?? ?? 48 8b 43 08 48 8d 50 08 48 85 c0",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function body matched to 1.0.0.3732 by diff-query; checked with test-sig)"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 50 8B FA 48 8B D9 33 F6 48 89 74 24 30 48 89 74 24 38 89 74 24 40 40 88 74 24 44",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 1)"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrSetTimeWrapCoolTimeReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func 48 8B 41 68 4C 8B B0 68 01 00 00 8B 45 ?? 89 45 ?? 49 8B 76 08 85 C0 74 ?? 49 8B CE E8 ?? ?? ?? ?? 84 C0 74 ?? 8B 55 ?? 49 8B CE E8 ?? ?? ?? ??",
+            "add 0x2B",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 8B FA 48 8B D9",
+            "find_in_func 48 03 D7 48 89 93 F8 01 00 00",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "In slot 2 of pa::TrocTrSetTimeWrapCoolTimeReq, the successful cooldown check leads to a call with the same component in RCX and the 32-bit duration in EDX. The callee saves the duration with mov edi,edx, then on field-time snapshot success enters a native actor scope, adds RDI to calendar seconds and stores the sum at [component+0x1F8], the deadline read by the check.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

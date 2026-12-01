@@ -1,0 +1,261 @@
+{
+  "symbols": [
+    {
+      "id": 4028,
+      "name": "BuffInfo::MaxLevel",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Four-byte serialized BuffInfo _maxLevel member. It is not established as a universal stack limit. Not established: signedness, level-combination rules, or effects of changing loaded definitions. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _maxLevel at +18 there. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 55 1C 48 8B 07 41 B8 04 00 00 00 48 8B CF FF 50 28 33 DB 84 C0 75 ??",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str BuffInfo의 _maxLevel를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x19",
+            "expect 48 8D 55 1C",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        },
+        {
+          "pattern": "str BuffInfo의 _maxLevel를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x19",
+            "expect ?? 8D ??",
+            "read u8 3"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the _maxLevel read before BuffInfo's failure message, on 1.0.0.3732 and 1.0.0.3840"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The BuffInfo reader passes the row field to the reader (lea rdx, [reg+N]) just before the failure message that names _maxLevel; the signature starts from that message's one use.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 4029,
+      "name": "BuffInfo::MinLevel",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Four-byte serialized _minLevel field in a BuffInfo definition. Not established: signedness, enforcement sites, clamping policy and whether every application path honors it. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _minLevel at +14 there. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 55 10 48 8B 07 45 8B C4 48 8B CF FF 50 28 84 C0 75 12 33 DB 48 8D 05 ?? ?? ?? ??",
+          "ops": [
+            "add 0x8C",
+            "expect 48 8D 55 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str BuffInfo의 _minLevel를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x19",
+            "expect 48 8D 55 18",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        },
+        {
+          "pattern": "str BuffInfo의 _minLevel를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x19",
+            "expect ?? 8D ??",
+            "read u8 3"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the _minLevel read before BuffInfo's failure message, on 1.0.0.3732 and 1.0.0.3840"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The BuffInfo reader passes the row field to the reader (lea rdx, [reg+N]) just before the failure message that names _minLevel; the signature starts from that message's one use.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 4030,
+      "name": "BuffInfo::UseCountingByGlobalTimer",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte serialized BuffInfo member named _useCountingByGlobalTimer. This identifies the field; its complete runtime clock-selection behavior remains unestablished. Not established: all consumers, interaction with pause/save loading, and consequences of changing it. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _useCountingByGlobalTimer at +C there. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 55 1C 48 8B 07 41 B8 04 00 00 00 48 8B CF FF 50 28 33 DB 84 C0 75 ??",
+          "ops": [
+            "add -0xB5",
+            "expect 48 8D 55 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str BuffInfo의 _useCountingByGlobalTimer를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x16",
+            "expect 48 8D 55 10",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        },
+        {
+          "pattern": "str BuffInfo의 _useCountingByGlobalTimer를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x16",
+            "expect ?? 8D ??",
+            "read u8 3"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the _useCountingByGlobalTimer read before BuffInfo's failure message, on 1.0.0.3732 and 1.0.0.3840"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The BuffInfo reader passes the row field to the reader (lea rdx, [reg+N]) just before the failure message that names _useCountingByGlobalTimer; the signature starts from that message's one use.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 4031,
+      "name": "BuffRecord::Stride",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Element size of the record array traversed by CheckBuffTag. This is a size constant, not a member offset. Not established: complete record layout, ownership of nested members and safe copying of anything beyond scalar snapshots. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_CheckBuffTag@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0x49",
+            "expect 48 69 F8 ?? ?? ?? ??",
+            "read u32 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5c 24 08 48 89 6c 24 10 48 89 74 24 18 57 48 83 ec 20 48 8b 59 58 41 8b f8 8b 41 60 8b ea 48 69 f0 ?? ?? ?? ?? 48 03 f3",
+          "ops": [
+            "read u32 0x23"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched CheckBuffTag prologue and its imul rsi, rax, imm32 instruction computing the record array end pointer, reading the u32 stride at +0x23. Resolves to 0x150 on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4032,
+      "name": "BuffState::RecordCount",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Four-byte element count corresponding to BuffState::Records. The iterator zero-extends it before multiplying by the record stride. Not established: capacity, concurrent-update protocol and a safe maximum count. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_CheckBuffTag@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0x46",
+            "expect 8B 47 ??",
+            "read u8 2"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5c 24 08 48 89 6c 24 10 48 89 74 24 18 57 48 83 ec 20 48 8b 59 58 41 8b f8 8b 41 ?? 8b ea 48 69 f0 50 01 00 00",
+          "ops": [
+            "read u8 0x1d"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched CheckBuffTag prologue loading and zero-extending the dword element count into EAX before multiplying by 0x150, reading the u8 struct offset at +0x1D. Resolves to 0x60 on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4033,
+      "name": "BuffState::Records",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Pointer to the contiguous buff-record array searched by CheckBuffTag. Its elements have stride 0x150; this is a pointer field, not an embedded first record. Not established: whether this array contains every passive/equipment effect; pointer stability across mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_CheckBuffTag@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0x42",
+            "expect 48 8B 5F ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5c 24 08 48 89 6c 24 10 48 89 74 24 18 57 48 83 ec 20 48 8b 59 ?? 41 8b f8 8b 41 60 8b ea 48 69 f0 50 01 00 00",
+          "ops": [
+            "read u8 0x17"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched CheckBuffTag prologue loading the buff-record array pointer before multiplying the count at +0x60 by 0x150, reading the u8 struct offset at +0x17. Resolves to 0x58 on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4034,
+      "name": "CommonVaryStatMaxValueBuffProcessor::ApplyDifference",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RTTI slot 2. RCX is the processor, unused by this body; RDX is writable u32 result storage; R8/R9 are optional buff records; entry stack+0x28 is unused here, and stack+0x30 supplies the target actor. For native type-6 definitions, evaluates the descriptor at definition+0x98 with multiplier 1, computes R9 contribution minus R8 contribution, selects a stat through byte+0x90, and calls existing AddMaxFlat ID 293. The byte at definition+0xB8 supplies its preserve-ratio argument, with the R8-side read overriding when present. Returns the result pointer in RAX. Not established: safe calling thread, complete selector enum, contribution scaling, record invariants and dispatcher ownership. Zero result is not proof that the downstream mutator changed a stat. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonVaryStatMaxValueBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 40 55 56 57 41 56 48 83 EC 38 49 8B F1 49 8B F8 4C 8B F2"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVCommonVaryStatMaxValueBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 40 55 56 57 41 56 48 83 EC 38 49 8B F1 49 8B F8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RTTI slot 2 of CommonVaryStatMaxValueBuffProcessor: checks definition type byte==6, reads +0x98 descriptor, subtracts, selects by byte +0x90, byte +0xB8 as flag.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4035,
+      "name": "ItemUseData_InventoryBuff::ValidateItemRow",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RTTI slot 4. RCX is ItemUseData, DX is the item-row ordinal, and R8 is the diagnostic/parser context. Runs base validation, obtains ItemInfo, then requires the word at ItemInfo+0x4A to equal 0xFFFF and the signed qword maximum-stack field at +0x10 to be <=1. Returns AL=1 only when those checks pass; failures report diagnostics and return AL=0. No stack input arguments were observed. Not established: runtime consumption/application behavior, food/elixir association, safe invocation context and full diagnostic-context ownership. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. Same function in vtable slot 4 (0x20). On 1.0.0.3840 it saves rbx at [rsp+8], zero-extends the row id from dx, calls the row check, then looks the row up through a native table and compares word [row+0x4a] with 0xFFFF as before.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVItemUseData_InventoryBuff@pa@@",
+          "ops": [
+            "ptr 0x20",
+            "expect 48 89 5C 24 08 57 48 83 EC 20 0F B7 DA"
+          ],
+          "source": "Found from the game's code alone on 1.0.0.3840 (RTTI vtable slot, checked on 1.0.0.3732 and 1.0.0.3840 with test-sig)"
+        },
+        {
+          "pattern": "rtti .?AVItemUseData_InventoryBuff@pa@@",
+          "ops": [
+            "ptr 0x20"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVItemUseData_InventoryBuff@pa@@",
+          "ops": [
+            "ptr 0x20",
+            "expect 66 89 54 24 10 53 48 83 EC 20 49 8B D8 E8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RTTI slot 4 of ItemUseData_InventoryBuff: base check call, then cmp word [item+0x4A],0xFFFF and cmp qword [item+0x10],1.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

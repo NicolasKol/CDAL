@@ -1,0 +1,11 @@
+# CDAL Studio
+
+The desktop app and `cdal-studio` command line for CDAL mod authors. How to use and build it: [docs/guides/STUDIO.md](../docs/guides/STUDIO.md).
+
+- `core/`: the checks (catalog, port scan, features, enrollment, set-up doctor, BSX/Lua INI config, Lua scripter workbench + `BSX changes v1` SHA-256 approval, hooks.log, scaffolds), shared by both.
+- `cli/`: `cdal-studio` (includes `new bsx --template <basic|hud>`, `new lua --template <basic|panel|gameplay|tweak_pack|visual_flow>`, richer Lua manifest/capability checks in `check`, and `bsx-config` for reading/updating `BSX/bsx.ini`, `BSX.Lua.dll.ini`, and `BSX.Overlay.dll.ini`).
+- `app/`: the Tauri 2 + Svelte 5 window (`npm ci`, then `npm run tauri dev` or `npm run tauri build`), including the 3-pane **Lua Scripter** page (`app/src/pages/Scripter.svelte`) for editing installed `BSX/scripts/` folders with API snippet insertion, offline `lua-check` diagnostics, and Deploy & Approve.
+- `tests/parity.py`: compares `cdal-studio scan` with `python -m cdal_tools port-scan` on any mod folders.
+- `core/templates/`: the files a new project starts with, filled in with the mod's name. Each kind has its own README and, for the compiled kinds, an AGENTS.md for the author's AI agent: [C++ README](core/templates/cpp/README.md) and [AGENTS.md](core/templates/cpp/AGENTS.md), [BSX plugin README](core/templates/bsx/README.md) and [AGENTS.md](core/templates/bsx/AGENTS.md), [BSX HUD README](core/templates/bsx_hud/README.md) and [AGENTS.md](core/templates/bsx_hud/AGENTS.md), [Lua script README](core/templates/lua/README.md), [Lua panel README](core/templates/lua_panel/README.md), [Lua gameplay README](core/templates/lua_gameplay/README.md), [Lua tweak pack README](core/templates/lua_tweak_pack/README.md), [Lua visual flow README](core/templates/lua_visual_flow/README.md).
+
+The look follows [docs/brand](../docs/brand/README.md) and the shared token block in `app/src/app.css`, which must stay identical to the one in `command-center/app/src/app.css`. The app icon is generated from `app/app-icon.svg` (a copy of `docs/brand/svg/app-icon.svg`) with `npx tauri icon app-icon.svg -o src-tauri/icons`; keep only the files `tauri.conf.json` lists. The app bundles Hanken Grotesk and Martian Mono through `@fontsource`, both under the SIL Open Font License 1.1.

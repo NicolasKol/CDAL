@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "mod_name": "Smart Town Sprint",
+  "mcm_title": "Smart Town Sprint",
+  "mcm_controls": [
+    {
+      "id": "enabled",
+      "kind": "checkbox",
+      "label": "Enable town movement boost",
+      "default_bool": true
+    }
+  ],
+  "rules": [
+    {
+      "id": "rule_town_sprint",
+      "name": "Town speed boost when out of combat",
+      "enabled": true,
+      "trigger": {
+        "kind": "on_hook",
+        "channel": "on_move_speed",
+        "mult": 1.4,
+        "add": 0,
+        "priority": 0
+      },
+      "conditions": [
+        {
+          "kind": "mcm_bool",
+          "control_id": "enabled",
+          "expected": true
+        },
+        {
+          "kind": "in_town",
+          "expected": true
+        },
+        {
+          "kind": "in_battle",
+          "expected": false
+        }
+      ],
+      "actions": []
+    }
+  ]
+}

@@ -1,0 +1,1322 @@
+{
+  "symbols": [
+    {
+      "id": 813,
+      "name": "BinaryReader::ReadString",
+      "kind": "function",
+      "description": "Reads one length-prefixed string from a binary reader. Checked by offline disassembly and unique signature resolution on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX = reader object, whose vtable slot at +0x08 on 2976 or +0x28 on 3392 and later is Read(buffer RDX, size R8D) returning AL. RDX = destination string slot. It reads a u32 length, then that many bytes (on 3392 and later, shorter than 0x800 through a stack buffer; on 2976 through a native allocation), terminates them, builds a reference-counted string object (count at +0x10) and stores it in [RDX], releasing the old one. Returns AL = 0 when a read fails. More than 400 call sites in about 280 functions: definition readers such as ItemInfo::ReadDefinition (ID 641) and InventoryInfo::ReadDefinition (ID 814), and the string-table (.paloc) and game-version-map loaders. See docs/research/INVENTORY_DYE.md. The destination is an initialized native string slot updated in place; its existing reference-counted object can be released. Ownership, cleanup and caller thread remain native requirements. The calling shape was also checked on 3479; see docs/research/PROTOTYPE_REVIEW.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "bool",
+        "arguments": [
+          {
+            "name": "reader",
+            "type": "ptr"
+          },
+          {
+            "name": "destination",
+            "type": "out-pointer"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 55 56 57 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 48 8B F2 48 8B D9 45 33 FF 44 89 BD",
+          "ops": [],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "40 53 55 56 57 41 56 48 83 EC 40 48 8B DA 48 8B F1 48 8D 51 38 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 0B 48 83 C4 40 41 5E 5F 5E 5D 5B C3 48 C7 84 24 80 00 00 00 00",
+          "ops": [
+            "add 24",
+            "call"
+          ],
+          "source": "Codex offline gaps review: common caller of the native length-prefixed string reader"
+        },
+        {
+          "pattern": "81 FA 00 08 00 00 0F 83 ?? ?? ?? ?? 48 8B 03 44 8B C2 48 8D 54 24 ?? 48 8B CB",
+          "ops": [
+            "add -0x5c"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "4C 89 33 89 6B 08 C6 43 0C 00 48 89 6B 10 48 89 6B 18 4C 89 73 20",
+          "ops": [
+            "add 0x3A",
+            "expect 48 8B D7 48 8B CE E8",
+            "add 0x6",
+            "rip 1 5",
+            "add 0xA2",
+            "expect 48 8D 57 20 48 8B CB E8",
+            "add 0x7",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The reader for PartPrefabDyeSlotInfo calls this with reader RCX and the _meshFileName slot at output+0x20 in RDX, and its failure branch names that field. It reads a four-byte length through reader slot +0x28, reads the bytes, terminates them on the short path, and assigns the string through a helper that releases the previous +0x10 reference count.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 5694,
+      "name": "LocalizableString::ReadBinary",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Reads a localized string reference from a binary reader: RCX is the reader, RDX the string record. It reads a category byte into [rec+0x10], a u64 key into [rec+8] and the default text with BinaryReader::ReadString (813) into [rec+0x18]; when the category is below 0x3D and the key is not 0 it stores the text pool entry for that category from Localization::sTextPoolManager (1326) at [rec+0], and a global default when both are 0. Returns true, or false when a read fails. The record type is the one LocalizationStringBase::GetText (159) reads. Not established: the pool lookup's own contract and thread rules. Values on 1.0.0.3576, 1.0.0.3663, 1.0.0.3732. Two independent research runs agreed on the address and contract; no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663, 1.0.0.3732",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 41 56 48 83 EC 20 48 8B 01 48 8B DA 41 B8 01 00 00 00 48 83 C2 10 48 8B F9 FF 50 28 84 C0 74 ?? 48 8B 07 48 8D 53 08 41 B8 08 00 00 00 48 8B CF FF 50 28 84 C0 74 ?? 48 8D 53 18 48 8B CF E8 ?? ?? ?? ?? 84 C0 74 ?? 0F B6 43 10 3C 3D 73",
+          "source": "written from the game's code by two independent research runs (Claude, with REA's Ghidra tools) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 41 56 48 83 EC 20 48 8B 01 48 8B DA 41 B8 01 00 00 00 48 83 C2 10 48 8B F9 FF 50 28 84 C0 74 60 48 8B 07 48 8D 53 08 41 B8 08 00 00 00 48 8B CF FF 50 28 84 C0 74 ?? 48 8D 53 18 48 8B CF E8 ?? ?? ?? ?? 84 C0 74 ?? 0F B6 43 10 3C 3D",
+          "source": "written from the game's code by two independent research runs (Claude, with REA's Ghidra tools) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "its own entry bytes; it calls BinaryReader::ReadString (813) and reads Localization::sTextPoolManager (1326)",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 814,
+      "name": "InventoryInfo::ReadDefinition",
+      "kind": "function",
+      "description": "Reads one InventoryInfo definition (an inventory or storage type) from the binary definition data. Checked by offline disassembly and unique signature resolution on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. The 2976 and later signatures are alternatives, and each accepted result agrees with the checked entry. RCX = reader, RDX = native-owned InventoryInfo output; returns AL. The game's own read-failure messages, referenced from this function, name the fields InventoryInfo._defaultSlotCount and _maxSlotCount. The u16 _key is stored at output+0x00 on 2976 and output+0x08 later (as InventoryInfo::AcceptsItem, ID 815, compares it on later builds). Strings go through BinaryReader::ReadString (ID 813). It has a single caller (0x550630 on 3462); the InventoryInfo table itself is reached through InventoryInfoManager (IDs 87/110). Storage mods have byte patterns at its field stores (+0x6A and +0x125 on 3462). See docs/research/INVENTORY_DYE.md. InventoryInfo output layout changed: key at +0x00, new dword read at +4, one-byte fields at +8..+0xC, default slot count at +0xE; entry stack frame uses [rsp+0x80].",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8b c4 48 89 58 10 55 56 57 48 83 ec 60 48 8b fa 48 8b d9 48 8d 2d ?? ?? ?? ?? 48 89 68 08 4c 8d 40 08 48 8b d1 48 8d 48 20 e8 ?? ?? ?? ?? 90 48 8b 03 41 b8 02 00 00 00 48 8d 94 24 80 00 00 00 48 8b cb ff 50 28 84 c0 0f 84 ?? ?? ?? ?? 0f b7 84 24 80 00 00 00 66 89 07",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function body matched to 1.0.0.3732 by diff-query; checked with test-sig)"
+        },
+        {
+          "pattern": "48 8D 57 18 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 28 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 38 48 8B CB E8",
+          "ops": [
+            "add -0xb4",
+            "expect 48 89 5C 24 18 57 48 83 EC 60 48 8B 01 48 8B FA"
+          ],
+          "source": "Codex static review, gaps2: 2976 consecutive InventoryInfo list reads, guarded entry"
+        },
+        {
+          "pattern": "48 8D 57 10 48 8B 03 41 B8 02 00 00 00 48 8B CB FF 50 28 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? E9",
+          "ops": [
+            "add -0x125"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The same function uses the Korean InventoryInfo._key, _defaultSlotCount and _maxSlotCount failure messages. The virtual reads use RCX as the reader and place the key and slot counts into RDX’s row at +0x08, +0x10 and +0x14.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 815,
+      "name": "InventoryInfo::AcceptsItem",
+      "kind": "function",
+      "description": "Says whether an inventory definition accepts an item. Checked by offline disassembly and unique signature resolution on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. The 2976 and later signatures are alternatives, and each accepted result agrees with the checked entry. It lives in the protector's .text region. RCX = an InventoryInfo row (u16 key at +0x00 on 2976 or +0x08 later; a byte at +0x9C on 2976 or +0x0C later skips the key test when set; two lists of 4-byte entries at +0x18/+0x20 and +0x28/+0x30). RDX = pointer to the item's u16 row. The checks run in order and are not alternatives. Unless the skip byte is set, the item's own inventory key (ItemInfo +0x428 on 2976 or +0x240 later) or, when present, its alternative key (ItemInfo +0x270 on 2976 or +0x1B0 later, mapped through the InventoryInfo table of ID 110) must equal the row's key, or it returns AL = 0. A match in the first (excluded) list then returns AL = 0. Finally it returns AL = 1 when the second (allowed) list is empty or has a matching element; an element can match on the item's category byte (ItemInfo +0xA3 on 2976 or +0x37 later) or an additional item/type test in the loop. Its caller on 3462 is InventoryBucket::WriteOrMergeItem (ID 816), which refuses the placement when AL is 0. That is a policy override, not a native API. See docs/research/INVENTORY_DYE.md. The calling shape was also checked on 3479. The inventory definition and item-row pointer must remain valid through the native lookups; ownership and caller thread are not established. See docs/research/PROTOTYPE_REVIEW.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. On 1.0.0.3840 the flag byte that skips the key test is at row+0x0A (was +0x0C); the key u16 is at +0x00 (was +0x08); the key tests now go through lookup helpers (0x3EA540/0x5B1C00).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "bool",
+        "arguments": [
+          {
+            "name": "inventory_definition",
+            "type": "ptr"
+          },
+          {
+            "name": "item_row",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 80 79 0A 00 48 89 D7 48 89 CE 0F 85",
+          "source": "function start of AcceptsItem (called by WriteOrMergeItem at 0xD6C43CC); test-sig unique on 3840"
+        },
+        {
+          "pattern": "48 8D 54 24 ?? 48 89 C1 E8 ?? ?? ?? ?? 84 C0 75 ?? 8B 05 ?? ?? ?? ?? 41 89 07 4C 89 F8",
+          "ops": [
+            "add 8",
+            "call"
+          ],
+          "source": "Codex proposal (pass 3), 1.0.0.3663, checked by disassembly (same operation; see the patch-day evidence) (also resolves to the 1.0.0.3576 value)"
+        },
+        {
+          "pattern": "48 8D 54 24 78 48 89 C1 E8 ?? ?? ?? ?? 84 C0 75 19 8B 05 ?? ?? ?? ?? 41 89 07 4C 89 F8 48 83 C4 28 41 5F 41 5C 5F 5E 5D 5B C3",
+          "ops": [
+            "add 8",
+            "call",
+            "expect E9 ?? ?? ?? ??",
+            "call"
+          ],
+          "source": "Codex static review, gaps2: 2976 bucket-writer call through its guarded jump thunk"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 80 79 0C 00 48 89 D7 48 89 CE",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "0F B7 5D 08 48 8D 4E 10 66 89 5C 24 ?? E8 ?? ?? ?? ?? 48 8D 54 24 ?? 48 ?? ?? E8 ?? ?? ?? ??",
+          "ops": [
+            "add 0x1A",
+            "expect E8 ?? ?? ?? ?? 84 C0 75",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "The bucket writer calls this with the InventoryInfo row in RCX and the incoming item’s u16 row in RDX, and refuses the write if AL is zero. After the key checks gated by row+0x0C, the function rejects matches in the four-byte-entry list at +0x28, then accepts through the list at +0x18 when it is empty or matches.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 816,
+      "name": "InventoryBucket::WriteOrMergeItem",
+      "kind": "function",
+      "description": "Places one item value into a slot of an inventory bucket, merging into a matching occupied slot or copying into an empty one. Checked by offline disassembly and unique signature resolution on 2976/3392/3424/3446/3460/3462; no in-game validation. Inventory::ApplyPlannedItem (ID 260) reaches it through a 5-byte jump stub; the body is in the protector's .text region with mutated constants. The first signature follows that call and the stub's jump; the second matches the body's prologue. Arguments: RCX = bucket: 0xC8-byte item values at +0x00, u16 slot capacity at +0x08, u16 InventoryInfo index at +0x10, u16 used count at +0x12. RDX = int32 status output, returned in RAX: 0 on success, or a refusal code. R8 = item value: u16 row at +0x08, amount at +0x10, a per-unit value at +0x18. R9W = signed 16-bit slot. Entry RSP+0x28 = a byte from the actor-dependent helper ApplyPlannedItem calls first. Behaviour: it grows the bucket when the slot is past its capacity, then asks InventoryInfo::AcceptsItem (ID 815) and stores a refusal code when that fails. For an occupied slot it adds the amount (the +0x18 value becomes the amount-weighted average); otherwise it copies the item value in. It updates the used count at +0x12. Player Status Modifier, among other mods, has byte patterns in it. This is the native bucket writer, not a whole inventory transaction: ownership, game thread, publication and rollback are not established, so call ApplyPlannedItem (ID 260) instead of this. See docs/research/INVENTORY_DYE.md. The slot is sign-extended from R9W and used in signed comparisons; do not treat negative slots as validated inputs. The calling shape was also checked on 3479. See docs/research/PROTOTYPE_REVIEW.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. Used by Player Status Modifier (Updated) (byte pattern; from CDAL's research records, commit e0e3b354). Same arguments on 1.0.0.3840; register allocation changed (out in R14, count sign-extended in EDI).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "bucket",
+            "type": "ptr"
+          },
+          {
+            "name": "result",
+            "type": "out-pointer"
+          },
+          {
+            "name": "item",
+            "type": "ptr"
+          },
+          {
+            "name": "slot",
+            "type": "i16"
+          },
+          {
+            "name": "policy_byte",
+            "type": "u8"
+          }
+        ],
+        "stack_argument_count": 1,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "40 53 55 56 57 41 56 48 83 EC 30 4C 89 C5 49 89 D6 48 89 CE 41 0F BF F9 66 44 39 49 08 7F ??",
+          "source": "function start of WriteOrMergeItem (cmp word [rcx+8],r9w; calls AcceptsItem 0xBA08240); test-sig unique on 3840"
+        },
+        {
+          "pattern": "88 44 24 20 4C 8B C5 48 8B D7 48 8B CB E8 ?? ?? ?? ?? EB",
+          "ops": [
+            "add 13",
+            "call",
+            "rip 1 5"
+          ],
+          "source": "CDAL dlc-ids2: the call in Inventory::ApplyPlannedItem (ID 260) and its stub's jump, written from the 2976-3462 images; the Codex gap review proposed the path"
+        },
+        {
+          "pattern": "40 53 55 56 57 41 54 41 57 48 83 EC 28 45 0F BF E1 4C 89 C5 49 89 D7 48 89 CE",
+          "ops": [],
+          "source": "CDAL dlc-ids2, the body's prologue, written from the 2976-3462 images"
+        },
+        {
+          "pattern": "45 0F B7 CE 88 44 24 ?? 4C 8B C5 48 8B D7 48 8B CB E8 ?? ?? ?? ?? EB C5",
+          "ops": [
+            "add 0x11",
+            "call",
+            "expect E9",
+            "call"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVServerInventoryActorComponent@pa@@",
+          "ops": [
+            "ptr 0x68",
+            "expect 48 89 54 24 ?? 48 89 4C 24 ?? 55 53 56 57",
+            "add 0x890",
+            "expect 44 0F B7 8F D8 00 00 00 4C 8B C7 48 8D 55 ?? 49 8B CF E8",
+            "add 0x12",
+            "rip 1 5",
+            "add 0xCE",
+            "expect E8",
+            "rip 1 5",
+            "expect E9",
+            "rip 1 5",
+            "expect 40 53 55 56 57 41 54 41 57 48 83 EC ??"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "ServerInventoryActorComponent slot 13 passes a planned record and its signed slot to the placement helper, which calls a jump stub with the bucket in RCX and status in RDX. The body at the stub’s target checks eligibility, indexes 0xC8-byte values, copies or merges the input and updates the used count at bucket+0x12.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 817,
+      "name": "pa::ServerInventoryActorComponent::vftable",
+      "kind": "vtable",
+      "description": "Primary vtable of pa::ServerInventoryActorComponent (RTTI .?AVServerInventoryActorComponent@pa@@, complete object locator offset 0), found by RTTI on 2976/3392/3424/3446/3460/3462 (checked offline; no in-game validation). Slot 13 is ServerInventoryActorComponent::Slot13 (ID 818). See docs/research/INVENTORY_DYE.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVServerInventoryActorComponent@pa@@",
+          "source": "CDAL dlc-ids2 (RTTI)"
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "The MSVC type descriptor .?AVServerInventoryActorComponent@pa@@ has a complete object locator with offset zero. The RTTI locator pointer immediately precedes this primary vtable.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 818,
+      "name": "ServerInventoryActorComponent::Slot13",
+      "kind": "function",
+      "description": "Slot 13 of pa::ServerInventoryActorComponent's vtable (ID 817), on the server side of the inventory. Checked by offline disassembly and unique signature resolution on 2976/3392/3424/3446/3460/3462; no in-game validation. The 2976 function has the same callees. RCX = the component, RDX = a second argument kept for the whole call (an output, as with the other inventory functions; not established). It takes actor read scopes (ID 319), constructs and copies item values (IDs 145, 137, 121, 122), and plans and applies placements with Inventory::InsertIntoHolder (ID 146) and Inventory::ApplyPlannedItem (ID 260); the mods' site at +0x980 on 3462 reads the planned 0xE0-byte record's slot at +0xD8. Which inventory phase it serves (initial fill, migration or another reconciliation) is not established, so it has a slot name. The first signature reads the RTTI vtable slot and the second the DLC-build prologue. See docs/research/INVENTORY_DYE.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVServerInventoryActorComponent@pa@@",
+          "ops": [
+            "ptr 0x68"
+          ],
+          "source": "CDAL dlc-ids2 (RTTI slot 13)"
+        },
+        {
+          "pattern": "48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 78 FD FF FF 48 81 EC 88 03 00 00 48 8B F2",
+          "ops": [],
+          "source": "CDAL dlc-ids2, written from the 3392-3462 images"
+        },
+        {
+          "pattern": "rtti .?AVServerInventoryActorComponent@pa@@",
+          "ops": [
+            "ptr 0x68",
+            "expect 48 89 54 24 ?? 48 89 4C 24 ?? 55 53 56 57"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {
+        "signature": 2,
+        "how": "Slot 13 (+0x68) of the primary ServerInventoryActorComponent vtable points to this entry. The entry retains the component and second argument, takes actor read scopes and loops over 0xE0-byte planned records to apply item placements.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 819,
+      "name": "PartPrefabDyeSlotInfo::ReadDefinition",
+      "kind": "function",
+      "description": "Reads one PartPrefabDyeSlotInfo definition (which sub-meshes of a part prefab a dye slot colours) from the binary definition data. Checked by offline disassembly and unique signature resolution on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. The 2976 and later signatures are alternatives, and each accepted result agrees with the checked entry. RCX = reader, RDX = native-owned output; returns AL. The game's own read-failure messages, referenced from this function, name the fields PartPrefabDyeSlotInfo._stringKey, _key, _subMeshList and _meshFileName. _subMeshList is read into output+0x18 on 2976 or +0x10 later by ID 820, and a string into output+0x28 on 2976 or +0x20 later by BinaryReader::ReadString (ID 813). The signature finds it through its only caller's call. Kaehotic Creations has byte patterns at those two calls. See docs/research/INVENTORY_DYE.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. Used by Kaehotic Creations - Chromatic Character (byte pattern; from CDAL's research records, commit e0e3b354). 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): found on 1.0.0.3840 through its own field-read failure message.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "44 89 33 4C 89 7B 08 C6 43 10 00 4C 89 73 18 4C 89 73 20 4C 89 7B 28 EB 03 49 8B DE 49 8B FE 4C 89 74 24 50 49 8B F6 48 85 DB 74 15 48 8D 4C 24 50 E8 ?? ?? ?? ?? 48 8B FB 48 89 5C 24 50 48 8B F3 48 8B D7 48 8B CD E8",
+          "ops": [
+            "add 0x47",
+            "call"
+          ],
+          "source": "Codex static review, gaps2: 2976 dye definition constructor and reader call"
+        },
+        {
+          "pattern": "C6 43 0C 00 48 89 6B 10 48 89 6B 18 4C 89 73 20 EB 03 48 8B DD 48 8B FD 48 89 6C 24 ?? 48 85 DB",
+          "ops": [
+            "add 0x3a",
+            "call"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "4C 89 33 89 6B 08 C6 43 0C 00 48 89 6B 10 48 89 6B 18 4C 89 73 20",
+          "ops": [
+            "add 0x3A",
+            "expect 48 8B D7 48 8B CE E8",
+            "add 0x6",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "str PartPrefabDyeSlotInfo의 _subMeshList를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: an independent RE pass, checked again with diff-query on 1.0.0.3732 and 1.0.0.3840 (2026-11-28)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The loader initializes a 0x28-byte row before passing it to this reader in RDX. The reader uses the Korean PartPrefabDyeSlotInfo._stringKey, _key, _subMeshList and _meshFileName failure messages and returns an AL status.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 820,
+      "name": "PartPrefabDyeSlotInfo::ReadSubMeshList",
+      "kind": "function",
+      "description": "Reads the _subMeshList field of a PartPrefabDyeSlotInfo definition: the game's read-failure message for that field follows this call in ID 819. Checked by offline disassembly and unique signature resolution on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. The 2976 and later signatures are alternatives, and each accepted result agrees with the checked entry. RCX = reader, RDX = destination vector (definition+0x18 on 2976 or +0x10 later). It reads a u32 count through the reader's Read (vtable +0x08 on 2976 or +0x28 later), grows the vector and constructs each 0x38-byte sub-mesh record; returns AL. The signatures find ID 819 and follow its guarded call sequence at +0x64 on 2976 or +0x89 later. Kaehotic Creations has byte patterns at its element loop. See docs/research/INVENTORY_DYE.md. The destination is an initialized native vector and is modified in place; its elements and allocations retain native ownership/cleanup requirements. Caller thread and safe external use are not established. The calling shape was also checked on 3479; see docs/research/PROTOTYPE_REVIEW.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. Used by Kaehotic Creations - Chromatic Character (byte pattern; from CDAL's research records, commit e0e3b354).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "bool",
+        "arguments": [
+          {
+            "name": "reader",
+            "type": "ptr"
+          },
+          {
+            "name": "destination",
+            "type": "out-pointer"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "48 89 47 20 EB ?? 48 8B FD 48 8B DD 48 89 5C 24 ?? 48 8B F5 48 85 FF 74 ?? 48 8D 4C 24 ?? E8 ?? ?? ?? ?? 48 8B DF 48 89 5C 24 ?? 48 8B F7 48 8B EF 48 8B D3 48 8B 4C 24",
+          "ops": [
+            "add 0x39",
+            "rip 1 5",
+            "add 0x97",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "expect 48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20"
+          ],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "44 89 33 4C 89 7B 08 C6 43 10 00 4C 89 73 18 4C 89 73 20 4C 89 7B 28 EB 03 49 8B DE 49 8B FE 4C 89 74 24 50 49 8B F6 48 85 DB 74 15 48 8D 4C 24 50 E8 ?? ?? ?? ?? 48 8B FB 48 89 5C 24 50 48 8B F3 48 8B D7 48 8B CD E8",
+          "ops": [
+            "add 0x47",
+            "call",
+            "add 0x64",
+            "expect 48 8D 57 18 48 8B CB E8",
+            "add 7",
+            "call"
+          ],
+          "source": "Codex static review, gaps2: 2976 dye reader call and guarded sub-mesh reader call"
+        },
+        {
+          "pattern": "C6 43 0C 00 48 89 6B 10 48 89 6B 18 4C 89 73 20",
+          "ops": [
+            "add 0x3a",
+            "call",
+            "add 0x89",
+            "expect 48 8D 57 10 48 8B CB E8",
+            "add 7",
+            "call"
+          ],
+          "source": "CDAL dlc-ids2, through ID 819's call, written from the 3392-3462 images"
+        },
+        {
+          "pattern": "C6 43 0C 00 48 89 6B 10 48 89 6B 18 4C 89 73 20 EB 03 48 8B DD 48 8B FD 48 89 6C 24 ?? 48 85 DB",
+          "ops": [
+            "add 0x3a",
+            "call",
+            "add 0x89",
+            "expect 48 8D 57 10 48 8B CB E8",
+            "add 7",
+            "call"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "4C 89 33 89 6B 08 C6 43 0C 00 48 89 6B 10 48 89 6B 18 4C 89 73 20",
+          "ops": [
+            "add 0x3A",
+            "expect 48 8B D7 48 8B CE E8",
+            "add 0x6",
+            "rip 1 5",
+            "add 0x89",
+            "expect 48 8D 57 10 48 8B CB E8",
+            "add 0x7",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "The PartPrefabDyeSlotInfo reader passes its output+0x10 as RDX to this call and uses the _subMeshList error on failure. The callee reads a u32 count through slot +0x28, then grows and appends to the 0x38-byte-record vector.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 821,
+      "name": "ItemDye::ApplyDyeListByEquipSlot",
+      "kind": "function",
+      "description": "Applies the dye list the server acknowledged for equipped items: the handler body that slot 2 of pa::TrocTrDyeItemListByEquipSlotAck calls. Checked by offline disassembly and unique signature resolution on 2976/3392/3424/3446/3460/3462; no in-game validation. RCX = the receiving component (its actor at +0x08), RDX = int32 status output (returned in RAX), R8 = the acknowledgement payload. It looks up the equipped item for each slot in the component's equipped-item list (the list Equipment::FindItemRowBySlotTag, ID 823, scans) and writes each dye record with TrItemValue::UpsertDye (ID 160); it also uses UsableItem::Destroy (ID 122) and WorldSystem::sInstance (ID 1). Kaehotic Creations and two Trinity builds have byte patterns in it. The payload layout and whether calling it without a real acknowledgement is safe are not established. See docs/research/INVENTORY_DYE.md. The complete prototype shape was rechecked on 2976/3392/3424/3446/3460/3462/3479; the output is a writable four-byte status. The payload layout, ownership and safe calling thread remain unestablished.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 54 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 ?? 48 81 EC 20 01 00 00 4D 8B E0 48 8B F2",
+          "ops": [],
+          "source": "XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:1303 kSig_DyeApplyBatch; old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrDyeItemListByEquipSlotAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x2A0",
+            "expect 4C 8D 45 ?? 48 8D 95 ?? ?? ?? ?? E8",
+            "add 0xB",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "component",
+            "type": "ptr"
+          },
+          {
+            "name": "result",
+            "type": "out-pointer"
+          },
+          {
+            "name": "acknowledgement",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "game_code": {
+        "signature": 1,
+        "how": "Slot 2 of TrocTrDyeItemListByEquipSlotAck passes the actor’s component in RCX, a status slot in RDX and the decoded list in R8. The callee iterates the acknowledgement tags, finds each equipped record by its word at +0xC8, applies the dye entries and returns the status pointer.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 822,
+      "name": "Appearance::SetVisualEquipItem",
+      "kind": "function",
+      "description": "Sets the visual (appearance) item shown in one equipment slot. Its callers are slot 1 of pa::ClientFrameEventSetVisualEquipItem, slot 2 of pa::TrocTrAddVisualEquipItemAck, and one appearance function. Checked by offline disassembly and unique signature resolution on 2976/3392/3424/3446/3460/3462; no in-game validation. RCX = the appearance/equipment component; on 3462 it searches a vector at component+0x208. RDX = descriptor whose first u16 is the item row (0xFFFF = none); the body also reads a u16 at +0xC. R8 = item/context pointer, which it forwards to Appearance::VisualEquipChange (ID 138). On all seven builds through 3479, three direct callers construct a temporary item with ID 119, pass it with a stack descriptor and destroy the item with ID 122 after this call. It maps the row through a helper and Equipment::FindItemRowBySlotTag (ID 823) and takes a read scope (ID 319). The result, the descriptor's full layout and a safe external refresh contract are not established. Kaehotic Creations has byte patterns in it. See docs/research/INVENTORY_DYE.md and docs/research/calls/appearance.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 4C 89 44 24 18 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 60 4C 8B E2",
+          "ops": [],
+          "source": "CDAL dlc-ids2, written from the 2976-3462 images; Kaehotic Creations (Nexus 3810) led to it"
+        },
+        {
+          "pattern": "rtti .?AVClientFrameEventSetVisualEquipItem@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "add 0xBF",
+            "expect 4C 8B C0 48 8D 54 24 ?? 48 8B CB E8",
+            "add 0xB",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {
+        "signature": 1,
+        "how": "ClientFrameEventSetVisualEquipItem slot 1 and TrocTrAddVisualEquipItemAck slot 2 call this with a descriptor in RDX and a temporary item in R8. It maps the descriptor’s row, checks its +0x0C tag and searches the component’s +0x208 visual equipment vector.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 823,
+      "name": "Equipment::FindItemRowBySlotTag",
+      "kind": "function",
+      "description": "Finds the item row equipped in a slot. Checked by offline disassembly and unique signature resolution on 2976/3392/3424/3446/3460/3462; no in-game validation. RCX = a component whose equipped-item list sits at **+0xA0 on the DLC builds and +0x90 on 2976**: data at list+0x08, u32 count at list+0x10. Its records are 0xD0 bytes, a 0xC8-byte item value followed by a u16 slot tag at +0xC8. RDX = u16 output, returned in RAX. R8W = slot tag. R9B = nonzero for extra checks on the item (including the holder from Inventory::GetHolder, ID 45; their meaning is not established). It writes the matching record's item row (record+0x08) to [RDX], or 0xFFFF when there is none. It has 51 call sites in 42 functions, including Appearance::BuildPartInOut (ID 601) and Inventory::CommitTransaction (ID 147). The signature wildcards the list offset so that it matches all six builds. See docs/research/INVENTORY_DYE.md. The calling shape was also checked on 3479. The output points to writable two-byte storage; the extra-check byte is not classified as a Boolean. Component lifetime, ownership and caller thread are not established. See docs/research/PROTOTYPE_REVIEW.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "component",
+            "type": "ptr"
+          },
+          {
+            "name": "result",
+            "type": "out-pointer"
+          },
+          {
+            "name": "slot_tag",
+            "type": "u16"
+          },
+          {
+            "name": "extra_checks",
+            "type": "u8"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "45 33 C9 45 0F B7 C6 48 8D 55 ?? E8 ?? ?? ?? ?? 0F B7 45 ?? 66 3B D8 0F 84 ?? ?? ?? ??",
+          "ops": [
+            "add 11",
+            "call"
+          ],
+          "source": "Codex proposal (pass 3), 1.0.0.3663, checked by disassembly (same operation; see the patch-day evidence)"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8B 81 ?? 00 00 00 48 8B FA 48 8B E9 48 8B 58 08 8B 40 10 4C 69 D0 D0 00 00 00",
+          "ops": [],
+          "source": "CDAL dlc-ids2, written from the 2976-3462 images; Kaehotic Creations (Nexus 3810) led to it"
+        },
+        {
+          "pattern": "rtti .?AVClientFrameEventSetVisualEquipItem@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "add 0xBF",
+            "expect 4C 8B C0 48 8D 54 24 ?? 48 8B CB E8",
+            "add 0xB",
+            "rip 1 5",
+            "find_in_func E8 ?? ?? ?? ?? 90 48 8B 4D ?? 48 8B 01 B2 01 FF 50 20",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {
+        "signature": 2,
+        "how": "The visual equipment setter calls this with component RCX, a u16 output in RDX and the descriptor’s +0x0C tag in R8W. The callee scans 0xD0-byte equipped records for tag at +0xC8 and returns RDX after writing the row at +0x08 or 0xFFFF.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 1003,
+      "name": "BinaryReader::ReadThreeQwordsAndDword",
+      "kind": "function",
+      "description": "Reads a record of three eight-byte fields and one four-byte field through a reader object, checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is the reader and RDX a writable output of at least 0x1C bytes. Four virtual reads use sizes 8, 8, 8 and 4 at output offsets +0, +8, +0x10 and +0x18. The read vtable slot is +0x08 on 2976 and +0x28 on the later builds. AL is zero after a failed read and one after all four succeed. The record's semantic type and ownership are unknown; the name describes the observed operation. A failure may leave earlier output fields written. The calling shape was reviewed on each build listed in the prototype; see docs/research/PROTOTYPE_REVIEW.md. It does not establish a safe native or Lua call. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "bool",
+        "arguments": [
+          {
+            "name": "reader",
+            "type": "ptr"
+          },
+          {
+            "name": "record",
+            "type": "out-pointer"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 57 48 83 EC 60 48 8B 01 41 B8 08 00 00 00 48 8B FA 48 8B D9 FF 50 ?? 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? 48 89 44 24 58",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 1)"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 57 48 83 EC 60 48 8B 01 41 B8 08 00 00 00",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "48 8D 57 18 41 B8 04 00 00 00 48 8B CB FF 50 28 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? E9",
+          "ops": [
+            "add -0xBB"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {
+        "signature": 2,
+        "how": "Four calls through reader slot +0x28 read 8, 8, 8 and 4 bytes into output+0, +8, +0x10 and +0x18, with AL reporting success or failure. Their Korean error strings name GraphData._minValue, _maxValue, _valuePerLevel and _maxLevel.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 1005,
+      "name": "InventoryBucket::AdjustExpansion",
+      "kind": "function",
+      "description": "Adjusts several inventory-bucket limit fields, checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is the bucket, RDX points to a writable four-byte result, and R8W is sign-extended as a 16-bit adjustment. It obtains an InventoryInfo row, compares the bucket word at +0x14 to a row limit, adds the adjustment to bucket +0x16, and changes the words at +0x14 and +0x18 by a bounded amount; it writes zero to [RDX] and returns RDX in RAX. The row operands are +0x48/+0x4A on 2976 and +0x10/+0x14 on later builds. Calling this an expansion adjustment is inferred from the bucket and definition context; ownership, synchronization and safe mutation are unverified. The calling shape was reviewed on each build listed in the prototype; see docs/research/PROTOTYPE_REVIEW.md. It does not establish a safe native or Lua call. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): on 1.0.0.3840 three of its four old callers inlined it; the one left calls it from 0x2438E0A.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "bucket",
+            "type": "ptr"
+          },
+          {
+            "name": "result",
+            "type": "out-pointer"
+          },
+          {
+            "name": "adjustment",
+            "type": "i16"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "74 ?? 44 0F B7 C5 48 8D 54 24 60 48 8B C8 E8",
+          "ops": [
+            "add 0xE",
+            "call"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 1)"
+        },
+        {
+          "pattern": "48 89 6C 24 ?? 48 89 74 24 ?? 57 41 56 41 57 48 83 EC 20 48 8B F9 41 0F BF E8",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "48 89 6C 24 ?? 48 89 74 24 ?? 57 41 56 41 57 48 83 EC ?? 48 8B F9 41 0F BF E8 48 83 C1 10 48 8B",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B F2 41 0F B7 D8 41 0F B7 D0 48 8B F9 E8 ?? ?? ?? ?? 66 01 47 14 66 01 5F 16 66 01 47 18",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: an independent RE pass, checked again with diff-query on 1.0.0.3732 and 1.0.0.3840 (2026-11-28)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The function sign-extends R8W, resolves the InventoryInfo row from the bucket’s +0x10 key, and bounds the change using definition+0x10 and +0x14. It adds the signed input to bucket+0x16, updates +0x14 and +0x18, writes zero to the supplied result and returns it in RAX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1102,
+      "name": "ItemDye::ProcessEquippedItem",
+      "kind": "function",
+      "description": "Equipment-associated item processing path called by the dye-list acknowledgement handler (ID 821) and Equipment::DispatchOccupiedSlot (ID 1029). The ItemDye label is inferred from that caller and the body's RefCountedPtr<ItemDyeDataOnProcessing> diagnostic, not a recovered native class or proof of an independent dye request. RCX is a component with actor at +8, RDX an occupied item value, R8 an input descriptor, and R9W a selector; further stack bytes influence the path. It obtains actor and item definition data, constructs temporary dye-related records and invokes downstream helpers. The payload, ownership, return, thread and complete calling contract remain unverified. Offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation or prototype.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 18 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? FF FF FF 48 81 EC ?? 01 00 00 45 0F B7 F1 ?? 8B ?? ?? 8B ?? 45 33 E4 44 89 64 24 ?? 48 8B 51 08 48 89 55 ?? 48 8B 42 68 48 8B 48 40 48 8B 81 30 01 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w1)"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrDyeItemListByEquipSlotAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x2A0",
+            "expect 4C 8D 45 ?? 48 8D 95 ?? ?? ?? ?? E8",
+            "add 0xB",
+            "rip 1 5",
+            "add 0x310",
+            "expect 4C 8D 47 F8 49 8B CC E8",
+            "add 0x7",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {
+        "signature": 1,
+        "how": "The dye-list acknowledgement and a slot-dispatch helper both call this after finding an occupied equipped record. It takes the component in RCX, that item in RDX, a dye descriptor in R8 and a selector in R9W, then resolves actor and item definitions and builds temporary dye records.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 1117,
+      "name": "Appearance::ResolveVisualSlotForItemRow",
+      "kind": "function",
+      "description": "Maps an item row to a slot-like 16-bit value used by Appearance::SetVisualEquipItem (ID 822) before Appearance::VisualEquipChange (ID 138). The input row is in DX on 3479; the function constructs and destroys an item value with IDs 145 and 122, tests an initial lookup and, if it yields 0xFFFF, queries character-dependent alternatives and takes the first 16-bit result when present. The caller checks the low word against 0xFFFF. The slot interpretation is inferred from those callers; output upper bits, alternative selection rules, lifetime and thread are not fully established. On 2976 the character definition path uses ID 53. The signature follows the checked direct call in ID 822 rather than assuming identical prologues. Static address and related call checks on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. The Win64 calling shape is RCX = appearance component, DX = item row; the returned low 16 bits in EAX are the resolved slot-like value or 0xFFFF. The component and native temporary-item lifetime must remain valid; safe calling thread and ownership are not established. Calling shape and native callers were checked on 2976/3392/3424/3446/3460/3462/3479; see docs/research/PROTOTYPE_REVIEW.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "u16",
+        "arguments": [
+          {
+            "name": "component",
+            "type": "ptr"
+          },
+          {
+            "name": "item_row",
+            "type": "u16"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "EAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 4C 89 44 24 18 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 60 4C 8B E2 4C 8B E9 33 FF 89 7D C0 41 BE FF FF FF FF 41 0F B7 C6 66 89 45 48 BB FF FF 00 00 66 39 1A 74 ?? 0F B7 12 E8 ?? ?? ?? ??",
+          "ops": [
+            "add 0x42",
+            "expect E8 ?? ?? ?? ??",
+            "call"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w2)"
+        },
+        {
+          "pattern": "rtti .?AVClientFrameEventSetVisualEquipItem@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "add 0xBF",
+            "expect 4C 8B C0 48 8D 54 24 ?? 48 8B CB E8",
+            "add 0xB",
+            "rip 1 5",
+            "add 0x3F",
+            "expect 0F B7 12 E8",
+            "add 0x3",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {
+        "signature": 1,
+        "how": "The visual equipment setter passes the row in DX and checks returned AX against 0xFFFF. The callee constructs and destroys a temporary item, tries the primary lookup and takes the first u16 from the character-dependent fallback when available.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 1119,
+      "name": "PartPrefabDyeSlotInfo::CopySubMeshRecord",
+      "kind": "function",
+      "description": "Copy-constructs a 0x38-byte record appended by the PartPrefabDyeSlotInfo _subMeshList reader. RCX is the destination and RDX the source; the body copies the pointer at +0, conditionally increments its +0x10 reference count, copies scalar fields through +0x24 and calls a copy helper for the nested member at +0x28. RAX receives the destination. ReadSubMeshList (820) calls it on the later builds; on 2976 the field-named definition reader calls a different list reader that also calls this function. The name follows that observed use, not a recovered native method name; construction, ownership and thread requirements are not established. Static disassembly and address checks on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 4C 24 08 53 48 83 EC 20 48 8B D9 45 33 C0 4C 89 01 48 8B 0A 48 89 0B 48 8D 05 ?? ?? ?? ?? 48 3B C8 74 ?? 8B 41 10 85 C0 78 ?? F0 FF 41 10 0F B6 42 08 88 43 08 0F B6 42 09 88 43 09 0F B6 42 0A 88 43 0A 8B 42 0C 89 43 0C 8B 42 10 89 43 10 8B 42 14 89 43 14 0F B6 42 18 88 43 18 0F B6 42 19 88 43 19",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w1)"
+        },
+        {
+          "pattern": "4C 89 33 89 6B 08 C6 43 0C 00 48 89 6B 10 48 89 6B 18 4C 89 73 20",
+          "ops": [
+            "add 0x3A",
+            "expect 48 8B D7 48 8B CE E8",
+            "add 0x6",
+            "rip 1 5",
+            "add 0x89",
+            "expect 48 8D 57 10 48 8B CB E8",
+            "add 0x7",
+            "rip 1 5",
+            "add 0xFE",
+            "expect 8B 43 08 48 6B C8 38 48 03 0B 48 8D 55 ?? E8",
+            "add 0xE",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {
+        "signature": 1,
+        "how": "The _subMeshList reader passes the new 0x38-byte element in RCX and the temporary record in RDX. This entry copies the handle and conditionally increments its +0x10 count, copies the scalar fields and invokes the nested-member copier at +0x28.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 1189,
+      "name": "DyeingUI::ProcessControlValue",
+      "kind": "function",
+      "description": "A method of the RTTI-identified UIGamePlayControlRootDyeing: vtable slot +0x3A8 on 2976 and +0x3B8 on 3392/3424/3446/3460/3462/3479. It compares RDX with the control stored at root+0x370, branches on R8B values 0, 1 and 2, and on selected paths computes and stores a bounded byte in the structure at root+0x430 before calling other UI helpers. This describes a dyeing-screen value path, not a completed dye operation or a general item mutation function. Other arguments, numeric units, result, object lifetimes and thread are unconfirmed. Offline disassembly, including chained ranges, compared on all seven builds; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "40 53 48 83 EC 40 48 8B D9 C5 F8 29 7C 24 30 C5 F8 28 FB 48 3B 91 70 03 00 00 0F 85 ?? ?? ?? ?? 48 89 74 24 50 41 80 F8 02",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w5)"
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootDyeing@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x3B8",
+            "expect 40 53 48 83 EC ?? 48 8B D9 C5 F8 29 7C 24 ?? C5 F8 28 FB 48 3B 91 70 03 00 00"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {
+        "signature": 1,
+        "how": "The primary UIGamePlayControlRootDyeing vtable at +0x3B8 leads to a handler that compares RDX to root+0x370 and branches on R8B values 0, 1 and 2. The value path bounds a byte to 0–127 and writes it to +0x0B of the structure at root+0x430.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 1220,
+      "name": "InventoryInfo::ReadDefinitionKey",
+      "kind": "code",
+      "description": "Inside InventoryInfo::ReadDefinition (ID 814), after a successful two-byte read and before the row key is copied. The 8-byte instruction movzx eax, word ptr [rsp+0x88] loads the key; RDI is the InventoryInfo output, RBX is the reader, and the following instruction stores AX at [RDI+0x08]. At a mid hook the key is still on the stack; EAX has not yet been loaded. Observing this point identifies the definition row being read, not its default or maximum slot count. Changing the key affects the definition's identity and is not established as safe. Checked offline on 3392/3424/3446/3460/3462/3479; no matching 2976 reader was established and no in-game validation was performed. Key load is now movzx eax, word ptr [rsp+0x80] with the store to [rdi+0x00] (output layout changed: key at +0, new dword read at +4, one check call dropped).",
+      "seen_in": "1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "0F B7 84 24 80 00 00 00 66 89 07 48 8D 57 04 48 8B 03 41 B8 04 00 00 00 48 8B CB FF 50 28",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function body matched to 1.0.0.3732 by diff-query; checked with test-sig)"
+        },
+        {
+          "pattern": "0F B7 84 24 88 00 00 00 66 89 47 08 48 8D 57 0A 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0B 48 8B 03 41 B8 01 00 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w1)"
+        },
+        {
+          "pattern": "48 8D 57 10 48 8B 03 41 B8 02 00 00 00 48 8B CB FF 50 28 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? E9",
+          "ops": [
+            "add -0xBB",
+            "expect 0F B7 84 24 ?? ?? ?? ?? 66 89 47 08"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Inside the InventoryInfo reader, this eight-byte movzx loads the successful two-byte virtual read from [RSP+0x88]. The next instruction writes AX to [RDI+0x08], and the failed read branches to the InventoryInfo._key diagnostic.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1222,
+      "name": "InventoryBucket::ItemAcceptance",
+      "kind": "code",
+      "description": "Inside InventoryBucket::WriteOrMergeItem (ID 816), before the native item acceptance check. The 4-byte instruction movzx ebx, word ptr [rbp+0x08] loads the incoming item row. RBP is the incoming item value, RSI is the bucket, R12W is the signed slot and R15 is the status output. The row is copied to a stack temporary for a lookup and check; a false result refuses the write. On 3392 and later the check is InventoryInfo::AcceptsItem (ID 815); 2976 uses a different lookup and check. A mid hook can observe the item and bucket before that check; EBX is overwritten by the instruction, and altering the row or bypassing the check can affect later item processing. This is not a complete inventory transaction or a safe mutation contract. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. On 1.0.0.3840 the lookup is inlined into the same block: movzx ebx,[rbp+8], movzx edx,[rsi+0x10], then the AcceptsItem call at 0xD6C43CC.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "0F B7 5D 08 0F B7 56 10 48 8B 0D ?? ?? ?? ?? 66 89 5C 24 78 E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 48 8D 54 24 78 48 85 C0 48 0F 45 C8 E8 ?? ?? ?? ?? 84 C0",
+          "source": "the item row key load that precedes the AcceptsItem call in WriteOrMergeItem; test-sig unique on 3840"
+        },
+        {
+          "pattern": "0F B7 5D 08 0F B7 56 10 66 89 5C 24 78 E8 ?? ?? ?? ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w1)"
+        },
+        {
+          "pattern": "0F B7 5D 08 48 8D 4E 10 66 89 5C 24 78 E8 ?? ?? ?? ?? 48 8D 54 24 78 48 89 C1 E8 ?? ?? ?? ?? 84 C0",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w1)"
+        },
+        {
+          "pattern": "0F B7 5D 08 48 8D 4E 10 66 89 5C 24 ?? E8 ?? ?? ?? ?? 48 8D 54 24 ?? 48 ?? ?? E8 ?? ?? ?? ??",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "In the protected bucket writer, movzx EBX,[RBP+0x08] loads the row of the R8 item input saved in RBP. The code copies that row to a stack word and passes it to the eligibility function, whose false result stores a refusal status through R15.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1223,
+      "name": "ItemDye::EquipSlotLookup",
+      "kind": "code",
+      "description": "Inside ItemDye::ApplyDyeListByEquipSlot (ID 821), after an acknowledgement slot tag has been read and before searching for the equipped item. The 8-byte instruction mov rcx, [r12+offset] loads the component's equipped-item list: the offset is 0x90 on 2976 and 0xA0 on 3392/3424/3446/3460/3462/3479. R12 is the receiving component, RSI points at the current acknowledgement slot record and R8W is its slot tag; 0xFFFF tags skip this point. The following loop compares that tag with +0xC8 of each 0xD0-byte equipment record. A mid hook observes a lookup attempt, not a successful match or completed dye application; changing the tag can select a different item. The complete payload layout, ownership, timing and safe mutation are not established. Checked offline on all seven builds; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "49 8B 8C 24 ?? 00 00 00 4C 8B 71 08 8B 49 10 48 69 D1 D0 00 00 00 49 03 D6 4C 3B F2 74 ?? 66 45 3B 86 C8 00 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w1)"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrDyeItemListByEquipSlotAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x2A0",
+            "expect 4C 8D 45 ?? 48 8D 95 ?? ?? ?? ?? E8",
+            "add 0xB",
+            "rip 1 5",
+            "find_in_func 49 8B 8C 24 A0 00 00 00 4C 8B 71 08 8B 49 10"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "After reading the current acknowledgement tag into R8W and rejecting 0xFFFF, this eight-byte mov loads [R12+0xA0] into RCX. The ensuing loop scans the component’s 0xD0-byte equipped-item records for the tag at +0xC8.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1238,
+      "name": "ServerInventoryActorComponent::ApplyPlannedItemLoop",
+      "kind": "code",
+      "description": "Offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. This 8-byte movzx loads the 16-bit slot at +0xD8 from a planned 0xE0-byte record into R9D before one call to Inventory::ApplyPlannedItem (260). The record is in RDI on 2976 and RBX on the later builds; R14 is the holder and RSI the end of the record range. The following instructions pass the record in R8, a local status output in RDX and the holder in RCX, then advance to the next record. A mid hook here observes one planned placement before its call, not a completed inventory transaction; R9 is overwritten by the instruction. The enclosing server inventory phase, ownership and safe calling thread remain unestablished. See docs/research/INVENTORY_DYE.md. It is inside ServerInventoryActorComponent::Slot13 (ID 818), slot 13 of the primary pa::ServerInventoryActorComponent RTTI vtable. On 1.0.0.3663 the record is in RDI again and the holder in R15 (checked offline). Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): on 1.0.0.3840, inside ID 818 (0x2F86330): the record is in RSI, the end in R15, the holder in R13, and the slot goes to R14D.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "44 0F B7 8F D8 00 00 00 4C 8B C7 48 8D 55 ?? 49 8B CF E8 ?? ?? ?? ?? 48 81 C7 E0 00 00 00",
+          "source": "Codex proposal (pass 3), 1.0.0.3663, checked by disassembly (same operation; see the patch-day evidence)"
+        },
+        {
+          "pattern": "44 0F B7 8F D8 00 00 00 4C 8B C7 48 8D 55 0C 49 8B CE",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w2)"
+        },
+        {
+          "pattern": "44 0F B7 8B D8 00 00 00 4C 8B C3 48 8D 55 14 49 8B CE",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w2)"
+        },
+        {
+          "pattern": "44 0F B7 8F D8 00 00 00 4C 8B C7 48 8D 55 ?? 49 8B CF",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVServerInventoryActorComponent@pa@@",
+          "ops": [
+            "ptr 0x68",
+            "expect 48 89 54 24 ?? 48 89 4C 24 ?? 55 53 56 57",
+            "find_in_func 44 0F B7 8F D8 00 00 00 4C 8B C7 48 8D 55 ?? 49 8B CF E8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        },
+        {
+          "pattern": "rtti .?AVServerInventoryActorComponent@pa@@",
+          "ops": [
+            "ptr 0x68",
+            "expect 48 89 54 24 ?? 48 89 4C 24 ?? 55 53 56 57",
+            "find_in_func 44 0F B7 B6 D8 00 00 00 45 33 C9 44 0F B7 46 08"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: an independent RE pass, checked again with diff-query on 1.0.0.3732 and 1.0.0.3840 (2026-11-28)"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "In ServerInventoryActorComponent slot 13, this movzx takes the planned slot from [RDI+0xD8] into R9D on both images. The next instructions pass RDI in R8, local status storage in RDX and R15 in RCX to the placement helper, then advance the 0xE0-byte record.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1235,
+      "name": "PartPrefabDyeSlotInfo::SubMeshAppend",
+      "kind": "code",
+      "description": "Offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. In the _subMeshList reader, this 3-byte mov loads the vector's current element count after the capacity check: mov eax,[rsi+8] on 2976 and mov eax,[rbx+8] later. RSI on 2976 or RBX later is the destination vector, whose backing array is at +0 and count at +8. The next instructions multiply that count by 0x38, address the element in the backing array, pass a temporary record at RBP-9 on 2976 or RBP-0x40 later to the native copy/construct helper, and then increment the count. The 2976 reader is reached by the caller whose following failure text names PartPrefabDyeSlotInfo._subMeshList; on later builds this is ReadSubMeshList (820). A mid hook sees one append before it happens, not a completed list or an equipped item. Preserve native allocation, ownership and cleanup. See docs/research/INVENTORY_DYE.md. On 2976 this is the corresponding reader mapped by ID 820; the destination vector is definition+0x18.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "44 88 65 ?? 48 8D 55 ?? 49 8B CE E8",
+          "ops": [
+            "add 0x40",
+            "expect 8B 43 08 48 6B C8 38 48 03 0B 48 8D 55 C0"
+          ],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "8B 46 08 48 6B C8 38 48 03 0E 48 8D 55 F7 E8 ?? ?? ?? ?? FF 46 08",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w2)"
+        },
+        {
+          "pattern": "C6 43 0C 00 48 89 6B 10 48 89 6B 18 4C 89 73 20",
+          "ops": [
+            "add 0x3a",
+            "call",
+            "add 0x89",
+            "expect 48 8D 57 10 48 8B CB E8",
+            "add 7",
+            "call",
+            "add 0xFE",
+            "expect 8B 43 08 48 6B C8 38 48 03 0B 48 8D 55 C0 E8 ?? ?? ?? ?? FF 43 08"
+          ],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w2)"
+        },
+        {
+          "pattern": "4C 89 33 89 6B 08 C6 43 0C 00 48 89 6B 10 48 89 6B 18 4C 89 73 20",
+          "ops": [
+            "add 0x3A",
+            "expect 48 8B D7 48 8B CE E8",
+            "add 0x6",
+            "rip 1 5",
+            "add 0x89",
+            "expect 48 8D 57 10 48 8B CB E8",
+            "add 0x7",
+            "rip 1 5",
+            "add 0xFE",
+            "expect 8B 43 08 48 6B C8 38 48 03 0B 48 8D 55 ?? E8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "After the _subMeshList capacity check, mov EAX,[RBX+8] loads the vector count and the next code multiplies it by 0x38. The reader adds the backing pointer, copies the temporary [RBP-0x40] record there and increments the count.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1264,
+      "name": "InventoryInfo::AcceptsItem_FirstCategoryCountCheck",
+      "kind": "code",
+      "description": "Four-byte cmp dword [rsi+0x20], 0 in AcceptsItem. RSI is the InventoryInfo definition row and RDI points to the item's u16 row. This tests the first category-list count; if nonzero the following branch enters list processing, while a zero count leads to a separate check of the second list count at +0x30. The earlier inventory-key check and subsequent list tests also affect acceptance, so this one comparison is not a general accept-any-item switch. A mid hook can observe this point; no safe override or calling context is established. Checked offline on 3392/3424/3446/3460/3462/3479; no matching 2976 site was established and no in-game validation was done. On 1.0.0.3840 the zero-count branch compares the second count with an obfuscated constant instead of a plain cmp [rsi+0x30],0.",
+      "seen_in": "1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "66 39 06 0F 85 ?? ?? ?? ?? 66 23 2D ?? ?? ?? ?? 83 7E 20 00 75 ?? 8B 2D",
+          "ops": [
+            "add 0x10"
+          ],
+          "source": "cmp dword ptr [rsi+0x20],0 in AcceptsItem after the key checks; test-sig unique on 3840"
+        },
+        {
+          "pattern": "0F B7 48 08 66 39 4E 08 0F 85 ?? ?? ?? ?? 83 7E 20 00 75 ?? 83 7E 30 00",
+          "ops": [
+            "add 0xE"
+          ],
+          "source": "written from the game's code after 1.0.0.3732 broke the earlier signatures; unique on 1.0.0.3663 and 1.0.0.3732"
+        },
+        {
+          "pattern": "0F B7 48 08 66 39 4E 08 0F 85 ?? ?? ?? ?? 83 7E 20 00 75 ?? 83 7E 30 00 8B 2D ?? ?? ?? ??",
+          "ops": [
+            "add 14"
+          ],
+          "source": "Codex proposal (pass 3), 1.0.0.3663, checked by disassembly (same operation; see the patch-day evidence)"
+        },
+        {
+          "pattern": "0F B7 48 08 66 39 4E 08 0F 85 ?? ?? ?? ?? 83 7E 20 00 75 0A 83 7E 30 00 0F 84 ?? ?? ?? ?? 48 8B 5E 28 8B 46 30 48 8D 2C 83",
+          "ops": [
+            "add 14"
+          ],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w4)"
+        },
+        {
+          "pattern": "0F B7 48 08 66 39 4E 08 0F 85 ?? ?? ?? ?? 83 7E 20 00 75 14 BD ?? ?? ?? ?? 2B 2D ?? ?? ?? ?? 39 6E 30 0F 84 ?? ?? ?? ?? 48 8B 5E 28",
+          "ops": [
+            "add 14"
+          ],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w4)"
+        },
+        {
+          "pattern": "0F B7 5D 08 48 8D 4E 10 66 89 5C 24 ?? E8 ?? ?? ?? ?? 48 8D 54 24 ?? 48 ?? ?? E8 ?? ?? ?? ??",
+          "ops": [
+            "add 0x1A",
+            "expect E8 ?? ?? ?? ?? 84 C0 75",
+            "rip 1 5",
+            "add 0x86",
+            "expect 83 7E 20 00 75 ?? 83 7E 30 00"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "66 39 06 0F 85 ?? ?? ?? ?? 83 7E 20 00 75 ?? 83 7E 30 00 0F 84",
+          "ops": ["add 9"],
+          "source": "written from the game's code on 1.0.0.3850: same AcceptsItem site (cmp dword ptr [rsi+0x20],0 after the key-check jne; the zero-count branch tests [rsi+0x30] with a plain cmp again); unique on 3850, fails cleanly on 3840"
+        }
+      ],
+      "game_code": {"signature": 5, "how": "After the InventoryInfo key gate, cmp dword ptr [RSI+0x20],0 tests the first count checked by the function. Its zero path explicitly tests the second count at +0x30 before the category-list logic.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1277,
+      "name": "Appearance::VisualEquipSlotSearch",
+      "kind": "code",
+      "description": "Start of the existing visual-equipment slot search in Appearance::SetVisualEquipItem (ID 822), checked offline on 2976/3392/3424/3446/3460/3462/3479. The 7-byte lea rsi,[r13+0x1F8] on 2976 and lea rsi,[r13+0x208] on later builds takes the address of the component's list. R13 is the appearance component and R15W is the selected 16-bit slot-like key. The next instructions read the list count from [RSI+8], the data pointer from [RSI], and search 0x18-byte records by the word at each record's start. A mid hook here sees the component and key before the lea executes; patching it changes which list the native search uses. The exact meaning of the slot-like key, component ownership and calling context are not established; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "49 8D B5 ?? ?? ?? ?? 44 8B 46 08 8B D7 45 85 C0 74 2A 4C 8B 0E 0F 1F 84 00 00 00 00 00 8B C2 48 8D 0C 40 66 45 39 3C C9",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w5)"
+        },
+        {
+          "pattern": "rtti .?AVClientFrameEventSetVisualEquipItem@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "add 0xBF",
+            "expect 4C 8B C0 48 8D 54 24 ?? 48 8B CB E8",
+            "add 0xB",
+            "rip 1 5",
+            "find_in_func 49 8D B5 08 02 00 00 44 8B 46 08"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "The visual equipment setter takes the list address with lea RSI,[R13+0x208]. The following code reads its count and backing pointer and searches 0x18-byte entries by the first word against R15W.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1279,
+      "name": "Equipment::FindItemRowBySlotTag_SearchRange",
+      "kind": "code",
+      "description": "Beginning of the equipped-item search range in Equipment::FindItemRowBySlotTag (ID 823), checked offline on 2976/3392/3424/3446/3460/3462/3479. The 7-byte imul r10,rax,0xD0 multiplies the u32 record count in EAX by the 0xD0-byte record stride; the following add r10,rbx forms the end pointer. RBX is the first record, R8W is the requested slot tag, R9B selects additional checks, RDI is the u16 output pointer, and RBP is the equipment component. The loop compares R8W with each record's word at +0xC8. A mid hook here sees the count, base and search arguments before the multiply; patching the calculation changes the native iteration range. A match, output lifetime and caller ownership are not established by reaching this site. No in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "4C 69 D0 D0 00 00 00 4C 03 D3 49 3B DA 74 ?? 0F 1F 00 66 44 39 83 C8 00 00 00",
+          "source": "Codex proposal (pass 3), 1.0.0.3663, checked by disassembly (same operation; see the patch-day evidence)"
+        },
+        {
+          "pattern": "4C 69 D0 D0 00 00 00 4C 03 D3 49 3B DA 74 1F 66 0F 1F 84 00 00 00 00 00 66 44 39 83 C8 00 00 00 74 29 48 81 C3 D0 00 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w5)"
+        },
+        {
+          "pattern": "rtti .?AVClientFrameEventSetVisualEquipItem@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "add 0xBF",
+            "expect 4C 8B C0 48 8D 54 24 ?? 48 8B CB E8",
+            "add 0xB",
+            "rip 1 5",
+            "find_in_func E8 ?? ?? ?? ?? 90 48 8B 4D ?? 48 8B 01 B2 01 FF 50 20",
+            "rip 1 5",
+            "find_in_func 4C 69 D0 D0 00 00 00 4C 03 D3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The equipped-row lookup reads the record count, then this imul computes count times 0xD0 in R10 and the next add forms the end pointer from RBX. The loop compares the requested R8W tag with each record’s +0xC8 word.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1375,
+      "name": "InventoryBucket::WriteOrMergeItem_EmptySlotCopy",
+      "kind": "code",
+      "description": "Three-byte mov rdx, rbp before the item-copy call on the empty-slot path of InventoryBucket::WriteOrMergeItem (816). At this instruction RCX is the selected destination item value, RBP is the incoming item value, RSI is the bucket and R14 is the selected slot's byte offset within its 0xC8-byte item array. The instruction passes the incoming value in RDX; the following call copies it to RCX. A mid hook can observe this copy before it happens; skipping or changing the move can pass a different source to the copy while later bookkeeping still runs. This path follows the bucket's eligibility check when the destination is the sentinel, has row 0xFFFF or has a nonpositive amount; it does not cover occupied-slot merges or rejected items. Further bookkeeping follows, so this is not a transaction-completion or success signal. Ownership, calling thread and safety of changing the values remain unproven. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. On 1.0.0.3840 the bucket pointer is R15 ([rsi]) and the slot byte offset is RDI (was RDI and R14); the item getter 0x3DB320 is now a global-cached lookup. The instruction itself (mov rdx, rbp before the copy call) is unchanged.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 EA E8 ?? ?? ?? ?? 4C 8B 3E 48 8B 0D ?? ?? ?? ?? 4C 8B 65 18 42 0F B7 54 3F 08",
+          "source": "1.0.0.3840 disassembly: same mov rdx,rbp + copy call + [rbp+0x18] read on the empty-slot path of InventoryBucket::WriteOrMergeItem; test-sig gives 0xD6C455B on 3840 and fails cleanly on 3732"
+        },
+        {
+          "pattern": "48 89 EA E8 ?? ?? ?? ?? 48 8B 3E 4C 8B 65 18 41 0F B7 54 3E 08 E8 ?? ?? ?? ?? 80 78 1D 00 74 ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w8)"
+        },
+        {
+          "pattern": "48 89 EA E8 ?? ?? ?? ?? 48 8B 3E 4C 8B 65 18 48 8D 4F 08 4C 01 F1 E8 ?? ?? ?? ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w8)"
+        },
+        {
+          "pattern": "48 89 EA E8 ?? ?? ?? ?? 48 8B 3E 4C 8B 65 18 48 8D 4F 08 4C 01 F1 E8",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The bucket writer reaches this mov RDX,RBP when the destination is the sentinel, has row 0xFFFF or has a nonpositive amount. RCX still holds the selected item value, the next call copies the incoming value from RBP, and the path continues to used-count bookkeeping.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1387,
+      "name": "InventoryInfo::ReadDefinition_DefaultSlotCount",
+      "kind": "code",
+      "description": "Four-byte lea rdx,[rdi+0x10] in InventoryInfo::ReadDefinition (814) on 3392 and later, or lea rdx,[rdi+0x48] in the corresponding 2976 reader, immediately before reading the row's two-byte _defaultSlotCount. RDI is the output row and RBX is the binary reader; the following call uses RCX=RBX, RDX=RDI plus the stated offset and R8D=2, through reader vtable slot +0x28 on later builds or +0x08 on 2976. The read-failure message names _defaultSlotCount on all seven builds; the parent function ID 814 has no 2976 value. A mid hook observes the row before the new field value is read; changing RDX before the lea is overwritten, and patching the destination affects this read. _maxSlotCount is read separately, and this site is not a definition-load completion event. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. On 2976 its parent is the InventoryInfo definition reader at 0x1508740, the counterpart of ID 814; there the key is at output+0, the default and maximum counts are at +0x48 and +0x4A, and the raw reader call uses vtable slot +0x08. _defaultSlotCount read is now lea rdx,[rdi+0xe] (was +0x10); the output layout shrank, the failure string still follows it.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8D 57 0E 48 8B 03 41 B8 02 00 00 00 48 8B CB FF 50 28 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? E9",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function body matched to 1.0.0.3732 by diff-query; checked with test-sig)"
+        },
+        {
+          "pattern": "48 8D 57 10 48 8B 03 41 B8 02 00 00 00 48 8B CB FF 50 28 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8B 03 41 B8 04 00 00 00 48 8D 94 24 ?? ?? ?? ?? 48 8B CB FF 50 28 84 C0",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w9)"
+        },
+        {
+          "pattern": "48 8B 03 48 8D 57 48 41 B8 02 00 00 00 48 8B CB FF 50 08 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8B 03 48 8D 57 4A 41 B8 02 00 00 00",
+          "ops": [
+            "add 3"
+          ],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w9)"
+        },
+        {
+          "pattern": "48 8D 57 10 48 8B 03 41 B8 02 00 00 00 48 8B CB FF 50 28 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? E9",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The InventoryInfo reader uses this lea to set RDX to RDI+0x10, then calls reader vtable slot +0x28 with RCX=RBX and size 2 in R8D. The immediate failure path uses the Korean InventoryInfo._defaultSlotCount diagnostic.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

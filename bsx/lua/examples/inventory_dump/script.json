@@ -1,0 +1,27 @@
+{
+  "name": "Inventory dump",
+  "version": "1",
+  "lua_api": 3,
+  "needs_ids": [
+    "WorldSystem::sInstance",
+    "WorldSystem::ActorManager",
+    "ClientActorManager::ControlledActor",
+    "pa::ClientActorManager::vftable",
+    "pa::ClientNormalInGameActor::vftable",
+    "pa::ClientChildOnlyInGameActor::vftable",
+    "Actor::Key",
+    "Actor::Components",
+    "ActorComponents::Inventory",
+    "ActorComponents::Equipment",
+    "pa::ClientInventoryActorComponent::vftable",
+    "pa::ClientEquipSlotActorComponent::vftable",
+    "InventoryHolder::Buckets",
+    "InventoryHolder::BucketCount",
+    "InventoryBucket::SlotCount",
+    "InventoryItem::Stride",
+    "InventoryItem::Row",
+    "InventoryItem::Amount",
+    "InventoryBucket::Tag",
+    "InventoryItem::ItemNo"
+  ]
+}

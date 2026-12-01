@@ -1,0 +1,13 @@
+{
+  "name": "On-foot Reload Predicate",
+  "version": "1.0.0",
+  "lua_api": 3,
+  "native": true,
+  "needs_ids": [
+    "FirearmAnimation::UpdateCall",
+    "FirearmAnimation::UpdateUpperFloat",
+    "FirearmAnimation::UpdatePositionFloat",
+    "FirearmAnimation::UpdateScaleFloat",
+    "FirearmAnimation::UpdateStateLink"
+  ]
+}

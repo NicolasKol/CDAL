@@ -1,0 +1,1116 @@
+build	claim	rva	bytes	disassembly
+2976	156 entry and ABI	0x8738B0	48 8b c4	mov rax, rsp
+2976	156 entry and ABI	0x8738B3	41 55	push r13
+2976	156 entry and ABI	0x8738B5	41 56	push r14
+2976	156 entry and ABI	0x8738B7	41 57	push r15
+2976	156 entry and ABI	0x8738B9	48 83 ec 70	sub rsp, 0x70
+2976	156 entry and ABI	0x8738BD	c5 78 29 40 a8	vmovaps xmmword ptr [rax - 0x58], xmm8
+2976	156 entry and ABI	0x8738C2	48 89 58 08	mov qword ptr [rax + 8], rbx
+2976	156 entry and ABI	0x8738C6	4c 8d 2d 33 c7 78 ff	lea r13, [rip - 0x8738cd]
+2976	156 entry and ABI	0x8738CD	48 89 68 10	mov qword ptr [rax + 0x10], rbp
+2976	156 entry and ABI	0x8738D1	41 b8 02 00 00 00	mov r8d, 2
+2976	156 entry and ABI	0x8738D7	44 39 05 da bc 47 06	cmp dword ptr [rip + 0x647bcda], r8d
+2976	156 entry and ABI	0x8738DE	4c 8b fa	mov r15, rdx
+2976	156 entry and ABI	0x8738E1	48 89 70 18	mov qword ptr [rax + 0x18], rsi
+2976	156 entry and ABI	0x8738E5	4c 8b f1	mov r14, rcx
+2976	156 entry and ABI	0x8738E8	44 0f 4c 05 c8 bc 47 06	cmovl r8d, dword ptr [rip + 0x647bcc8]
+2976	156 entry and ABI	0x8738F0	40 32 ed	xor bpl, bpl
+2976	156 entry and ABI	0x8738F3	48 8b b4 24 b0 00 00 00	mov rsi, qword ptr [rsp + 0xb0]
+2976	156 entry and ABI	0x8738FB	32 db	xor bl, bl
+2976	156 entry and ABI	0x8738FD	48 89 78 e0	mov qword ptr [rax - 0x20], rdi
+2976	156 entry and ABI	0x873901	41 0f b6 f9	movzx edi, r9b
+2976	156 entry and ABI	0x873905	4c 89 60 d8	mov qword ptr [rax - 0x28], r12
+2976	156 entry and ABI	0x873909	45 33 e4	xor r12d, r12d
+2976	156 entry and ABI	0x87390C	45 85 c0	test r8d, r8d
+2976	156 entry and ABI	0x87390F	c5 78 28 c2	vmovaps xmm8, xmm2
+2976	156 entry and ABI	0x873913	45 0f 48 c4	cmovs r8d, r12d
+2976	156 entry and ABI	0x873917	45 8b d0	mov r10d, r8d
+2976	156 entry and ABI	0x87391A	66 0f 1f 44 00 00	nop word ptr [rax + rax]
+2976	guard/evade caller arguments and result	0xA31174	49 8b 46 68	mov rax, qword ptr [r14 + 0x68]
+2976	guard/evade caller arguments and result	0xA31178	48 8b 48 40	mov rcx, qword ptr [rax + 0x40]
+2976	guard/evade caller arguments and result	0xA3117C	48 8d 85 f8 01 00 00	lea rax, [rbp + 0x1f8]
+2976	guard/evade caller arguments and result	0xA31183	48 89 44 24 20	mov qword ptr [rsp + 0x20], rax
+2976	guard/evade caller arguments and result	0xA31188	41 b1 01	mov r9b, 1
+2976	guard/evade caller arguments and result	0xA3118B	c5 f8 28 d7	vmovaps xmm2, xmm7
+2976	guard/evade caller arguments and result	0xA3118F	48 8d 54 24 38	lea rdx, [rsp + 0x38]
+2976	guard/evade caller arguments and result	0xA31194	48 8b 89 c0 00 00 00	mov rcx, qword ptr [rcx + 0xc0]
+2976	guard/evade caller arguments and result	0xA3119B	e8 10 27 e4 ff	call 0x8738b0
+2976	guard/evade caller arguments and result	0xA311A0	0f b6 d8	movzx ebx, al
+2976	guard/evade caller arguments and result	0xA311A3	48 8b 4c 24 58	mov rcx, qword ptr [rsp + 0x58]
+2976	guard/evade caller arguments and result	0xA311A8	48 8b 11	mov rdx, qword ptr [rcx]
+2976	guard/evade caller arguments and result	0xA311AB	4c 8b 42 20	mov r8, qword ptr [rdx + 0x20]
+2976	guard/evade caller arguments and result	0xA311AF	b2 01	mov dl, 1
+2976	guard/evade caller arguments and result	0xA311B1	41 ff d0	call r8
+2976	guard/evade caller arguments and result	0xA311B4	84 db	test bl, bl
+2976	guard/evade caller arguments and result	0xA311B6	74 1c	je 0xa311d4
+2976	guard/evade caller arguments and result	0xA311B8	80 bd f0 01 00 00 00	cmp byte ptr [rbp + 0x1f0], 0
+2976	guard/evade caller arguments and result	0xA311BF	74 13	je 0xa311d4
+2976	guard/evade caller arguments and result	0xA311C1	85 ff	test edi, edi
+2976	guard/evade caller arguments and result	0xA311EA	49 8b 46 68	mov rax, qword ptr [r14 + 0x68]
+2976	guard/evade caller arguments and result	0xA311EE	48 8b 48 40	mov rcx, qword ptr [rax + 0x40]
+2976	guard/evade caller arguments and result	0xA311F2	48 8d 85 f8 01 00 00	lea rax, [rbp + 0x1f8]
+2976	guard/evade caller arguments and result	0xA311F9	48 89 44 24 20	mov qword ptr [rsp + 0x20], rax
+2976	guard/evade caller arguments and result	0xA311FE	45 33 c9	xor r9d, r9d
+2976	guard/evade caller arguments and result	0xA31201	c5 f8 28 d7	vmovaps xmm2, xmm7
+2976	guard/evade caller arguments and result	0xA31205	48 8d 54 24 38	lea rdx, [rsp + 0x38]
+2976	guard/evade caller arguments and result	0xA3120A	48 8b 89 c0 00 00 00	mov rcx, qword ptr [rcx + 0xc0]
+2976	guard/evade caller arguments and result	0xA31211	e8 9a 26 e4 ff	call 0x8738b0
+2976	guard/evade caller arguments and result	0xA31216	0f b6 d8	movzx ebx, al
+2976	guard/evade caller arguments and result	0xA31219	48 8b 4c 24 60	mov rcx, qword ptr [rsp + 0x60]
+2976	guard/evade caller arguments and result	0xA3121E	48 8b 11	mov rdx, qword ptr [rcx]
+2976	guard/evade caller arguments and result	0xA31221	4c 8b 42 20	mov r8, qword ptr [rdx + 0x20]
+2976	guard/evade caller arguments and result	0xA31225	b2 01	mov dl, 1
+2976	guard/evade caller arguments and result	0xA31227	41 ff d0	call r8
+2976	guard/evade caller arguments and result	0xA3122A	84 db	test bl, bl
+2976	guard/evade caller arguments and result	0xA3122C	74 25	je 0xa31253
+2976	guard/evade caller arguments and result	0xA3122E	80 bd 00 02 00 00 00	cmp byte ptr [rbp + 0x200], 0
+2976	guard/evade caller arguments and result	0xA31235	74 1c	je 0xa31253
+2976	defender owner and position source	0xA30F33	49 8b 45 08	mov rax, qword ptr [r13 + 8]
+2976	defender owner and position source	0xA30F37	48 8b 48 68	mov rcx, qword ptr [rax + 0x68]
+2976	defender owner and position source	0xA30F3B	48 8d 54 24 60	lea rdx, [rsp + 0x60]
+2976	defender owner and position source	0xA30F40	48 8b 89 a0 01 00 00	mov rcx, qword ptr [rcx + 0x1a0]
+2976	defender owner and position source	0xA30F47	e8 d4 72 ac ff	call 0x4f8220
+2976	defender owner and position source	0xA30F4C	0f bf 48 0c	movsx ecx, word ptr [rax + 0xc]
+2976	defender owner and position source	0xA30F50	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+2976	defender owner and position source	0xA30F54	c5 fa 2a c1	vcvtsi2ss xmm0, xmm0, ecx
+2976	defender owner and position source	0xA30F58	c5 fa 59 05 94 27 34 05	vmulss xmm0, xmm0, dword ptr [rip + 0x5342794]
+2976	timing fraction formula and bool output	0x873A84	c5 ea 5c c0	vsubss xmm0, xmm2, xmm0
+2976	timing fraction formula and bool output	0x873A88	c5 fa 59 0d 98 14 44 06	vmulss xmm1, xmm0, dword ptr [rip + 0x6441498]
+2976	timing fraction formula and bool output	0x873A90	c5 ea 5c d1	vsubss xmm2, xmm2, xmm1
+2976	timing fraction formula and bool output	0x873A94	c5 f8 2f da	vcomiss xmm3, xmm2
+2976	timing fraction formula and bool output	0x873A98	0f 97 c0	seta al
+2976	timing fraction formula and bool output	0x873A9B	88 06	mov byte ptr [rsi], al
+2976	timing fraction formula and bool output	0x873A9D	66 41 ff c0	inc r8w
+2976	timing fraction formula and bool output	0x873AA1	41 0f b7 c0	movzx eax, r8w
+2976	timing fraction formula and bool output	0x873AA5	41 3b c3	cmp eax, r11d
+2976	timing fraction formula and bool output	0x873AA8	0f 82 42 ff ff ff	jb 0x8739f0
+2976	timing fraction formula and bool output	0x873AAE	fe c3	inc bl
+2976	mode and row selection	0x8739B1	40 84 ff	test dil, dil
+2976	mode and row selection	0x8739B4	74 0b	je 0x8739c1
+2976	mode and row selection	0x8739B6	43 0f b6 84 2a b8 57 5b 05	movzx eax, byte ptr [r10 + r13 + 0x55b57b8]
+2976	mode and row selection	0x8739BF	eb 09	jmp 0x8739ca
+2976	mode and row selection	0x8739C1	43 0f b6 84 2a b4 57 5b 05	movzx eax, byte ptr [r10 + r13 + 0x55b57b4]
+2976	mode and row selection	0x8739CA	48 0f a3 c1	bt rcx, rax
+2976	mode and row selection	0x8739CE	0f 83 da 00 00 00	jae 0x873aae
+2976	native interval overlap gates	0x873A4B	c4 c1 7a 10 59 24	vmovss xmm3, dword ptr [r9 + 0x24]
+2976	native interval overlap gates	0x873A51	c4 c1 7a 10 49 20	vmovss xmm1, dword ptr [r9 + 0x20]
+2976	native interval overlap gates	0x873A57	c5 f8 2f cb	vcomiss xmm1, xmm3
+2976	native interval overlap gates	0x873A5B	c5 fa 10 50 04	vmovss xmm2, dword ptr [rax + 4]
+2976	native interval overlap gates	0x873A60	c5 fa 10 00	vmovss xmm0, dword ptr [rax]
+2976	native interval overlap gates	0x873A64	77 37	ja 0x873a9d
+2976	native interval overlap gates	0x873A66	c5 f8 2f d0	vcomiss xmm2, xmm0
+2976	native interval overlap gates	0x873A6A	76 31	jbe 0x873a9d
+2976	native interval overlap gates	0x873A6C	c5 f8 2f c1	vcomiss xmm0, xmm1
+2976	native interval overlap gates	0x873A70	76 06	jbe 0x873a78
+2976	native interval overlap gates	0x873A72	c5 f8 2f c3	vcomiss xmm0, xmm3
+2976	native interval overlap gates	0x873A76	73 25	jae 0x873a9d
+2976	native interval overlap gates	0x873A78	c5 f8 2f ca	vcomiss xmm1, xmm2
+2976	native interval overlap gates	0x873A7C	72 06	jb 0x873a84
+2976	native interval overlap gates	0x873A7E	c5 f8 2f da	vcomiss xmm3, xmm2
+2976	native interval overlap gates	0x873A82	73 19	jae 0x873a9d
+2976	native interval overlap gates	0x873A84	c5 ea 5c c0	vsubss xmm0, xmm2, xmm0
+2976	native interval overlap gates	0x873A88	c5 fa 59 0d 98 14 44 06	vmulss xmm1, xmm0, dword ptr [rip + 0x6441498]
+2976	native interval overlap gates	0x873A90	c5 ea 5c d1	vsubss xmm2, xmm2, xmm1
+2976	native interval overlap gates	0x873A94	c5 f8 2f da	vcomiss xmm3, xmm2
+2976	native planar range result	0x873BAF	c5 f8 28 7c 24 40	vmovaps xmm7, xmmword ptr [rsp + 0x40]
+2976	native planar range result	0x873BB5	c5 ea 59 ca	vmulss xmm1, xmm2, xmm2
+2976	native planar range result	0x873BB9	c5 da 59 c4	vmulss xmm0, xmm4, xmm4
+2976	native planar range result	0x873BBD	c5 f2 58 c8	vaddss xmm1, xmm1, xmm0
+2976	native planar range result	0x873BC1	c5 e2 59 db	vmulss xmm3, xmm3, xmm3
+2976	native planar range result	0x873BC5	c5 f8 2f cb	vcomiss xmm1, xmm3
+2976	native planar range result	0x873BC9	0f 96 c0	setbe al
+2976	native candidate publication	0xA31293	41 88 85 23 02 00 00	mov byte ptr [r13 + 0x223], al
+2976	native candidate publication	0xA3129A	41 89 bd 30 02 00 00	mov dword ptr [r13 + 0x230], edi
+2976	native candidate publication	0xA312A1	41 89 b5 34 02 00 00	mov dword ptr [r13 + 0x234], esi
+2976	native candidate publication	0xA312AD	41 88 85 38 02 00 00	mov byte ptr [r13 + 0x238], al
+2976	native candidate publication	0xA312B9	41 88 85 39 02 00 00	mov byte ptr [r13 + 0x239], al
+2976	native caller binds target component	0xA26BAC	48 8b d7	mov rdx, rdi
+2976	native caller binds target component	0xA26BAF	48 8b ce	mov rcx, rsi
+2976	native caller binds target component	0xA26BB2	e8 e9 a1 00 00	call 0xa30da0
+2976	native local-user predicate (not exact controlled pointer)	0x4FE260	48 8b 05 29 af 86 06	mov rax, qword ptr [rip + 0x686af29]
+2976	native local-user predicate (not exact controlled pointer)	0x4FE267	48 8b 50 30	mov rdx, qword ptr [rax + 0x30]
+2976	native local-user predicate (not exact controlled pointer)	0x4FE26B	48 8b 81 a0 00 00 00	mov rax, qword ptr [rcx + 0xa0]
+2976	native local-user predicate (not exact controlled pointer)	0x4FE272	48 39 42 58	cmp qword ptr [rdx + 0x58], rax
+2976	native local-user predicate (not exact controlled pointer)	0x4FE276	75 0c	jne 0x4fe284
+2976	native local-user predicate (not exact controlled pointer)	0x4FE278	80 b9 94 00 00 00 00	cmp byte ptr [rcx + 0x94], 0
+2976	native local-user predicate (not exact controlled pointer)	0x4FE27F	74 03	je 0x4fe284
+2976	native local-user predicate (not exact controlled pointer)	0x4FE281	b0 01	mov al, 1
+2976	native local-user predicate (not exact controlled pointer)	0x4FE283	c3	ret 
+2976	native local-user predicate (not exact controlled pointer)	0x4FE284	32 c0	xor al, al
+2976	native local-user predicate (not exact controlled pointer)	0x4FE286	c3	ret 
+2976	parent local-user gate	0xA26AA8	ff 90 08 01 00 00	call qword ptr [rax + 0x108]
+2976	parent local-user gate	0xA26AAE	33 ed	xor ebp, ebp
+2976	parent local-user gate	0xA26AB0	84 c0	test al, al
+2976	parent local-user gate	0xA26AB2	0f 84 0a 01 00 00	je 0xa26bc2
+2976	parent local-user gate	0xA26ABF	ff 90 78 01 00 00	call qword ptr [rax + 0x178]
+2976	parent local-user gate	0xA26AC5	84 c0	test al, al
+2976	parent local-user gate	0xA26AC7	0f 84 f5 00 00 00	je 0xa26bc2
+2976	parent local-user gate	0xA26BC9	ff 90 78 01 00 00	call qword ptr [rax + 0x178]
+2976	parent local-user gate	0xA26BCF	84 c0	test al, al
+2976	parent local-user gate	0xA26BD1	0f 84 cb 00 00 00	je 0xa26ca2
+2976	fraction initializer 0.5	0xEB41B	c5 fa 10 05 11 7b c8 05	vmovss xmm0, dword ptr [rip + 0x5c87b11]
+2976	fraction initializer 0.5	0xEB423	c5 fa 11 05 fd 9a bc 06	vmovss dword ptr [rip + 0x6bc9afd], xmm0
+2976	fraction initializer 0.5	0xEB42B	c5 fa 11 05 f9 9a bc 06	vmovss dword ptr [rip + 0x6bc9af9], xmm0
+2976	fraction initializer literal	0x5D72F34	00 00 00 3f	f32 0.5
+3392	156 entry and ABI	0x956BB0	48 8b c4	mov rax, rsp
+3392	156 entry and ABI	0x956BB3	48 89 58 10	mov qword ptr [rax + 0x10], rbx
+3392	156 entry and ABI	0x956BB7	44 88 48 20	mov byte ptr [rax + 0x20], r9b
+3392	156 entry and ABI	0x956BBB	48 89 48 08	mov qword ptr [rax + 8], rcx
+3392	156 entry and ABI	0x956BBF	55	push rbp
+3392	156 entry and ABI	0x956BC0	56	push rsi
+3392	156 entry and ABI	0x956BC1	57	push rdi
+3392	156 entry and ABI	0x956BC2	41 54	push r12
+3392	156 entry and ABI	0x956BC4	41 55	push r13
+3392	156 entry and ABI	0x956BC6	41 56	push r14
+3392	156 entry and ABI	0x956BC8	41 57	push r15
+3392	156 entry and ABI	0x956BCA	48 8d a8 d8 fd ff ff	lea rbp, [rax - 0x228]
+3392	156 entry and ABI	0x956BD1	48 81 ec f0 02 00 00	sub rsp, 0x2f0
+3392	156 entry and ABI	0x956BD8	c5 f8 29 70 b8	vmovaps xmmword ptr [rax - 0x48], xmm6
+3392	156 entry and ABI	0x956BDD	c5 f8 29 78 a8	vmovaps xmmword ptr [rax - 0x58], xmm7
+3392	156 entry and ABI	0x956BE2	c5 78 29 40 98	vmovaps xmmword ptr [rax - 0x68], xmm8
+3392	156 entry and ABI	0x956BE7	c5 78 29 48 88	vmovaps xmmword ptr [rax - 0x78], xmm9
+3392	156 entry and ABI	0x956BEC	c5 78 29 90 78 ff ff ff	vmovaps xmmword ptr [rax - 0x88], xmm10
+3392	156 entry and ABI	0x956BF4	c5 78 29 98 68 ff ff ff	vmovaps xmmword ptr [rax - 0x98], xmm11
+3392	156 entry and ABI	0x956BFC	c5 78 29 a0 58 ff ff ff	vmovaps xmmword ptr [rax - 0xa8], xmm12
+3392	156 entry and ABI	0x956C04	c5 78 29 a8 48 ff ff ff	vmovaps xmmword ptr [rax - 0xb8], xmm13
+3392	156 entry and ABI	0x956C0C	c5 78 29 b0 38 ff ff ff	vmovaps xmmword ptr [rax - 0xc8], xmm14
+3392	156 entry and ABI	0x956C14	45 0f b6 f1	movzx r14d, r9b
+3392	156 entry and ABI	0x956C18	c5 78 28 d2	vmovaps xmm10, xmm2
+3392	156 entry and ABI	0x956C1C	4c 8b e2	mov r12, rdx
+3392	156 entry and ABI	0x956C1F	48 8b f1	mov rsi, rcx
+3392	guard/evade caller arguments and result	0xB36E8E	49 8b 46 68	mov rax, qword ptr [r14 + 0x68]
+3392	guard/evade caller arguments and result	0xB36E92	48 8b 48 40	mov rcx, qword ptr [rax + 0x40]
+3392	guard/evade caller arguments and result	0xB36E96	48 8d 44 24 30	lea rax, [rsp + 0x30]
+3392	guard/evade caller arguments and result	0xB36E9B	48 89 44 24 20	mov qword ptr [rsp + 0x20], rax
+3392	guard/evade caller arguments and result	0xB36EA0	41 b1 01	mov r9b, 1
+3392	guard/evade caller arguments and result	0xB36EA3	c5 f8 28 d7	vmovaps xmm2, xmm7
+3392	guard/evade caller arguments and result	0xB36EA7	48 8d 54 24 40	lea rdx, [rsp + 0x40]
+3392	guard/evade caller arguments and result	0xB36EAC	48 8b 89 c0 00 00 00	mov rcx, qword ptr [rcx + 0xc0]
+3392	guard/evade caller arguments and result	0xB36EB3	e8 f8 fc e1 ff	call 0x956bb0
+3392	guard/evade caller arguments and result	0xB36EB8	84 c0	test al, al
+3392	guard/evade caller arguments and result	0xB36EBA	74 1c	je 0xb36ed8
+3392	guard/evade caller arguments and result	0xB36EBC	80 bd f8 03 00 00 00	cmp byte ptr [rbp + 0x3f8], 0
+3392	guard/evade caller arguments and result	0xB36EC3	74 13	je 0xb36ed8
+3392	guard/evade caller arguments and result	0xB36EC5	85 ff	test edi, edi
+3392	guard/evade caller arguments and result	0xB36EC7	75 0f	jne 0xb36ed8
+3392	guard/evade caller arguments and result	0xB36EC9	41 8b 7e 60	mov edi, dword ptr [r14 + 0x60]
+3392	guard/evade caller arguments and result	0xB36ECD	0f b6 44 24 30	movzx eax, byte ptr [rsp + 0x30]
+3392	guard/evade caller arguments and result	0xB36ED2	88 85 08 04 00 00	mov byte ptr [rbp + 0x408], al
+3392	guard/evade caller arguments and result	0xB36EDD	49 8b 46 68	mov rax, qword ptr [r14 + 0x68]
+3392	guard/evade caller arguments and result	0xB36EE1	48 8b 48 40	mov rcx, qword ptr [rax + 0x40]
+3392	guard/evade caller arguments and result	0xB36EE5	48 8d 44 24 30	lea rax, [rsp + 0x30]
+3392	guard/evade caller arguments and result	0xB36EEA	48 89 44 24 20	mov qword ptr [rsp + 0x20], rax
+3392	guard/evade caller arguments and result	0xB36EEF	45 33 c9	xor r9d, r9d
+3392	guard/evade caller arguments and result	0xB36EF2	c5 f8 28 d7	vmovaps xmm2, xmm7
+3392	guard/evade caller arguments and result	0xB36EF6	48 8d 54 24 40	lea rdx, [rsp + 0x40]
+3392	guard/evade caller arguments and result	0xB36EFB	48 8b 89 c0 00 00 00	mov rcx, qword ptr [rcx + 0xc0]
+3392	guard/evade caller arguments and result	0xB36F02	e8 a9 fc e1 ff	call 0x956bb0
+3392	guard/evade caller arguments and result	0xB36F07	84 c0	test al, al
+3392	guard/evade caller arguments and result	0xB36F09	74 23	je 0xb36f2e
+3392	guard/evade caller arguments and result	0xB36F0B	80 bd f0 03 00 00 00	cmp byte ptr [rbp + 0x3f0], 0
+3392	guard/evade caller arguments and result	0xB36F12	74 1a	je 0xb36f2e
+3392	guard/evade caller arguments and result	0xB36F14	4c 8d 05 e5 90 4c ff	lea r8, [rip - 0xb36f1b]
+3392	guard/evade caller arguments and result	0xB36F1B	85 f6	test esi, esi
+3392	guard/evade caller arguments and result	0xB36F1D	75 16	jne 0xb36f35
+3392	guard/evade caller arguments and result	0xB36F1F	41 8b 76 60	mov esi, dword ptr [r14 + 0x60]
+3392	guard/evade caller arguments and result	0xB36F23	0f b6 44 24 30	movzx eax, byte ptr [rsp + 0x30]
+3392	defender owner and position source	0xB36BF2	49 8b 45 08	mov rax, qword ptr [r13 + 8]
+3392	defender owner and position source	0xB36BF6	48 8b 48 68	mov rcx, qword ptr [rax + 0x68]
+3392	defender owner and position source	0xB36BFA	48 8d 54 24 50	lea rdx, [rsp + 0x50]
+3392	defender owner and position source	0xB36BFF	48 8b 89 a0 01 00 00	mov rcx, qword ptr [rcx + 0x1a0]
+3392	defender owner and position source	0xB36C06	e8 25 40 a7 ff	call 0x5aac30
+3392	defender owner and position source	0xB36C0B	0f bf 48 0c	movsx ecx, word ptr [rax + 0xc]
+3392	defender owner and position source	0xB36C0F	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3392	defender owner and position source	0xB36C13	c5 fa 2a c1	vcvtsi2ss xmm0, xmm0, ecx
+3392	defender owner and position source	0xB36C17	c5 fa 59 05 a1 a3 5f 05	vmulss xmm0, xmm0, dword ptr [rip + 0x55fa3a1]
+3392	timing fraction formula and bool output	0x9571A9	c5 fa 10 53 04	vmovss xmm2, dword ptr [rbx + 4]
+3392	timing fraction formula and bool output	0x9571AE	c5 ea 5c 03	vsubss xmm0, xmm2, dword ptr [rbx]
+3392	timing fraction formula and bool output	0x9571B2	c5 fa 59 0d 7e b2 79 06	vmulss xmm1, xmm0, dword ptr [rip + 0x679b27e]
+3392	timing fraction formula and bool output	0x9571BA	c5 ea 5c d1	vsubss xmm2, xmm2, xmm1
+3392	timing fraction formula and bool output	0x9571BE	c5 f8 2f fa	vcomiss xmm7, xmm2
+3392	timing fraction formula and bool output	0x9571C2	0f 97 c1	seta cl
+3392	timing fraction formula and bool output	0x9571C5	48 8b 85 50 02 00 00	mov rax, qword ptr [rbp + 0x250]
+3392	timing fraction formula and bool output	0x9571CC	88 08	mov byte ptr [rax], cl
+3392	timing fraction formula and bool output	0x9571CE	b0 01	mov al, 1
+3392	timing fraction formula and bool output	0x9571D0	e9 5c ff ff ff	jmp 0x957131
+3392	timing fraction formula and bool output	0x9571D5	cc	int3 
+3392	mode and row selection	0x956EE1	44 38 73 08	cmp byte ptr [rbx + 8], r14b
+3392	mode and row selection	0x956EE5	0f 85 0c 02 00 00	jne 0x9570f7
+3392	mode and row selection	0x956EEB	c5 fa 10 4b 04	vmovss xmm1, dword ptr [rbx + 4]
+3392	mode and row selection	0x956EF0	c5 fa 10 03	vmovss xmm0, dword ptr [rbx]
+3392	mode and row selection	0x956EF4	c5 78 2f c7	vcomiss xmm8, xmm7
+3392	mode and row selection	0x956EF8	0f 87 f9 01 00 00	ja 0x9570f7
+3392	mode and row selection	0x956EFE	c5 f8 2f c8	vcomiss xmm1, xmm0
+3392	native interval overlap gates	0x956EEB	c5 fa 10 4b 04	vmovss xmm1, dword ptr [rbx + 4]
+3392	native interval overlap gates	0x956EF0	c5 fa 10 03	vmovss xmm0, dword ptr [rbx]
+3392	native interval overlap gates	0x956EF4	c5 78 2f c7	vcomiss xmm8, xmm7
+3392	native interval overlap gates	0x956EF8	0f 87 f9 01 00 00	ja 0x9570f7
+3392	native interval overlap gates	0x956EFE	c5 f8 2f c8	vcomiss xmm1, xmm0
+3392	native interval overlap gates	0x956F02	0f 86 ef 01 00 00	jbe 0x9570f7
+3392	native interval overlap gates	0x956F08	c4 c1 78 2f c0	vcomiss xmm0, xmm8
+3392	native interval overlap gates	0x956F0D	76 0a	jbe 0x956f19
+3392	native interval overlap gates	0x956F0F	c5 f8 2f c7	vcomiss xmm0, xmm7
+3392	native interval overlap gates	0x956F13	0f 83 de 01 00 00	jae 0x9570f7
+3392	native interval overlap gates	0x956F19	c5 78 2f c1	vcomiss xmm8, xmm1
+3392	native interval overlap gates	0x956F1D	72 0a	jb 0x956f29
+3392	native interval overlap gates	0x956F1F	c5 f8 2f f9	vcomiss xmm7, xmm1
+3392	native interval overlap gates	0x956F23	0f 83 ce 01 00 00	jae 0x9570f7
+3392	native planar range result	0x9570D8	c4 c1 7a 5c d3	vsubss xmm2, xmm0, xmm11
+3392	native planar range result	0x9570DD	c5 da 59 c4	vmulss xmm0, xmm4, xmm4
+3392	native planar range result	0x9570E1	c5 ea 59 ca	vmulss xmm1, xmm2, xmm2
+3392	native planar range result	0x9570E5	c5 e2 59 db	vmulss xmm3, xmm3, xmm3
+3392	native planar range result	0x9570E9	c5 f2 58 c8	vaddss xmm1, xmm1, xmm0
+3392	native planar range result	0x9570ED	c5 f8 2f cb	vcomiss xmm1, xmm3
+3392	native planar range result	0x9570F1	0f 86 b2 00 00 00	jbe 0x9571a9
+3392	native candidate publication	0xB370AE	41 88 85 23 02 00 00	mov byte ptr [r13 + 0x223], al
+3392	native candidate publication	0xB370B5	41 89 bd 30 02 00 00	mov dword ptr [r13 + 0x230], edi
+3392	native candidate publication	0xB370BC	41 89 b5 34 02 00 00	mov dword ptr [r13 + 0x234], esi
+3392	native candidate publication	0xB370CA	41 88 85 38 02 00 00	mov byte ptr [r13 + 0x238], al
+3392	native candidate publication	0xB370D6	41 88 85 39 02 00 00	mov byte ptr [r13 + 0x239], al
+3392	native caller binds target component	0xB2C47C	48 8b d7	mov rdx, rdi
+3392	native caller binds target component	0xB2C47F	48 8b ce	mov rcx, rsi
+3392	native caller binds target component	0xB2C482	e8 b9 a5 00 00	call 0xb36a40
+3392	native local-user predicate (not exact controlled pointer)	0x5B1840	48 8b 05 79 b3 bf 06	mov rax, qword ptr [rip + 0x6bfb379]
+3392	native local-user predicate (not exact controlled pointer)	0x5B1847	48 8b 50 30	mov rdx, qword ptr [rax + 0x30]
+3392	native local-user predicate (not exact controlled pointer)	0x5B184B	48 8b 81 a0 00 00 00	mov rax, qword ptr [rcx + 0xa0]
+3392	native local-user predicate (not exact controlled pointer)	0x5B1852	48 39 42 58	cmp qword ptr [rdx + 0x58], rax
+3392	native local-user predicate (not exact controlled pointer)	0x5B1856	75 0c	jne 0x5b1864
+3392	native local-user predicate (not exact controlled pointer)	0x5B1858	80 b9 94 00 00 00 00	cmp byte ptr [rcx + 0x94], 0
+3392	native local-user predicate (not exact controlled pointer)	0x5B185F	74 03	je 0x5b1864
+3392	native local-user predicate (not exact controlled pointer)	0x5B1861	b0 01	mov al, 1
+3392	native local-user predicate (not exact controlled pointer)	0x5B1863	c3	ret 
+3392	native local-user predicate (not exact controlled pointer)	0x5B1864	32 c0	xor al, al
+3392	native local-user predicate (not exact controlled pointer)	0x5B1866	c3	ret 
+3392	parent local-user gate	0xB2C378	ff 90 08 01 00 00	call qword ptr [rax + 0x108]
+3392	parent local-user gate	0xB2C37E	33 ed	xor ebp, ebp
+3392	parent local-user gate	0xB2C380	84 c0	test al, al
+3392	parent local-user gate	0xB2C382	0f 84 0a 01 00 00	je 0xb2c492
+3392	parent local-user gate	0xB2C38F	ff 90 78 01 00 00	call qword ptr [rax + 0x178]
+3392	parent local-user gate	0xB2C395	84 c0	test al, al
+3392	parent local-user gate	0xB2C397	0f 84 f5 00 00 00	je 0xb2c492
+3392	parent local-user gate	0xB2C499	ff 90 78 01 00 00	call qword ptr [rax + 0x178]
+3392	parent local-user gate	0xB2C49F	84 c0	test al, al
+3392	parent local-user gate	0xB2C4A1	0f 84 cb 00 00 00	je 0xb2c572
+3392	fraction initializer 0.5	0xFADCB	c5 fa 10 05 e5 59 03 06	vmovss xmm0, dword ptr [rip + 0x60359e5]
+3392	fraction initializer 0.5	0xFADD3	c5 fa 11 05 5d 76 ff 06	vmovss dword ptr [rip + 0x6ff765d], xmm0
+3392	fraction initializer 0.5	0xFADDB	c5 fa 11 05 59 76 ff 06	vmovss dword ptr [rip + 0x6ff7659], xmm0
+3392	fraction initializer literal	0x61307B8	00 00 00 3f	f32 0.5
+3392	additional copied-record timing path	0xB36FE3	c5 fa 10 1d 4d b4 5b 06	vmovss xmm3, dword ptr [rip + 0x65bb44d]
+3392	additional copied-record timing path	0xB36FEB	44 0f b6 8d f0 03 00 00	movzx r9d, byte ptr [rbp + 0x3f0]
+3392	additional copied-record timing path	0xB36FF3	44 0f b6 95 f8 03 00 00	movzx r10d, byte ptr [rbp + 0x3f8]
+3392	additional copied-record timing path	0xB36FFB	0f 1f 44 00 00	nop dword ptr [rax + rax]
+3392	additional copied-record timing path	0xB37000	38 59 06	cmp byte ptr [rcx + 6], bl
+3392	additional copied-record timing path	0xB37003	74 71	je 0xb37076
+3392	additional copied-record timing path	0xB37005	32 c0	xor al, al
+3392	additional copied-record timing path	0xB37007	0f b6 51 04	movzx edx, byte ptr [rcx + 4]
+3392	additional copied-record timing path	0xB3700B	80 fa 06	cmp dl, 6
+3392	additional copied-record timing path	0xB3700E	75 1a	jne 0xb3702a
+3392	additional copied-record timing path	0xB37010	c5 fa 10 09	vmovss xmm1, dword ptr [rcx]
+3392	additional copied-record timing path	0xB37014	c5 f8 2f cc	vcomiss xmm1, xmm4
+3392	additional copied-record timing path	0xB37018	77 5c	ja 0xb37076
+3392	additional copied-record timing path	0xB3701A	c5 da 59 c3	vmulss xmm0, xmm4, xmm3
+3392	additional copied-record timing path	0xB3701E	c5 f8 2f c1	vcomiss xmm0, xmm1
+3392	additional copied-record timing path	0xB37022	72 24	jb 0xb37048
+3392	additional copied-record timing path	0xB37024	41 0f b6 c3	movzx eax, r11b
+3392	additional copied-record timing path	0xB37028	eb 1e	jmp 0xb37048
+3392	additional copied-record timing path	0xB3702A	80 fa 02	cmp dl, 2
+3392	additional copied-record timing path	0xB3702D	75 19	jne 0xb37048
+3392	additional copied-record timing path	0xB3702F	c5 fa 10 09	vmovss xmm1, dword ptr [rcx]
+3392	additional copied-record timing path	0xB37033	c5 f8 2f ca	vcomiss xmm1, xmm2
+3392	additional copied-record timing path	0xB37037	77 3d	ja 0xb37076
+3392	additional copied-record timing path	0xB37039	c5 ea 59 c3	vmulss xmm0, xmm2, xmm3
+3392	additional copied-record timing path	0xB3703D	0f b6 c0	movzx eax, al
+3392	additional copied-record timing path	0xB37040	c5 f8 2f c1	vcomiss xmm0, xmm1
+3392	additional copied-record timing path	0xB37044	41 0f 43 c3	cmovae eax, r11d
+3392	additional copied-record timing path	0xB37048	44 88 9d 00 04 00 00	mov byte ptr [rbp + 0x400], r11b
+3392	additional copied-record timing path	0xB3704F	38 59 05	cmp byte ptr [rcx + 5], bl
+3392	additional copied-record timing path	0xB37052	74 12	je 0xb37066
+3392	additional copied-record timing path	0xB37054	45 84 d2	test r10b, r10b
+3392	additional copied-record timing path	0xB37057	74 0d	je 0xb37066
+3392	additional copied-record timing path	0xB37059	85 ff	test edi, edi
+3392	additional copied-record timing path	0xB3705B	75 09	jne 0xb37066
+3392	additional copied-record timing path	0xB3705D	8b 79 f8	mov edi, dword ptr [rcx - 8]
+3392	additional copied-record timing path	0xB37060	88 85 08 04 00 00	mov byte ptr [rbp + 0x408], al
+3392	additional copied-record timing path	0xB37066	45 84 c9	test r9b, r9b
+3392	additional copied-record timing path	0xB37069	74 0b	je 0xb37076
+3392	additional copied-record timing path	0xB3706B	85 f6	test esi, esi
+3392	additional copied-record timing path	0xB3706D	75 07	jne 0xb37076
+3392	additional copied-record timing path	0xB3706F	8b 71 f8	mov esi, dword ptr [rcx - 8]
+3392	additional copied-record timing path	0xB37072	88 44 24 31	mov byte ptr [rsp + 0x31], al
+3392	additional copied-record timing path	0xB37076	48 83 c1 10	add rcx, 0x10
+3392	copied-record limit initializer	0x12E49B	c5 fa 10 05 f1 26 00 06	vmovss xmm0, dword ptr [rip + 0x60026f1]
+3392	copied-record limit initializer	0x12E4A3	c5 fa 11 05 fd 42 fd 06	vmovss dword ptr [rip + 0x6fd42fd], xmm0
+3392	copied-record initializer literal	0x6130B94	00 00 00 40	f32 2
+3392	copied-record limit initializer	0x12E59B	c5 fa 10 05 a5 24 00 06	vmovss xmm0, dword ptr [rip + 0x60024a5]
+3392	copied-record limit initializer	0x12E5A3	c5 fa 11 05 4d 42 fd 06	vmovss dword ptr [rip + 0x6fd424d], xmm0
+3392	copied-record initializer literal	0x6130A48	00 00 c0 3f	f32 1.5
+3392	copied-record limit initializer	0x12E89B	c5 fa 10 05 c5 1d 00 06	vmovss xmm0, dword ptr [rip + 0x6001dc5]
+3392	copied-record limit initializer	0x12E8A3	c5 fa 11 05 3d 40 fd 06	vmovss dword ptr [rip + 0x6fd403d], xmm0
+3392	copied-record initializer literal	0x6130668	9a 99 19 3e	f32 0.15
+3392	copied-record limit initializer	0x12E69B	c5 fa 10 05 9d 22 00 06	vmovss xmm0, dword ptr [rip + 0x600229d]
+3392	copied-record limit initializer	0x12E6A3	c5 fa 11 05 9d 41 fd 06	vmovss dword ptr [rip + 0x6fd419d], xmm0
+3392	copied-record initializer literal	0x6130940	00 00 80 3f	f32 1
+3392	copied-record limit initializer	0x12E79B	c5 fa 10 05 09 1f 00 06	vmovss xmm0, dword ptr [rip + 0x6001f09]
+3392	copied-record limit initializer	0x12E7A3	c5 fa 11 05 ed 40 fd 06	vmovss dword ptr [rip + 0x6fd40ed], xmm0
+3392	copied-record initializer literal	0x61306AC	cd cc 4c 3e	f32 0.2
+3392	copied-record limit initializer	0x12E99B	c5 fa 10 05 81 1c 00 06	vmovss xmm0, dword ptr [rip + 0x6001c81]
+3392	copied-record limit initializer	0x12E9A3	c5 fa 11 05 8d 3f fd 06	vmovss dword ptr [rip + 0x6fd3f8d], xmm0
+3392	copied-record initializer literal	0x6130624	cd cc cc 3d	f32 0.1
+3424	156 entry and ABI	0x9573E0	48 8b c4	mov rax, rsp
+3424	156 entry and ABI	0x9573E3	48 89 58 10	mov qword ptr [rax + 0x10], rbx
+3424	156 entry and ABI	0x9573E7	44 88 48 20	mov byte ptr [rax + 0x20], r9b
+3424	156 entry and ABI	0x9573EB	48 89 48 08	mov qword ptr [rax + 8], rcx
+3424	156 entry and ABI	0x9573EF	55	push rbp
+3424	156 entry and ABI	0x9573F0	56	push rsi
+3424	156 entry and ABI	0x9573F1	57	push rdi
+3424	156 entry and ABI	0x9573F2	41 54	push r12
+3424	156 entry and ABI	0x9573F4	41 55	push r13
+3424	156 entry and ABI	0x9573F6	41 56	push r14
+3424	156 entry and ABI	0x9573F8	41 57	push r15
+3424	156 entry and ABI	0x9573FA	48 8d a8 d8 fd ff ff	lea rbp, [rax - 0x228]
+3424	156 entry and ABI	0x957401	48 81 ec f0 02 00 00	sub rsp, 0x2f0
+3424	156 entry and ABI	0x957408	c5 f8 29 70 b8	vmovaps xmmword ptr [rax - 0x48], xmm6
+3424	156 entry and ABI	0x95740D	c5 f8 29 78 a8	vmovaps xmmword ptr [rax - 0x58], xmm7
+3424	156 entry and ABI	0x957412	c5 78 29 40 98	vmovaps xmmword ptr [rax - 0x68], xmm8
+3424	156 entry and ABI	0x957417	c5 78 29 48 88	vmovaps xmmword ptr [rax - 0x78], xmm9
+3424	156 entry and ABI	0x95741C	c5 78 29 90 78 ff ff ff	vmovaps xmmword ptr [rax - 0x88], xmm10
+3424	156 entry and ABI	0x957424	c5 78 29 98 68 ff ff ff	vmovaps xmmword ptr [rax - 0x98], xmm11
+3424	156 entry and ABI	0x95742C	c5 78 29 a0 58 ff ff ff	vmovaps xmmword ptr [rax - 0xa8], xmm12
+3424	156 entry and ABI	0x957434	c5 78 29 a8 48 ff ff ff	vmovaps xmmword ptr [rax - 0xb8], xmm13
+3424	156 entry and ABI	0x95743C	c5 78 29 b0 38 ff ff ff	vmovaps xmmword ptr [rax - 0xc8], xmm14
+3424	156 entry and ABI	0x957444	45 0f b6 f1	movzx r14d, r9b
+3424	156 entry and ABI	0x957448	c5 78 28 d2	vmovaps xmm10, xmm2
+3424	156 entry and ABI	0x95744C	4c 8b e2	mov r12, rdx
+3424	156 entry and ABI	0x95744F	48 8b f1	mov rsi, rcx
+3424	guard/evade caller arguments and result	0xB3768E	49 8b 46 68	mov rax, qword ptr [r14 + 0x68]
+3424	guard/evade caller arguments and result	0xB37692	48 8b 48 40	mov rcx, qword ptr [rax + 0x40]
+3424	guard/evade caller arguments and result	0xB37696	48 8d 44 24 30	lea rax, [rsp + 0x30]
+3424	guard/evade caller arguments and result	0xB3769B	48 89 44 24 20	mov qword ptr [rsp + 0x20], rax
+3424	guard/evade caller arguments and result	0xB376A0	41 b1 01	mov r9b, 1
+3424	guard/evade caller arguments and result	0xB376A3	c5 f8 28 d7	vmovaps xmm2, xmm7
+3424	guard/evade caller arguments and result	0xB376A7	48 8d 54 24 40	lea rdx, [rsp + 0x40]
+3424	guard/evade caller arguments and result	0xB376AC	48 8b 89 c0 00 00 00	mov rcx, qword ptr [rcx + 0xc0]
+3424	guard/evade caller arguments and result	0xB376B3	e8 28 fd e1 ff	call 0x9573e0
+3424	guard/evade caller arguments and result	0xB376B8	84 c0	test al, al
+3424	guard/evade caller arguments and result	0xB376BA	74 1c	je 0xb376d8
+3424	guard/evade caller arguments and result	0xB376BC	80 bd f8 03 00 00 00	cmp byte ptr [rbp + 0x3f8], 0
+3424	guard/evade caller arguments and result	0xB376C3	74 13	je 0xb376d8
+3424	guard/evade caller arguments and result	0xB376C5	85 ff	test edi, edi
+3424	guard/evade caller arguments and result	0xB376C7	75 0f	jne 0xb376d8
+3424	guard/evade caller arguments and result	0xB376C9	41 8b 7e 60	mov edi, dword ptr [r14 + 0x60]
+3424	guard/evade caller arguments and result	0xB376CD	0f b6 44 24 30	movzx eax, byte ptr [rsp + 0x30]
+3424	guard/evade caller arguments and result	0xB376D2	88 85 08 04 00 00	mov byte ptr [rbp + 0x408], al
+3424	guard/evade caller arguments and result	0xB376DD	49 8b 46 68	mov rax, qword ptr [r14 + 0x68]
+3424	guard/evade caller arguments and result	0xB376E1	48 8b 48 40	mov rcx, qword ptr [rax + 0x40]
+3424	guard/evade caller arguments and result	0xB376E5	48 8d 44 24 30	lea rax, [rsp + 0x30]
+3424	guard/evade caller arguments and result	0xB376EA	48 89 44 24 20	mov qword ptr [rsp + 0x20], rax
+3424	guard/evade caller arguments and result	0xB376EF	45 33 c9	xor r9d, r9d
+3424	guard/evade caller arguments and result	0xB376F2	c5 f8 28 d7	vmovaps xmm2, xmm7
+3424	guard/evade caller arguments and result	0xB376F6	48 8d 54 24 40	lea rdx, [rsp + 0x40]
+3424	guard/evade caller arguments and result	0xB376FB	48 8b 89 c0 00 00 00	mov rcx, qword ptr [rcx + 0xc0]
+3424	guard/evade caller arguments and result	0xB37702	e8 d9 fc e1 ff	call 0x9573e0
+3424	guard/evade caller arguments and result	0xB37707	84 c0	test al, al
+3424	guard/evade caller arguments and result	0xB37709	74 23	je 0xb3772e
+3424	guard/evade caller arguments and result	0xB3770B	80 bd f0 03 00 00 00	cmp byte ptr [rbp + 0x3f0], 0
+3424	guard/evade caller arguments and result	0xB37712	74 1a	je 0xb3772e
+3424	guard/evade caller arguments and result	0xB37714	4c 8d 05 e5 88 4c ff	lea r8, [rip - 0xb3771b]
+3424	guard/evade caller arguments and result	0xB3771B	85 f6	test esi, esi
+3424	guard/evade caller arguments and result	0xB3771D	75 16	jne 0xb37735
+3424	guard/evade caller arguments and result	0xB3771F	41 8b 76 60	mov esi, dword ptr [r14 + 0x60]
+3424	guard/evade caller arguments and result	0xB37723	0f b6 44 24 30	movzx eax, byte ptr [rsp + 0x30]
+3424	defender owner and position source	0xB373F2	49 8b 45 08	mov rax, qword ptr [r13 + 8]
+3424	defender owner and position source	0xB373F6	48 8b 48 68	mov rcx, qword ptr [rax + 0x68]
+3424	defender owner and position source	0xB373FA	48 8d 54 24 50	lea rdx, [rsp + 0x50]
+3424	defender owner and position source	0xB373FF	48 8b 89 a0 01 00 00	mov rcx, qword ptr [rcx + 0x1a0]
+3424	defender owner and position source	0xB37406	e8 b5 40 a7 ff	call 0x5ab4c0
+3424	defender owner and position source	0xB3740B	0f bf 48 0c	movsx ecx, word ptr [rax + 0xc]
+3424	defender owner and position source	0xB3740F	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3424	defender owner and position source	0xB37413	c5 fa 2a c1	vcvtsi2ss xmm0, xmm0, ecx
+3424	defender owner and position source	0xB37417	c5 fa 59 05 e1 bb 5f 05	vmulss xmm0, xmm0, dword ptr [rip + 0x55fbbe1]
+3424	timing fraction formula and bool output	0x9579D9	c5 fa 10 53 04	vmovss xmm2, dword ptr [rbx + 4]
+3424	timing fraction formula and bool output	0x9579DE	c5 ea 5c 03	vsubss xmm0, xmm2, dword ptr [rbx]
+3424	timing fraction formula and bool output	0x9579E2	c5 fa 59 0d 7e c8 79 06	vmulss xmm1, xmm0, dword ptr [rip + 0x679c87e]
+3424	timing fraction formula and bool output	0x9579EA	c5 ea 5c d1	vsubss xmm2, xmm2, xmm1
+3424	timing fraction formula and bool output	0x9579EE	c5 f8 2f fa	vcomiss xmm7, xmm2
+3424	timing fraction formula and bool output	0x9579F2	0f 97 c1	seta cl
+3424	timing fraction formula and bool output	0x9579F5	48 8b 85 50 02 00 00	mov rax, qword ptr [rbp + 0x250]
+3424	timing fraction formula and bool output	0x9579FC	88 08	mov byte ptr [rax], cl
+3424	timing fraction formula and bool output	0x9579FE	b0 01	mov al, 1
+3424	timing fraction formula and bool output	0x957A00	e9 5c ff ff ff	jmp 0x957961
+3424	timing fraction formula and bool output	0x957A05	cc	int3 
+3424	mode and row selection	0x957711	44 38 73 08	cmp byte ptr [rbx + 8], r14b
+3424	mode and row selection	0x957715	0f 85 0c 02 00 00	jne 0x957927
+3424	mode and row selection	0x95771B	c5 fa 10 4b 04	vmovss xmm1, dword ptr [rbx + 4]
+3424	mode and row selection	0x957720	c5 fa 10 03	vmovss xmm0, dword ptr [rbx]
+3424	mode and row selection	0x957724	c5 78 2f c7	vcomiss xmm8, xmm7
+3424	mode and row selection	0x957728	0f 87 f9 01 00 00	ja 0x957927
+3424	mode and row selection	0x95772E	c5 f8 2f c8	vcomiss xmm1, xmm0
+3424	native interval overlap gates	0x95771B	c5 fa 10 4b 04	vmovss xmm1, dword ptr [rbx + 4]
+3424	native interval overlap gates	0x957720	c5 fa 10 03	vmovss xmm0, dword ptr [rbx]
+3424	native interval overlap gates	0x957724	c5 78 2f c7	vcomiss xmm8, xmm7
+3424	native interval overlap gates	0x957728	0f 87 f9 01 00 00	ja 0x957927
+3424	native interval overlap gates	0x95772E	c5 f8 2f c8	vcomiss xmm1, xmm0
+3424	native interval overlap gates	0x957732	0f 86 ef 01 00 00	jbe 0x957927
+3424	native interval overlap gates	0x957738	c4 c1 78 2f c0	vcomiss xmm0, xmm8
+3424	native interval overlap gates	0x95773D	76 0a	jbe 0x957749
+3424	native interval overlap gates	0x95773F	c5 f8 2f c7	vcomiss xmm0, xmm7
+3424	native interval overlap gates	0x957743	0f 83 de 01 00 00	jae 0x957927
+3424	native interval overlap gates	0x957749	c5 78 2f c1	vcomiss xmm8, xmm1
+3424	native interval overlap gates	0x95774D	72 0a	jb 0x957759
+3424	native interval overlap gates	0x95774F	c5 f8 2f f9	vcomiss xmm7, xmm1
+3424	native interval overlap gates	0x957753	0f 83 ce 01 00 00	jae 0x957927
+3424	native planar range result	0x957908	c4 c1 7a 5c d3	vsubss xmm2, xmm0, xmm11
+3424	native planar range result	0x95790D	c5 da 59 c4	vmulss xmm0, xmm4, xmm4
+3424	native planar range result	0x957911	c5 ea 59 ca	vmulss xmm1, xmm2, xmm2
+3424	native planar range result	0x957915	c5 e2 59 db	vmulss xmm3, xmm3, xmm3
+3424	native planar range result	0x957919	c5 f2 58 c8	vaddss xmm1, xmm1, xmm0
+3424	native planar range result	0x95791D	c5 f8 2f cb	vcomiss xmm1, xmm3
+3424	native planar range result	0x957921	0f 86 b2 00 00 00	jbe 0x9579d9
+3424	native candidate publication	0xB378AE	41 88 85 23 02 00 00	mov byte ptr [r13 + 0x223], al
+3424	native candidate publication	0xB378B5	41 89 bd 30 02 00 00	mov dword ptr [r13 + 0x230], edi
+3424	native candidate publication	0xB378BC	41 89 b5 34 02 00 00	mov dword ptr [r13 + 0x234], esi
+3424	native candidate publication	0xB378CA	41 88 85 38 02 00 00	mov byte ptr [r13 + 0x238], al
+3424	native candidate publication	0xB378D6	41 88 85 39 02 00 00	mov byte ptr [r13 + 0x239], al
+3424	native caller binds target component	0xB2CC7C	48 8b d7	mov rdx, rdi
+3424	native caller binds target component	0xB2CC7F	48 8b ce	mov rcx, rsi
+3424	native caller binds target component	0xB2CC82	e8 b9 a5 00 00	call 0xb37240
+3424	native local-user predicate (not exact controlled pointer)	0x5B20D0	48 8b 05 79 c9 bf 06	mov rax, qword ptr [rip + 0x6bfc979]
+3424	native local-user predicate (not exact controlled pointer)	0x5B20D7	48 8b 50 30	mov rdx, qword ptr [rax + 0x30]
+3424	native local-user predicate (not exact controlled pointer)	0x5B20DB	48 8b 81 a0 00 00 00	mov rax, qword ptr [rcx + 0xa0]
+3424	native local-user predicate (not exact controlled pointer)	0x5B20E2	48 39 42 58	cmp qword ptr [rdx + 0x58], rax
+3424	native local-user predicate (not exact controlled pointer)	0x5B20E6	75 0c	jne 0x5b20f4
+3424	native local-user predicate (not exact controlled pointer)	0x5B20E8	80 b9 94 00 00 00 00	cmp byte ptr [rcx + 0x94], 0
+3424	native local-user predicate (not exact controlled pointer)	0x5B20EF	74 03	je 0x5b20f4
+3424	native local-user predicate (not exact controlled pointer)	0x5B20F1	b0 01	mov al, 1
+3424	native local-user predicate (not exact controlled pointer)	0x5B20F3	c3	ret 
+3424	native local-user predicate (not exact controlled pointer)	0x5B20F4	32 c0	xor al, al
+3424	native local-user predicate (not exact controlled pointer)	0x5B20F6	c3	ret 
+3424	parent local-user gate	0xB2CB78	ff 90 08 01 00 00	call qword ptr [rax + 0x108]
+3424	parent local-user gate	0xB2CB7E	33 ed	xor ebp, ebp
+3424	parent local-user gate	0xB2CB80	84 c0	test al, al
+3424	parent local-user gate	0xB2CB82	0f 84 0a 01 00 00	je 0xb2cc92
+3424	parent local-user gate	0xB2CB8F	ff 90 78 01 00 00	call qword ptr [rax + 0x178]
+3424	parent local-user gate	0xB2CB95	84 c0	test al, al
+3424	parent local-user gate	0xB2CB97	0f 84 f5 00 00 00	je 0xb2cc92
+3424	parent local-user gate	0xB2CC99	ff 90 78 01 00 00	call qword ptr [rax + 0x178]
+3424	parent local-user gate	0xB2CC9F	84 c0	test al, al
+3424	parent local-user gate	0xB2CCA1	0f 84 cb 00 00 00	je 0xb2cd72
+3424	fraction initializer 0.5	0xFADCB	c5 fa 10 05 25 7a 03 06	vmovss xmm0, dword ptr [rip + 0x6037a25]
+3424	fraction initializer 0.5	0xFADD3	c5 fa 11 05 8d 94 ff 06	vmovss dword ptr [rip + 0x6ff948d], xmm0
+3424	fraction initializer 0.5	0xFADDB	c5 fa 11 05 89 94 ff 06	vmovss dword ptr [rip + 0x6ff9489], xmm0
+3424	fraction initializer literal	0x61327F8	00 00 00 3f	f32 0.5
+3424	additional copied-record timing path	0xB377E3	c5 fa 10 1d 7d ca 5b 06	vmovss xmm3, dword ptr [rip + 0x65bca7d]
+3424	additional copied-record timing path	0xB377EB	44 0f b6 8d f0 03 00 00	movzx r9d, byte ptr [rbp + 0x3f0]
+3424	additional copied-record timing path	0xB377F3	44 0f b6 95 f8 03 00 00	movzx r10d, byte ptr [rbp + 0x3f8]
+3424	additional copied-record timing path	0xB377FB	0f 1f 44 00 00	nop dword ptr [rax + rax]
+3424	additional copied-record timing path	0xB37800	38 59 06	cmp byte ptr [rcx + 6], bl
+3424	additional copied-record timing path	0xB37803	74 71	je 0xb37876
+3424	additional copied-record timing path	0xB37805	32 c0	xor al, al
+3424	additional copied-record timing path	0xB37807	0f b6 51 04	movzx edx, byte ptr [rcx + 4]
+3424	additional copied-record timing path	0xB3780B	80 fa 06	cmp dl, 6
+3424	additional copied-record timing path	0xB3780E	75 1a	jne 0xb3782a
+3424	additional copied-record timing path	0xB37810	c5 fa 10 09	vmovss xmm1, dword ptr [rcx]
+3424	additional copied-record timing path	0xB37814	c5 f8 2f cc	vcomiss xmm1, xmm4
+3424	additional copied-record timing path	0xB37818	77 5c	ja 0xb37876
+3424	additional copied-record timing path	0xB3781A	c5 da 59 c3	vmulss xmm0, xmm4, xmm3
+3424	additional copied-record timing path	0xB3781E	c5 f8 2f c1	vcomiss xmm0, xmm1
+3424	additional copied-record timing path	0xB37822	72 24	jb 0xb37848
+3424	additional copied-record timing path	0xB37824	41 0f b6 c3	movzx eax, r11b
+3424	additional copied-record timing path	0xB37828	eb 1e	jmp 0xb37848
+3424	additional copied-record timing path	0xB3782A	80 fa 02	cmp dl, 2
+3424	additional copied-record timing path	0xB3782D	75 19	jne 0xb37848
+3424	additional copied-record timing path	0xB3782F	c5 fa 10 09	vmovss xmm1, dword ptr [rcx]
+3424	additional copied-record timing path	0xB37833	c5 f8 2f ca	vcomiss xmm1, xmm2
+3424	additional copied-record timing path	0xB37837	77 3d	ja 0xb37876
+3424	additional copied-record timing path	0xB37839	c5 ea 59 c3	vmulss xmm0, xmm2, xmm3
+3424	additional copied-record timing path	0xB3783D	0f b6 c0	movzx eax, al
+3424	additional copied-record timing path	0xB37840	c5 f8 2f c1	vcomiss xmm0, xmm1
+3424	additional copied-record timing path	0xB37844	41 0f 43 c3	cmovae eax, r11d
+3424	additional copied-record timing path	0xB37848	44 88 9d 00 04 00 00	mov byte ptr [rbp + 0x400], r11b
+3424	additional copied-record timing path	0xB3784F	38 59 05	cmp byte ptr [rcx + 5], bl
+3424	additional copied-record timing path	0xB37852	74 12	je 0xb37866
+3424	additional copied-record timing path	0xB37854	45 84 d2	test r10b, r10b
+3424	additional copied-record timing path	0xB37857	74 0d	je 0xb37866
+3424	additional copied-record timing path	0xB37859	85 ff	test edi, edi
+3424	additional copied-record timing path	0xB3785B	75 09	jne 0xb37866
+3424	additional copied-record timing path	0xB3785D	8b 79 f8	mov edi, dword ptr [rcx - 8]
+3424	additional copied-record timing path	0xB37860	88 85 08 04 00 00	mov byte ptr [rbp + 0x408], al
+3424	additional copied-record timing path	0xB37866	45 84 c9	test r9b, r9b
+3424	additional copied-record timing path	0xB37869	74 0b	je 0xb37876
+3424	additional copied-record timing path	0xB3786B	85 f6	test esi, esi
+3424	additional copied-record timing path	0xB3786D	75 07	jne 0xb37876
+3424	additional copied-record timing path	0xB3786F	8b 71 f8	mov esi, dword ptr [rcx - 8]
+3424	additional copied-record timing path	0xB37872	88 44 24 31	mov byte ptr [rsp + 0x31], al
+3424	additional copied-record timing path	0xB37876	48 83 c1 10	add rcx, 0x10
+3424	copied-record limit initializer	0x12E49B	c5 fa 10 05 31 47 00 06	vmovss xmm0, dword ptr [rip + 0x6004731]
+3424	copied-record limit initializer	0x12E4A3	c5 fa 11 05 2d 61 fd 06	vmovss dword ptr [rip + 0x6fd612d], xmm0
+3424	copied-record initializer literal	0x6132BD4	00 00 00 40	f32 2
+3424	copied-record limit initializer	0x12E59B	c5 fa 10 05 e5 44 00 06	vmovss xmm0, dword ptr [rip + 0x60044e5]
+3424	copied-record limit initializer	0x12E5A3	c5 fa 11 05 7d 60 fd 06	vmovss dword ptr [rip + 0x6fd607d], xmm0
+3424	copied-record initializer literal	0x6132A88	00 00 c0 3f	f32 1.5
+3424	copied-record limit initializer	0x12E89B	c5 fa 10 05 05 3e 00 06	vmovss xmm0, dword ptr [rip + 0x6003e05]
+3424	copied-record limit initializer	0x12E8A3	c5 fa 11 05 6d 5e fd 06	vmovss dword ptr [rip + 0x6fd5e6d], xmm0
+3424	copied-record initializer literal	0x61326A8	9a 99 19 3e	f32 0.15
+3424	copied-record limit initializer	0x12E69B	c5 fa 10 05 dd 42 00 06	vmovss xmm0, dword ptr [rip + 0x60042dd]
+3424	copied-record limit initializer	0x12E6A3	c5 fa 11 05 cd 5f fd 06	vmovss dword ptr [rip + 0x6fd5fcd], xmm0
+3424	copied-record initializer literal	0x6132980	00 00 80 3f	f32 1
+3424	copied-record limit initializer	0x12E79B	c5 fa 10 05 49 3f 00 06	vmovss xmm0, dword ptr [rip + 0x6003f49]
+3424	copied-record limit initializer	0x12E7A3	c5 fa 11 05 1d 5f fd 06	vmovss dword ptr [rip + 0x6fd5f1d], xmm0
+3424	copied-record initializer literal	0x61326EC	cd cc 4c 3e	f32 0.2
+3424	copied-record limit initializer	0x12E99B	c5 fa 10 05 c1 3c 00 06	vmovss xmm0, dword ptr [rip + 0x6003cc1]
+3424	copied-record limit initializer	0x12E9A3	c5 fa 11 05 bd 5d fd 06	vmovss dword ptr [rip + 0x6fd5dbd], xmm0
+3424	copied-record initializer literal	0x6132664	cd cc cc 3d	f32 0.1
+3446	156 entry and ABI	0x957410	48 8b c4	mov rax, rsp
+3446	156 entry and ABI	0x957413	48 89 58 10	mov qword ptr [rax + 0x10], rbx
+3446	156 entry and ABI	0x957417	44 88 48 20	mov byte ptr [rax + 0x20], r9b
+3446	156 entry and ABI	0x95741B	48 89 48 08	mov qword ptr [rax + 8], rcx
+3446	156 entry and ABI	0x95741F	55	push rbp
+3446	156 entry and ABI	0x957420	56	push rsi
+3446	156 entry and ABI	0x957421	57	push rdi
+3446	156 entry and ABI	0x957422	41 54	push r12
+3446	156 entry and ABI	0x957424	41 55	push r13
+3446	156 entry and ABI	0x957426	41 56	push r14
+3446	156 entry and ABI	0x957428	41 57	push r15
+3446	156 entry and ABI	0x95742A	48 8d a8 d8 fd ff ff	lea rbp, [rax - 0x228]
+3446	156 entry and ABI	0x957431	48 81 ec f0 02 00 00	sub rsp, 0x2f0
+3446	156 entry and ABI	0x957438	c5 f8 29 70 b8	vmovaps xmmword ptr [rax - 0x48], xmm6
+3446	156 entry and ABI	0x95743D	c5 f8 29 78 a8	vmovaps xmmword ptr [rax - 0x58], xmm7
+3446	156 entry and ABI	0x957442	c5 78 29 40 98	vmovaps xmmword ptr [rax - 0x68], xmm8
+3446	156 entry and ABI	0x957447	c5 78 29 48 88	vmovaps xmmword ptr [rax - 0x78], xmm9
+3446	156 entry and ABI	0x95744C	c5 78 29 90 78 ff ff ff	vmovaps xmmword ptr [rax - 0x88], xmm10
+3446	156 entry and ABI	0x957454	c5 78 29 98 68 ff ff ff	vmovaps xmmword ptr [rax - 0x98], xmm11
+3446	156 entry and ABI	0x95745C	c5 78 29 a0 58 ff ff ff	vmovaps xmmword ptr [rax - 0xa8], xmm12
+3446	156 entry and ABI	0x957464	c5 78 29 a8 48 ff ff ff	vmovaps xmmword ptr [rax - 0xb8], xmm13
+3446	156 entry and ABI	0x95746C	c5 78 29 b0 38 ff ff ff	vmovaps xmmword ptr [rax - 0xc8], xmm14
+3446	156 entry and ABI	0x957474	45 0f b6 f1	movzx r14d, r9b
+3446	156 entry and ABI	0x957478	c5 78 28 d2	vmovaps xmm10, xmm2
+3446	156 entry and ABI	0x95747C	4c 8b e2	mov r12, rdx
+3446	156 entry and ABI	0x95747F	48 8b f1	mov rsi, rcx
+3446	guard/evade caller arguments and result	0xB3774E	49 8b 46 68	mov rax, qword ptr [r14 + 0x68]
+3446	guard/evade caller arguments and result	0xB37752	48 8b 48 40	mov rcx, qword ptr [rax + 0x40]
+3446	guard/evade caller arguments and result	0xB37756	48 8d 44 24 30	lea rax, [rsp + 0x30]
+3446	guard/evade caller arguments and result	0xB3775B	48 89 44 24 20	mov qword ptr [rsp + 0x20], rax
+3446	guard/evade caller arguments and result	0xB37760	41 b1 01	mov r9b, 1
+3446	guard/evade caller arguments and result	0xB37763	c5 f8 28 d7	vmovaps xmm2, xmm7
+3446	guard/evade caller arguments and result	0xB37767	48 8d 54 24 40	lea rdx, [rsp + 0x40]
+3446	guard/evade caller arguments and result	0xB3776C	48 8b 89 c0 00 00 00	mov rcx, qword ptr [rcx + 0xc0]
+3446	guard/evade caller arguments and result	0xB37773	e8 98 fc e1 ff	call 0x957410
+3446	guard/evade caller arguments and result	0xB37778	84 c0	test al, al
+3446	guard/evade caller arguments and result	0xB3777A	74 1c	je 0xb37798
+3446	guard/evade caller arguments and result	0xB3777C	80 bd f8 03 00 00 00	cmp byte ptr [rbp + 0x3f8], 0
+3446	guard/evade caller arguments and result	0xB37783	74 13	je 0xb37798
+3446	guard/evade caller arguments and result	0xB37785	85 ff	test edi, edi
+3446	guard/evade caller arguments and result	0xB37787	75 0f	jne 0xb37798
+3446	guard/evade caller arguments and result	0xB37789	41 8b 7e 60	mov edi, dword ptr [r14 + 0x60]
+3446	guard/evade caller arguments and result	0xB3778D	0f b6 44 24 30	movzx eax, byte ptr [rsp + 0x30]
+3446	guard/evade caller arguments and result	0xB37792	88 85 08 04 00 00	mov byte ptr [rbp + 0x408], al
+3446	guard/evade caller arguments and result	0xB3779D	49 8b 46 68	mov rax, qword ptr [r14 + 0x68]
+3446	guard/evade caller arguments and result	0xB377A1	48 8b 48 40	mov rcx, qword ptr [rax + 0x40]
+3446	guard/evade caller arguments and result	0xB377A5	48 8d 44 24 30	lea rax, [rsp + 0x30]
+3446	guard/evade caller arguments and result	0xB377AA	48 89 44 24 20	mov qword ptr [rsp + 0x20], rax
+3446	guard/evade caller arguments and result	0xB377AF	45 33 c9	xor r9d, r9d
+3446	guard/evade caller arguments and result	0xB377B2	c5 f8 28 d7	vmovaps xmm2, xmm7
+3446	guard/evade caller arguments and result	0xB377B6	48 8d 54 24 40	lea rdx, [rsp + 0x40]
+3446	guard/evade caller arguments and result	0xB377BB	48 8b 89 c0 00 00 00	mov rcx, qword ptr [rcx + 0xc0]
+3446	guard/evade caller arguments and result	0xB377C2	e8 49 fc e1 ff	call 0x957410
+3446	guard/evade caller arguments and result	0xB377C7	84 c0	test al, al
+3446	guard/evade caller arguments and result	0xB377C9	74 23	je 0xb377ee
+3446	guard/evade caller arguments and result	0xB377CB	80 bd f0 03 00 00 00	cmp byte ptr [rbp + 0x3f0], 0
+3446	guard/evade caller arguments and result	0xB377D2	74 1a	je 0xb377ee
+3446	guard/evade caller arguments and result	0xB377D4	4c 8d 05 25 88 4c ff	lea r8, [rip - 0xb377db]
+3446	guard/evade caller arguments and result	0xB377DB	85 f6	test esi, esi
+3446	guard/evade caller arguments and result	0xB377DD	75 16	jne 0xb377f5
+3446	guard/evade caller arguments and result	0xB377DF	41 8b 76 60	mov esi, dword ptr [r14 + 0x60]
+3446	guard/evade caller arguments and result	0xB377E3	0f b6 44 24 30	movzx eax, byte ptr [rsp + 0x30]
+3446	defender owner and position source	0xB374B2	49 8b 45 08	mov rax, qword ptr [r13 + 8]
+3446	defender owner and position source	0xB374B6	48 8b 48 68	mov rcx, qword ptr [rax + 0x68]
+3446	defender owner and position source	0xB374BA	48 8d 54 24 50	lea rdx, [rsp + 0x50]
+3446	defender owner and position source	0xB374BF	48 8b 89 a0 01 00 00	mov rcx, qword ptr [rcx + 0x1a0]
+3446	defender owner and position source	0xB374C6	e8 65 40 a7 ff	call 0x5ab530
+3446	defender owner and position source	0xB374CB	0f bf 48 0c	movsx ecx, word ptr [rax + 0xc]
+3446	defender owner and position source	0xB374CF	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3446	defender owner and position source	0xB374D3	c5 fa 2a c1	vcvtsi2ss xmm0, xmm0, ecx
+3446	defender owner and position source	0xB374D7	c5 fa 59 05 a1 db 5f 05	vmulss xmm0, xmm0, dword ptr [rip + 0x55fdba1]
+3446	timing fraction formula and bool output	0x957A09	c5 fa 10 53 04	vmovss xmm2, dword ptr [rbx + 4]
+3446	timing fraction formula and bool output	0x957A0E	c5 ea 5c 03	vsubss xmm0, xmm2, dword ptr [rbx]
+3446	timing fraction formula and bool output	0x957A12	c5 fa 59 0d 3e f8 79 06	vmulss xmm1, xmm0, dword ptr [rip + 0x679f83e]
+3446	timing fraction formula and bool output	0x957A1A	c5 ea 5c d1	vsubss xmm2, xmm2, xmm1
+3446	timing fraction formula and bool output	0x957A1E	c5 f8 2f fa	vcomiss xmm7, xmm2
+3446	timing fraction formula and bool output	0x957A22	0f 97 c1	seta cl
+3446	timing fraction formula and bool output	0x957A25	48 8b 85 50 02 00 00	mov rax, qword ptr [rbp + 0x250]
+3446	timing fraction formula and bool output	0x957A2C	88 08	mov byte ptr [rax], cl
+3446	timing fraction formula and bool output	0x957A2E	b0 01	mov al, 1
+3446	timing fraction formula and bool output	0x957A30	e9 5c ff ff ff	jmp 0x957991
+3446	timing fraction formula and bool output	0x957A35	cc	int3 
+3446	mode and row selection	0x957741	44 38 73 08	cmp byte ptr [rbx + 8], r14b
+3446	mode and row selection	0x957745	0f 85 0c 02 00 00	jne 0x957957
+3446	mode and row selection	0x95774B	c5 fa 10 4b 04	vmovss xmm1, dword ptr [rbx + 4]
+3446	mode and row selection	0x957750	c5 fa 10 03	vmovss xmm0, dword ptr [rbx]
+3446	mode and row selection	0x957754	c5 78 2f c7	vcomiss xmm8, xmm7
+3446	mode and row selection	0x957758	0f 87 f9 01 00 00	ja 0x957957
+3446	mode and row selection	0x95775E	c5 f8 2f c8	vcomiss xmm1, xmm0
+3446	native interval overlap gates	0x95774B	c5 fa 10 4b 04	vmovss xmm1, dword ptr [rbx + 4]
+3446	native interval overlap gates	0x957750	c5 fa 10 03	vmovss xmm0, dword ptr [rbx]
+3446	native interval overlap gates	0x957754	c5 78 2f c7	vcomiss xmm8, xmm7
+3446	native interval overlap gates	0x957758	0f 87 f9 01 00 00	ja 0x957957
+3446	native interval overlap gates	0x95775E	c5 f8 2f c8	vcomiss xmm1, xmm0
+3446	native interval overlap gates	0x957762	0f 86 ef 01 00 00	jbe 0x957957
+3446	native interval overlap gates	0x957768	c4 c1 78 2f c0	vcomiss xmm0, xmm8
+3446	native interval overlap gates	0x95776D	76 0a	jbe 0x957779
+3446	native interval overlap gates	0x95776F	c5 f8 2f c7	vcomiss xmm0, xmm7
+3446	native interval overlap gates	0x957773	0f 83 de 01 00 00	jae 0x957957
+3446	native interval overlap gates	0x957779	c5 78 2f c1	vcomiss xmm8, xmm1
+3446	native interval overlap gates	0x95777D	72 0a	jb 0x957789
+3446	native interval overlap gates	0x95777F	c5 f8 2f f9	vcomiss xmm7, xmm1
+3446	native interval overlap gates	0x957783	0f 83 ce 01 00 00	jae 0x957957
+3446	native planar range result	0x957938	c4 c1 7a 5c d3	vsubss xmm2, xmm0, xmm11
+3446	native planar range result	0x95793D	c5 da 59 c4	vmulss xmm0, xmm4, xmm4
+3446	native planar range result	0x957941	c5 ea 59 ca	vmulss xmm1, xmm2, xmm2
+3446	native planar range result	0x957945	c5 e2 59 db	vmulss xmm3, xmm3, xmm3
+3446	native planar range result	0x957949	c5 f2 58 c8	vaddss xmm1, xmm1, xmm0
+3446	native planar range result	0x95794D	c5 f8 2f cb	vcomiss xmm1, xmm3
+3446	native planar range result	0x957951	0f 86 b2 00 00 00	jbe 0x957a09
+3446	native candidate publication	0xB3796E	41 88 85 23 02 00 00	mov byte ptr [r13 + 0x223], al
+3446	native candidate publication	0xB37975	41 89 bd 30 02 00 00	mov dword ptr [r13 + 0x230], edi
+3446	native candidate publication	0xB3797C	41 89 b5 34 02 00 00	mov dword ptr [r13 + 0x234], esi
+3446	native candidate publication	0xB3798A	41 88 85 38 02 00 00	mov byte ptr [r13 + 0x238], al
+3446	native candidate publication	0xB37996	41 88 85 39 02 00 00	mov byte ptr [r13 + 0x239], al
+3446	native caller binds target component	0xB2CD3C	48 8b d7	mov rdx, rdi
+3446	native caller binds target component	0xB2CD3F	48 8b ce	mov rcx, rsi
+3446	native caller binds target component	0xB2CD42	e8 b9 a5 00 00	call 0xb37300
+3446	native local-user predicate (not exact controlled pointer)	0x5B2140	48 8b 05 f9 f8 bf 06	mov rax, qword ptr [rip + 0x6bff8f9]
+3446	native local-user predicate (not exact controlled pointer)	0x5B2147	48 8b 50 30	mov rdx, qword ptr [rax + 0x30]
+3446	native local-user predicate (not exact controlled pointer)	0x5B214B	48 8b 81 a0 00 00 00	mov rax, qword ptr [rcx + 0xa0]
+3446	native local-user predicate (not exact controlled pointer)	0x5B2152	48 39 42 58	cmp qword ptr [rdx + 0x58], rax
+3446	native local-user predicate (not exact controlled pointer)	0x5B2156	75 0c	jne 0x5b2164
+3446	native local-user predicate (not exact controlled pointer)	0x5B2158	80 b9 94 00 00 00 00	cmp byte ptr [rcx + 0x94], 0
+3446	native local-user predicate (not exact controlled pointer)	0x5B215F	74 03	je 0x5b2164
+3446	native local-user predicate (not exact controlled pointer)	0x5B2161	b0 01	mov al, 1
+3446	native local-user predicate (not exact controlled pointer)	0x5B2163	c3	ret 
+3446	native local-user predicate (not exact controlled pointer)	0x5B2164	32 c0	xor al, al
+3446	native local-user predicate (not exact controlled pointer)	0x5B2166	c3	ret 
+3446	parent local-user gate	0xB2CC38	ff 90 08 01 00 00	call qword ptr [rax + 0x108]
+3446	parent local-user gate	0xB2CC3E	33 ed	xor ebp, ebp
+3446	parent local-user gate	0xB2CC40	84 c0	test al, al
+3446	parent local-user gate	0xB2CC42	0f 84 0a 01 00 00	je 0xb2cd52
+3446	parent local-user gate	0xB2CC4F	ff 90 78 01 00 00	call qword ptr [rax + 0x178]
+3446	parent local-user gate	0xB2CC55	84 c0	test al, al
+3446	parent local-user gate	0xB2CC57	0f 84 f5 00 00 00	je 0xb2cd52
+3446	parent local-user gate	0xB2CD59	ff 90 78 01 00 00	call qword ptr [rax + 0x178]
+3446	parent local-user gate	0xB2CD5F	84 c0	test al, al
+3446	parent local-user gate	0xB2CD61	0f 84 cb 00 00 00	je 0xb2ce32
+3446	fraction initializer 0.5	0xFADCB	c5 fa 10 05 a5 9a 03 06	vmovss xmm0, dword ptr [rip + 0x6039aa5]
+3446	fraction initializer 0.5	0xFADD3	c5 fa 11 05 7d c4 ff 06	vmovss dword ptr [rip + 0x6ffc47d], xmm0
+3446	fraction initializer 0.5	0xFADDB	c5 fa 11 05 79 c4 ff 06	vmovss dword ptr [rip + 0x6ffc479], xmm0
+3446	fraction initializer literal	0x6134878	00 00 00 3f	f32 0.5
+3446	additional copied-record timing path	0xB378A3	c5 fa 10 1d ad f9 5b 06	vmovss xmm3, dword ptr [rip + 0x65bf9ad]
+3446	additional copied-record timing path	0xB378AB	44 0f b6 8d f0 03 00 00	movzx r9d, byte ptr [rbp + 0x3f0]
+3446	additional copied-record timing path	0xB378B3	44 0f b6 95 f8 03 00 00	movzx r10d, byte ptr [rbp + 0x3f8]
+3446	additional copied-record timing path	0xB378BB	0f 1f 44 00 00	nop dword ptr [rax + rax]
+3446	additional copied-record timing path	0xB378C0	38 59 06	cmp byte ptr [rcx + 6], bl
+3446	additional copied-record timing path	0xB378C3	74 71	je 0xb37936
+3446	additional copied-record timing path	0xB378C5	32 c0	xor al, al
+3446	additional copied-record timing path	0xB378C7	0f b6 51 04	movzx edx, byte ptr [rcx + 4]
+3446	additional copied-record timing path	0xB378CB	80 fa 06	cmp dl, 6
+3446	additional copied-record timing path	0xB378CE	75 1a	jne 0xb378ea
+3446	additional copied-record timing path	0xB378D0	c5 fa 10 09	vmovss xmm1, dword ptr [rcx]
+3446	additional copied-record timing path	0xB378D4	c5 f8 2f cc	vcomiss xmm1, xmm4
+3446	additional copied-record timing path	0xB378D8	77 5c	ja 0xb37936
+3446	additional copied-record timing path	0xB378DA	c5 da 59 c3	vmulss xmm0, xmm4, xmm3
+3446	additional copied-record timing path	0xB378DE	c5 f8 2f c1	vcomiss xmm0, xmm1
+3446	additional copied-record timing path	0xB378E2	72 24	jb 0xb37908
+3446	additional copied-record timing path	0xB378E4	41 0f b6 c3	movzx eax, r11b
+3446	additional copied-record timing path	0xB378E8	eb 1e	jmp 0xb37908
+3446	additional copied-record timing path	0xB378EA	80 fa 02	cmp dl, 2
+3446	additional copied-record timing path	0xB378ED	75 19	jne 0xb37908
+3446	additional copied-record timing path	0xB378EF	c5 fa 10 09	vmovss xmm1, dword ptr [rcx]
+3446	additional copied-record timing path	0xB378F3	c5 f8 2f ca	vcomiss xmm1, xmm2
+3446	additional copied-record timing path	0xB378F7	77 3d	ja 0xb37936
+3446	additional copied-record timing path	0xB378F9	c5 ea 59 c3	vmulss xmm0, xmm2, xmm3
+3446	additional copied-record timing path	0xB378FD	0f b6 c0	movzx eax, al
+3446	additional copied-record timing path	0xB37900	c5 f8 2f c1	vcomiss xmm0, xmm1
+3446	additional copied-record timing path	0xB37904	41 0f 43 c3	cmovae eax, r11d
+3446	additional copied-record timing path	0xB37908	44 88 9d 00 04 00 00	mov byte ptr [rbp + 0x400], r11b
+3446	additional copied-record timing path	0xB3790F	38 59 05	cmp byte ptr [rcx + 5], bl
+3446	additional copied-record timing path	0xB37912	74 12	je 0xb37926
+3446	additional copied-record timing path	0xB37914	45 84 d2	test r10b, r10b
+3446	additional copied-record timing path	0xB37917	74 0d	je 0xb37926
+3446	additional copied-record timing path	0xB37919	85 ff	test edi, edi
+3446	additional copied-record timing path	0xB3791B	75 09	jne 0xb37926
+3446	additional copied-record timing path	0xB3791D	8b 79 f8	mov edi, dword ptr [rcx - 8]
+3446	additional copied-record timing path	0xB37920	88 85 08 04 00 00	mov byte ptr [rbp + 0x408], al
+3446	additional copied-record timing path	0xB37926	45 84 c9	test r9b, r9b
+3446	additional copied-record timing path	0xB37929	74 0b	je 0xb37936
+3446	additional copied-record timing path	0xB3792B	85 f6	test esi, esi
+3446	additional copied-record timing path	0xB3792D	75 07	jne 0xb37936
+3446	additional copied-record timing path	0xB3792F	8b 71 f8	mov esi, dword ptr [rcx - 8]
+3446	additional copied-record timing path	0xB37932	88 44 24 31	mov byte ptr [rsp + 0x31], al
+3446	additional copied-record timing path	0xB37936	48 83 c1 10	add rcx, 0x10
+3446	copied-record limit initializer	0x12E49B	c5 fa 10 05 b1 67 00 06	vmovss xmm0, dword ptr [rip + 0x60067b1]
+3446	copied-record limit initializer	0x12E4A3	c5 fa 11 05 1d 91 fd 06	vmovss dword ptr [rip + 0x6fd911d], xmm0
+3446	copied-record initializer literal	0x6134C54	00 00 00 40	f32 2
+3446	copied-record limit initializer	0x12E59B	c5 fa 10 05 65 65 00 06	vmovss xmm0, dword ptr [rip + 0x6006565]
+3446	copied-record limit initializer	0x12E5A3	c5 fa 11 05 6d 90 fd 06	vmovss dword ptr [rip + 0x6fd906d], xmm0
+3446	copied-record initializer literal	0x6134B08	00 00 c0 3f	f32 1.5
+3446	copied-record limit initializer	0x12E89B	c5 fa 10 05 85 5e 00 06	vmovss xmm0, dword ptr [rip + 0x6005e85]
+3446	copied-record limit initializer	0x12E8A3	c5 fa 11 05 5d 8e fd 06	vmovss dword ptr [rip + 0x6fd8e5d], xmm0
+3446	copied-record initializer literal	0x6134728	9a 99 19 3e	f32 0.15
+3446	copied-record limit initializer	0x12E69B	c5 fa 10 05 5d 63 00 06	vmovss xmm0, dword ptr [rip + 0x600635d]
+3446	copied-record limit initializer	0x12E6A3	c5 fa 11 05 bd 8f fd 06	vmovss dword ptr [rip + 0x6fd8fbd], xmm0
+3446	copied-record initializer literal	0x6134A00	00 00 80 3f	f32 1
+3446	copied-record limit initializer	0x12E79B	c5 fa 10 05 c9 5f 00 06	vmovss xmm0, dword ptr [rip + 0x6005fc9]
+3446	copied-record limit initializer	0x12E7A3	c5 fa 11 05 0d 8f fd 06	vmovss dword ptr [rip + 0x6fd8f0d], xmm0
+3446	copied-record initializer literal	0x613476C	cd cc 4c 3e	f32 0.2
+3446	copied-record limit initializer	0x12E99B	c5 fa 10 05 41 5d 00 06	vmovss xmm0, dword ptr [rip + 0x6005d41]
+3446	copied-record limit initializer	0x12E9A3	c5 fa 11 05 ad 8d fd 06	vmovss dword ptr [rip + 0x6fd8dad], xmm0
+3446	copied-record initializer literal	0x61346E4	cd cc cc 3d	f32 0.1
+3460	156 entry and ABI	0x957F50	48 8b c4	mov rax, rsp
+3460	156 entry and ABI	0x957F53	48 89 58 10	mov qword ptr [rax + 0x10], rbx
+3460	156 entry and ABI	0x957F57	44 88 48 20	mov byte ptr [rax + 0x20], r9b
+3460	156 entry and ABI	0x957F5B	48 89 48 08	mov qword ptr [rax + 8], rcx
+3460	156 entry and ABI	0x957F5F	55	push rbp
+3460	156 entry and ABI	0x957F60	56	push rsi
+3460	156 entry and ABI	0x957F61	57	push rdi
+3460	156 entry and ABI	0x957F62	41 54	push r12
+3460	156 entry and ABI	0x957F64	41 55	push r13
+3460	156 entry and ABI	0x957F66	41 56	push r14
+3460	156 entry and ABI	0x957F68	41 57	push r15
+3460	156 entry and ABI	0x957F6A	48 8d a8 d8 fd ff ff	lea rbp, [rax - 0x228]
+3460	156 entry and ABI	0x957F71	48 81 ec f0 02 00 00	sub rsp, 0x2f0
+3460	156 entry and ABI	0x957F78	c5 f8 29 70 b8	vmovaps xmmword ptr [rax - 0x48], xmm6
+3460	156 entry and ABI	0x957F7D	c5 f8 29 78 a8	vmovaps xmmword ptr [rax - 0x58], xmm7
+3460	156 entry and ABI	0x957F82	c5 78 29 40 98	vmovaps xmmword ptr [rax - 0x68], xmm8
+3460	156 entry and ABI	0x957F87	c5 78 29 48 88	vmovaps xmmword ptr [rax - 0x78], xmm9
+3460	156 entry and ABI	0x957F8C	c5 78 29 90 78 ff ff ff	vmovaps xmmword ptr [rax - 0x88], xmm10
+3460	156 entry and ABI	0x957F94	c5 78 29 98 68 ff ff ff	vmovaps xmmword ptr [rax - 0x98], xmm11
+3460	156 entry and ABI	0x957F9C	c5 78 29 a0 58 ff ff ff	vmovaps xmmword ptr [rax - 0xa8], xmm12
+3460	156 entry and ABI	0x957FA4	c5 78 29 a8 48 ff ff ff	vmovaps xmmword ptr [rax - 0xb8], xmm13
+3460	156 entry and ABI	0x957FAC	c5 78 29 b0 38 ff ff ff	vmovaps xmmword ptr [rax - 0xc8], xmm14
+3460	156 entry and ABI	0x957FB4	45 0f b6 f1	movzx r14d, r9b
+3460	156 entry and ABI	0x957FB8	c5 78 28 d2	vmovaps xmm10, xmm2
+3460	156 entry and ABI	0x957FBC	4c 8b e2	mov r12, rdx
+3460	156 entry and ABI	0x957FBF	48 8b f1	mov rsi, rcx
+3460	guard/evade caller arguments and result	0xB3815E	49 8b 46 68	mov rax, qword ptr [r14 + 0x68]
+3460	guard/evade caller arguments and result	0xB38162	48 8b 48 40	mov rcx, qword ptr [rax + 0x40]
+3460	guard/evade caller arguments and result	0xB38166	48 8d 44 24 30	lea rax, [rsp + 0x30]
+3460	guard/evade caller arguments and result	0xB3816B	48 89 44 24 20	mov qword ptr [rsp + 0x20], rax
+3460	guard/evade caller arguments and result	0xB38170	41 b1 01	mov r9b, 1
+3460	guard/evade caller arguments and result	0xB38173	c5 f8 28 d7	vmovaps xmm2, xmm7
+3460	guard/evade caller arguments and result	0xB38177	48 8d 54 24 40	lea rdx, [rsp + 0x40]
+3460	guard/evade caller arguments and result	0xB3817C	48 8b 89 c0 00 00 00	mov rcx, qword ptr [rcx + 0xc0]
+3460	guard/evade caller arguments and result	0xB38183	e8 c8 fd e1 ff	call 0x957f50
+3460	guard/evade caller arguments and result	0xB38188	84 c0	test al, al
+3460	guard/evade caller arguments and result	0xB3818A	74 1c	je 0xb381a8
+3460	guard/evade caller arguments and result	0xB3818C	80 bd f8 03 00 00 00	cmp byte ptr [rbp + 0x3f8], 0
+3460	guard/evade caller arguments and result	0xB38193	74 13	je 0xb381a8
+3460	guard/evade caller arguments and result	0xB38195	85 ff	test edi, edi
+3460	guard/evade caller arguments and result	0xB38197	75 0f	jne 0xb381a8
+3460	guard/evade caller arguments and result	0xB38199	41 8b 7e 60	mov edi, dword ptr [r14 + 0x60]
+3460	guard/evade caller arguments and result	0xB3819D	0f b6 44 24 30	movzx eax, byte ptr [rsp + 0x30]
+3460	guard/evade caller arguments and result	0xB381A2	88 85 08 04 00 00	mov byte ptr [rbp + 0x408], al
+3460	guard/evade caller arguments and result	0xB381AD	49 8b 46 68	mov rax, qword ptr [r14 + 0x68]
+3460	guard/evade caller arguments and result	0xB381B1	48 8b 48 40	mov rcx, qword ptr [rax + 0x40]
+3460	guard/evade caller arguments and result	0xB381B5	48 8d 44 24 30	lea rax, [rsp + 0x30]
+3460	guard/evade caller arguments and result	0xB381BA	48 89 44 24 20	mov qword ptr [rsp + 0x20], rax
+3460	guard/evade caller arguments and result	0xB381BF	45 33 c9	xor r9d, r9d
+3460	guard/evade caller arguments and result	0xB381C2	c5 f8 28 d7	vmovaps xmm2, xmm7
+3460	guard/evade caller arguments and result	0xB381C6	48 8d 54 24 40	lea rdx, [rsp + 0x40]
+3460	guard/evade caller arguments and result	0xB381CB	48 8b 89 c0 00 00 00	mov rcx, qword ptr [rcx + 0xc0]
+3460	guard/evade caller arguments and result	0xB381D2	e8 79 fd e1 ff	call 0x957f50
+3460	guard/evade caller arguments and result	0xB381D7	84 c0	test al, al
+3460	guard/evade caller arguments and result	0xB381D9	74 23	je 0xb381fe
+3460	guard/evade caller arguments and result	0xB381DB	80 bd f0 03 00 00 00	cmp byte ptr [rbp + 0x3f0], 0
+3460	guard/evade caller arguments and result	0xB381E2	74 1a	je 0xb381fe
+3460	guard/evade caller arguments and result	0xB381E4	4c 8d 05 15 7e 4c ff	lea r8, [rip - 0xb381eb]
+3460	guard/evade caller arguments and result	0xB381EB	85 f6	test esi, esi
+3460	guard/evade caller arguments and result	0xB381ED	75 16	jne 0xb38205
+3460	guard/evade caller arguments and result	0xB381EF	41 8b 76 60	mov esi, dword ptr [r14 + 0x60]
+3460	guard/evade caller arguments and result	0xB381F3	0f b6 44 24 30	movzx eax, byte ptr [rsp + 0x30]
+3460	defender owner and position source	0xB37EC2	49 8b 45 08	mov rax, qword ptr [r13 + 8]
+3460	defender owner and position source	0xB37EC6	48 8b 48 68	mov rcx, qword ptr [rax + 0x68]
+3460	defender owner and position source	0xB37ECA	48 8d 54 24 50	lea rdx, [rsp + 0x50]
+3460	defender owner and position source	0xB37ECF	48 8b 89 a0 01 00 00	mov rcx, qword ptr [rcx + 0x1a0]
+3460	defender owner and position source	0xB37ED6	e8 15 40 a7 ff	call 0x5abef0
+3460	defender owner and position source	0xB37EDB	0f bf 48 0c	movsx ecx, word ptr [rax + 0xc]
+3460	defender owner and position source	0xB37EDF	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3460	defender owner and position source	0xB37EE3	c5 fa 2a c1	vcvtsi2ss xmm0, xmm0, ecx
+3460	defender owner and position source	0xB37EE7	c5 fa 59 05 69 14 60 05	vmulss xmm0, xmm0, dword ptr [rip + 0x5601469]
+3460	timing fraction formula and bool output	0x958549	c5 fa 10 53 04	vmovss xmm2, dword ptr [rbx + 4]
+3460	timing fraction formula and bool output	0x95854E	c5 ea 5c 03	vsubss xmm0, xmm2, dword ptr [rbx]
+3460	timing fraction formula and bool output	0x958552	c5 fa 59 0d 0e 2e 7a 06	vmulss xmm1, xmm0, dword ptr [rip + 0x67a2e0e]
+3460	timing fraction formula and bool output	0x95855A	c5 ea 5c d1	vsubss xmm2, xmm2, xmm1
+3460	timing fraction formula and bool output	0x95855E	c5 f8 2f fa	vcomiss xmm7, xmm2
+3460	timing fraction formula and bool output	0x958562	0f 97 c1	seta cl
+3460	timing fraction formula and bool output	0x958565	48 8b 85 50 02 00 00	mov rax, qword ptr [rbp + 0x250]
+3460	timing fraction formula and bool output	0x95856C	88 08	mov byte ptr [rax], cl
+3460	timing fraction formula and bool output	0x95856E	b0 01	mov al, 1
+3460	timing fraction formula and bool output	0x958570	e9 5c ff ff ff	jmp 0x9584d1
+3460	timing fraction formula and bool output	0x958575	cc	int3 
+3460	mode and row selection	0x958281	44 38 73 08	cmp byte ptr [rbx + 8], r14b
+3460	mode and row selection	0x958285	0f 85 0c 02 00 00	jne 0x958497
+3460	mode and row selection	0x95828B	c5 fa 10 4b 04	vmovss xmm1, dword ptr [rbx + 4]
+3460	mode and row selection	0x958290	c5 fa 10 03	vmovss xmm0, dword ptr [rbx]
+3460	mode and row selection	0x958294	c5 78 2f c7	vcomiss xmm8, xmm7
+3460	mode and row selection	0x958298	0f 87 f9 01 00 00	ja 0x958497
+3460	mode and row selection	0x95829E	c5 f8 2f c8	vcomiss xmm1, xmm0
+3460	native interval overlap gates	0x95828B	c5 fa 10 4b 04	vmovss xmm1, dword ptr [rbx + 4]
+3460	native interval overlap gates	0x958290	c5 fa 10 03	vmovss xmm0, dword ptr [rbx]
+3460	native interval overlap gates	0x958294	c5 78 2f c7	vcomiss xmm8, xmm7
+3460	native interval overlap gates	0x958298	0f 87 f9 01 00 00	ja 0x958497
+3460	native interval overlap gates	0x95829E	c5 f8 2f c8	vcomiss xmm1, xmm0
+3460	native interval overlap gates	0x9582A2	0f 86 ef 01 00 00	jbe 0x958497
+3460	native interval overlap gates	0x9582A8	c4 c1 78 2f c0	vcomiss xmm0, xmm8
+3460	native interval overlap gates	0x9582AD	76 0a	jbe 0x9582b9
+3460	native interval overlap gates	0x9582AF	c5 f8 2f c7	vcomiss xmm0, xmm7
+3460	native interval overlap gates	0x9582B3	0f 83 de 01 00 00	jae 0x958497
+3460	native interval overlap gates	0x9582B9	c5 78 2f c1	vcomiss xmm8, xmm1
+3460	native interval overlap gates	0x9582BD	72 0a	jb 0x9582c9
+3460	native interval overlap gates	0x9582BF	c5 f8 2f f9	vcomiss xmm7, xmm1
+3460	native interval overlap gates	0x9582C3	0f 83 ce 01 00 00	jae 0x958497
+3460	native planar range result	0x958478	c4 c1 7a 5c d3	vsubss xmm2, xmm0, xmm11
+3460	native planar range result	0x95847D	c5 da 59 c4	vmulss xmm0, xmm4, xmm4
+3460	native planar range result	0x958481	c5 ea 59 ca	vmulss xmm1, xmm2, xmm2
+3460	native planar range result	0x958485	c5 e2 59 db	vmulss xmm3, xmm3, xmm3
+3460	native planar range result	0x958489	c5 f2 58 c8	vaddss xmm1, xmm1, xmm0
+3460	native planar range result	0x95848D	c5 f8 2f cb	vcomiss xmm1, xmm3
+3460	native planar range result	0x958491	0f 86 b2 00 00 00	jbe 0x958549
+3460	native candidate publication	0xB3837E	41 88 85 23 02 00 00	mov byte ptr [r13 + 0x223], al
+3460	native candidate publication	0xB38385	41 89 bd 30 02 00 00	mov dword ptr [r13 + 0x230], edi
+3460	native candidate publication	0xB3838C	41 89 b5 34 02 00 00	mov dword ptr [r13 + 0x234], esi
+3460	native candidate publication	0xB3839A	41 88 85 38 02 00 00	mov byte ptr [r13 + 0x238], al
+3460	native candidate publication	0xB383A6	41 88 85 39 02 00 00	mov byte ptr [r13 + 0x239], al
+3460	native caller binds target component	0xB2D74C	48 8b d7	mov rdx, rdi
+3460	native caller binds target component	0xB2D74F	48 8b ce	mov rcx, rsi
+3460	native caller binds target component	0xB2D752	e8 b9 a5 00 00	call 0xb37d10
+3460	native local-user predicate (not exact controlled pointer)	0x5B2B20	48 8b 05 79 31 c0 06	mov rax, qword ptr [rip + 0x6c03179]
+3460	native local-user predicate (not exact controlled pointer)	0x5B2B27	48 8b 50 30	mov rdx, qword ptr [rax + 0x30]
+3460	native local-user predicate (not exact controlled pointer)	0x5B2B2B	48 8b 81 a0 00 00 00	mov rax, qword ptr [rcx + 0xa0]
+3460	native local-user predicate (not exact controlled pointer)	0x5B2B32	48 39 42 58	cmp qword ptr [rdx + 0x58], rax
+3460	native local-user predicate (not exact controlled pointer)	0x5B2B36	75 0c	jne 0x5b2b44
+3460	native local-user predicate (not exact controlled pointer)	0x5B2B38	80 b9 94 00 00 00 00	cmp byte ptr [rcx + 0x94], 0
+3460	native local-user predicate (not exact controlled pointer)	0x5B2B3F	74 03	je 0x5b2b44
+3460	native local-user predicate (not exact controlled pointer)	0x5B2B41	b0 01	mov al, 1
+3460	native local-user predicate (not exact controlled pointer)	0x5B2B43	c3	ret 
+3460	native local-user predicate (not exact controlled pointer)	0x5B2B44	32 c0	xor al, al
+3460	native local-user predicate (not exact controlled pointer)	0x5B2B46	c3	ret 
+3460	parent local-user gate	0xB2D648	ff 90 08 01 00 00	call qword ptr [rax + 0x108]
+3460	parent local-user gate	0xB2D64E	33 ed	xor ebp, ebp
+3460	parent local-user gate	0xB2D650	84 c0	test al, al
+3460	parent local-user gate	0xB2D652	0f 84 0a 01 00 00	je 0xb2d762
+3460	parent local-user gate	0xB2D65F	ff 90 78 01 00 00	call qword ptr [rax + 0x178]
+3460	parent local-user gate	0xB2D665	84 c0	test al, al
+3460	parent local-user gate	0xB2D667	0f 84 f5 00 00 00	je 0xb2d762
+3460	parent local-user gate	0xB2D769	ff 90 78 01 00 00	call qword ptr [rax + 0x178]
+3460	parent local-user gate	0xB2D76F	84 c0	test al, al
+3460	parent local-user gate	0xB2D771	0f 84 cb 00 00 00	je 0xb2d842
+3460	fraction initializer 0.5	0xFADCB	c5 fa 10 05 7d dd 03 06	vmovss xmm0, dword ptr [rip + 0x603dd7d]
+3460	fraction initializer 0.5	0xFADD3	c5 fa 11 05 8d 05 00 07	vmovss dword ptr [rip + 0x700058d], xmm0
+3460	fraction initializer 0.5	0xFADDB	c5 fa 11 05 89 05 00 07	vmovss dword ptr [rip + 0x7000589], xmm0
+3460	fraction initializer literal	0x6138B50	00 00 00 3f	f32 0.5
+3460	additional copied-record timing path	0xB382B3	c5 fa 10 1d ad 30 5c 06	vmovss xmm3, dword ptr [rip + 0x65c30ad]
+3460	additional copied-record timing path	0xB382BB	44 0f b6 8d f0 03 00 00	movzx r9d, byte ptr [rbp + 0x3f0]
+3460	additional copied-record timing path	0xB382C3	44 0f b6 95 f8 03 00 00	movzx r10d, byte ptr [rbp + 0x3f8]
+3460	additional copied-record timing path	0xB382CB	0f 1f 44 00 00	nop dword ptr [rax + rax]
+3460	additional copied-record timing path	0xB382D0	38 59 06	cmp byte ptr [rcx + 6], bl
+3460	additional copied-record timing path	0xB382D3	74 71	je 0xb38346
+3460	additional copied-record timing path	0xB382D5	32 c0	xor al, al
+3460	additional copied-record timing path	0xB382D7	0f b6 51 04	movzx edx, byte ptr [rcx + 4]
+3460	additional copied-record timing path	0xB382DB	80 fa 06	cmp dl, 6
+3460	additional copied-record timing path	0xB382DE	75 1a	jne 0xb382fa
+3460	additional copied-record timing path	0xB382E0	c5 fa 10 09	vmovss xmm1, dword ptr [rcx]
+3460	additional copied-record timing path	0xB382E4	c5 f8 2f cc	vcomiss xmm1, xmm4
+3460	additional copied-record timing path	0xB382E8	77 5c	ja 0xb38346
+3460	additional copied-record timing path	0xB382EA	c5 da 59 c3	vmulss xmm0, xmm4, xmm3
+3460	additional copied-record timing path	0xB382EE	c5 f8 2f c1	vcomiss xmm0, xmm1
+3460	additional copied-record timing path	0xB382F2	72 24	jb 0xb38318
+3460	additional copied-record timing path	0xB382F4	41 0f b6 c3	movzx eax, r11b
+3460	additional copied-record timing path	0xB382F8	eb 1e	jmp 0xb38318
+3460	additional copied-record timing path	0xB382FA	80 fa 02	cmp dl, 2
+3460	additional copied-record timing path	0xB382FD	75 19	jne 0xb38318
+3460	additional copied-record timing path	0xB382FF	c5 fa 10 09	vmovss xmm1, dword ptr [rcx]
+3460	additional copied-record timing path	0xB38303	c5 f8 2f ca	vcomiss xmm1, xmm2
+3460	additional copied-record timing path	0xB38307	77 3d	ja 0xb38346
+3460	additional copied-record timing path	0xB38309	c5 ea 59 c3	vmulss xmm0, xmm2, xmm3
+3460	additional copied-record timing path	0xB3830D	0f b6 c0	movzx eax, al
+3460	additional copied-record timing path	0xB38310	c5 f8 2f c1	vcomiss xmm0, xmm1
+3460	additional copied-record timing path	0xB38314	41 0f 43 c3	cmovae eax, r11d
+3460	additional copied-record timing path	0xB38318	44 88 9d 00 04 00 00	mov byte ptr [rbp + 0x400], r11b
+3460	additional copied-record timing path	0xB3831F	38 59 05	cmp byte ptr [rcx + 5], bl
+3460	additional copied-record timing path	0xB38322	74 12	je 0xb38336
+3460	additional copied-record timing path	0xB38324	45 84 d2	test r10b, r10b
+3460	additional copied-record timing path	0xB38327	74 0d	je 0xb38336
+3460	additional copied-record timing path	0xB38329	85 ff	test edi, edi
+3460	additional copied-record timing path	0xB3832B	75 09	jne 0xb38336
+3460	additional copied-record timing path	0xB3832D	8b 79 f8	mov edi, dword ptr [rcx - 8]
+3460	additional copied-record timing path	0xB38330	88 85 08 04 00 00	mov byte ptr [rbp + 0x408], al
+3460	additional copied-record timing path	0xB38336	45 84 c9	test r9b, r9b
+3460	additional copied-record timing path	0xB38339	74 0b	je 0xb38346
+3460	additional copied-record timing path	0xB3833B	85 f6	test esi, esi
+3460	additional copied-record timing path	0xB3833D	75 07	jne 0xb38346
+3460	additional copied-record timing path	0xB3833F	8b 71 f8	mov esi, dword ptr [rcx - 8]
+3460	additional copied-record timing path	0xB38342	88 44 24 31	mov byte ptr [rsp + 0x31], al
+3460	additional copied-record timing path	0xB38346	48 83 c1 10	add rcx, 0x10
+3460	copied-record limit initializer	0x12E49B	c5 fa 10 05 89 aa 00 06	vmovss xmm0, dword ptr [rip + 0x600aa89]
+3460	copied-record limit initializer	0x12E4A3	c5 fa 11 05 2d d2 fd 06	vmovss dword ptr [rip + 0x6fdd22d], xmm0
+3460	copied-record initializer literal	0x6138F2C	00 00 00 40	f32 2
+3460	copied-record limit initializer	0x12E59B	c5 fa 10 05 3d a8 00 06	vmovss xmm0, dword ptr [rip + 0x600a83d]
+3460	copied-record limit initializer	0x12E5A3	c5 fa 11 05 7d d1 fd 06	vmovss dword ptr [rip + 0x6fdd17d], xmm0
+3460	copied-record initializer literal	0x6138DE0	00 00 c0 3f	f32 1.5
+3460	copied-record limit initializer	0x12E89B	c5 fa 10 05 5d a1 00 06	vmovss xmm0, dword ptr [rip + 0x600a15d]
+3460	copied-record limit initializer	0x12E8A3	c5 fa 11 05 6d cf fd 06	vmovss dword ptr [rip + 0x6fdcf6d], xmm0
+3460	copied-record initializer literal	0x6138A00	9a 99 19 3e	f32 0.15
+3460	copied-record limit initializer	0x12E69B	c5 fa 10 05 35 a6 00 06	vmovss xmm0, dword ptr [rip + 0x600a635]
+3460	copied-record limit initializer	0x12E6A3	c5 fa 11 05 cd d0 fd 06	vmovss dword ptr [rip + 0x6fdd0cd], xmm0
+3460	copied-record initializer literal	0x6138CD8	00 00 80 3f	f32 1
+3460	copied-record limit initializer	0x12E79B	c5 fa 10 05 a5 a2 00 06	vmovss xmm0, dword ptr [rip + 0x600a2a5]
+3460	copied-record limit initializer	0x12E7A3	c5 fa 11 05 1d d0 fd 06	vmovss dword ptr [rip + 0x6fdd01d], xmm0
+3460	copied-record initializer literal	0x6138A48	cd cc 4c 3e	f32 0.2
+3460	copied-record limit initializer	0x12E99B	c5 fa 10 05 19 a0 00 06	vmovss xmm0, dword ptr [rip + 0x600a019]
+3460	copied-record limit initializer	0x12E9A3	c5 fa 11 05 bd ce fd 06	vmovss dword ptr [rip + 0x6fdcebd], xmm0
+3460	copied-record initializer literal	0x61389BC	cd cc cc 3d	f32 0.1
+2976	native range allowance initialization	0xEB33B	c5 fa 10 05 05 80 c8 05	vmovss xmm0, dword ptr [rip + 0x5c88005]
+2976	native range allowance initialization	0xEB343	c5 fa 11 05 8d 9b bc 06	vmovss dword ptr [rip + 0x6bc9b8d], xmm0
+2976	native range allowance initialization	0xEB34B	c5 fa 11 05 89 9b bc 06	vmovss dword ptr [rip + 0x6bc9b89], xmm0
+2976	range allowance literal	0x5D73348	00 00 20 40	f32 2.5
+2976	native range allowance use	0x873B9D	c5 fa 58 1d 33 13 44 06	vaddss xmm3, xmm0, dword ptr [rip + 0x6441333]
+2976	input key name reference	0xA30E27	48 8d 0d a2 3f b9 04	lea rcx, [rip + 0x4b93fa2]
+2976	input key string	0x55C4DD0	4b 65 79 5f 4a 75 73 74 47 75 61 72 64 00	Key_JustGuard
+2976	input key name reference	0xA30E66	48 8d 0d 73 3f b9 04	lea rcx, [rip + 0x4b93f73]
+2976	input key string	0x55C4DE0	4b 65 79 5f 4a 75 73 74 45 76 61 64 65 00	Key_JustEvade
+2976	existing controlled-actor offset 193 extraction	0x39A0F8	48 8b 0d 91 f0 9c 06	mov rcx, qword ptr [rip + 0x69cf091]
+2976	existing controlled-actor offset 193 extraction	0x39A0FF	48 8b 49 30	mov rcx, qword ptr [rcx + 0x30]
+2976	existing controlled-actor offset 193 extraction	0x39A103	e8 d8 a3 51 00	call 0x8b44e0
+2976	existing controlled-actor offset 193 extraction	0x39A108	90	nop 
+2976	existing controlled-actor offset 193 extraction	0x39A109	41 be 01 00 00 00	mov r14d, 1
+2976	existing controlled-actor offset 193 extraction	0x39A10F	40 38 7c 24 70	cmp byte ptr [rsp + 0x70], dil
+2976	existing controlled-actor offset 194 extraction	0x39A0F8	48 8b 0d 91 f0 9c 06	mov rcx, qword ptr [rip + 0x69cf091]
+2976	existing controlled-actor offset 194 extraction	0x39A0FF	48 8b 49 30	mov rcx, qword ptr [rcx + 0x30]
+2976	existing controlled-actor offset 194 extraction	0x39A103	e8 d8 a3 51 00	call 0x8b44e0
+2976	existing controlled-actor offset 194 extraction	0x39A108	90	nop 
+2976	existing controlled-actor offset 194 extraction	0x39A109	41 be 01 00 00 00	mov r14d, 1
+2976	existing controlled-actor offset 194 extraction	0x39A10F	40 38 7c 24 70	cmp byte ptr [rsp + 0x70], dil
+2976	existing controlled-actor offset 191 extraction	0x8B465B	49 8b 46 58	mov rax, qword ptr [r14 + 0x58]
+2976	existing controlled-actor offset 191 extraction	0x8B465F	4c 8b b0 d8 00 00 00	mov r14, qword ptr [rax + 0xd8]
+2976	existing controlled-actor offset 191 extraction	0x8B4666	4d 85 f6	test r14, r14
+2976	existing controlled-actor offset 191 extraction	0x8B4669	74 1f	je 0x8b468a
+2976	existing controlled-actor offset 191 extraction	0x8B466B	ba 04 00 00 00	mov edx, 4
+2976	existing controlled-actor offset 191 extraction	0x8B4670	41 b8 10 00 00 00	mov r8d, 0x10
+2976	existing controlled-actor offset 191 extraction	0x8B4676	49 8b 06	mov rax, qword ptr [r14]
+2976	guard difficulty event kinds	0x55B57B8	1f 20 21	u8[3]
+2976	evade difficulty event kinds	0x55B57B4	22 23 24	u8[3]
+3392	native range allowance initialization	0xFACCB	c5 fa 10 05 45 5f 03 06	vmovss xmm0, dword ptr [rip + 0x6035f45]
+3392	native range allowance initialization	0xFACD3	c5 fa 11 05 0d 77 ff 06	vmovss dword ptr [rip + 0x6ff770d], xmm0
+3392	native range allowance initialization	0xFACDB	c5 fa 11 05 09 77 ff 06	vmovss dword ptr [rip + 0x6ff7709], xmm0
+3392	range allowance literal	0x6130C18	00 00 20 40	f32 2.5
+3392	native range allowance use	0x95709A	c5 fa 58 1d 46 b3 79 06	vaddss xmm3, xmm0, dword ptr [rip + 0x679b346]
+3392	native range allowance use	0x9570BE	c5 fa 58 1d 22 b3 79 06	vaddss xmm3, xmm0, dword ptr [rip + 0x679b322]
+3392	input key name reference	0xB36AC9	48 8d 0d 28 d4 e0 04	lea rcx, [rip + 0x4e0d428]
+3392	input key string	0x5943EF8	4b 65 79 5f 4a 75 73 74 47 75 61 72 64 00	Key_JustGuard
+3392	input key name reference	0xB36B08	48 8d 0d d9 d3 e0 04	lea rcx, [rip + 0x4e0d3d9]
+3392	input key string	0x5943EE8	4b 65 79 5f 4a 75 73 74 45 76 61 64 65 00	Key_JustEvade
+3392	existing controlled-actor offset 193 extraction	0x3EAC28	48 8b 0d 91 1f dc 06	mov rcx, qword ptr [rip + 0x6dc1f91]
+3392	existing controlled-actor offset 193 extraction	0x3EAC2F	48 8b 49 30	mov rcx, qword ptr [rcx + 0x30]
+3392	existing controlled-actor offset 193 extraction	0x3EAC33	e8 88 15 5b 00	call 0x99c1c0
+3392	existing controlled-actor offset 193 extraction	0x3EAC38	90	nop 
+3392	existing controlled-actor offset 193 extraction	0x3EAC39	41 be 01 00 00 00	mov r14d, 1
+3392	existing controlled-actor offset 193 extraction	0x3EAC3F	40 38 7c 24 70	cmp byte ptr [rsp + 0x70], dil
+3392	existing controlled-actor offset 194 extraction	0x3EAC28	48 8b 0d 91 1f dc 06	mov rcx, qword ptr [rip + 0x6dc1f91]
+3392	existing controlled-actor offset 194 extraction	0x3EAC2F	48 8b 49 30	mov rcx, qword ptr [rcx + 0x30]
+3392	existing controlled-actor offset 194 extraction	0x3EAC33	e8 88 15 5b 00	call 0x99c1c0
+3392	existing controlled-actor offset 194 extraction	0x3EAC38	90	nop 
+3392	existing controlled-actor offset 194 extraction	0x3EAC39	41 be 01 00 00 00	mov r14d, 1
+3392	existing controlled-actor offset 194 extraction	0x3EAC3F	40 38 7c 24 70	cmp byte ptr [rsp + 0x70], dil
+3392	existing controlled-actor offset 191 extraction	0x99C33B	49 8b 46 58	mov rax, qword ptr [r14 + 0x58]
+3392	existing controlled-actor offset 191 extraction	0x99C33F	4c 8b b0 d8 00 00 00	mov r14, qword ptr [rax + 0xd8]
+3392	existing controlled-actor offset 191 extraction	0x99C346	4d 85 f6	test r14, r14
+3392	existing controlled-actor offset 191 extraction	0x99C349	74 1f	je 0x99c36a
+3392	existing controlled-actor offset 191 extraction	0x99C34B	ba 04 00 00 00	mov edx, 4
+3392	existing controlled-actor offset 191 extraction	0x99C350	41 b8 10 00 00 00	mov r8d, 0x10
+3392	existing controlled-actor offset 191 extraction	0x99C356	49 8b 06	mov rax, qword ptr [r14]
+3424	native range allowance initialization	0xFACCB	c5 fa 10 05 85 7f 03 06	vmovss xmm0, dword ptr [rip + 0x6037f85]
+3424	native range allowance initialization	0xFACD3	c5 fa 11 05 3d 95 ff 06	vmovss dword ptr [rip + 0x6ff953d], xmm0
+3424	native range allowance initialization	0xFACDB	c5 fa 11 05 39 95 ff 06	vmovss dword ptr [rip + 0x6ff9539], xmm0
+3424	range allowance literal	0x6132C58	00 00 20 40	f32 2.5
+3424	native range allowance use	0x9578CA	c5 fa 58 1d 46 c9 79 06	vaddss xmm3, xmm0, dword ptr [rip + 0x679c946]
+3424	native range allowance use	0x9578EE	c5 fa 58 1d 22 c9 79 06	vaddss xmm3, xmm0, dword ptr [rip + 0x679c922]
+3424	input key name reference	0xB372C9	48 8d 0d a0 eb e0 04	lea rcx, [rip + 0x4e0eba0]
+3424	input key string	0x5945E70	4b 65 79 5f 4a 75 73 74 47 75 61 72 64 00	Key_JustGuard
+3424	input key name reference	0xB37308	48 8d 0d a1 eb e0 04	lea rcx, [rip + 0x4e0eba1]
+3424	input key string	0x5945EB0	4b 65 79 5f 4a 75 73 74 45 76 61 64 65 00	Key_JustEvade
+3424	existing controlled-actor offset 193 extraction	0x3EAD28	48 8b 0d 21 3d dc 06	mov rcx, qword ptr [rip + 0x6dc3d21]
+3424	existing controlled-actor offset 193 extraction	0x3EAD2F	48 8b 49 30	mov rcx, qword ptr [rcx + 0x30]
+3424	existing controlled-actor offset 193 extraction	0x3EAD33	e8 b8 1c 5b 00	call 0x99c9f0
+3424	existing controlled-actor offset 193 extraction	0x3EAD38	90	nop 
+3424	existing controlled-actor offset 193 extraction	0x3EAD39	41 be 01 00 00 00	mov r14d, 1
+3424	existing controlled-actor offset 193 extraction	0x3EAD3F	40 38 7c 24 70	cmp byte ptr [rsp + 0x70], dil
+3424	existing controlled-actor offset 194 extraction	0x3EAD28	48 8b 0d 21 3d dc 06	mov rcx, qword ptr [rip + 0x6dc3d21]
+3424	existing controlled-actor offset 194 extraction	0x3EAD2F	48 8b 49 30	mov rcx, qword ptr [rcx + 0x30]
+3424	existing controlled-actor offset 194 extraction	0x3EAD33	e8 b8 1c 5b 00	call 0x99c9f0
+3424	existing controlled-actor offset 194 extraction	0x3EAD38	90	nop 
+3424	existing controlled-actor offset 194 extraction	0x3EAD39	41 be 01 00 00 00	mov r14d, 1
+3424	existing controlled-actor offset 194 extraction	0x3EAD3F	40 38 7c 24 70	cmp byte ptr [rsp + 0x70], dil
+3424	existing controlled-actor offset 191 extraction	0x99CB6B	49 8b 46 58	mov rax, qword ptr [r14 + 0x58]
+3424	existing controlled-actor offset 191 extraction	0x99CB6F	4c 8b b0 d8 00 00 00	mov r14, qword ptr [rax + 0xd8]
+3424	existing controlled-actor offset 191 extraction	0x99CB76	4d 85 f6	test r14, r14
+3424	existing controlled-actor offset 191 extraction	0x99CB79	74 1f	je 0x99cb9a
+3424	existing controlled-actor offset 191 extraction	0x99CB7B	ba 04 00 00 00	mov edx, 4
+3424	existing controlled-actor offset 191 extraction	0x99CB80	41 b8 10 00 00 00	mov r8d, 0x10
+3424	existing controlled-actor offset 191 extraction	0x99CB86	49 8b 06	mov rax, qword ptr [r14]
+3446	native range allowance initialization	0xFACCB	c5 fa 10 05 05 a0 03 06	vmovss xmm0, dword ptr [rip + 0x603a005]
+3446	native range allowance initialization	0xFACD3	c5 fa 11 05 2d c5 ff 06	vmovss dword ptr [rip + 0x6ffc52d], xmm0
+3446	native range allowance initialization	0xFACDB	c5 fa 11 05 29 c5 ff 06	vmovss dword ptr [rip + 0x6ffc529], xmm0
+3446	range allowance literal	0x6134CD8	00 00 20 40	f32 2.5
+3446	native range allowance use	0x9578FA	c5 fa 58 1d 06 f9 79 06	vaddss xmm3, xmm0, dword ptr [rip + 0x679f906]
+3446	native range allowance use	0x95791E	c5 fa 58 1d e2 f8 79 06	vaddss xmm3, xmm0, dword ptr [rip + 0x679f8e2]
+3446	input key name reference	0xB37389	48 8d 0d d8 0b e1 04	lea rcx, [rip + 0x4e10bd8]
+3446	input key string	0x5947F68	4b 65 79 5f 4a 75 73 74 47 75 61 72 64 00	Key_JustGuard
+3446	input key name reference	0xB373C8	48 8d 0d 59 0b e1 04	lea rcx, [rip + 0x4e10b59]
+3446	input key string	0x5947F28	4b 65 79 5f 4a 75 73 74 45 76 61 64 65 00	Key_JustEvade
+3446	existing controlled-actor offset 193 extraction	0x3EAD68	48 8b 0d d1 6c dc 06	mov rcx, qword ptr [rip + 0x6dc6cd1]
+3446	existing controlled-actor offset 193 extraction	0x3EAD6F	48 8b 49 30	mov rcx, qword ptr [rcx + 0x30]
+3446	existing controlled-actor offset 193 extraction	0x3EAD73	e8 38 1d 5b 00	call 0x99cab0
+3446	existing controlled-actor offset 193 extraction	0x3EAD78	90	nop 
+3446	existing controlled-actor offset 193 extraction	0x3EAD79	41 be 01 00 00 00	mov r14d, 1
+3446	existing controlled-actor offset 193 extraction	0x3EAD7F	40 38 7c 24 70	cmp byte ptr [rsp + 0x70], dil
+3446	existing controlled-actor offset 194 extraction	0x3EAD68	48 8b 0d d1 6c dc 06	mov rcx, qword ptr [rip + 0x6dc6cd1]
+3446	existing controlled-actor offset 194 extraction	0x3EAD6F	48 8b 49 30	mov rcx, qword ptr [rcx + 0x30]
+3446	existing controlled-actor offset 194 extraction	0x3EAD73	e8 38 1d 5b 00	call 0x99cab0
+3446	existing controlled-actor offset 194 extraction	0x3EAD78	90	nop 
+3446	existing controlled-actor offset 194 extraction	0x3EAD79	41 be 01 00 00 00	mov r14d, 1
+3446	existing controlled-actor offset 194 extraction	0x3EAD7F	40 38 7c 24 70	cmp byte ptr [rsp + 0x70], dil
+3446	existing controlled-actor offset 191 extraction	0x99CC2B	49 8b 46 58	mov rax, qword ptr [r14 + 0x58]
+3446	existing controlled-actor offset 191 extraction	0x99CC2F	4c 8b b0 d8 00 00 00	mov r14, qword ptr [rax + 0xd8]
+3446	existing controlled-actor offset 191 extraction	0x99CC36	4d 85 f6	test r14, r14
+3446	existing controlled-actor offset 191 extraction	0x99CC39	74 1f	je 0x99cc5a
+3446	existing controlled-actor offset 191 extraction	0x99CC3B	ba 04 00 00 00	mov edx, 4
+3446	existing controlled-actor offset 191 extraction	0x99CC40	41 b8 10 00 00 00	mov r8d, 0x10
+3446	existing controlled-actor offset 191 extraction	0x99CC46	49 8b 06	mov rax, qword ptr [r14]
+3460	native range allowance initialization	0xFACCB	c5 fa 10 05 dd e2 03 06	vmovss xmm0, dword ptr [rip + 0x603e2dd]
+3460	native range allowance initialization	0xFACD3	c5 fa 11 05 3d 06 00 07	vmovss dword ptr [rip + 0x700063d], xmm0
+3460	native range allowance initialization	0xFACDB	c5 fa 11 05 39 06 00 07	vmovss dword ptr [rip + 0x7000639], xmm0
+3460	range allowance literal	0x6138FB0	00 00 20 40	f32 2.5
+3460	native range allowance use	0x95843A	c5 fa 58 1d d6 2e 7a 06	vaddss xmm3, xmm0, dword ptr [rip + 0x67a2ed6]
+3460	native range allowance use	0x95845E	c5 fa 58 1d b2 2e 7a 06	vaddss xmm3, xmm0, dword ptr [rip + 0x67a2eb2]
+3460	input key name reference	0xB37D99	48 8d 0d 48 42 e1 04	lea rcx, [rip + 0x4e14248]
+3460	input key string	0x594BFE8	4b 65 79 5f 4a 75 73 74 47 75 61 72 64 00	Key_JustGuard
+3460	input key name reference	0xB37DD8	48 8d 0d c9 41 e1 04	lea rcx, [rip + 0x4e141c9]
+3460	input key string	0x594BFA8	4b 65 79 5f 4a 75 73 74 45 76 61 64 65 00	Key_JustEvade
+3460	existing controlled-actor offset 193 extraction	0x3EB1E8	48 8b 0d b1 aa dc 06	mov rcx, qword ptr [rip + 0x6dcaab1]
+3460	existing controlled-actor offset 193 extraction	0x3EB1EF	48 8b 49 30	mov rcx, qword ptr [rcx + 0x30]
+3460	existing controlled-actor offset 193 extraction	0x3EB1F3	e8 08 24 5b 00	call 0x99d600
+3460	existing controlled-actor offset 193 extraction	0x3EB1F8	90	nop 
+3460	existing controlled-actor offset 193 extraction	0x3EB1F9	41 be 01 00 00 00	mov r14d, 1
+3460	existing controlled-actor offset 193 extraction	0x3EB1FF	40 38 7c 24 70	cmp byte ptr [rsp + 0x70], dil
+3460	existing controlled-actor offset 194 extraction	0x3EB1E8	48 8b 0d b1 aa dc 06	mov rcx, qword ptr [rip + 0x6dcaab1]
+3460	existing controlled-actor offset 194 extraction	0x3EB1EF	48 8b 49 30	mov rcx, qword ptr [rcx + 0x30]
+3460	existing controlled-actor offset 194 extraction	0x3EB1F3	e8 08 24 5b 00	call 0x99d600
+3460	existing controlled-actor offset 194 extraction	0x3EB1F8	90	nop 
+3460	existing controlled-actor offset 194 extraction	0x3EB1F9	41 be 01 00 00 00	mov r14d, 1
+3460	existing controlled-actor offset 194 extraction	0x3EB1FF	40 38 7c 24 70	cmp byte ptr [rsp + 0x70], dil
+3460	existing controlled-actor offset 191 extraction	0x99D77B	49 8b 46 58	mov rax, qword ptr [r14 + 0x58]
+3460	existing controlled-actor offset 191 extraction	0x99D77F	4c 8b b0 d8 00 00 00	mov r14, qword ptr [rax + 0xd8]
+3460	existing controlled-actor offset 191 extraction	0x99D786	4d 85 f6	test r14, r14
+3460	existing controlled-actor offset 191 extraction	0x99D789	74 1f	je 0x99d7aa
+3460	existing controlled-actor offset 191 extraction	0x99D78B	ba 04 00 00 00	mov edx, 4
+3460	existing controlled-actor offset 191 extraction	0x99D790	41 b8 10 00 00 00	mov r8d, 0x10
+3460	existing controlled-actor offset 191 extraction	0x99D796	49 8b 06	mov rax, qword ptr [r14]

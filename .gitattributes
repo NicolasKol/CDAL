@@ -1,0 +1,9 @@
+tools/ghidra/*.sh text eol=lf
+include/cdal/ids.h text eol=lf
+include/cdal/ids.hpp text eol=lf
+bsx/lua/ids.lua text eol=lf
+docs/reference/ids.* text eol=lf
+docs/reference/mods.* text eol=lf
+docs/reference/credits.md text eol=lf
+docs/reference/compat/*.md text eol=lf
+studio/app/src/lib/bsx_api_catalog.ts text eol=lf

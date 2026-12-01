@@ -1,0 +1,212 @@
+{
+  "symbols": [
+    {
+      "id": 1545,
+      "name": "ProgressGauge::ReadRatio",
+      "kind": "function",
+      "description": "Entry of a gauge-like ratio function. The function copies entry RCX to RDI and entry RDX to RBX. On one path it converts the u16 values at [RDI+0x4A] and [RDI+0x48] to floats and divides the former by the latter. The two entry arguments, ownership, full prototype, return paths and gameplay meaning are not established; the name describes the observed arithmetic rather than a proven game class. On 2976 the ratio fragment is 30 bytes after the entry; on later checked builds it is 33 bytes after. Entry and fragment checked offline against seven images; no gameplay validation. This ID alone does not reproduce the ASI's thread-local and membership checks. See bsx/lua/recipes/r3-stacks.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. On 1.0.0.3840 the ratio fragment is 0x34 bytes after the entry (the definition check before it now goes through the table lookup, its byte at row +0x7C, was +0x84); RCX to RDI, RDX to RBX and the +0x4A/+0x48 words are unchanged. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "0F B7 47 4A C5 F0 57 C9 C5 F2 2A C8 0F B7 47 48 C5 F8 57 C0 C5 FA 2A C0 C5 F2 5E C8",
+          "ops": [
+            "add -30",
+            "expect 48 89 5C 24 ?? 57 48 83 EC ?? 48 8B DA 48 8B F9"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: same site instruction, surrounding code 0.92 alike, described offsets present on both builds"
+        },
+        {
+          "pattern": "0F B7 47 4A C5 F0 57 C9 C5 F2 2A C8 0F B7 47 48 C5 F8 57 C0 C5 FA 2A C0 C5 F2 5E C8",
+          "ops": [
+            "add -30",
+            "expect 48 89 5C 24 08 57 48 83 EC 30 48 8B DA 48 8B F9"
+          ],
+          "source": "g3-stacks: unique ratio fragment and entry shape in 2976."
+        },
+        {
+          "pattern": "0F B7 47 4A C5 F0 57 C9 C5 F2 2A C8 0F B7 47 48 C5 F8 57 C0 C5 FA 2A C0 C5 F2 5E C8",
+          "ops": [
+            "add -33",
+            "expect 48 89 5C 24 08 57 48 83 EC 20 48 8B DA 48 8B F9 0F B7 11"
+          ],
+          "source": "g3-stacks: unique ratio fragment and entry shape in 3392/3424/3446/3460/3462/3479."
+        },
+        {
+          "pattern": "rtti .?AVServerQuestManager@pa@@",
+          "ops": [
+            "ptr 0x150",
+            "find_in_func 4D 8D 47 08 41 0F B7 D6 49 8B CD E8 ?? ?? ?? ?? 84 C0 74 ??",
+            "add 0xB",
+            "rip 1 5",
+            "find_in_func 49 8B D1 49 8B C8 E8 ?? ?? ?? ?? C5 FA 10 0D ?? ?? ?? ?? C5 F8 2F C8",
+            "add 0x6",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 57 48 83 EC ?? 48 8B DA 48 8B F9 E8 ?? ?? ?? ?? 80 B8 84 00 00 00 00 75 ??",
+            "find_in_func 0F B7 47 ?? C5 F0 57 C9 C5 F2 2A C8 0F B7 47 ?? C5 F8 57 C0 C5 FA 2A C0 C5 F2 5E C8",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 2 builds"
+        },
+        {
+          "pattern": "0F B7 47 4A C5 F0 57 C9 C5 F2 2A C8 0F B7 47 48 C5 F8 57 C0 C5 FA 2A C0 C5 F2 5E C8",
+          "ops": [
+            "add -0x34",
+            "expect 48 89 5C 24 ?? 57 48 83 EC ?? 48 8B DA 48 8B F9 0F B7 11"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the ratio fragment, 0x34 bytes after the entry on 1.0.0.3840"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "The entry copies RCX to RDI and RDX to RBX; the ratio fragment converts [RDI+0x4A] and [RDI+0x48] to floats and divides them.", "checked_builds": ["1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 1546,
+      "name": "ProgressGauge::RatioNumerator",
+      "kind": "offset",
+      "description": "Byte offset of the u16 numerator loaded into EAX from RDI in a path through ProgressGauge::ReadRatio (1545); the checked instruction is movzx eax, word [rdi+0x4A] on all seven images. No ownership, thread, mutation or gameplay contract is implied by this offset. Offline evidence only; see bsx/lua/recipes/r3-stacks.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "0F B7 47 4A C5 F0 57 C9 C5 F2 2A C8 0F B7 47 48 C5 F8 57 C0 C5 FA 2A C0 C5 F2 5E C8",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "g3-stacks: unique ratio fragment and numerator load across seven images."
+        },
+        {
+          "pattern": "0F B7 47 ?? C5 F0 57 C9 C5 F2 2A C8 0F B7 47 ?? C5 F8 57 C0",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVServerQuestManager@pa@@",
+          "ops": [
+            "ptr 0x150",
+            "find_in_func 4D 8D 47 08 41 0F B7 D6 49 8B CD E8 ?? ?? ?? ?? 84 C0 74 ??",
+            "add 0xB",
+            "rip 1 5",
+            "find_in_func 49 8B D1 49 8B C8 E8 ?? ?? ?? ?? C5 FA 10 0D ?? ?? ?? ?? C5 F8 2F C8",
+            "add 0x6",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 57 48 83 EC ?? 48 8B DA 48 8B F9 E8 ?? ?? ?? ?? 80 B8 84 00 00 00 00 75 ??",
+            "find_in_func 0F B7 47 ?? C5 F0 57 C9 C5 F2 2A C8 0F B7 47 ?? C5 F8 57 C0 C5 FA 2A C0 C5 F2 5E C8",
+            "read u8 0x03"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The ratio path at ReadRatio entry +0x1E executes movzx eax, word ptr [rdi+0x4A] and converts EAX into XMM1 on both builds. The vdivss instruction uses XMM1 as its numerator.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1547,
+      "name": "ProgressGauge::RatioDenominator",
+      "kind": "offset",
+      "description": "Byte offset of the u16 denominator loaded into EAX from RDI in a path through ProgressGauge::ReadRatio (1545); the checked instruction is movzx eax, word [rdi+0x48] on all seven images. No ownership, thread, mutation or gameplay contract is implied by this offset. Offline evidence only; see bsx/lua/recipes/r3-stacks.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "0F B7 47 4A C5 F0 57 C9 C5 F2 2A C8 0F B7 47 48 C5 F8 57 C0 C5 FA 2A C0 C5 F2 5E C8",
+          "ops": [
+            "read u8 15"
+          ],
+          "source": "g3-stacks: unique ratio fragment and denominator load across seven images."
+        },
+        {
+          "pattern": "0F B7 47 ?? C5 F8 57 C0 C5 FA 2A C0 C5 F2 5E C8 C5 F2 58 57 4C",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVServerQuestManager@pa@@",
+          "ops": [
+            "ptr 0x150",
+            "find_in_func 4D 8D 47 08 41 0F B7 D6 49 8B CD E8 ?? ?? ?? ?? 84 C0 74 ??",
+            "add 0xB",
+            "rip 1 5",
+            "find_in_func 49 8B D1 49 8B C8 E8 ?? ?? ?? ?? C5 FA 10 0D ?? ?? ?? ?? C5 F8 2F C8",
+            "add 0x6",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 57 48 83 EC ?? 48 8B DA 48 8B F9 E8 ?? ?? ?? ?? 80 B8 84 00 00 00 00 75 ??",
+            "find_in_func 0F B7 47 ?? C5 F0 57 C9 C5 F2 2A C8 0F B7 47 ?? C5 F8 57 C0 C5 FA 2A C0 C5 F2 5E C8",
+            "read u8 0x0F"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The ratio path at ReadRatio entry +0x2A executes movzx eax, word ptr [rdi+0x48] and converts EAX into XMM0 on both builds. The vdivss instruction divides XMM1 by XMM0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1548,
+      "name": "ProgressGauge::ObservedPredicate",
+      "kind": "function",
+      "description": "Entry of a general predicate. On the checked builds its entry uses RCX and the low 16 bits of RDX; one return path compares a resolved entry byte with 5 and returns the equality in AL. Many other callers also reach this function, so its name identifies this investigation, not a proven gauge-specific class or global override. Full prototype and complete gameplay meaning are not established. The unique terminal compare is 111 bytes after the entry on 2976 and 108 bytes after on the later six builds. Offline evidence only; see bsx/lua/recipes/r3-stacks.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. Entry now zero-extends DX and resolves the row through the inlined getter with a cmovne fallback; the terminal compare cmp byte ptr [r8+0x2c],5 is 126 bytes after the entry (was 108).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "49 83 C0 08 74 ?? 41 80 78 2C 05 0F 94 C0 48 83 C4 20 5B C3",
+          "ops": [
+            "add -126",
+            "expect 40 53 48 83 EC 20 48 8B D9 0F B7 D2"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function matched from 1.0.0.3732 by its body; checked by test-sig on both builds)"
+        },
+        {
+          "pattern": "49 83 C0 08 74 ?? 41 80 78 2C 05 0F 94 C0 48 83 C4 ?? 5B C3",
+          "ops": [
+            "add -112",
+            "expect 66 89 54 24 ?? 53 48 83 EC ?? 48 8B D9"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly (same operation on the same fields; see the patch-day evidence)"
+        },
+        {
+          "pattern": "49 83 C0 08 74 ?? 41 80 78 2C 05 0F 94 C0 48 83 C4 20 5B C3",
+          "ops": [
+            "add -111",
+            "expect 66 89 54 24 10 53 48 83 EC 20 48 8B D9 48 8D 4C 24 38 E8"
+          ],
+          "source": "g3-stacks: unique terminal predicate and entry shape in 2976."
+        },
+        {
+          "pattern": "49 83 C0 08 74 ?? 41 80 78 2C 05 0F 94 C0 48 83 C4 20 5B C3",
+          "ops": [
+            "add -108",
+            "expect 40 53 48 83 EC 20 0F B7 D2 48 8B D9 E8"
+          ],
+          "source": "g3-stacks: unique terminal predicate and entry shape in 3392/3424/3446/3460/3462/3479."
+        },
+        {
+          "pattern": "41 3B C3 72 DC 32 C0 48 83 C4 ?? 5B C3 49 83 C0 08 74 F2 41 80 78 2C 05 0F 94 C0 48 83 C4 ??",
+          "ops": [
+            "add -0x63"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVConditionData_CompleteMissionTime@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "find_in_func 0F B7 53 18 48 8B CF E8 ?? ?? ?? ?? 84 C0 74 ??",
+            "add 0x7",
+            "rip 1 5",
+            "expect 66 89 54 24 ?? 53 48 83 EC ?? 48 8B D9 48 8D 4C 24 ?? E8 ?? ?? ?? ?? 83 7B 6C 00",
+            "find_in_func 41 80 78 2C 05 0F 94 C0 48 83 C4 ?? 5B C3",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 5, "how": "ConditionData_CompleteMissionTime slot 21 passes its u16 field at +0x18 in EDX and a context pointer in RCX, then tests AL at the call site. The callee saves DX, uses the RCX object to resolve and verify the entry, and at entry +0x76 on both images compares byte ptr [r8+0x2C] with 5 and returns equality via sete al.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1549,
+      "name": "ProgressGauge::ObservedOuterCall",
+      "kind": "function",
+      "description": "Retired 2026-11-19: its earlier evidence was withdrawn at the request of mod authors who asked to be left out of CDAL, and it could not be found again with confidence from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (two independent runs found nothing). It has no value or signature on any build. Do not use it.",
+      "signatures": [],
+      "retired": true
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+build/
+out/
+.vs/
+*.user
+cdal-port-scan.md
+cdal-port-plan.md

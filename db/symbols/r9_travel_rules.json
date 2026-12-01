@@ -1,0 +1,102 @@
+{
+  "symbols": [
+    {
+      "id": 1660,
+      "name": "CatchControl::ServerReleaseTest",
+      "kind": "code",
+      "description": "The test BL, BL immediately before the server character-control release branch. BL is the preceding native catch-update decision; the following JE skips the reason-9 update. On the skipped path RBX is restored before reuse. A native rule can set BL to zero before this test. The test is global and has no built-in carry or teleport discriminator. Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. See bsx/lua/recipes/r9-travel.md. Used by Bounty Teleportation (byte pattern; from CDAL's research records, commit f34ba283).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "B3 01 EB 07 83 79 28 00 0F 95 C3 48 8B 4C 24 40 48 8B 01 B2 01 FF 50 20 84 DB 74 22 48 8B 47 08 48 8B 48 68 C6 44 24 20 09 C5 E0 57 DB 41 B0 01 48 8D 54 24 40 48 8B 49 70 E8 ?? ?? ?? ?? 48 8B 47 08 48 8B 48 68 B2 18",
+          "ops": [
+            "add 24",
+            "expect 84 DB 74 22"
+          ],
+          "source": "r9-travel: unique game-image instruction witnesses, checked on all seven builds."
+        },
+        {
+          "pattern": "rtti .?AVServerCharacterControlActorComponent@pa@@",
+          "ops": [
+            "ptr 0x1F8",
+            "find_in_func 84 DB 74 22 48 8B 47 08 48 8B 48 68 C6 44 24 20 09 C5 E0 57 DB 41 B0 01"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "ServerCharacterControlActorComponent slot 63 sets BL when either catch-component dword at +0x38 or +0x28 is nonzero. The TEST BL, BL and JE skip the shared catch-release call with reason 9 at [RSP+0x20], and the skipped path restores RBX from [RSP+0x48] before the tail jump.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1661,
+      "name": "CatchControl::ClientReleaseTest",
+      "kind": "code",
+      "description": "The test BL, BL immediately before the client character-control release branch. BL is the preceding native catch-update decision; the following JE skips the reason-9 update. On the skipped path RBX is restored before reuse. A native rule can set BL to zero before this test. The test is global and has no built-in carry or teleport discriminator. Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. See bsx/lua/recipes/r9-travel.md. Used by Bounty Teleportation (byte pattern; from CDAL's research records, commit f34ba283).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "B3 01 EB 07 83 79 28 00 0F 95 D3 48 8B 4C 24 40 48 8B 01 B2 01 FF 50 20 84 DB 74 22 48 8B 47 08 48 8B 48 68 C6 44 24 20 09 C5 E0 57 DB 41 B0 01 48 8D 54 24 40 48 8B 49 70 E8 ?? ?? ?? ?? 48 8B 47 08 48 8B 48 68 B2 18",
+          "ops": [
+            "add 24",
+            "expect 84 DB 74 22"
+          ],
+          "source": "r9-travel: unique game-image instruction witnesses, checked on all seven builds."
+        },
+        {
+          "pattern": "rtti .?AVClientCharacterControlActorComponent@pa@@",
+          "ops": [
+            "ptr 0x1F8",
+            "expect E9",
+            "rip 1 5",
+            "find_in_func 84 DB 74 22 48 8B 47 08 48 8B 48 68 C6 44 24 20 09 C5 E0 57 DB 41 B0 01"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "ClientCharacterControlActorComponent slot 63 jumps to a body that sets BL from catch-component dwords +0x38 and +0x28. The TEST BL, BL and JE skip the call with reason 9, then the path restores RBX from [RSP+0x48] before tail-jumping with the client's [this+0xE0] pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1662,
+      "name": "CatchTransition::ReleaseTest",
+      "kind": "code",
+      "description": "The test BL, BL immediately before the state-transition release branch. BL is the preceding native catch-update decision; the following JE skips the reason-9 update and the target immediately overwrites BL. A native rule can set BL to zero before this test. The test is global and has no built-in carry or teleport discriminator. Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. See bsx/lua/recipes/r9-travel.md. Used by Bounty Teleportation (byte pattern; from CDAL's research records, commit f34ba283).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "B3 01 EB 07 83 79 28 00 0F 95 C3 48 8B 8D ?? 00 00 00 48 8B 01 B2 01 FF 50 20 84 DB 74 20 48 8B 4F 68 C6 44 24 20 09 C5 E0 57 DB 41 B0 01 48 8D 95 ?? 00 00 00 48 8B 49 70 E8 ?? ?? ?? ?? 32 DB",
+          "ops": [
+            "add 26",
+            "expect 84 DB 74 20"
+          ],
+          "source": "r9-travel: unique game-image instruction witnesses, checked on all seven builds."
+        },
+        {"pattern": "84 DB 74 20 48 8B 4F 68 C6 44 24 20 09 C5 E0 57 DB 41 B0 01 48 8D 95 ?? ?? ?? ?? 48 8B 49 70", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The state-transition routine, reached at call site 0xB2DE87 on 3663 and 0xB2E7C7 on 3732 with RCX loaded from [[actor+0x68]+0x1C0], sets BL from catch-component dwords +0x38 and +0x28. Its TEST BL, BL and JE skip the catch-release call with reason 9 and land directly on XOR BL, BL, which initializes BL for the subsequent state-update loop.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1663,
+      "name": "CatchActorComponent::ReleaseWatchdogTest",
+      "kind": "code",
+      "description": "The test EDI, EDI at the start of the catch watchdog release decision. The next branch tests EBX when EDI is zero; making both zero takes the same skip target as the older Bounty Teleportation patch. On that target RBX is reloaded before reuse and RDI is restored before return. This affects every catch while enabled; no player, carry or teleport discriminator is established here. Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. See bsx/lua/recipes/r9-travel.md. Used by Bounty Teleportation (byte pattern; from CDAL's research records, commit f34ba283).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "85 FF 75 04 85 DB 74 3E 45 84 F6 74 09 F6 85 ?? 01 00 00 ?? 75 30 F6 45 09 02 75 2A 80 BD ?? 01 00 00 00 7D 04 85 DB 75 1D C6 44 24 20 01 C5 FA 10 1D ?? ?? ?? ?? 41 B0 01 48 8D 54 24 68 48 8B CE E8 ?? ?? ?? ?? 48 8B 46 08",
+          "ops": [
+            "expect 85 FF 75 04 85 DB 74 3E"
+          ],
+          "source": "r9-travel: unique game-image instruction witnesses, checked on all seven builds."
+        },
+        {
+          "pattern": "rtti .?AVCommonCatchActorComponent@pa@@",
+          "ops": [
+            "ptr 0x140",
+            "find_in_func 85 FF 75 04 85 DB 74 3E 45 84 F6 74 09 F6 85 17 01 00 00 02"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "CommonCatchActorComponent slot 40 loads EDI from this+0x38 and EBX from this+0x28, then TEST EDI, EDI leads to TEST EBX, EBX when EDI is zero. When both are zero the JE bypasses the first release call with reason 1, and the skip path reloads RBX before its next use and restores RDI in the epilogue.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

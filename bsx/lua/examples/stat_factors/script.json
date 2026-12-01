@@ -1,0 +1,14 @@
+{
+  "name": "Stat Factors",
+  "version": "1.0.0",
+  "lua_api": 3,
+  "native": true,
+  "needs_ids": [
+    "StatDefinitions::ClientRoot",
+    "StatDefinitions::StaminaSelector",
+    "StatDefinitions::HpSelector",
+    "SkillResource::OneOffAmount_Hook",
+    "StatEntry::EvaluatedRateCoefficient_Hook",
+    "StatEntry::ImmediateDelta_Hook"
+  ]
+}

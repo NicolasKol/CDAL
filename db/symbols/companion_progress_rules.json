@@ -1,0 +1,386 @@
+{
+  "symbols": [
+    {
+      "id": 1620,
+      "name": "CustomProgress::FloatValueCopyA",
+      "kind": "code",
+      "description": "Checked offline on 2976/3392/3424/3446/3460/3462/3479; no game test. In the custom progress update function, the instruction is vmovss [rbp-0x10], xmm1; xmm1.f32 holds the value immediately before it. RBP+0x68 is the u32 selector and RBP+0x70 is the f32 input. These are the sixth and seventh entry arguments after the same seven-register prologue on each build. The analysis name does not establish the stat enum, owner, thread or save behavior. These five sites cover the direct uses of that input in this function; see bsx/lua/recipes/r7-progress.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 70 49 8B D8 4C 8B FA 48 8B F1 48 8B 41 08 48 8D 50 08 45 33 E4 48 85 C0 49 0F 44 D4 41 B0 01 48 8B 12 48 8D 4D D0",
+          "ops": [
+            "add 0x1BE"
+          ],
+          "source": "r7-progress: unique native entry and five operand witnesses checked offline on seven builds"
+        },
+        {
+          "pattern": "C5 FA 11 4D ?? 4C 8D 45 ?? 48 8B 56 58 48 8B CB FF 90 D0 00 00 00",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVCommonUpdateShareValueBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func C5 FA 11 44 24 30 8B 86 94 00 00 00 89 44 24 28 48 89 54 24 20 45 33 C0 48 8D 94 24 ?? ?? ?? ?? 48 8B 49 58 E8 ?? ?? ?? ??",
+            "add 0x24",
+            "rip 1 5",
+            "find_in_func C5 FA 10 4D 70 C5 FA 11 4D F0 4C 8D 45 E0 48 8B 56 58 48 8B CB FF 90 D0 00 00 00",
+            "add 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The first float-copy block is selected by operation byte 2 and type 2. It loads argument 7 from [rbp+0x70] into xmm1, stores it at [rbp-0x10], and passes the temporary to vtable slot 26 (+0xD0).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1621,
+      "name": "CustomProgress::IntegerValueCopyA",
+      "kind": "code",
+      "description": "Checked offline on 2976/3392/3424/3446/3460/3462/3479; no game test. In the custom progress update function, the instruction is mov [rbp-0x10], eax; eax holds the value immediately before it. RBP+0x68 is the u32 selector and RBP+0x70 is the f32 input. These are the sixth and seventh entry arguments after the same seven-register prologue on each build. The analysis name does not establish the stat enum, owner, thread or save behavior. These five sites cover the direct uses of that input in this function; see bsx/lua/recipes/r7-progress.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 70 49 8B D8 4C 8B FA 48 8B F1 48 8B 41 08 48 8D 50 08 45 33 E4 48 85 C0 49 0F 44 D4 41 B0 01 48 8B 12 48 8D 4D D0",
+          "ops": [
+            "add 0x266"
+          ],
+          "source": "r7-progress: unique native entry and five operand witnesses checked offline on seven builds"
+        },
+        {
+          "pattern": "89 45 ?? 4C 8D 45 ?? 48 8B 56 58 48 8B CB 41 FF D1 90 4C 89 65 ?? 48 89 7D ?? 45 33 E4 E9",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVCommonUpdateShareValueBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func C5 FA 11 44 24 30 8B 86 94 00 00 00 89 44 24 28 48 89 54 24 20 45 33 C0 48 8D 94 24 ?? ?? ?? ?? 48 8B 49 58 E8 ?? ?? ?? ??",
+            "add 0x24",
+            "rip 1 5",
+            "add 0x239",
+            "expect 4C 8B 88 D0 00 00 00 48 8D 3D ?? ?? ?? ??",
+            "add 0x28",
+            "expect C5 FA 2C 45 70 89 45 F0 4C 8D 45 E0 48 8B 56 58 48 8B CB 41 FF D1",
+            "add 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The first integer-copy block is selected by operation byte 2 and type 0. It truncates argument 7 from [rbp+0x70] into eax, stores eax at [rbp-0x10], and passes the temporary to vtable slot 26 (+0xD0).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1622,
+      "name": "CustomProgress::FloatValueCopyB",
+      "kind": "code",
+      "description": "Checked offline on 2976/3392/3424/3446/3460/3462/3479; no game test. In the custom progress update function, the instruction is vmovss [rbp-0x10], xmm1; xmm1.f32 holds the value immediately before it. RBP+0x68 is the u32 selector and RBP+0x70 is the f32 input. These are the sixth and seventh entry arguments after the same seven-register prologue on each build. The analysis name does not establish the stat enum, owner, thread or save behavior. These five sites cover the direct uses of that input in this function; see bsx/lua/recipes/r7-progress.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 70 49 8B D8 4C 8B FA 48 8B F1 48 8B 41 08 48 8D 50 08 45 33 E4 48 85 C0 49 0F 44 D4 41 B0 01 48 8B 12 48 8D 4D D0",
+          "ops": [
+            "add 0x2D5"
+          ],
+          "source": "r7-progress: unique native entry and five operand witnesses checked offline on seven builds"
+        },
+        {
+          "pattern": "C5 FA 11 4D ?? 4C 8D 45 ?? 48 8B 56 58 48 8B CB FF 90 C8 00 00 00",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVCommonUpdateShareValueBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func C5 FA 11 44 24 30 8B 86 94 00 00 00 89 44 24 28 48 89 54 24 20 45 33 C0 48 8D 94 24 ?? ?? ?? ?? 48 8B 49 58 E8 ?? ?? ?? ??",
+            "add 0x24",
+            "rip 1 5",
+            "find_in_func C5 FA 10 4D 70 C5 FA 11 4D F0 4C 8D 45 E0 48 8B 56 58 48 8B CB FF 90 C8 00 00 00",
+            "add 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The second float-copy block is selected by operation byte 1 and type 2. It loads argument 7 into xmm1, stores it at [rbp-0x10], and passes the temporary to vtable slot 25 (+0xC8).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1623,
+      "name": "CustomProgress::IntegerValueCopyB",
+      "kind": "code",
+      "description": "Checked offline on 2976/3392/3424/3446/3460/3462/3479; no game test. In the custom progress update function, the instruction is mov [rbp-0x10], eax; eax holds the value immediately before it. RBP+0x68 is the u32 selector and RBP+0x70 is the f32 input. These are the sixth and seventh entry arguments after the same seven-register prologue on each build. The analysis name does not establish the stat enum, owner, thread or save behavior. These five sites cover the direct uses of that input in this function; see bsx/lua/recipes/r7-progress.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 70 49 8B D8 4C 8B FA 48 8B F1 48 8B 41 08 48 8D 50 08 45 33 E4 48 85 C0 49 0F 44 D4 41 B0 01 48 8B 12 48 8D 4D D0",
+          "ops": [
+            "add 0x37A"
+          ],
+          "source": "r7-progress: unique native entry and five operand witnesses checked offline on seven builds"
+        },
+        {
+          "pattern": "89 45 ?? 4C 8D 45 ?? 48 8B 56 58 48 8B CB 41 FF D1 90 4C 89 65 ?? 48 89 7D ?? 45 33 E4 EB",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVCommonUpdateShareValueBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func C5 FA 11 44 24 30 8B 86 94 00 00 00 89 44 24 28 48 89 54 24 20 45 33 C0 48 8D 94 24 ?? ?? ?? ?? 48 8B 49 58 E8 ?? ?? ?? ??",
+            "add 0x24",
+            "rip 1 5",
+            "add 0x34d",
+            "expect 4C 8B 88 C8 00 00 00 48 8D 3D ?? ?? ?? ??",
+            "add 0x28",
+            "expect C5 FA 2C 45 70 89 45 F0 4C 8D 45 E0 48 8B 56 58 48 8B CB 41 FF D1",
+            "add 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The second integer-copy block is selected by operation byte 1 and type 0. It truncates argument 7 into eax, stores eax at [rbp-0x10], and passes the temporary to vtable slot 25 (+0xC8).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1624,
+      "name": "CustomProgress::FloatValueForward",
+      "kind": "code",
+      "description": "Checked offline on 2976/3392/3424/3446/3460/3462/3479; no game test. In the custom progress update function, the instruction is mov rdx, rbx; xmm3.f32 holds the value immediately before it. RBP+0x68 is the u32 selector and RBP+0x70 is the f32 input. These are the sixth and seventh entry arguments after the same seven-register prologue on each build. The analysis name does not establish the stat enum, owner, thread or save behavior. These five sites cover the direct uses of that input in this function; see bsx/lua/recipes/r7-progress.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 70 49 8B D8 4C 8B FA 48 8B F1 48 8B 41 08 48 8D 50 08 45 33 E4 48 85 C0 49 0F 44 D4 41 B0 01 48 8B 12 48 8D 4D D0",
+          "ops": [
+            "add 0x3BC"
+          ],
+          "source": "r7-progress: unique native entry and five operand witnesses checked offline on seven builds"
+        },
+        {
+          "pattern": "48 8B D3 48 8B CE E8 ?? ?? ?? ?? 41 80 7D 1D 00 74 ?? 48 8B 06",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVCommonUpdateShareValueBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func C5 FA 11 44 24 30 8B 86 94 00 00 00 89 44 24 28 48 89 54 24 20 45 33 C0 48 8D 94 24 ?? ?? ?? ?? 48 8B 49 58 E8 ?? ?? ?? ??",
+            "add 0x24",
+            "rip 1 5",
+            "find_in_func C5 FA 10 5D 70 48 8B D3 48 8B CE E8 ?? ?? ?? ??",
+            "add 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Operation byte 0 loads argument 7 from [rbp+0x70] into xmm3 immediately before mov rdx,rbx. The following direct call consumes that float in xmm3.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1625,
+      "name": "SubLevelDefinition::GetByOrdinal",
+      "kind": "function",
+      "description": "On 1.0.0.3663 and 1.0.0.3732 the stored address is the start of the getter itself (not a thunk): it reads a u16 ordinal with movzx r8d,word ptr [rcx], bounds-checks it against the u32 count at [SubLevelDefinitionManager::sInstance+0x28], and returns the row pointer at entry+8 of the 0x18-byte table at manager+0x20, loading an uncached row first and returning a fallback global when the ordinal is out of range or the row stays null. Used by FasterSkillPoints (byte pattern; from CDAL's research records, commit f34ba283).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3576, 1.0.0.3732",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 66 44 89 44 24 18 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 70 48 8B 7D 68 33 F6 33 C0 89 75 C4 45 33 E4 89 45 C0 4D 8B",
+          "ops": [
+            "add 0x88",
+            "call"
+          ],
+          "source": "r7-progress: native 2976 getter/cap witness"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 4C 89 4C 24 20 55 41 54 41 55 41 56 41 57 48 8D 6C 24 D9 48 81 EC 90 00 00 00 48 8B 45 7F 33 F6 45 33 E4 41 0F B7",
+          "ops": [
+            "add 0x7D",
+            "call",
+            "expect 4C 8B DC 49 89 5B 08"
+          ],
+          "source": "r7-progress: native later-build getter/cap witnesses"
+        },
+        {
+          "pattern": "4D 85 C9 7E ?? 0F B7 D3 E8 ?? ?? ?? ?? 84 C0 0F ?? ?? ?? ?? ??",
+          "ops": [
+            "add 8",
+            "rip 1 5",
+            "expect 66 89 54 24 ?? 53 48 83 EC ?? B8 FF FF 00 00",
+            "add 0x2B",
+            "expect E8",
+            "rip 1 5",
+            "expect 48 83 EC 28 44 0F B7 01 48 8B 0D ?? ?? ?? ?? 44 3B 41 28"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a caller anchor written by a review of a doubt about this ID (2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Settled by a review of a doubt about this ID (caller anchor): 3663 0x4FF810 and 3732 0x4FFC20 are the same body: sub rsp,0x28; movzx r8d,word ptr [rcx]; mov rcx,[ID 1626 sInstance]; cmp r8d,[rcx+0x28]; jb, else return a fallback global. In range: rax=[rcx+0x20], entry=rax+r8*0x18; if [entry+8]==0 it calls the loader (0x506BB0 on 3663, 0x506FC0 on 3732) with rdx=rsp+0x30; it returns [entry+8], or the fallback via cmovne. Callers pass a pointer to the u16 (ID 3715 IsBelowMaximumLevel: lea rcx,[rsp+0x38]; call 1625).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1626,
+      "name": "SubLevelDefinitionManager::sInstance",
+      "kind": "data",
+      "description": "Address of the pointer to the sublevel definition manager, read by SubLevelDefinition::GetByOrdinal. Dereference once. Checked offline on seven builds; the getter can load an uncached row. Used by FasterSkillPoints (byte pattern; from CDAL's research records, commit f34ba283). On 1.0.0.3840 the manager's vtable has 13 slots instead of 14 (the last one is gone, PF-074); slot 2 still stores RCX into this global and slot 3 clears it, and a second signature from a caller that loads the global for the table lookup gives the same address. The definition-table layout changed with it: the u32 row count is at +0x20, the entry array at +0x18, and each entry is 0x30 bytes with the row pointer at entry +0x20. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8D 4D ?? E8 ?? ?? ?? ?? 8B 48 08 83 7E 1C 00 74 ?? 44 8B 46 18 45 85 C0",
+          "ops": [
+            "add 4",
+            "call",
+            "add 8",
+            "rip 3 7"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked: the same number of code references to the global as on 1.0.0.3576"
+        },
+        {
+          "pattern": "48 89 5C 24 08 66 44 89 44 24 18 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 70 48 8B 7D 68 33 F6 33 C0 89 75 C4 45 33 E4 89 45 C0 4D 8B",
+          "ops": [
+            "add 0x88",
+            "call",
+            "call",
+            "add 0x15",
+            "rip 3 7"
+          ],
+          "source": "r7-progress: native 2976 getter/cap witness"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 4C 89 4C 24 20 55 41 54 41 55 41 56 41 57 48 8D 6C 24 D9 48 81 EC 90 00 00 00 48 8B 45 7F 33 F6 45 33 E4 41 0F B7",
+          "ops": [
+            "add 0x7D",
+            "call",
+            "add 0x15",
+            "rip 3 7"
+          ],
+          "source": "r7-progress: native later-build getter/cap witnesses"
+        },
+        {
+          "pattern": "rtti .?AVSubLevelInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "8B 0D ?? ?? ?? ?? C5 F8 77 E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 48 85 C0 48 0F 45 C8 0F B7 51 0E 66 89 54 24",
+          "ops": [
+            "rip 2 6"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): a caller that loads the manager global before the table lookup"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "SubLevelInfoManager vtable slot 2 stores its this pointer at the RIP-relative global, and slot 3 clears it. The ordinal lookup loads the same qword once and reads the manager's row count and table through the loaded pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1627,
+      "name": "SubLevelDefinition::MaximumLevel",
+      "kind": "offset",
+      "description": "Offset of the dword maximum-level member consumed by ApplyExperienceDelta. Checked offline on seven builds: 0x18 on 2976 and 0x28 on later builds. Definition writes are global and save/gameplay effects remain untested. Used by FasterSkillPoints (byte pattern; from CDAL's research records, commit f34ba283). On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _maxLevel at +0x24 (was +0x28). The repair queue's +0x48 came from signature 1, which had no check of the bytes it reads and matched other code on 1.0.0.3840; it now checks the cmp it reads from (PF-075). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 66 44 89 44 24 18 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 70 48 8B 7D 68 33 F6 33 C0 89 75 C4 45 33 E4 89 45 C0 4D 8B",
+          "ops": [
+            "add 0x20F",
+            "read u8 2"
+          ],
+          "source": "r7-progress: native 2976 getter/cap witness"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 4C 89 4C 24 20 55 41 54 41 55 41 56 41 57 48 8D 6C 24 D9 48 81 EC 90 00 00 00 48 8B 45 7F 33 F6 45 33 E4 41 0F B7",
+          "ops": [
+            "add 0x1FF",
+            "expect 3B 70",
+            "read u8 2"
+          ],
+          "source": "r7-progress: native later-build getter/cap witnesses"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrAddSubLevelExperienceAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func E8 ?? ?? ?? ?? 8B 45 C8 85 C0 74 ?? 44 89 7D C8",
+            "rip 1 5",
+            "find_in_func E8 ?? ?? ?? ?? 8B 00 85 C0 75 ?? 41 8B 0F",
+            "rip 1 5",
+            "find_in_func 48 3B 7D C8 0F 8F ?? ?? ?? ?? 48 8D 4D 50 E8 ?? ?? ?? ?? 3B 70 ?? 0F 8D ?? ?? ?? ??",
+            "read u8 0x15"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        },
+        {
+          "pattern": "str SubLevelInfo의 _maxLevel를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x19",
+            "expect 49 8D 56",
+            "read u8 3"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the _maxLevel read before SubLevelInfo's failure message, on 1.0.0.3732 and 1.0.0.3840"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The SubLevelInfo reader passes the row field to the reader (lea rdx, [reg+N]) just before the failure message that names _maxLevel; the signature starts from that message's one use.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 1628,
+      "name": "SubLevelDefinition::MaximumComparison",
+      "kind": "code",
+      "description": "Before cmp esi,[rax+0x18] on 2976 and cmp esi,[rax+0x28] on 3392/3424/3446/3460/3462/3479/3576 and 1.0.0.3732 (checked offline 2026-11-20). RAX is the definition returned by GetByOrdinal; up to 3576 EBX is the zero-extended original R8W ordinal passed in EDX, while on 2.05 the call passes a pointer to the u16 ordinal in RCX (lea rcx,[rbp+0x50] on 3732), and ESI holds the current sublevel. The getter can return a fallback row. This path is reached only during qualifying experience processing, not when a definition first loads. Definition edits are global and may persist after a rule is removed; no game test or save behavior is established. See bsx/lua/recipes/r7-progress.md. 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): on 1.0.0.3840 the compare is cmp esi,[rcx+0x24]; jge +0xE1 with the definition in RCX and R14D holding the sub-level ordinal (it was [rax+0x28] and EBX); signature 1 landed inside an instruction and was dropped.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3576, 1.0.0.3732",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 66 44 89 44 24 18 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 70 48 8B 7D 68 33 F6 33 C0 89 75 C4 45 33 E4 89 45 C0 4D 8B",
+          "ops": [
+            "add 0x20F"
+          ],
+          "source": "g7-progress: unique native function anchor and cap-comparison disassembly checked offline on seven builds"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 3B 70 28 0F 8D ?? ?? ?? ?? 8B 45 ?? 85 C0 74 0C 48 C7 45 ?? 00 00 00 00",
+          "ops": [
+            "add 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a bytes anchor for the stored address, checked by a second review (2026-11-21)"
+        },
+        {
+          "pattern": "48 85 C0 48 0F 45 C8 3B 71 ?? 0F 8D ?? ?? ?? ?? 8B 45 ?? 85 C0 74 0C 48 C7 45 ?? 00 00 00 00",
+          "ops": [
+            "add 7",
+            "expect 3B 71 ?? 0F 8D"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: an independent RE pass, checked again with diff-query on 1.0.0.3732 and 1.0.0.3840 (2026-11-28)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Anchored from the stored address (bytes): On 3663 at 0x2440316: lea rcx,[rbp+0x50]; call 0x4FF810 (GetByOrdinal); then at 0x244031F cmp esi,[rax+0x28]; jge. RAX is the returned definition, ESI the current sublevel counter (inc esi later in the loop), and the maximum is at row+0x28 as stated. Located inside function 0x2440110 (large loop that calls the getter repeatedly). Signature is the call-site byte pattern followed by add 5 to reach the cmp. Unique on both builds. Note: the description's R8W/EBX origin was not verified.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1635,
+      "name": "CustomProgress::StackArgumentReady",
+      "kind": "code",
+      "description": "Immediately before sub rsp,0x70 following the seven-register prologue of the custom progress routine. On each of the seven checked builds RBP+0x68 is the sixth argument (u32 selector) and RBP+0x70 is the seventh argument (f32 input) in the original caller's stack argument area. This precedes all five direct consumers and the conditional virtual-callback path. Editing the argument there can be observed by the caller after return, unlike a detour with a private argument frame. Neither the selector gameplay meanings nor in-game behavior are established. See bsx/lua/recipes/r7-progress.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 70 49 8B D8 4C 8B FA 48 8B F1 48 8B 41 08 48 8D 50 08 45 33 E4 48 85 C0 49 0F 44 D4 41 B0 01 48 8B 12 48 8D 4D D0",
+          "ops": [
+            "add 0x13"
+          ],
+          "source": "g7-progress: unique native entry anchor and stack-argument witness checked offline on seven builds"
+        },
+        {
+          "pattern": "48 83 EC ?? 49 8B D8 4C 8B FA 48 8B F1 48 8B 41 08 48 8D 50 08 45 33 E4 48 85 C0 49 0F 44 D4",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVCommonUpdateShareValueBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func C5 FA 11 44 24 30 8B 86 94 00 00 00 89 44 24 28 48 89 54 24 20 45 33 C0 48 8D 94 24 ?? ?? ?? ?? 48 8B 49 58 E8 ?? ?? ?? ??",
+            "add 0x24",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 70",
+            "add 0x13"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "CommonUpdateShareValueBuffProcessor slot 2 passes a dword at [rsp+0x28] and an f32 at [rsp+0x30] before the call. The callee pushes seven registers then sets RBP, making those arguments [rbp+0x68] and [rbp+0x70] at sub rsp,0x70.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

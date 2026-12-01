@@ -1,0 +1,1748 @@
+{
+  "symbols": [
+    {
+      "id": 6,
+      "name": "pa::ClientChildOnlyInGameActor::vftable",
+      "kind": "vtable",
+      "description": "vtable of pa::ClientChildOnlyInGameActor (companions and summons). Compare an actor's vptr against it to identify the type. RTTI .?AVClientChildOnlyInGameActor@pa@@. On 1.0.0.3663 this vtable has 162 slots, not 161: 2.05 inserted one at index 118 (+0x3B0), so the slots from 118 on are one later (+8); slots 0 to 117 kept their places. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation.",
+      "seen_in": "1.00.02-1.01.03",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientChildOnlyInGameActor@pa@@",
+          "source": "CDAL: the class's RTTI type name, read from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+        },
+        {
+          "pattern": "48 8B 55 ?? 48 89 F1 E8 ?? ?? ?? ?? 90 48 8D 05 ?? ?? ?? ?? 48 89 06 EB ??",
+          "ops": [
+            "add 13",
+            "rip 3 7"
+          ],
+          "source": "blizz3010/CrimsonDesertCoop@c0a8938 include/cdcoop/core/game_structures.h:753 (from tkhquang EquipHide)"
+        },
+        {
+          "pattern": "48 89 F1 E8 ?? ?? ?? ?? 90 48 8D 05 ?? ?? ?? ?? 48 89 06 EB ?? 4C",
+          "ops": [
+            "add 9",
+            "rip 3 7"
+          ],
+          "source": "blizz3010/CrimsonDesertCoop@c0a8938 include/cdcoop/core/game_structures.h:758 (from tkhquang EquipHide)"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The executable's MSVC type descriptor .?AVClientChildOnlyInGameActor@pa@@ leads through its offset-zero complete object locator to this primary vtable.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 7,
+      "name": "ClientActor::PlayerCapture_Hook",
+      "kind": "code",
+      "description": "Runs every frame for the local player. At this site rax = player actor ([[r12+0x40]+0x68]) and rsi = its status marker ([actor+0x20]). Retired 2026-11-01 (no value on any build since 1.0.0.2976). Checked offline on 2976/3460/3462, 2026-11-01: no mov rax,[r12+0x40]; mov rax,[rax+0x68]; mov rsi,[rax+0x20] site is left in ordinary code. For per-frame player access use the BSX FRAME event with WorldSystem::sInstance (1) and ClientActorManager::ControlledActor (194).",
+      "seen_in": "1.00.02-1.01.03",
+      "signatures": [
+        {
+          "pattern": "49 8B 7D 18 49 8B 44 24 40 48 8B 40 68 48 8B 70 20",
+          "ops": [
+            "add 17"
+          ],
+          "source": "Orcax-1399/CrimsonDesert-player-status-modifier@b56b956 src/scanner.cpp:264"
+        },
+        {
+          "pattern": "49 8B 44 24 40 48 8B 40 68 48 8B 70 20",
+          "ops": [
+            "add 13"
+          ],
+          "source": "Orcax-1399/CrimsonDesert-player-status-modifier@b56b956 src/scanner.cpp:269"
+        }
+      ],
+      "retired": true
+    },
+    {
+      "id": 8,
+      "name": "MountActor::Capture_Hook",
+      "kind": "code",
+      "description": "The `mov rax,[r13+0x68]` (49 8B 45 68) that follows the check of r13+0xA0 against [[WorldSystem::sInstance+0x30]+0x58] and of byte [r13+0x94], and comes just before `mov rcx,[rax+0x20]; add rcx,0x30; call CharacterInfo::GetByRow; cmp byte [rax+0x26],1`. r13 is the actor at [[rbx+0x88]+8]; rdi/dil holds the state byte 4/5, not the entity. On 1.0.0.3840 the following code reads word [[rax+0x20]+0x30] as an id into a table getter (0x3EA690) and tests byte [rcx+0x22]; the byte-compare offset moved from +0x26 to +0x22 and the add rcx,0x30 form is gone. The hook site (mov rax,[r13+0x68]) is unchanged semantically at 0xBE3892.",
+      "seen_in": "1.00.02-1.01.03, 2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 39 41 58 75 ?? 41 38 9D 94 00 00 00 75 ?? 49 8B 45 68 48 8B 50 20 0F B7 52 30",
+          "ops": [
+            "add 15"
+          ],
+          "source": "mov rax,[r13+0x68] after cmp [[WorldSystem+0x30]+0x58] vs [r13+0xA0] and cmp byte [r13+0x94],bl; jne"
+        },
+        {
+          "pattern": "49 8B 45 68 48 8B 48 20 48 83 C1 30 E8 ?? ?? ?? ?? 80 78 26 01 74 12",
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: same site instruction, surrounding code 0.96 alike, described offsets present on both builds"
+        },
+        {
+          "pattern": "48 8B 05 ?? ?? ?? ?? 48 8B 48 30 49 8B 85 A0 00 00 00 48 39 41 58 75 ?? 41 80 BD 94 00 00 00 00 75 ?? 49 8B 45 68 48 8B 48 20 0F B7 51 30 E8 ?? ?? ?? ?? 80 78 26 01",
+          "ops": [
+            "add 34"
+          ],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update)"
+        },
+        {
+          "pattern": "48 8B C7 49 8B 7D 08 80 BF 94 00 00 00 00 0F 85 ?? ?? ?? ?? 48 8B 47 68 48 8B 48 20 48 83 C1 30 E8 ?? ?? ?? ?? 66 83 B8 E4 00 00 00 00",
+          "ops": [
+            "add 20"
+          ],
+          "source": "Orcax-1399/CrimsonDesert-player-status-modifier@b56b956 src/scanner.cpp:292; old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        },
+        {
+          "pattern": "48 8B 05 ?? ?? ?? ?? 48 8B 48 30 49 8B 85 A0 00 00 00 48 39 41 58 75 ?? 41 80 BD 94 00 00 00 00 75 ?? 49 8B 45 68 48 8B 48 20 48 83 C1 30 E8 ?? ?? ?? ?? 80 B8 E5 01 00 00 01",
+          "ops": [
+            "add 0x22"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976); confirmed in game with CDAL.Probe.asi, 2026-10-27"
+        },
+        {
+          "pattern": "40 B7 04 48 8B 05 ?? ?? ?? ?? 48 8B 48 30 49 8B 85 A0 00 00 00 48 39 41 58 75 0A 41 80 BD 94 00 00 00 00 75 ?? 49 8B 45 68 48 8B 48 20 48 83 C1 30 E8",
+          "ops": [
+            "add 0x25",
+            "expect 49 8B 45 68"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a bytes anchor written by a review of a doubt about this ID (2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 5, "how": "Settled by a review of a doubt about this ID (bytes anchor): Both builds have the same code at the stored address (3663 0xB99142, 3732 0xB99B92), which is in the function at 0xB99800 (3732): `mov rax,[r13+0x68]`. Here r13 = [[rbx+0x88]+8], not rdi. dil holds a state byte (`mov dil,4` before it, `mov dil,5` after). The instruction is the target of the `jne` taken when [[WorldSystem::sInstance+0x30]+0x58] != [r13+0xA0], and the fall-through after `cmp byte [r13+0x94],0`. It is followed by `mov rcx,[rax+0x20]; add rcx,0x30; call CharacterInfo::GetByRow; cmp byte [rax+0x26],1`.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 9,
+      "name": "PartInOutSocket::TransitionCheck",
+      "kind": "code",
+      "description": "movzx r11d,byte [r8+20]: reads the part's visibility byte (0 both, 1 in, 2 out, 3 skip) at the start of the equipment visibility check, a leaf function float fn(ctx, const uint32_t* part_hash, PartInOut* part, uint8_t in_out) that returns 1.0 show, 0.0 hide or -1.0 no opinion. r8 = PartInOut, r9b = in/out pass (0 in, 1 out), rcx = context, rdx = part hash pointer.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 45 0F B6 58 ?? 48 8B D9 41 80 FB 03 0F 84 ?? ?? ?? ?? 48 8B 41 78 44 8B 91 80 00 00 00",
+          "ops": [
+            "add 5"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976), at the site tkhquang's EquipVisCheck patterns find"
+        },
+        {
+          "pattern": "45 0F B6 58 ?? 48 8B D9 41 80 FB 03 0F 84 ?? ?? ?? ?? 48 8B 41 78 44 8B 91 80 00 00 00 49 C1 E2 04",
+          "ops": [],
+          "source": "tkhquang/CrimsonDesertTools@9964525 CrimsonDesertEquipHide/src/aob_resolver.hpp:263 (EquipVisCheck_P2)"
+        },
+        {"pattern": "45 0F B6 58 20 48 8B D9 41 80 FB 03 0F 84 ?? ?? ?? ?? 48 8B 41 78 44 8B 91 80 00 00 00", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The PartInOut string user passes the part in R8 and the in/out pass in R9B to this leaf. Its opening MOVZX reads byte [R8+0x20], and its downstream visibility branches return -1.0, 0.0, or 1.0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 50,
+      "name": "LipSync::BuildPath",
+      "kind": "function",
+      "description": "Builds the lip sync file path for a voice line. void* fn(void* out, const char* folder, const char* line). Character Creator and Heroine of Pywel both hook its start.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "4C 89 44 24 18 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 A8 48 81 EC 58 01 00 00 48 8B FA",
+          "ops": [],
+          "source": "Khione95/Crimson-Desert-Character-Creator@3b68563 CharacterCreator/CharacterCreator/signatures.inc:24"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? C7 44 24 70 01 00 00 00 48 8B 8D 88 00 00 00",
+          "ops": [
+            "call"
+          ],
+          "source": "Khione95/Crimson-Desert-Character-Creator@3b68563 CharacterCreator/CharacterCreator/signatures.inc:22"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? C7 44 24 20 01 00 00 00 EB ?? 48 89 9C 24 68 01 00 00",
+          "ops": [
+            "call"
+          ],
+          "source": "Khione95/Crimson-Desert-Character-Creator@3b68563 CharacterCreator/CharacterCreator/signatures.inc:23"
+        },
+        {"pattern": "4C 8B C7 48 8B CB E8 ?? ?? ?? ?? C7 44 24 20 01 00 00 00", "ops": ["add 6", "call"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a caller anchor for the stored address, checked by a second review (2026-11-21)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "destination",
+            "type": "out-pointer"
+          },
+          {
+            "name": "folder",
+            "type": "ptr"
+          },
+          {
+            "name": "line",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 3, "how": "Anchored from the stored address (caller): The function at 0x31A72F0 takes (rcx=out, rdx=folder, r8=line). It formats the path with \"%#/%#/%#/%#/%#.paa\", using the strings \"character/motion\" and \"99_autofacial\" (the auto-facial/lip animation folder). It has two callers, both in the dialog-processing function 0xDB7700 or its neighbour 0xDB73B0. Dialog and RepeatTime strings appear in 0xDB7700. The signature anchors on the call site `mov r8,rdi; mov rcx,rbx; call fn; mov dword [rsp+20h],1` in 0xDB7700, then follows the call with `add 6; call`. It matches exactly once on both builds. The 'lip sync' ", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 52,
+      "name": "CharacterInfoManager::sInstance",
+      "kind": "data",
+      "description": "Address of the global pointer to the character info table, pa::CharacterInfoManager (vtable ID 65), set once the world has loaded. Dereference once and check for null. The manager's layout depends on the game build, so the global's address can be right while old field offsets are wrong. Up to 1.0.0.3576: +0x08 u32 row count, +0x28 row directory of 8-byte entries whose first u32 is the character key, and +0x58 the array of cached row pointers, 8 bytes per row, that CharacterInfo::GetByKey (3050) reads. On 1.0.0.3663 the layout changed as it did for ItemInfoManager (92): the u32 row count is at +0x28 and the rows are 0x18-byte entries at +0x20, with the cached row pointer at entry +0x08, which is null until the game loads that row; +0x08 is no longer the count. The key-to-row hash map the game's other character lookups read moved too: its bucket count and element count are at +0x68 and +0x6C up to 1.0.0.3576 and at +0x50 and +0x54 on 1.0.0.3663. A mod that reads these fields itself must choose them by build and switch the feature off on a build it doesn't know; calling CharacterInfo::GetByRow (53) avoids the layout altogether. Rows are borrowed and owned by the game. Their lifetime across world reloads and character switches, and the thread a mod may read them on, are not established. Checked by offline disassembly of the row lookup on 1.0.0.3527 (memory dump) and 1.0.0.3663; on 1.0.0.3576 the lookup body is protected code, and the game's other reads of the manager there use the 1.0.0.3527 offsets. No in-game validation by CDAL; a mod author's live read on 1.0.0.3663 matches the 3663 layout. On 1.0.0.3840 the manager's vtable has 13 slots instead of 14 (PF-074) and the definition-table layout changed again: the u32 row count is at +0x20, the entry array at +0x18 with 0x30-byte entries and the row pointer at entry +0x20; the u16* row lookup is gone (callers pass the ordinal by value). Slot 2 still stores RCX into this global. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 8B 1D ?? ?? ?? ?? 89 47 34 8B 45 28",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "Khione95/Crimson-Desert-Character-Creator@3b68563 CharacterCreator/CharacterCreator/signatures.inc:25"
+        },
+        {
+          "pattern": "4C 8B 1D ?? ?? ?? ?? 44 8B D2 41 0F B6 E9",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "Khione95/Crimson-Desert-Character-Creator@3b68563 CharacterCreator/CharacterCreator/signatures.inc:26"
+        },
+        {
+          "pattern": "4C 8B 1D ?? ?? ?? ?? 48 8B FA 44 8B 49 28",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "Khione95/Crimson-Desert-Character-Creator@3b68563 CharacterCreator/CharacterCreator/signatures.inc:27"
+        },
+        {
+          "pattern": "rtti .?AVClientFrameEventChangeFocusActor@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "find_in_func 4C 8D 43 0C 48 8D 55 ?? 48 8B 4D ?? E8 ?? ?? ?? ??",
+            "add 0xC",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 4C 89 44 24 ?? 48 89 4C 24 ?? 55 56 57 41 54 41 55 41 56 41 57",
+            "add 0x199",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "expect 48 83 EC 28 44 0F B7 01 48 8B 0D ?? ?? ?? ?? 44 3B 41 28 72 ??",
+            "find_in_func 48 8B 0D ?? ?? ?? ?? 44 3B 41 28",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        },
+        {
+          "pattern": "rtti .?AVCharacterInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): slot 2 of the class's RTTI vtable stores RCX into the global"
+        },
+        {
+          "pattern": "48 8B 0D ?? ?? ?? ?? 48 8B 50 68 48 8B 42 20 0F B7 50 30 E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 48 85 C0 48 0F 45 C8 38 59 53",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): a caller loads the manager into RCX for the character table lookup"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "pa::CharacterInfoManager vtable slot 2 stores RCX into this global and slot 3 clears it (1.0.0.3732 and 1.0.0.3840). The earlier proof through the character row lookup no longer applies on 1.0.0.3840, where the u16* lookup is gone.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 53,
+      "name": "CharacterInfo::GetByRow",
+      "kind": "function",
+      "description": "Character info row lookup. rcx points to a u16 row index, for an actor at [[actor+0x68]+0x20]+0x30; returns the row. The game has several look-alike lookups for other info tables. On 1.0.0.3392 this ID is a small adapter (movzx edx,word ptr [rcx]; jmp to a worker that takes the key by value in edx), which keeps the calling convention above. Calling it works as before; a hook here only sees the callers that go through the adapter, not the game's direct calls to the worker. On 1.0.0.3663 the adapter and the worker are one function, and a hook here sees every caller that calls it (3,109 call sites): RCX still points to the u16 row index, which it checks against the u32 at CharacterInfoManager (52) +0x28; it then reads the 0x18-byte entry at manager+0x20 and returns the row pointer at entry +0x08. When that pointer is null it first loads the row from the \"characterinfo\" table, and it returns CharacterInfoManager::sEmptyRow (96) when the index is out of range or the load fails. It doesn't test the manager pointer for null, so call it only once the world has loaded. Because of the load it is not proven read-only or safe off the game thread. The game also inlines the same lookup in a few places, which a hook here doesn't see. CharacterInfo::GetByKey (3050) has no value on 1.0.0.3663. Checked by offline disassembly on 1.0.0.3663; no in-game validation. Used by Boss Ammo (byte pattern; from CDAL's research records, commit bea23a53).",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 8B 41 68 48 8B 48 20 48 83 C1 30 E8 ?? ?? ?? ?? 48 83 C0 72 41 BF FF FF 00 00 66 44 39 38 75 ??",
+          "ops": [
+            "add 12",
+            "call"
+          ],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update)"
+        },
+        {
+          "pattern": "40 53 48 83 EC 20 48 8B 41 68 48 8B D9 48 8B 48 20 0F B7 41 30 48 8D 4C 24 30 66 89 44 24 30 E8",
+          "ops": [
+            "add 31",
+            "call"
+          ],
+          "source": "the Inventory::GetHolder witness (Ratty123/Crimson-FastLoad@2aca8d6 src/game.cpp:119) extended to its first call, with the bytes of AerowynX's Boss Ammo Immersive Edition 2.0 pattern"
+        },
+        {
+          "pattern": "66 44 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC ?? 41 0F B7 D8 4C 8B E2 48 8B F9 45 33 FF 41 8B C7 89 45 ?? 89 45 ?? 4C 8B 69 08 49 8B 45 68 48 8B 48 20 48 83 C1 30 E8",
+          "ops": [
+            "add 0x49",
+            "call"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976): ClientEquipment::Unequip's signature extended to its first call"
+        },
+        {
+          "pattern": "rtti .?AVClientFrameEventChangeFocusActor@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "find_in_func 4C 8D 43 0C 48 8D 55 ?? 48 8B 4D ?? E8 ?? ?? ?? ??",
+            "add 0xC",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 4C 89 44 24 ?? 48 89 4C 24 ?? 55 56 57 41 54 41 55 41 56 41 57",
+            "add 0x199",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "expect 48 83 EC 28 44 0F B7 01 48 8B 0D ?? ?? ?? ?? 44 3B 41 28 72 ??"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "row",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 3, "how": "The focus-actor request passes the address [[actor+0x68]+0x20]+0x30. This function loads the u16 index, bounds-checks +0x28, and fetches the cached pointer at +8 in the 0x18-byte entry or loads it through the characterinfo table.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 61,
+      "name": "pa::ClientEquipSlotActorComponent::vftable",
+      "kind": "vtable",
+      "found_by": "cdal",
+      "description": "vtable of the actor component that holds a character's equipment slots, at [[actor+0x68]+0x38]. ClientEquipment::Equip and Unequip take this component. RTTI .?AVClientEquipSlotActorComponent@pa@@.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientEquipSlotActorComponent@pa@@",
+          "source": "CDAL: the class's RTTI type name, read from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+        },
+        {
+          "pattern": "48 85 FF 0F 84 ?? ?? ?? ?? 48 8B CF E8 ?? ?? ?? ?? 90 48 8D 05 ?? ?? ?? ?? 48 89 07 48 89 9F E8 01 00 00 48 89 9F F0 01 00 00",
+          "ops": [
+            "add 18",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976): the vtable store in a ClientEquipSlotActorComponent constructor"
+        },
+        {
+          "pattern": "48 89 74 24 20 48 89 4C 24 08 57 48 83 EC 20 89 D7 48 89 CB 48 8D 05 ?? ?? ?? ?? 48 89 01 48 81 C1 68 02 00 00 E8",
+          "ops": [
+            "add 20",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976): the vtable store in a ClientEquipSlotActorComponent destructor"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The executable's MSVC type descriptor .?AVClientEquipSlotActorComponent@pa@@ leads through its offset-zero complete object locator to this primary vtable.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 62,
+      "name": "pa::ClientUserActor::vftable",
+      "kind": "vtable",
+      "found_by": "cdal",
+      "description": "vtable of the local user's actor object at ActorManager+0x58. Its +0xD0 is the pa::ClientChildOnlyInGameActor at ActorManager+0x50 (id 6), and +0xD8 the character actor it controls. RTTI .?AVClientUserActor@pa@@.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientUserActor@pa@@",
+          "source": "CDAL: the class's RTTI type name, read from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+        },
+        {
+          "pattern": "48 89 74 24 60 48 85 F6 74 13 48 8B CE E8 ?? ?? ?? ?? 90 48 8D 05 ?? ?? ?? ?? 48 89 06 48 C7 44 24 60 00 00 00 00 33 DB",
+          "ops": [
+            "add 19",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976): the vtable store in a ClientUserActor constructor"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The executable's MSVC type descriptor .?AVClientUserActor@pa@@ leads through its offset-zero complete object locator to this primary vtable.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 63,
+      "name": "pa::ClientMercenaryClanActorComponent::vftable",
+      "kind": "vtable",
+      "found_by": "cdal",
+      "description": "vtable of the user actor's component that lists the owned (switchable) characters, at [[user+0x68]+0x110]; +8 is the owning user actor. RTTI .?AVClientMercenaryClanActorComponent@pa@@.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientMercenaryClanActorComponent@pa@@",
+          "source": "CDAL: the class's RTTI type name, read from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+        },
+        {
+          "pattern": "48 89 7D 58 48 85 FF 74 4B 48 8B CF E8 ?? ?? ?? ?? 90 48 8D 05 ?? ?? ?? ?? 48 89 07 48 89 9F 18 01 00 00 48 C7 87 20 01 00 00 00 00 00",
+          "ops": [
+            "add 18",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976): the vtable store in a ClientMercenaryClanActorComponent constructor"
+        },
+        {
+          "pattern": "48 89 74 24 20 48 89 4C 24 08 57 48 83 EC 20 89 D7 48 89 CB 48 8D 05 ?? ?? ?? ?? 48 89 01 48 8B 89 28 01 00 00 BD FD 01 00 00 48 85 C9 74 1F",
+          "ops": [
+            "add 20",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976): the vtable store in a ClientMercenaryClanActorComponent destructor"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The executable's MSVC type descriptor .?AVClientMercenaryClanActorComponent@pa@@ leads through its offset-zero complete object locator to this primary vtable.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 64,
+      "name": "pa::ClientTransformSyncActorComponent::vftable",
+      "kind": "vtable",
+      "found_by": "cdal",
+      "description": "vtable of a character actor's transform component, at [[actor+0x68]+0x1A0]; +8 is the owning actor. RTTI .?AVClientTransformSyncActorComponent@pa@@.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientTransformSyncActorComponent@pa@@",
+          "source": "CDAL: the class's RTTI type name, read from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+        },
+        {
+          "pattern": "48 89 4C 24 08 57 48 83 EC 20 48 89 CB E8 ?? ?? ?? ?? 90 48 8D 05 ?? ?? ?? ?? 48 89 03 31 FF 48 89 BB F0 04 00 00 48 89 BB F8 04 00 00",
+          "ops": [
+            "add 19",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976): the vtable store in a ClientTransformSyncActorComponent constructor"
+        },
+        {
+          "pattern": "48 89 74 24 18 48 89 4C 24 08 57 48 83 EC 20 89 D7 48 89 CB 48 8D 05 ?? ?? ?? ?? 48 89 01 48 81 C1 B8 06 00 00 E8",
+          "ops": [
+            "add 20",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976): the vtable store in a ClientTransformSyncActorComponent destructor"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The executable's MSVC type descriptor .?AVClientTransformSyncActorComponent@pa@@ leads through its offset-zero complete object locator to this primary vtable.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 65,
+      "name": "pa::CharacterInfoManager::vftable",
+      "kind": "vtable",
+      "found_by": "cdal",
+      "description": "vtable of the character definition manager that CharacterInfoManager::sInstance (id 52) points to. RTTI .?AVCharacterInfoManager@pa@@. On 1.0.0.3663 this vtable has 14 slots, not 15: the shared slot 9 (+0x48) is gone, so slots 10 to 14 moved down by one (+0x50 is now +0x48, and so on); slots 0 to 8 kept their places. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. On 1.0.0.3840 this vtable has 13 slots, not 14: the last slot (13, +0x68), a helper that copied a row's string through the row lookup, is gone; slots 0 to 12 kept their places, slot 2 still publishes the manager and slot 3 clears it, and the shared slot 12 (the row count getter) now reads +0x20 instead of +0x28 (PF-074). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCharacterInfoManager@pa@@",
+          "source": "CDAL: the class's RTTI type name, read from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The executable's MSVC type descriptor .?AVCharacterInfoManager@pa@@ leads through its offset-zero complete object locator to this primary vtable.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 78,
+      "name": "Appearance::NaturalPipeline",
+      "kind": "function",
+      "description": "Unlinks and rebuilds a character's worn part prefabs (helm, cloak and the rest). Three leading inputs are parent, a2 and a3, where a2 and a3 are part lists with their count at +0x08; it returns at once when both are empty. A 6 KB function that saves every callee-saved register. tkhquang calls it NaturalPipeline. Live Transmog and Heroine of Pywel both hook it. Checked on 2976/3392/3424/3446/3460: later builds also consume incoming R9B; 2976 overwrites that home slot before using it. The three-argument description is incomplete on later builds, so no shared prototype is supplied. The return contract is not established.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 44 88 4C 24 ?? 4C 89 44 24 ?? 48 89 4C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? B8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 2B E0 4D 8B E8 4C 8B F2 4C 8B F9 41 83 78 08 00 75 ?? 83 7A 08 00 0F 84 ?? ?? ?? ??",
+          "ops": [],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update)"
+        },
+        {
+          "pattern": "48 89 5C 24 10 4C 89 4C 24 20 4C 89 44 24 18 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? FF FF B8 ?? ?? 00 00 E8 ?? ?? ?? ?? 48 2B E0 4D 8B E8 4C 8B F2 4C 8B F9 41 83 78 08 00 75 ?? 83 7A 08 00 0F 84",
+          "ops": [],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976), at the function tkhquang's NaturalPipeline patterns find"
+        },
+        {"pattern": "41 57 48 8D AC 24 ?? ?? ?? ?? B8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 2B E0 4D 8B E8 4C 8B F2 4C 8B F9 41 83 78 08 00", "ops": ["add -0x1d"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a bytes anchor for the stored address, checked by a second review (2026-11-21)"}
+      ],
+      "game_code": {"signature": 2, "how": "Anchored from the stored address (bytes): Disassembly confirms the contract: it pushes all callee-saved registers and builds a large frame with a stack probe (mov eax,0x1c70). It stores rcx, rdx and r8 into r15, r14 and r13, then does `cmp dword [r8+8],0` and `cmp dword [rdx+8],0`, jumping to the return when both counts are 0. It reads r9b (incoming R9B) from the home slot, and has 5 callers. The signature is the in-function sequence after the prologue (push r15; lea rbp; mov eax,imm; call probe; sub rsp,rax; mov r13,r8; mov r14,rdx; mov r15,rcx; cmp [r8+8],0), with the frame size and probe call", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 81,
+      "name": "pa::ClientCharacterControlActorComponent::vftable",
+      "kind": "vtable",
+      "description": "vtable of the component that controls a character. tkhquang's CrimsonDesertCore and Live Transmog find the controlled character's component by comparing the pointers in an actor's component table against it. 104 slots on 2.03.02. RTTI .?AVClientCharacterControlActorComponent@pa@@. On 1.0.0.3663 this vtable has 105 slots: one was added at the end, and slots 0 to 102 kept their places (43, 61 and 78 were checked against their IDs). Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. Used by tkhquang/CrimsonDesertTools, Live Transmog - Runtime Armor Appearance Swap (BETA) (byte pattern; from CDAL's research records, commit f0db7e51).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientCharacterControlActorComponent@pa@@",
+          "source": "CDAL: the class's RTTI type name, read from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The executable's MSVC type descriptor .?AVClientCharacterControlActorComponent@pa@@ leads through its offset-zero complete object locator to this primary vtable.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 82,
+      "name": "pa::ClientActorManager::vftable",
+      "kind": "vtable",
+      "description": "vtable of the client actor manager, the object that holds the actor list. tkhquang's CrimsonDesertCore checks that a found manager pointer really is one. 10 slots on 2.03.02. RTTI .?AVClientActorManager@pa@@. Used by tkhquang/CrimsonDesertTools (byte pattern; from CDAL's research records, commit f0db7e51).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientActorManager@pa@@",
+          "source": "CDAL: the class's RTTI type name, read from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The executable's MSVC type descriptor .?AVClientActorManager@pa@@ leads through its offset-zero complete object locator to this primary vtable.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 83,
+      "name": "pa::ServerUserActor::vftable",
+      "kind": "vtable",
+      "description": "vtable of the server side of the local user's actor, held by pa::NwVirtualAsyncSession (at +0x90 on 2.03.02, per tkhquang's Live Transmog, which finds it by this vtable). 59 slots on 2.03.02. RTTI .?AVServerUserActor@pa@@. Used by Live Transmog - Runtime Armor Appearance Swap (BETA) (byte pattern; from CDAL's research records, commit f0db7e51).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVServerUserActor@pa@@",
+          "source": "CDAL: the class's RTTI type name, read from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The executable's MSVC type descriptor .?AVServerUserActor@pa@@ leads through its offset-zero complete object locator to this primary vtable.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 84,
+      "name": "pa::CharacterCustomizationController::vftable",
+      "kind": "vtable",
+      "description": "vtable of the character customization (appearance editor) controller. Khione95's Character Creator hooks its slots. 136 slots on 2.03.02, 139 on 1.0.0.3392 (slot numbers a mod hooks may have moved). RTTI .?AVCharacterCustomizationController@pa@@. Used by Character Creator (byte pattern; from CDAL's research records, commit f0db7e51).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCharacterCustomizationController@pa@@",
+          "source": "CDAL: the class's RTTI type name, read from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The executable's MSVC type descriptor .?AVCharacterCustomizationController@pa@@ leads through its offset-zero complete object locator to this primary vtable.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 85,
+      "name": "pa::uiCommonScript::UIGamePlayControlRootBarberShop::vftable",
+      "kind": "vtable",
+      "description": "vtable of the barber shop's UI root. Khione95's Character Creator hooks its slots. 168 slots on 2.03.02, 172 on 1.0.0.3392 (slot numbers a mod hooks may have moved). RTTI .?AVUIGamePlayControlRootBarberShop@uiCommonScript@pa@@. Used by Character Creator (byte pattern; from CDAL's research records, commit f0db7e51).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootBarberShop@uiCommonScript@pa@@",
+          "source": "CDAL: the class's RTTI type name, read from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The executable's MSVC type descriptor .?AVUIGamePlayControlRootBarberShop@uiCommonScript@pa@@ leads through its offset-zero complete object locator to this primary vtable.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 96,
+      "name": "CharacterInfoManager::sEmptyRow",
+      "kind": "data",
+      "description": "Address of the global holding the fallback character row that CharacterInfo::GetByRow (id 53) returns for an unknown key. Character rows: +0x6A u16 equip group index, +0xAC u16 part character. On 1.0.0.3840 there is no u16* row lookup that returns this row: callers load it themselves when the table lookup returns null (PF-074). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 8B 41 68 48 8B 48 20 48 83 C1 30 E8 ?? ?? ?? ?? 48 83 C0 72 41 BF FF FF 00 00 66 44 39 38 75 ??",
+          "ops": [
+            "add 12",
+            "call",
+            "add 0x15",
+            "expect 48 8B 05 ?? ?? ?? ?? 48 83 C4 ?? C3",
+            "rip 3 7"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: fallback row returned by ID 53's character lookup"
+        },
+        {
+          "pattern": "48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 39 2D ?? ?? ?? ?? 74 ?? 48 8D 05 ?? ?? ?? ?? 48 89 44 24 60 8B 05 ?? ?? ?? ?? 48 89 74 24 58 89 44 24 48 E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 39 2D ?? ?? ?? ?? 74 ?? 48 8D 05 ?? ?? ?? ?? 48 89 44 24 60 8B 05 ?? ?? ?? ??",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the 1.0.0.3424 exe: the character info manager's startup check (lea of the global, then compare with it) within its run of info-manager checks; one match on 1.0.0.2976, 1.0.0.3392 and 1.0.0.3424, exe and dump."
+        },
+        {
+          "pattern": "40 53 48 83 EC 20 48 8B 41 68 48 8B D9 48 8B 50 20 0F B7 52 30 E8 ?? ?? ?? ?? 0F B7 90 A6 00 00 00 81 FA FF FF 00 00 75 ?? B0 03 EB ??",
+          "ops": [
+            "add 21",
+            "call",
+            "call",
+            "add 0x163",
+            "expect 48 8B 0D ?? ?? ?? ?? 85 C0 74",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update); expect guard added on 1.0.0.3424, where the protected body moved and +0x163 no longer lands on the load"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 38 98 BA 00 00 00 0F 95 C0 48 83 C4 ?? 5B C3",
+          "ops": [
+            "call",
+            "add 0xE9",
+            "expect 48 8B 0D ?? ?? ?? ?? 85 C0 74 ?? 48 8B C1 EB ?? 48 8B 43 58",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976); the address matches one a mod pins and checks in game on that build. The expect guard (2026-10-29) makes a changed callee give no value instead of a wrong one; one match on the 2976 dump and exe, same value"
+        },
+        {
+          "pattern": "rtti .?AVClientFrameEventChangeFocusActor@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "find_in_func 4C 8D 43 0C 48 8D 55 ?? 48 8B 4D ?? E8 ?? ?? ?? ??",
+            "add 0xC",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 4C 89 44 24 ?? 48 89 4C 24 ?? 55 56 57 41 54 41 55 41 56 41 57",
+            "add 0x199",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "expect 48 83 EC 28 44 0F B7 01 48 8B 0D ?? ?? ?? ?? 44 3B 41 28 72 ??",
+            "add 0x15",
+            "expect 48 8B 05 ?? ?? ?? ??",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        },
+        {
+          "pattern": "48 8B 0D ?? ?? ?? ?? 48 8B 50 68 48 8B 42 20 0F B7 50 30 E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 48 85 C0 48 0F 45 C8 38 59 53",
+          "ops": [
+            "add 0x18",
+            "rip 3 7"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): after the character table lookup the caller loads this fallback row and keeps it when the lookup returned null"
+        }
+      ],
+      "game_code": {"signature": 5, "how": "After the character table lookup (CharacterInfoManager::sInstance in RCX) the caller loads this global and uses it with cmovne when the lookup returned null (1.0.0.3840).", "checked_builds": ["1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 131,
+      "name": "CharacterTransfer::Request",
+      "kind": "function",
+      "description": "Requests a switch to another character. fn(void* roster, int* error, const u32* key, u16, const void* transform, bool, bool). Called by ClientFrameEventChangeFocusActor and ClientSequencerStage slot 47 (53 on 1.0.0.3392).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 4C 89 44 24 18 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 30 FF FF FF 48 81 EC D0 01 00 00 41 0F B7 F9",
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976); the address matches one a mod pins and checks in game on that build"
+        },
+        {
+          "pattern": "rtti .?AVClientFrameEventChangeFocusActor@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "find_in_func 4C 8D 43 0C 48 8D 55 ?? 48 8B 4D ?? E8 ?? ?? ?? ??",
+            "add 0xC",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 4C 89 44 24 ?? 48 89 4C 24 ?? 55 56 57 41 54 41 55 41 56 41 57"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "roster",
+            "type": "ptr"
+          },
+          {
+            "name": "error",
+            "type": "out-pointer"
+          },
+          {
+            "name": "key",
+            "type": "ptr"
+          },
+          {
+            "name": "option",
+            "type": "u16"
+          },
+          {
+            "name": "transform",
+            "type": "ptr"
+          },
+          {
+            "name": "flag1",
+            "type": "u8"
+          },
+          {
+            "name": "flag2",
+            "type": "u8"
+          }
+        ],
+        "stack_argument_count": 3,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "ClientFrameEventChangeFocusActor slot 1 and ClientSequencerStage slot 53 call the same entry. The frame event supplies a roster, error pointer, key pointer, R9W selector, and three stack arguments comprising a transform pointer and two booleans.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 132,
+      "name": "CharacterTransfer::Request_Call",
+      "kind": "code",
+      "description": "The call at CharacterTransfer::Request+0x608 (+0x5FC on 1.0.0.3392), which sends the request. On 1.0.0.3840 the first argument is held in r13 (mov rcx,r13) and the result pointer in r12; call is at 0x60F4C0.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "4C 8D 8D 38 01 00 00 4D 8B C7 49 8B CD E8 ?? ?? ?? ?? 33 C0 41 89 04 24",
+          "ops": [
+            "add 13"
+          ],
+          "source": "the call sending the request, preceded by lea r9,[rbp+0x138]; mov r8,r15; mov rcx,r13 and followed by xor eax,eax; mov [r12],eax"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 33 C0 41 89 45 00 48 8D 4C 24 70 E8 ?? ?? ?? ?? 90 EB 18",
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976); the address matches one a mod pins and checks in game on that build"
+        },
+        {
+          "pattern": "4C 8D 8D 38 01 00 00 4D 8B C7 49 8B CC E8 ?? ?? ?? ?? 33 C0 41 89 45 00",
+          "ops": [
+            "add 13"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a bytes anchor for the stored address, checked by a second review (2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Anchored from the stored address (bytes): The address is `call` to a 32 KB-frame serializer/sender (0xCB66A0 on 3663, 0xCB70F0 on 3732), made at the end of the request function 0x5DAE70. That function validates the actor, then fills result codes through r13. The callee uses pa::SerializerFixedMemory and message id 0xC4A, and has two callers. Sibling senders at 0xCB6860 and 0xCB69C0 follow the same shape and use the Troc* message family (pa::TrocTrTransferItemReq exists in RTTI). The code does not name 'CharacterTransfer', so the identity is not proven. The signature is the call plus its surround", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 133,
+      "name": "CharacterTransfer::Request_Callee",
+      "kind": "function",
+      "description": "A function CharacterTransfer::Request calls, used as a byte witness. A jmp stub into virtualized code, found through a unique call site. What it does is not known yet. Callee is still a jmp stub into virtualized code; on 1.0.0.3840 the word compare offset moved +0x20 -> +0x24; stub at 0x2465280.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 48 83 78 28 FF 0F 84 ?? ?? ?? ?? 66 39 58 24 0F 84 ?? ?? ?? ?? 8B 58 50",
+          "ops": [
+            "call"
+          ],
+          "source": "the call after mov rcx,[rcx+0x110] inside CharacterTransfer::Request, followed by cmp qword [rax+0x28],-1 / cmp word [rax+0x24],bx / mov ebx,[rax+0x50]"
+        },
+        {
+          "pattern": "74 ?? 45 0F B7 36 BB FF FF 00 00 EB ?? 49 8B 4F 68 48 8B 89 10 01 00 00 E8 ?? ?? ?? ?? 48 83 78 28 FF 0F 84 ?? ?? ?? ?? 66 39 58 24 0F 84 ?? ?? ?? ??",
+          "ops": [
+            "add 24",
+            "call"
+          ],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update)"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 48 83 78 28 FF 0F 84 ?? ?? ?? ?? 66 39 58 20 0F 84 ?? ?? ?? ?? 8B 58 50",
+          "ops": [
+            "call"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976); the address matches one a mod pins and checks in game on that build"
+        },
+        {
+          "pattern": "rtti .?AVClientFrameEventChangeFocusActor@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "find_in_func 4C 8D 43 0C 48 8D 55 ?? 48 8B 4D ?? E8 ?? ?? ?? ??",
+            "add 0xC",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 4C 89 44 24 ?? 48 89 4C 24 ?? 55 56 57 41 54 41 55 41 56 41 57",
+            "add 0x27C",
+            "expect E8",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a rtti anchor written by a review of a doubt about this ID (2026-11-21); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "Settled by a review of a doubt about this ID (rtti anchor): The doubt doesn't hold on these builds. On 3732, CharacterTransfer::Request (ID 131, 0x5DB1B0) does `mov rcx,[r15+0x68]; mov rcx,[rcx+0x110]; call 0x238E000` at 0x5DB42C, followed by `cmp qword [rax+0x28],-1`. That is exactly the call site the old CDAL signature uses. The stored value is a `jmp` stub into virtualized code on both builds (3663 `jmp 0xCFCA2C0`, 3732 `jmp 0xC9DD860`). Signature: ID 131's own RTTI chain (ClientFrameEventChangeFocusActor slot 1 -> Request), then +0x27C `call` -> rip.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 138,
+      "name": "Appearance::VisualEquipChange",
+      "kind": "function",
+      "description": "Applies a change to a character's visible equipment (what is drawn, not what is equipped). Equipment visibility and transmog mods hook it: Gear Hider, Live Transmog, Rumi's Female Armor Auto-Rules.",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 20 66 44 89 44 24 18 55 57 41 54 41 56 41 57 48 8D AC 24 10 EA FF FF",
+          "ops": [],
+          "source": "tkhquang/CrimsonDesertTools@9964525 (MIT) CrimsonDesertCore/include/cdcore/anchors.hpp:336 (VisualEquipChange_P1_FullPrologue)"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 20 66 44 89 44 24 18 55 57 41 54 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? B8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 2B E0 49 8B F1 41 0F B7 D8 0F B7 FA 4C 8B F1 48 8D 8D ?? ?? ?? ?? E8",
+          "ops": [],
+          "source": "CDAL, from the game's code on 1.0.0.3663 and 1.0.0.3732, starting from the stored 1.0.0.3732 address (anchor run 2026-11-23)"
+        }
+      ],
+      "seen_in": "2.03.02",
+      "game_code": {"signature": 1, "how": "Anchor run (the 1.0.0.3732 address was given, 1.0.0.3663 was found without it): Function start (prologue with 0x16f0 stack probe, saves ebx=r8w, edi=dx, r14=rcx, zeroes a 0x2c0 local via call). Body scans a 24-byte-stride table at [r14+0x208] for a 16-bit key = dx, i.e. a per-character visual-equip entry lookup.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 156,
+      "name": "Combat::EvaluateJustWindow",
+      "kind": "function",
+      "description": "Checked offline on 2976/3392/3424/3446/3460. Five-argument Win64 evaluator: RCX is the nearby ATTACKER combat object ([[attacker+0x68]+0x40]+0xC0), RDX points to the DEFENDER position (x +0, z +8), XMM2.low is defender extra radius, R9B is 1 guard or 0 evade, entry [RSP+0x28] is a writable byte/bool-out pointer. This corrects the earlier defender label for RCX. AL eligibility and bool-out timing are distinct. Timing is current > end-(end-start)*Combat::JustTimingFraction, after native interval/mode checks. On 2976 an action-mask match enables the later planar range test independently of row overlap: bool-out may be untouched with AL=1, or written before AL=0 from range failure; multiple matching rows overwrite it. On later builds a matching overlapping row must pass native range before bool-out is written and AL=1 returned; AL=0 leaves it untouched. The native caller initializes false for each call. Neither result alone proves an applied perfect guard/evade. Caller ClientTargetActorComponent::UpdateJustCandidates (590) supplies the defender through Owner (593), and later builds have a separate copied-record timing path. No safe millisecond conversion or complete one-site policy is established. Preserve all five arguments and native failures; never force AL/output true. See docs/research/COMBAT_MAPPING.md#perfect-guard-and-evade-window. The existing parry mods are research leads, not this restricted policy.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "49 8B 46 68 48 8B 48 40 48 8D 44 24 ?? 48 89 44 24 ?? 41 B1 01 C5 F8 28 D7 48 8D 54 24 ?? 48 8B 89 C0 00 00 00 E8 ?? ?? ?? ?? 84 C0 74 ??",
+          "ops": [
+            "add 37",
+            "call"
+          ],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update)"
+        },
+        {
+          "pattern": "48 8B C4 41 55 41 56 41 57 48 83 EC 70 C5 78 29 40 A8",
+          "ops": [],
+          "source": "Trinity (XeTrinityz) pattern on Nexus, the same bytes Ultra Parry and Dodge continued (fucojr) searches for; arguments from Orcax-1399/CrimsonDesert-parry-evade@49c8f54 current-just-core.md:60 (a4 = 1 guard, 0 evade)"
+        },
+        {"pattern": "rtti .?AVClientTargetActorComponent@pa@@", "ops": ["ptr 0x108", "add 0x152", "expect E8 ?? ?? ?? ??", "rip 1 5", "add 0x46C", "expect 48 8B 89 C0 00 00 00 E8 ?? ?? ?? ??", "add 0x7", "rip 1 5", "expect 48 8B C4 48 89 58 10 44 88 48 20 48 89 48 08 55"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"},
+        {"pattern": "49 8B 46 68 48 8B 48 40 48 8D 44 24 ?? 48 89 44 24 ?? 41 B1 01 C5 F8 28 D7 48 8D 54 24 ?? 48 8B 89 C0 00 00 00 E8 ?? ?? ?? ?? 84 C0 74 ??", "ops": ["add 37", "call", "expect 48 8B C4 48 89 58 10 44 88 48 20 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57"], "source": "CDAL, from the game's code alone on 1.0.0.3732 and 1.0.0.3840 (auto-repair 2026-11-27), checked with test-sig on both builds"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "bool",
+        "arguments": [
+          {
+            "name": "combat",
+            "type": "ptr"
+          },
+          {
+            "name": "position",
+            "type": "ptr"
+          },
+          {
+            "name": "range",
+            "type": "f32"
+          },
+          {
+            "name": "mode",
+            "type": "u8"
+          },
+          {
+            "name": "timing",
+            "type": "out-pointer"
+          }
+        ],
+        "stack_argument_count": 1,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "ClientTargetActorComponent slot 33 reaches the Key_JustGuard string user, which calls this function with the nearby attacker combat object in RCX, defender position in RDX, extra radius in XMM2, guard or evade in R9B, and a false-initialized byte out pointer. The callee checks mode, interval and planar range before writing the result of current > end - (end - start) * fraction and returning AL=1.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 162,
+      "name": "ClientActorManager::sInstance",
+      "kind": "data",
+      "description": "Address of the global pa::ClientActorManager pointer (dereference once). Per tkhquang: manager +0x58 -> the user actor (pa::ClientUserActor), whose +0x08 -> a sub-manager with Kliff's actor at +0x30 and the currently controlled character's actor at +0x38. The game references it in fifteen places, including the store that publishes it and its clean-up. Equipment and transmog mods read it to find the controlled character (6 mods: Live Transmog, Gear Hider, Rumi's Female Armor Auto-Rules, Shiryu Tatoo, CD Enhanced and others).",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "C5 FA 7F 05 ?? ?? ?? ?? 48 89 3D ?? ?? ?? ?? C6 05 ?? ?? ?? ?? 00",
+          "ops": [
+            "rip 4 8"
+          ],
+          "source": "cdal suggest, 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 35 ?? ?? ?? ?? 48 8D 86 ?? ?? ?? ?? 48 89 05 ?? ?? ?? ?? 48 8D 86 ?? ?? ?? ?? 48 89 05 ?? ?? ?? ?? 0F B6 85 ?? ?? ?? ?? 88 05",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "Checked 1.0.0.3576 at RVA 0x9A39C0: the same publish store with the manager in RSI instead of R13 (the third published pointer is now manager+0x1D8, was +0x1B8). The 15 references to the global (this store, the lea below and 12 unwind thunks) match 1.0.0.3527's one for one."
+        },
+        {
+          "pattern": "48 8D 52 20 48 8D 49 10 49 83 E8 01 75 ?? 48 8D 15 ?? ?? ?? ?? 48 8D 4D ?? E8 ?? ?? ?? ?? 90 C6 44 24 ?? 00 C5 F9 EF C0",
+          "ops": [
+            "add 14",
+            "rip 3 7"
+          ],
+          "source": "Checked 1.0.0.3576 at RVA 0x9A3AE8 (the lea after the recompiled initialisation loop)."
+        },
+        {
+          "pattern": "4C 89 2D ?? ?? ?? ?? 49 8D 85 ?? ?? ?? ?? 48 89 05 ?? ?? ?? ?? 49 8D 85 ?? ?? ?? ?? 48 89 05 ?? ?? ?? ?? 0F B6 85 ?? ?? ?? ?? 88 05",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "tkhquang/CrimsonDesertTools@9964525 (MIT) CrimsonDesertCore/include/cdcore/anchors.hpp:556 (ClientActorManagerGlobal_P1_PublishStore, with this build's registers)"
+        },
+        {
+          "pattern": "48 83 C6 10 49 83 EE 01 75 ?? 48 8D 15 ?? ?? ?? ?? 48 8D 4D ?? E8 ?? ?? ?? ?? 90 C6 44 24 ?? 00 C5 F9 EF C0",
+          "ops": [
+            "add 10",
+            "rip 3 7"
+          ],
+          "source": "tkhquang/CrimsonDesertTools@9964525 (MIT) CrimsonDesertCore/include/cdcore/anchors.hpp:589 (ClientActorManagerGlobal_P2_LeaCallBodyDisp8)"
+        },
+        {"pattern": "4C 89 2D ?? ?? ?? ?? 49 8D 85 38 01 00 00 48 89 05 ?? ?? ?? ?? 48 8B 85 F8 01 00 00", "ops": ["rip 3 7"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a bytes anchor for the stored address, checked by a second review (2026-11-21)"},
+        {"pattern": "C5 FA 7F 05 ?? ?? ?? ?? ?? 89 ?? ?? ?? ?? ?? C6 05 ?? ?? ?? ?? 00", "ops": ["rip 4 8"], "source": "CDAL, from the game's code alone on 1.0.0.3732 and 1.0.0.3840 (auto-repair 2026-11-27), checked with test-sig on both builds"}
+      ],
+      "game_code": {"signature": 5, "how": "Anchored from the stored address (bytes): The global has exactly 15 references on 3663: 3 in one function plus 12 `lea rcx,[g+off]; jmp` thunks (the clean-up) at 0x4D7A690. The function at 0x9D26A0 publishes it with `mov [g],r13` (this) and `lea rax,[r13+0x138]; mov [g+8],rax`, behind a static-init guard at 0x72B7CC0. It sits in the code range of the ClientActorManager vtable methods (0x9C0220-0x9C7xxx) and is called from 0x9CF7C0, but no RTTI slot or string ties it directly to ClientActorManager. Nothing in the game reads [g]+0x58 (the claimed user actor), so only the store and clean-up shape a", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 163,
+      "name": "Appearance::PartAddShow",
+      "kind": "function",
+      "description": "Updates the context's part show list. Checked on 1.0.0.2976, 1.0.0.3392 and 1.0.0.3424: rcx = descriptor context, dl = bit index, r8 = pointer to a 32-bit part hash, xmm3 = first float, and entry [rsp+0x28] = second float. It searches 16-byte entries by hash through context +0x78/+0x80, uses dl with BTS and stores the low-byte mask at entry +0x0C. The two floats are stored in the selected entry's +0x04/+0x08 fields. The bit index is not a boolean transition flag. A complete visibility-mask bypass and event frequency are not established by these static checks.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "40 53 57 41 54 48 83 EC ?? 48 8B 59 78 4D 8B E0 44 8B 89 80 00 00 00 48 8B F9 41 8B C1 48 C1 E0 04 48 03 C3 C5 F8 29 74 24 ?? C5 F8 28 F3 48 3B D8 74 ?? 41 8B 08 3B 0B 0F 84 ?? ?? ?? ??",
+          "ops": [],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update)"
+        },
+        {
+          "pattern": "40 53 57 41 57 48 83 EC ?? 48 8B 59 ?? 4D 8B F8 44 8B 89 ?? ?? ?? ?? 48 8B F9",
+          "ops": [],
+          "source": "tkhquang/CrimsonDesertTools@9964525 (MIT) CrimsonDesertCore/include/cdcore/anchors.hpp:265 (PartAddShow_P1_FullPrologue)"
+        },
+        {"pattern": "40 53 57 41 54 48 83 EC 60 48 8B 59 78 4D 8B E0 44 8B 89 80 00 00 00 48 8B F9 41 8B C1 48 C1", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "void",
+        "arguments": [
+          {
+            "name": "context",
+            "type": "ptr"
+          },
+          {
+            "name": "bit",
+            "type": "u8"
+          },
+          {
+            "name": "hash",
+            "type": "ptr"
+          },
+          {
+            "name": "first",
+            "type": "f32"
+          },
+          {
+            "name": "second",
+            "type": "f32"
+          }
+        ],
+        "stack_argument_count": 1,
+        "return_register": "none",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "The function searches the hash from R8 in 16-byte entries at [RCX+0x78] with count at +0x80. It sets the DL-indexed bit at entry +0x0C using BTS and stores the XMM3 and fifth-argument floats at +4 and +8 on insertion.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 164,
+      "name": "Appearance::BatchEquip",
+      "kind": "function",
+      "description": "Retired: the old signatures identified a straight-path condition helper, not equipment batching. Checked old entries: 0x1707130 on 1.0.0.2976, 0x1825400 on 1.0.0.3392 and 0x18264A0 on 1.0.0.3424. On each build, slot 1 of RTTI pa::AICondition_CheckStraightPath reaches this function through an argument-shuffling tail jump. Values and signatures have been withdrawn. Use the separately identified Appearance::ApplyEquipmentBatch after checking its arguments; do not redirect this ID to that different function.",
+      "seen_in": "2.03.02",
+      "signatures": [],
+      "retired": true
+    },
+    {
+      "id": 165,
+      "name": "Appearance::PartListMerge",
+      "kind": "function",
+      "description": "Merges an actor's part lists into its render container. fn(rcx = assembly node, rdx = container, r8 = destination container); it sizes the destination from the counts at rcx+0x60, rcx+0x48 and rdx+0x08. The node's +0x18 holds its appearance asset path (a StringInfo wrapper), which is how transmog mods tell which character the following Appearance::PrefabWrapperCopy calls belong to. tkhquang calls it PartListMerge (4 mods: Live Transmog, Rumi's Female Armor Auto-Rules, Visione Helmet Replacer and others). Checked on 2976/3392/3424/3446/3460: returns a u32 intermediate part count in EAX, saved before the final append pass; it is not a void function.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 89 54 24 10 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? B8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 2B E0 ?? 8B ?? ?? 8B ?? ?? 8B ?? 8B 51 60 03 51 48",
+          "ops": [],
+          "source": "tkhquang/CrimsonDesertTools@9964525 (MIT) CrimsonDesertLiveTransmog/src/aob_resolver.hpp:956 (PartListMerge_P1_PrologueThroughArgShuffle)"
+        },
+        {"pattern": "4D 8B E0 4C 8B FA 4C 8B E9 8B 51 60 03 51 48 41 03 57 08 41 39 50 0C 73 ?? 49 8B C8 E8 ?? ??", "ops": ["add -0x26"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "u32",
+        "arguments": [
+          {
+            "name": "node",
+            "type": "ptr"
+          },
+          {
+            "name": "container",
+            "type": "ptr"
+          },
+          {
+            "name": "destination",
+            "type": "out-pointer"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "EAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The entry sums the counts at RCX+0x60, RCX+0x48 and RDX+8 to size the R8 destination. It appends 0x70-byte part wrappers and returns the intermediate count saved before the final append pass.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 166,
+      "name": "Appearance::PrefabWrapperCopy",
+      "kind": "function",
+      "description": "Move-constructs a 0x70-byte part prefab wrapper into fresh, distinct storage: rcx = destination, rdx = source; returns destination in rax. Checked on 1.0.0.2976, 1.0.0.3392 and 1.0.0.3424: it transfers the first qword and resets the source to a shared data sentinel (not a vtable), copies scalar fields, moves and clears source pointers at +0x10/+0x18, processes owned members at +0x20/+0x30, and transfers members at +0x48/+0x58/+0x60. Appearance::PartListMerge uses this operation on 0x70-byte elements. It is not a shallow copy; replacing its source requires preserving ownership and the moved-from state.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 18 48 89 6C 24 20 48 89 4C 24 08 56 57 41 56 48 83 EC 20 4C 8B F2 48 8B F1 33 ED 48 89 29 48 8B 02 48 89 01 48 8D 05 ?? ?? ?? ?? 48 89 02",
+          "ops": [],
+          "source": "tkhquang/CrimsonDesertTools@9964525 (MIT) CrimsonDesertLiveTransmog/src/aob_resolver.hpp:1305 (PrefabWrapperSwap_StructCopy_P1_FullPrologueWithVtable)"
+        },
+        {"pattern": "48 6B C8 70 48 03 4D ?? 48 8D 54 24 ?? E8 ?? ?? ?? ?? FF 45 ?? 48 8D 45 ?? 48 89 85 ?? ?? ?? ??", "ops": ["add 0xD", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"},
+        {"pattern": "48 89 5C 24 ?? 48 89 4C 24 ?? 55 56 57 41 56 41 57 48 83 EC ?? 4C 8B F2 48 8B F1 45 33 FF 4C 89 39 48 8B 02 48 89 01 48 8D 2D ?? ?? ?? ?? 48 89 2A", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3732 and 1.0.0.3840 (auto-repair 2026-11-27), checked with test-sig on both builds"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "destination",
+            "type": "out-pointer"
+          },
+          {
+            "name": "source",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The part list merge calls this routine with a fresh 0x70-byte element in RCX and a temporary wrapper in RDX. It installs a shared sentinel in the source, moves and clears +0x10/+0x18, transfers the other owned members, and returns the destination.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 170,
+      "name": "Friendly::SetNpcRecord",
+      "kind": "function",
+      "description": "Writes an NPC's trust (friendship) record. fn(rcx = the Friendly owner/component containing the NPC trust map, rdx = source record). A record is 0x68 bytes: +0x00 u32 key, +0x04 u16 character id (looked up with CharacterInfo::GetByRow), +0x20 i64 trust value. It finds or inserts the slot (buckets counted at rcx+0x18) and copies the record in without enforcing a 0 to 100 trust range. Trinity hooks it to scale trust gains, but its source has the labels reversed: on 2976 the pattern it calls SetPet lands here and its SetNpc pattern lands on ID 171. Pick the ID from this description, not from the label. No value from 1.0.0.3392 on: the writer copies 0x78-byte records with the key at +0x60 and character id at +0x64, incompatible with this layout. Use Friendly::SetNpcRecord78 (752) there.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "49 89 E3 53 55 56 57 41 56 41 57 48 83 EC 68 48 89 D7 48 89 CE 0F B7 42 04",
+          "ops": [],
+          "source": "Trinity (XeTrinityz) pattern on Nexus (SetNpc); record layout from XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:1461 kSig_FriendlySetNpc"
+        },
+        {
+          "pattern": "49 89 E3 53 55 56 57 41 56 48 83 EC 60 48 89 D7 48 8D 69 18 0F B7 42 04 66 41 89 43 08",
+          "ops": [],
+          "source": "XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:1461 kSig_FriendlySetNpc; old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        }
+      ]
+    },
+    {
+      "id": 171,
+      "name": "Friendly::SetPetRecord",
+      "kind": "function",
+      "description": "Writes a pet's or mount's trust record. Same shape as Friendly::SetNpcRecord: fn(rcx = the Friendly owner/component containing the pet and mount trust map, buckets counted at rcx+0x38, rdx = 0x68-byte source record with key at +0x00, character id at +0x04, trust value (i64) at +0x20). Trinity hooks it to scale trust gains, but its source has the labels reversed: on 2976 the pattern it calls SetNpc lands here and its SetPet pattern lands on ID 170. Pick the ID from this description, not from the label. No value from 1.0.0.3392 on: the writer takes a separate 16-bit key in dx and a 0x78-byte source record in r8, incompatible with these arguments and layout. Use Friendly::SetPetRecord78 (753) there.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "4C 8B DC 53 55 56 57 41 56 41 57 48 83 EC 68 48 8B FA 48 8B F1 0F B7 42 04",
+          "ops": [],
+          "source": "Trinity (XeTrinityz) pattern on Nexus (SetPet); record layout from XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:1464 kSig_FriendlySetPet"
+        },
+        {
+          "pattern": "4C 8B DC 53 55 56 57 41 56 48 83 EC 60 48 8B FA 48 8D 69 38 0F B7 42 04 66 41 89 43 08",
+          "ops": [],
+          "source": "XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:1464 kSig_FriendlySetPet; old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        }
+      ]
+    },
+    {
+      "id": 752,
+      "name": "Friendly::SetNpcRecord78",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Writes an NPC's trust (friendship) record on 1.0.0.3392 and later. fn(rcx = the Friendly component, rdx = 0x78-byte source record: +0x60 u32 key, +0x64 u16 character id). It finds or inserts the character's entry in the map at component+0x18 (count +0x18, buckets +0x28, values +0x30), then in that entry's vector of 0x78-byte records overwrites the record with the same +0x60 key or appends one; when byte +0x48 of the character's CharacterInfo is set it overwrites element 0 instead. It copies all 0x78 bytes and does no range check. Reached through a jmp thunk. The same function serves the client and server Friendly components: TrocTrFriendlyDataListAck's list applier (from ID 736, rcx = actor components+0x140) calls it for each NPC entry, and a server-side path calls it on ServerFriendly. Where the trust value sits inside the 0x78-byte record is not established yet, so don't scale a field until it is. Replaces Friendly::SetNpcRecord (170) from 3392 on: 2976 records were 0x68 bytes with the key at +0x00. Checked offline on 3392/3424/3446/3460/3462 (one match each for both signatures; none on 2976) and caught live as the writer on 3462. Moved to 0xC42E7A0 on 1.0.0.3840; CharacterInfo::GetByRow is now called with the table global in rcx and the id in edx.",
+      "signatures": [
+        {
+          "pattern": "40 53 55 56 57 41 56 48 83 EC 60 48 89 D3 48 89 CE 0F B7 52 64 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ??",
+          "source": "same function: saves rdx key at +0x64 u16 char id, calls the CharacterInfo getter via a global (0x3EA690) then loop on map at +0x18 (0.59 body similarity)"
+        },
+        {
+          "pattern": "49 89 E3 53 55 56 57 41 56 41 57 48 83 EC 68 48 89 D7 48 89 CE 0F B7 42 64 66 41 89 43 08 49 8D 4B 08 E8 ?? ?? ?? ?? 31 ED 39 6E 1C",
+          "ops": [],
+          "source": "Found from the game's code alone on 1.0.0.3663: two independent repair runs gave the same address and contract; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "40 53 55 56 57 41 56 48 83 EC 60 48 89 D7 48 89 CE 0F B7 52 64 E8 ?? ?? ?? ?? 31 ED 39 6E 1C",
+          "ops": [],
+          "source": "CDAL missing-IDs pass, 2026-11-01: live write trace on 1.0.0.3462 (a greeting raised one NPC's trust; page guards on the ServerFriendly map caught the bucket-count increment in the shared map-insert template, whose caller is this function), then disassembly on 3392/3424/3446/3460/3462"
+        },
+        {
+          "pattern": "48 8D 55 10 48 8B 89 40 01 00 00 E8 ?? ?? ?? ?? B8 FF FF 00 00 66 3B D8 74 ?? 49 8B 4F 68 4C 8D 85 90 00 00 00 0F B7 D6 48 8B 89 40 01 00 00 E8",
+          "ops": [
+            "add 11",
+            "rip 1 5",
+            "rip 1 5"
+          ],
+          "source": "CDAL missing-IDs pass, 2026-11-01: the Friendly list applier's NPC call, followed through the jmp thunk"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrFriendlyDataListAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x3ED",
+            "expect 48 8B 89 40 01 00 00 E8",
+            "add 7",
+            "rip 1 5",
+            "add 0x65B",
+            "expect 48 8D 55 ?? 49 8B CD E8",
+            "add 7",
+            "rip 1 5",
+            "expect E9",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "seen_in": "1.0.0.3392",
+      "game_code": {"signature": 4, "how": "TrocTrFriendlyDataListAck slot 2 calls the list applier with the component at actor components+0x140, and its NPC branch passes the record in RDX through a JMP thunk to this body. The body finds or inserts the character from the word at record+0x64 in the map at component+0x18, matches the dword at record+0x60 or selects element zero when CharacterInfo+0x48 is set, then copies all 0x78 bytes to the selected or appended entry.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 753,
+      "name": "Friendly::SetPetRecord78",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Writes a pet's or mount's trust record on 1.0.0.3392 and later. fn(rcx = the Friendly component, dx = u16 pet/mount key, r8 = 0x78-byte source record, same layout as Friendly::SetNpcRecord78 (752)). It looks the key up in a global u16 table and returns without writing when it isn't there; otherwise it picks the map at component+0x38 + slot*0x20 and does the same find-or-insert and full 0x78-byte copy as 752, with no range check. The Friendly list applier reached from ID 736 calls it for entries whose flag byte marks a pet. Where the trust value sits inside the record is not established yet. Replaces Friendly::SetPetRecord (171) from 3392 on: 2976 had one map at component+0x38 and took a 0x68-byte record in rdx. Checked offline on 3392/3424/3446/3460/3462 (one match each for both signatures; none on 2976).",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 83 EC ?? 49 8B F8 4C 8B F9 41 0F B7 40 64",
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: same site instruction, surrounding code 0.77 alike, described offsets present on both builds"
+        },
+        {
+          "pattern": "48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 70 49 8B F8 4C 8B E9 65 48 8B 04 25 58 00 00 00 4C 8B 38 B9 ?? ?? 00 00 48 8B 05",
+          "ops": [],
+          "source": "CDAL missing-IDs pass, 2026-11-01: disassembly of the Friendly list applier's pet call on 3392/3424/3446/3460/3462"
+        },
+        {
+          "pattern": "48 8D 55 10 48 8B 89 40 01 00 00 E8 ?? ?? ?? ?? B8 FF FF 00 00 66 3B D8 74 ?? 49 8B 4F 68 4C 8D 85 90 00 00 00 0F B7 D6 48 8B 89 40 01 00 00 E8",
+          "ops": [
+            "add 0x2F",
+            "rip 1 5"
+          ],
+          "source": "CDAL missing-IDs pass, 2026-11-01: the Friendly list applier's pet call"
+        },
+        {"pattern": "rtti .?AVTrocTrFriendlyDataListAck@pa@@", "ops": ["ptr 0x10", "add 0x3ED", "expect 48 8B 89 40 01 00 00 E8", "add 7", "rip 1 5", "add 0x618", "expect 4C 8D 45 ?? 0F B7 D7 49 8B CD E8", "add 0xA", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "seen_in": "1.0.0.3392",
+      "game_code": {"signature": 3, "how": "The pet-flag branch of the TrocTrFriendlyDataListAck list applier passes the component, a 16-bit key in DX and a source record in R8. This callee scans a table of keys, returns on a miss, selects the map at [component+0x38] + slot*0x20, and overwrites or appends a full 0x78-byte record.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 175,
+      "name": "CharacterManager::sInstance",
+      "kind": "data",
+      "description": "Address of a global used by server and common actor lookup paths (dereference twice: the global holds a pointer to a wrapper whose first field is the manager pointer). Its callers pass the manager in rcx to the character manager functions, such as the lookup of a character by its 32-bit actor key (rcx = manager, rdx = out handle, r8d = key). On 1.0.0.2976, callers include ServerField and lookups returning ServerActor and CommonBaseActor handles.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "4D 8B 00 49 C1 E8 20 48 8D 54 24 ?? 48 8B 0D ?? ?? ?? ?? 48 8B 09 E8",
+          "ops": [
+            "add 12",
+            "rip 3 7"
+          ],
+          "source": "Trinity (XeTrinityz) pattern on Nexus (char-manager global, first anchor); role from XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:209 kCharMgrAnchors"
+        },
+        {
+          "pattern": "44 8B 82 90 00 00 00 48 8D 54 24 ?? 48 8B 0D ?? ?? ?? ?? 48 8B 09 E8",
+          "ops": [
+            "add 12",
+            "rip 3 7"
+          ],
+          "source": "Trinity (XeTrinityz) pattern on Nexus (char-manager global, second anchor)"
+        },
+        {
+          "pattern": "48 8B 05 ?? ?? ?? ?? 44 8B 81 60 01 00 00 48 8D 55 ?? 48 8B 08 E8",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:218 kCharMgrAnchors; old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        },
+        {
+          "pattern": "48 8B 05 ?? ?? ?? ?? 44 8B 07 48 8D 54 24 ?? 48 8B 08 E8",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:223 kCharMgrAnchors (fallback); old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        },
+        {
+          "pattern": "48 8B 05 ?? ?? ?? ?? 48 8B 08 4D 8B 00 49 C1 E8 20",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:212 kCharMgrAnchors; old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        },
+        {
+          "pattern": "48 8B 05 ?? ?? ?? ?? 44 8B 82 90 00 00 00 48 8D 54 24 ?? 48 8B 08 E8",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:215 kCharMgrAnchors; old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        },
+        {
+          "pattern": "rtti .?AVServerField@pa@@",
+          "ops": [
+            "ptr 0x40",
+            "find_in_func 48 8B 0D ?? ?? ?? ?? 48 8B 09 E8 ?? ?? ?? ??",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 6, "how": "ServerField slots 8, 9 and 19 read the same global, dereference the published holder at +0, and pass the manager in RCX to keyed actor lookups with RDX as the output handle and R8D as the actor key. This RVA is the holder pointer global, so reaching the manager from the image takes two reads.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 179,
+      "name": "Appearance::ApplyEquipmentBatch",
+      "kind": "function",
+      "description": "Equipment-batch operation, separate from retired Appearance::BatchEquip. Checked entries are 0x980A50 on 1.0.0.2976, 0xA81670 on 1.0.0.3392 and 0xA81E70 on 1.0.0.3424. Observed arguments on all three: rcx = equipment context, rdx = writable 32-bit result pointer returned in rax, r8 = old-entry list wrapper, r9 = new-entry list wrapper. It traverses 0xF0-byte entries, compares equipment slots and calls item-copy helpers; its checked stack allocation is 0x1480 bytes. The BatchEquip role and old/new labels are inferred from that traversal and the CrimsonDesertTools BatchEquip anchors, not an RTTI name. Mesh-loading effects and live hook behavior have not been tested in game.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? B8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 2B E0 4D 8B F8 4C 8B E2 48 8B F1 4C 8B 71 08",
+          "ops": [],
+          "source": "tkhquang/CrimsonDesertTools@9964525 (MIT), CrimsonDesertCore/include/cdcore/anchors.hpp BATCH_EQUIP_CANDIDATES; CDAL J2 checked entry and body on 2976, 3392 and 3424; provisional ID allocation"
+        },
+        {
+          "pattern": "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? B8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 2B E0 4D 8B F8 4C 8B E2 4C 8B F1 4C 8B 69 08",
+          "ops": [],
+          "source": "XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:1292 kSig_EquipBatch; old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        },
+        {"pattern": "B8 80 14 00 00 E8 ?? ?? ?? ?? 48 2B E0 4D 8B F8 4C 8B E2 48 8B F1 4C 8B 71 08 48 8D 45 ??", "ops": ["add -0x18"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "equipment_context",
+            "type": "ptr"
+          },
+          {
+            "name": "result",
+            "type": "out-pointer"
+          },
+          {
+            "name": "old_entries",
+            "type": "ptr"
+          },
+          {
+            "name": "new_entries",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "The equipment routine probes a 0x1480-byte frame, walks 0xF0-byte records from the R8/R9 list wrappers, compares slots, and calls record copy helpers. It writes the result through the original RDX in R12 and returns that pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 182,
+      "name": "ClientTransformSyncActorComponent::EnterFieldSuccess",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Success-only branch of field-entry completion, before mov rax,[WorldSystem global]. RDI is the owning actor, RBX the transform-sync component, signed result [RSP+0xE0] is zero. Failure skips the 15-byte success block and joins its cleanup; do not hook that shared continuation as success. Checked on 2976, 3392 and 3424; this alone does not mean a save is playable.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 8B 05 ?? ?? ?? ?? 48 8B 48 28 C6 41 28 01",
+          "ops": [],
+          "source": "CDAL BSX completion research: checked on the 2976 and 3392 exes and installed 3424 exe; offline disassembly, not in-game validation"
+        },
+        {"pattern": "48 8B 05 ?? ?? ?? ?? 48 8B 48 28 C6 41 28 01 4C 89 7C 24 68 80 7C 24 78 00 0F 84", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a bytes anchor for the stored address, checked by a second review (2026-11-21)"}
+      ],
+      "game_code": {"signature": 1, "how": "Anchored from the stored address (bytes): In the function at 0x9AA9670 (3663), the success branch `test eax,eax; je 0x9AA979A` tests the result stored at [rsp+0xE0]. 0x9AA979A is `mov rax,[global]; mov rcx,[rax+0x28]; mov byte [rcx+0x28],1`, the 15-byte success block, then it joins the shared continuation at 0x9AA97A9. rbx is the component and rdi = [rcx+8] is the owner. The failure path jumps straight to 0x9AA97A9. The function is reached through a jmp thunk at 0xB37830, called from 0xCD9DF0. The signature is the block plus its continuation `mov [rsp+68h],r15; cmp byte [rsp+78h],0; je`. It is u", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 185,
+      "name": "ClientInputActorComponent::ControlGateBranch",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "JNE at the native input-mode gate. RDI is ClientInputActorComponent; [RDI+8] is its owner; BL is the controller mode byte. Taken when BL != 5 on 2976 or BL != 8 on 3392/3424/3446/3460, retaining the previous movement vector; matching mode reads movement into [RDI+0x48]. Reached only when MoveBlocked (413) is zero and a controller exists. No controller bypasses this comparison and still reads movement. A nonzero MoveBlocked instead writes a zero vector; RefreshBlockFlags (412) recomputes that byte each update. Active player control at this site therefore requires both matching mode and controlled-actor identity. Checked by disassembly on all five builds; not a universal input-block or world-ready test. See docs/research/INPUT_SYSTEM.md.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "80 FB 05 75 10 48 8D 55 70 E8 ?? ?? ?? ?? 48 8B 08 48 89 4F 48",
+          "ops": [
+            "add 3"
+          ],
+          "source": "CDAL BSX completion research: checked on the 2976 and 3392 exes and installed 3424 exe; offline disassembly, not in-game validation"
+        },
+        {
+          "pattern": "FF 50 20 80 FB 08 0F 85 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 48 8B 08 41 8B 44 0D 00",
+          "ops": [
+            "add 6"
+          ],
+          "source": "CDAL BSX completion research: checked on the 2976 and 3392 exes and installed 3424 exe; offline disassembly, not in-game validation"
+        },
+        {
+          "pattern": "rtti .?AVClientInputActorComponent@pa@@",
+          "ops": [
+            "ptr 0x108",
+            "find_in_func 80 FB 08 0F 85 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00",
+            "add 0x3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "ClientInputActorComponent slot 33 tests MoveBlocked, then compares the controller mode BL with 8. This JNE skips the MoveAnalog read and write to [RDI+0x48], while an absent controller reaches the read directly.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 191,
+      "name": "ClientUserActor::ControlledActorOffset",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Offset of the controlled character pointer in ClientUserActor, not the user reference/sub-manager at +8. Native getter reads WorldSystem+0x30 -> ClientActorManager+0x58 -> ClientUserActor, then this field. Value 0xD8 checked on 2976, 3392 and 3424.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "49 8B 46 58 4C 8B B0 D8 00 00 00 4D 85 F6 74 ?? BA 04 00 00 00 41 B8 10 00 00 00 49 8B 06 49 8B CE FF 90 C0 00 00 00",
+          "ops": [
+            "read u32 7"
+          ],
+          "source": "CDAL BSX completion research: checked on the 2976 and 3392 exes and installed 3424 exe; offline disassembly, not in-game validation"
+        },
+        {"pattern": "49 8B 46 58 4C 8B B0 D8 00 00 00 4D 85 F6 74 ?? BA 04 00 00 00 41 B8 10 00 00 00 49 8B 06 49", "ops": ["read u32 0x7"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The WorldSystem+0x30 caller passes the client actor manager to an actor-handle getter. The successful getter reads the ClientUserActor at manager +0x58, loads its +0xD8, validates the returned actor and publishes it in the output handle.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 194,
+      "name": "ClientActorManager::ControlledActor",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Borrowed ClientActor pointer member of pa::ClientActorManager, reached through WorldSystem::ActorManager. Dereference this member once. The native ScopeAttacher<ClientActor> getter reads it at RVAs 0x8B44FA / 0x99C1DA / 0x99CA0A on 2976 / 3392 / 3424 (checked), then checks the actor through virtual slot +0xC0 and records a validity byte. Value 0x50 on all three; +0x28 is instead an embedded WindowsConditionVariable. Controlled-player meaning is inferred from callers, not proven across possession or character switching. A non-null borrowed pointer alone does not establish validity, lifetime or world readiness.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424",
+      "signatures": [
+        {
+          "pattern": "48 8B 0D ?? ?? ?? ?? 48 8B 49 ?? E8 ?? ?? ?? ?? 90 41 BE 01 00 00 00 40 38 7C 24 70 0F 84 ?? ?? ?? ?? 48 8B 4E 08 48 8B 01 FF 90 78 01 00 00 84 C0 0F 84 ?? ?? ?? ?? 48 8D 44 24 48 48 89 44 24",
+          "ops": [
+            "add 11",
+            "call",
+            "add 26",
+            "expect 48 8B 79 ??",
+            "read u8 3"
+          ],
+          "source": "Checked by disassembly on 1.0.0.2976, 1.0.0.3392 and installed 1.0.0.3424; offline evidence only"
+        },
+        {"pattern": "33 ED 89 6C 24 ?? 48 8B 05 ?? ?? ?? ?? 48 8B 50 30 48 8B 5A 50 48 85 DB 74 ?? BA 04 00 00 00 41", "ops": ["read u8 0x14"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The character-control code follows the WorldSystem global through +0x30 to the client actor manager, then loads the actor pointer at +0x50 and calls its virtual function at +0xC0 after a null check.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 195,
+      "name": "Actor::Components",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Pointer member from an actor to its component table. Dereference once, then use ActorComponents::Equipment or ActorComponents::Status. The equipment path reads [RCX+offset] into RBX at RVAs 0x507D51 / 0x5BC641 / 0x5BCED1 on 2976 / 3392 / 3424 (checked); Inventory::GetHolder independently reads the same member. Value 0x68 on all three. This is a component-table pointer, not a source-actor pointer in a stat-event wrapper. ApplyStatDelta source paths independently check the component-table use on 2976/3392/3424/3446/3460 (source/owner -> +0x68 -> status +0x20 -> container +0x18); no stat-source actor offset is implied.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424",
+      "signatures": [
+        {
+          "pattern": "48 8B 59 ?? 48 8B 81 88 00 00 00 80 78 01 01 0F 85 ?? ?? ?? ?? 4C 8B 63 38 66 41 83 F9 FF 0F 85 ?? ??",
+          "ops": [
+            "expect 48 8B 59 ??",
+            "read u8 3"
+          ],
+          "source": "Checked by disassembly on 1.0.0.2976, 1.0.0.3392 and installed 1.0.0.3424; offline evidence only"
+        },
+        {"pattern": "48 8B 45 ?? 48 8B 48 68 48 8B 49 38 E8 ?? ?? ?? ?? 49 8D 95 E8 00 00 00 83 3A 00 74 ?? 48 8B", "ops": ["read u8 0x7"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The actor equipment path loads the component table from [actor+0x68], then reads the equipment pointer at table +0x38. A neighboring status path reads the same +0x68 member before selecting status at table +0x20.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 196,
+      "name": "ActorComponents::Equipment",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Pointer member of the table reached through Actor::Components to the equipment actor component. Dereference this member once (two member-pointer reads from the actor). The equipment path reads [RBX+offset] into R12 at RVAs 0x507D66 / 0x5BC656 / 0x5BCEE6 on 2976 / 3392 / 3424 (checked). Value 0x38 on all three. ClientEquipment::Equip and Unequip use this component; pa::ClientEquipSlotActorComponent::vftable identifies the client type. The pointer may be null.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424",
+      "signatures": [
+        {
+          "pattern": "48 8B 59 68 48 8B 81 88 00 00 00 80 78 01 01 0F 85 ?? ?? ?? ?? 4C 8B 63 ?? 66 41 83 F9 FF 0F 85 ?? ??",
+          "ops": [
+            "add 21",
+            "expect 4C 8B 63 ??",
+            "read u8 3"
+          ],
+          "source": "Checked by disassembly on 1.0.0.2976, 1.0.0.3392 and installed 1.0.0.3424; offline evidence only"
+        },
+        {"pattern": "48 8B 45 ?? 48 8B 48 68 48 8B 49 38 E8 ?? ?? ?? ?? 49 8D 95 E8 00 00 00 83 3A 00 74 ?? 48 8B", "ops": ["read u8 0xB"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The equipment path passes [[actor+0x68]+0x38] in RCX to an equipment update routine. A native equipment accessor independently performs those two pointer loads and returns the second pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 201,
+      "name": "pa::gameClientScript::PlayerCameraComponentScript::vftable",
+      "kind": "vtable",
+      "description": "vtable of the player camera's client script component. Outfit Loadouts swaps its slot 5 (PlayerCameraComponentScript::Slot5) to catch the camera script. RTTI .?AVPlayerCameraComponentScript@gameClientScript@pa@@. Used by Outfit Loadouts (byte pattern; from CDAL's research records, commit fe7ba815).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPlayerCameraComponentScript@gameClientScript@pa@@",
+          "source": "CDAL, from Outfit Loadouts' vtable slot hooks recorded on 1.0.0.3446 by CDAL.Collector 0.2.0; checked offline on the 2976, 3392, 3424 and 3446 exes"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The executable's MSVC type descriptor .?AVPlayerCameraComponentScript@gameClientScript@pa@@ leads through its offset-zero complete object locator to this primary vtable.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 202,
+      "name": "PlayerCameraComponentScript::Slot5",
+      "kind": "function",
+      "description": "Slot 5 of the PlayerCameraComponentScript vtable (+0x28), a leaf getter with no calls and no exception-table entry. uint8_t fn(camera script in RCX): if dword [RCX+0x1B0] != 0 and the object at [[RCX+0x1A8]] has a non-null [+8], returns byte [[+8]+0xC2], otherwise 5 (offsets from 1.0.0.3446). Only this vtable holds it. Outfit Loadouts (OutfitCamera) swaps the slot briefly to read the camera script from RCX. Used by Outfit Loadouts (byte pattern; from CDAL's research records, commit fe7ba815).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPlayerCameraComponentScript@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x28"
+          ],
+          "source": "CDAL, from Outfit Loadouts' vtable slot hooks recorded on 1.0.0.3446 by CDAL.Collector 0.2.0; checked offline on the 2976, 3392, 3424 and 3446 exes"
+        },
+        {"pattern": "rtti .?AVPlayerCameraComponentScript@gameClientScript@pa@@", "ops": ["ptr 0x28", "expect 83 B9 B0 01 00 00 00 74 ?? 48 8B 81 A8 01 00 00 48 8B 00 48 85 C0 74 ?? 48 8B 40 08 48 85 C0 74 ?? 0F B6 80 C2 00 00 00 C3 B0 05 C3"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "u8",
+        "arguments": [
+          {
+            "name": "camera",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The primary PlayerCameraComponentScript vtable holds this leaf in slot 5. It checks script +0x1B0 and follows +0x1A8, a dereference, and +8 to return byte +0xC2, with 5 on the fallback branches.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 203,
+      "name": "pa::ServerChildOnlyInGameActor::vftable",
+      "kind": "vtable",
+      "description": "vtable of pa::ServerChildOnlyInGameActor, the server side of an in-game character such as the controlled character (see PlayerBase::sInstance, ID 2). Outfit Loadouts swaps its slot 49 (ServerActor::Slot49) for its per-frame player hook. RTTI .?AVServerChildOnlyInGameActor@pa@@. On 1.0.0.3663 this vtable has 162 slots, not 161: 2.05 inserted one at index 118 (+0x3B0), so the slots from 118 on are one later (+8); slots 0 to 117 kept their places. Slot 49 is unchanged. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. Used by Outfit Loadouts (byte pattern; from CDAL's research records, commit fe7ba815).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVServerChildOnlyInGameActor@pa@@",
+          "source": "CDAL, from Outfit Loadouts' vtable slot hooks recorded on 1.0.0.3446 by CDAL.Collector 0.2.0; checked offline on the 2976, 3392, 3424 and 3446 exes"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The executable's MSVC type descriptor .?AVServerChildOnlyInGameActor@pa@@ leads through its offset-zero complete object locator to this primary vtable.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 204,
+      "name": "ServerActor::Slot49",
+      "kind": "function",
+      "description": "Slot 49 of the ServerChildOnlyInGameActor vtable (+0x188), a leaf bool predicate with no calls and no exception-table entry. bool fn(actor in RCX, uint8_t mode in DL): reads [RCX+0x88] (byte +1 compared with 7), [[RCX+0x68]+0x40], [[RCX+0x68]+0x1A0]+0x3DC and dword [RCX+0x90], and branches on DL == 5 (offsets from 1.0.0.3446). A base-class implementation shared at slot 49 by ServerActor, ServerNormalInGameActor and ServerChildOnlyInGameActor, so a FunctionHook here sees all three; to change only one class, swap that vtable's slot. Outfit Loadouts (OutfitPlayerFrame) swaps it in the ServerChildOnlyInGameActor vtable. Used by Outfit Loadouts (byte pattern; from CDAL's research records, commit fe7ba815).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVServerChildOnlyInGameActor@pa@@",
+          "ops": [
+            "ptr 0x188"
+          ],
+          "source": "CDAL, from Outfit Loadouts' vtable slot hooks recorded on 1.0.0.3446 by CDAL.Collector 0.2.0; checked offline on the 2976, 3392, 3424 and 3446 exes"
+        },
+        {"pattern": "rtti .?AVServerChildOnlyInGameActor@pa@@", "ops": ["ptr 0x188", "expect 48 8B 81 88 00 00 00 44 0F B6 CA 44 0F B6 40 01 B0 04 80 FA 05"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "bool",
+        "arguments": [
+          {
+            "name": "actor",
+            "type": "ptr"
+          },
+          {
+            "name": "mode",
+            "type": "u8"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "RTTI slot 49 is shared by pa::ServerActor, pa::ServerNormalInGameActor and pa::ServerChildOnlyInGameActor on both images. The leaf has no calls or exception-table entry and returns a boolean from the DL == 5 branch and tests of [actor+0x88]->byte +1, [actor+0x68]->+0x40 and ->+0x1A0->+0x3DC, and actor+0x90.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 215,
+      "name": "ServerActor::HasStateCounter",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Tests three state counters reached through [[rcx+0x68]+0x40]+0xD0. rcx = ServerActor, dl = selector; returns bool in al. Selector 0 tests whether any counter is nonzero; 1 tests dword +4, 2 tests dword +0, 3 tests dword +8; other selectors return false. Slot 71 (+0x238) is shared by pa::ServerActor, pa::ServerNormalInGameActor and pa::ServerChildOnlyInGameActor on every checked build. It acquires/releases an actor scope, so it is not a lock-free field getter. The counter meanings are not identified; do not interpret this as a player-only or general invulnerability predicate. Be Hungry, Player Status Modifier and Ultra Parry and Dodge hook it. Used by Be Hungry - Simple Survival System (2.05.01) DLC OK, Player Status Modifier (Updated), Ultra Parry and Dodge (hooked in game; from CDAL's research records, commit 72454707).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 57 48 83 EC 20 0F B6 FA 48 8B 41 68 48 8B 58 40 48 8B 43 08 48 8D 50 08 33 C9 48 85 C0",
+          "ops": [],
+          "source": "CDAL, lab hook map: Be Hungry, Player Status Modifier and Ultra Parry and Dodge; ServerActor RTTI slot 71 and complete predicate checked on all five images"
+        },
+        {
+          "pattern": "rtti .?AVServerActor@pa@@",
+          "ops": [
+            "ptr 0x238"
+          ],
+          "source": "CDAL, independent RTTI slot witness checked on 2976/3392/3424/3446/3460"
+        },
+        {
+          "pattern": "rtti .?AVServerActor@pa@@",
+          "ops": [
+            "ptr 0x238",
+            "find_in_func 0F B6 FA 48 8B 41 68 48 8B 58 40",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "bool",
+        "arguments": [
+          {
+            "name": "actor",
+            "type": "ptr"
+          },
+          {
+            "name": "selector",
+            "type": "u8"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "RTTI slot 71 is shared by the three ServerActor vtables. After acquiring the actor scope, the body loads the counter pointer at [[RCX+0x68]+0x40]+0xD0, tests any counter for DL=0 or dword +4/+0/+8 for DL=1/2/3, returns false for other selectors, and releases the scope before returning the boolean.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 218,
+      "name": "Appearance::BuildPartDescriptor",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Builds mesh/part descriptors for one socket and appends them to the supplied output list. rcx = build context, rdx = pointer to a 16-bit part ID, r8w = slot tag, r9 = pointer to a 32-bit value; entry [rsp+0x28] = byte option, [rsp+0x30] = record pointer, [rsp+0x38] = output-list pointer. Preserve all seven arguments and the opaque rax return. The three stack arguments are read at rbp+0x230/+0x238/+0x240 on 2976 and rbp+0x250/+0x258/+0x260 on later builds because the frame grew by 0x20. On all seven builds through 3479, the output path moves a 0x70-byte temporary wrapper into the caller's selected list using PrefabWrapperCopy (166), increments the count and cleans up the moved-from temporary. This is not a shallow-copy or independently callable replacement contract. ActorKey, ItemKey and TEnchantLevel strings and the output path identify the body. Live Transmog calls this PartDescriptorBuild and hooks it to replace socket meshes; Combat Evolved and the Transmog derivatives also hook it. See docs/research/calls/appearance.md. Used by tkhquang/CrimsonDesertTools, Live Transmog - Runtime Armor Appearance Swap (BETA), Combat Evolved (byte pattern; from CDAL's research records, commit 72454707).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 4C 89 48 20 66 44 89 40 18 48 89 50 10 48 89 48 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D A8 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ??",
+          "ops": [],
+          "source": "tkhquang CrimsonDesertTools, Live Transmog aob_resolver.hpp PART_DESCRIPTOR_BUILD_CANDIDATES; CDAL checked full prologue, seven arguments and descriptor path on all five images"
+        },
+        {"pattern": "44 88 7C 24 ?? 4C 8D 4C 24 ?? 44 0F B7 07 48 8D 95 ?? ?? ?? ?? 49 8B CD E8 ?? ?? ?? ?? 66 83 3F FF", "ops": ["add 0x18", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The callee uses the ActorKey, ItemKey and TEnchantLevel strings and takes RCX as context, a word pointer in RDX, a word tag in R8W and a dword pointer in R9. It reads the option, record and output-list arguments at RBP+0x260/+0x268/+0x270, moves a 0x70-byte temporary wrapper into the selected list, increments its count and cleans up the temporary.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 220,
+      "name": "Appearance::UnlinkByWrapper",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Unlinks appearance records matching a wrapper. rcx = parent/body, rdx = pointer to the identity wrapper, r8 and r9 = optional output vectors (null is accepted). Returns the number removed in eax. It searches the 16-byte records at parent+0x58 with count +0x60, compares the identity at record+0x40, removes matching entries and decreases the count. The optional outputs receive detached resources/records; their element ownership must be preserved. Appearance::NaturalPipeline calls it. Live Transmog uses it to remove a stale visual; the translation and armor-rule derivatives hook the same entry. The name follows that mod's UnlinkByWrapper primitive. Used by tkhquang/CrimsonDesertTools, Live Transmog - Runtime Armor Appearance Swap (BETA) (byte pattern; from CDAL's research records, commit 72454707).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 4C 89 4C 24 20 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 70 4D 8B F8 48 8B FA 48 8B E9",
+          "ops": [],
+          "source": "tkhquang CrimsonDesertTools, Live Transmog UNLINK_BY_WRAPPER_CANDIDATES; CDAL checked arguments, record scan, removal count and callers on all five images"
+        },
+        {"pattern": "4C 8B 51 58 44 8B 59 60 49 C1 E3 04 4D 03 DA 4D 3B D3 74 ?? 48 8B 1A", "ops": ["add -0x22"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "u32",
+        "arguments": [
+          {
+            "name": "parent",
+            "type": "ptr"
+          },
+          {
+            "name": "identity",
+            "type": "ptr"
+          },
+          {
+            "name": "resources",
+            "type": "out-pointer"
+          },
+          {
+            "name": "records",
+            "type": "out-pointer"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "EAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The function walks the RCX+0x58 vector at 16-byte stride and compares [RDX] with the qword at +0x40 of the object pointed to by each entry's second qword. It guards both optional output pointers, including the null R8 passed by the 3732 caller at 0x2F908C8, moves detached resources or records into the supplied outputs, decrements the count at RCX+0x60 and returns the number removed in EAX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1051,
+      "name": "ClientCharacterControlActorComponent::CheckConditionExtend",
+      "kind": "function",
+      "description": "Offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RTTI identifies slot 78 of pa::ClientCharacterControlActorComponent on all seven builds, and a diagnostic names checkConditionExtend. RCX is the component and RDX points to a pointer whose target begins with a condition code; R8, R9 and entry stack arguments +0x28/+0x30/+0x38 are forwarded to a selected callback. The first stack argument is read as a byte. A guarded path acquires a native read scope; the function returns the callback result in AL or 2 when it refuses. Condition meanings, pointer lifetime and calling thread are unproven.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 56 57 41 54 41 56 41 57 48 83 EC 60 4D 8B F1 4D 8B F8 48 8B F2 48 8B E9 48 8B 79 08 48 8B 02 8B 18 48 8D 05 ?? ?? ?? ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 3)"
+        },
+        {
+          "pattern": "rtti .?AVClientCharacterControlActorComponent@pa@@",
+          "ops": [
+            "ptr 0x270",
+            "find_in_func 48 8B 79 08 48 8B 02 8B 18",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "RTTI slot 78 reaches the body that references \"checkConditionExtend error\" and loads the condition code through [RDX]. A guarded route uses a read scope, the selected callback receives R8, R9 and the three stack arguments including a byte at entry RSP+0x28, and a refused check returns AL=2.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1083,
+      "name": "BarberShop::UpdateScopedActor",
+      "kind": "function",
+      "description": "Offline disassembly checked on 1.0.0.2976/3392/3424/3446/3460/3462/3479; no in-game validation. The RTTI-identified pa::uiCommonScript::UIGamePlayControlRootBarberShop vtable uses this entry at slot 35 on 2976 and slot 36 on later images. RCX is the root; XMM1 is forwarded to a helper after obtaining an actor scope. The root reads a signed mode byte, conditionally calls the helper, performs additional build-dependent checks and releases the scope through ClientActorScope::Release (305). On 3462 the helper combines the signed mode and input with an actor-component value before another call. The precise UI update, scalar units, return, thread and actor ownership are not established.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "40 53 48 83 EC 50 C5 F8 29 74 24 40 C5 F8 28 F1 48 8B D9 44 8B 81 ?? ?? ?? ?? 48 8D 54 24 20 E8 ?? ?? ?? ?? 90 80 7C 24 30 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w6)"
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootBarberShop@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x120",
+            "find_in_func C5 F8 28 F1 48 8B D9 44 8B 81 BC 02 00 00",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "BarberShop root RTTI slot 36 saves XMM1, obtains an actor scope using the root field at RCX+0x2BC, and forwards the scalar and the sign-extended byte at root+0x2C0 to the helper when the scope is valid. The function then performs its additional checks and releases the scope.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1096,
+      "name": "pa::CommonCharacterControlActorComponent::Slot89",
+      "kind": "function",
+      "description": "Slot 89 of the primary RTTI vtable for pa::CommonCharacterControlActorComponent. The slot and its entry were checked on all seven builds; Slot89 is an address-contract name, not a recovered method name. RCX is the component, RDX points to bytes read by the body, R8 points to an input record, and R9 is another input. Pointers at entry RSP+0x28 and +0x30 supply writable records whose dwords at +8 are cleared. The body calls GetPackedPosition (ID 310), ReadLockScope::Acquire (319) and GameClock::GetMilliseconds (333). It uses R12 first for the RDX pointer and later overwrites R12 with a byte index; that later byte is not an RDX boolean. The full purpose, result, ownership and thread contract remain unknown. Some reported mod sites inside this function are not instruction boundaries. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonCharacterControlActorComponent@pa@@",
+          "ops": [
+            "ptr 0x2c8"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w7)"
+        },
+        {
+          "pattern": "rtti .?AVCommonCharacterControlActorComponent@pa@@",
+          "ops": [
+            "ptr 0x2C8",
+            "find_in_func 4C 8B B4 24 ?? ?? ?? ?? 33 C0 41 89 46 08 48 8B 9C 24 ?? ?? ?? ?? 89 43 08",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        },
+        {
+          "pattern": "48 8B C4 4C 89 48 20 48 89 50 10 53 56",
+          "ops": [],
+          "source": "cdal migrate-signatures, written on 1.0.0.3732 as the fallback for cdal.dll before 0.9"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "The primary CommonCharacterControlActorComponent vtable points to this entry at slot 89. The body saves RDX in R12 and keeps the R8 and R9 inputs, clears the dword at +8 of both records supplied through entry RSP+0x28/+0x30, and acquires and releases a read scope around actor-state access.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1107,
+      "name": "CharacterInfo::ReadBinary",
+      "kind": "function",
+      "description": "Reads a CharacterInfo definition from a native binary reader into a native-owned output record. The game's read-failure messages identify CharacterInfo fields including _stringKey, _isBlocked, _equipInfo and _npcInfo. On 3479 the body calls BinaryReader::ReadString (813), reads a key and many fields, and is called by a definition-loading wrapper. The field order and reader vtable differ on 2976. RCX is the reader and RDX the destination; return details, destination ownership and calling thread are not fully established. Static disassembly and address checks on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. On 1.0.0.3840 the reader no longer reads a _stringKey first (PF-074): it reads the u32 _key into row+0, _staticInfoIndex into +4 and _isBlocked into +8. RCX is still the reader and RDX the destination. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 18 48 89 74 24 20 55 57 41 56 48 8B EC 48 83 EC 70 48 8B F2 48 8B F9 33 DB 4C 8D 35 ?? ?? ?? ?? 4C 89 75 20 48 89 4D 28 48 83 C1 10 48 8D 55 20 E8 ?? ?? ?? ?? 90 48 8B D6 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8B 07 41 B8 04 00 00 00 48 8D 55 20 48 8B CF",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w1)"
+        },
+        {
+          "pattern": "40 53 56 57 48 83 EC 70 48 8B 01 48 8B F2 41 B8 04 00 00 00 48 8D 94 24 90 00 00 00 48 8B F9 FF 50 08 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? 33 DB 48 89 44 24 58 48 8D 3D ?? ?? ?? ?? C7 44 24 50 06 00 00 00 4C 8B CF 89 5C 24 48 B1 01 48 89 7C 24 40 89 5C 24 38 48 89 7C 24 30 48 89 7C 24 28 48 89 7C 24 20",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w1)"
+        },
+        {
+          "pattern": "48 8B F2 48 8B F9 33 DB 4C 8D 35 ?? ?? ?? ?? 4C 89 75 ?? 48 89 4D ?? 48 83 C1 10 48 8D 55 ??",
+          "ops": [
+            "add -0x15"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "str CharacterInfo의 _isBlocked를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the function around the one use of the _isBlocked failure message"
+        },
+        {
+          "pattern": "48 8B FA 48 8B D9 48 8D 35 ?? ?? ?? ?? 48 89 75 20 48 89 4D 30 48 83 C1 10 48 8D 55 20 E8",
+          "ops": [
+            "add -0xF",
+            "expect 48 89 5C 24 10 55 56 57"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the reader's entry (RDX to RDI, RCX to RBX), a byte fallback for cdal.dll before 0.9"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The function that loads CharacterInfo's own field-read failure messages (_isBlocked and the others); it moves the destination from RDX to RDI and the reader from RCX to RBX.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    }
+  ]
+}

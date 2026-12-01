@@ -1,0 +1,1072 @@
+{
+  "symbols": [
+    {
+      "id": 300,
+      "name": "ClientActorManager::ActorRegistry",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation. Pointer field in ClientActorManager to its client actor registry (+0x8). The registry and its array are borrowed and mutable; inspect only under the manager read lock, for example at ActorListRead. Not a WorldSystem or server actor array.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B 4F 08 4C 8B 79 48",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "CDAL offline actor mapping: unique signature and disassembly checked on 1.0.0.2976, 3392, 3424, 3446 and 3460; no in-game validation. See docs/guides/MOD_AUTHORS.md, Offline actor mapping."
+        },
+        {"pattern": "48 8B 4F ?? 4C 8B 79 ?? 8B 49 ?? 4D 8D 24 CF 41 BA 01 00 00 00 4D 3B FC", "ops": ["read u8 3"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The manager acquires its embedded +0x10 lock through vfunc +0x18 with DL=1. The locked walk loads [RDI+8], then a pointer at registry+0x48 and a uint32 at +0x50, and walks the resulting array with an eight-byte stride.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 301,
+      "name": "ClientActorRegistry::Actors",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation. Actor** array field in the client registry (+0x48), with uint32 count ActorCount. Eight-byte pointer stride. Array and elements are borrowed; native traversal holds manager+0x10 read lock. Copy bounded actor keys at ActorListRead, not pointers for later use.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B 4F 08 4C 8B 79 48",
+          "ops": [
+            "read u8 7"
+          ],
+          "source": "CDAL offline actor mapping: unique signature and disassembly checked on 1.0.0.2976, 3392, 3424, 3446 and 3460; no in-game validation. See docs/guides/MOD_AUTHORS.md, Offline actor mapping."
+        },
+        {"pattern": "48 8B 4F ?? 4C 8B 79 ?? 8B 49 ?? 4D 8D 24 CF 41 BA 01 00 00 00 4D 3B FC", "ops": ["read u8 7"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The manager acquires its embedded +0x10 lock through vfunc +0x18 with DL=1. The locked walk loads [RDI+8], then a pointer at registry+0x48 and a uint32 at +0x50, and walks the resulting array with an eight-byte stride.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 302,
+      "name": "ClientActorRegistry::ActorCount",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation. uint32 actor-array count in the client registry (+0x50), not an end pointer. Read consistently with Actors under the manager read lock. Apply a host limit and checked pointer arithmetic; no completeness guarantee for unloaded or server-only actors.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "8B 49 50 4D 8D ?? CF",
+          "ops": [
+            "read u8 2"
+          ],
+          "source": "CDAL offline actor mapping: unique signature and disassembly checked on 1.0.0.2976, 3392, 3424, 3446 and 3460; no in-game validation. See docs/guides/MOD_AUTHORS.md, Offline actor mapping."
+        },
+        {"pattern": "48 8B 4F ?? 4C 8B 79 ?? 8B 49 ?? 4D 8D 24 CF 41 BA 01 00 00 00 4D 3B FC", "ops": ["read u8 10"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The manager acquires its embedded +0x10 lock through vfunc +0x18 with DL=1. The locked walk loads [RDI+8], then a pointer at registry+0x48 and a uint32 at +0x50, and walks the resulting array with an eight-byte stride.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 303,
+      "name": "ClientActorManager::ActorListRead",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation. mov rcx,[rdi+8]; mov r15,[rcx+48] in the native manager update. RDI is ClientActorManager; its embedded +0x10 lock is already held in read mode. The following loop walks ActorCount pointers and reads actor+0x60 keys. A CDAL mid-hook may copy bounded keys to preallocated storage; do not call Lua, reacquire the lock, retain pointers or modify the list here. Thread identity and hook timing need an in-game trace.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B 4F 08 4C 8B 79 48",
+          "source": "CDAL offline actor mapping: unique signature and disassembly checked on 1.0.0.2976, 3392, 3424, 3446 and 3460; no in-game validation. See docs/guides/MOD_AUTHORS.md, Offline actor mapping."
+        },
+        {"pattern": "48 8B 4F ?? 4C 8B 79 ?? 8B 49 ?? 4D 8D 24 CF 41 BA 01 00 00 00 4D 3B FC", "ops": ["expect 48 8B 4F 08 4C 8B 79 48"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The manager acquires its embedded +0x10 read lock through vfunc +0x18 with DL=1. The hook contract starts at mov rcx,[rdi+8], followed by the +0x48 array load and +0x50 count, then the eight-byte-stride loop that reads actor+0x60.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 304,
+      "name": "ClientActorManager::FindActorScope",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation. Scope* fn(ClientActorManager* rcx, Scope* rdx, uint32 key r8d); no stack arguments. Output is 0x20 bytes aligned to 8: +0 vptr, +8 actor, +0x10 valid, +0x11 mode, +0x18 state. Returns output in RAX. Acquires/releases manager read lock and takes an actor reference through vfunc+0xC0; a nonnull actor with valid=0 is unusable. Always pair the constructed scope with ClientActorScope::Release; do not copy it or retain it across world teardown. This reference does not lock actor fields.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientActorManager@pa@@",
+          "ops": [
+            "ptr 0x20"
+          ],
+          "source": "CDAL offline actor mapping: unique signature and disassembly checked on 1.0.0.2976, 3392, 3424, 3446 and 3460; no in-game validation. See docs/guides/MOD_AUTHORS.md, Offline actor mapping."
+        },
+        {"pattern": "rtti .?AVClientActorManager@pa@@", "ops": ["ptr 0x20", "expect 48 89 5C 24 ?? 48 89 54 24 ?? 55 56 57 41 56 41 57"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "manager",
+            "type": "ptr"
+          },
+          {
+            "name": "scope",
+            "type": "out-pointer"
+          },
+          {
+            "name": "key",
+            "type": "u32"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "ClientActorManager slot 4 looks up R8D under the +0x10 read lock, uses actor type bits at +0x5E to gate the +0xC0 virtual reference call, and returns RDX storage with a vptr, actor, validity, mode and state.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 305,
+      "name": "ClientActorScope::Release",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation. void fn(Scope* rcx); no other arguments and no usable return. Cleanup for the 0x20-byte scope returned by ClientActorManager::FindActorScope. Checks +0x10 valid and +0x11 mode, releases the native actor reference, may invoke actor destruction, then clears valid. Does not clear actor+8. Call exactly once per constructed scope, including failed lookups; never on fabricated, copied or already-destroyed storage.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8B F1 80 79 10 00 74 ?? 48 8B 79 08 80 79 11 00 75 ?? 48 8B 07 48 8B CF FF 50 08 0F B6 F8 EB ?? 48 8D 5F 18",
+          "source": "CDAL offline actor mapping: unique signature and disassembly checked on 1.0.0.2976, 3392, 3424, 3446 and 3460; no in-game validation. See docs/guides/MOD_AUTHORS.md, Offline actor mapping."
+        },
+        {"pattern": "rtti .?AV?$DontUseThisAlwaysAttacherExceptSpecialProgrammerXXXXXX@$0A@@pa@@", "ops": ["ptr 0x10", "expect E9 ?? ?? ?? ??", "rip 1 5", "expect 48 89 5C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 48 8B F1 80 79 10 00"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "void",
+        "arguments": [
+          {
+            "name": "scope",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "none",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The actor scope vtable slot 2 jumps to the same cleanup body called directly by native callers. It checks +0x10 and +0x11, releases the actor at +8, conditionally dispatches destruction, and clears +0x10.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 306,
+      "name": "Actor::Key",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation. uint32 transient actor key at +0x60. Checked in manager iteration and native scope lookup; signature operand comes from a child actor getter reading its owning actor key. Use the full key with FindActorScope, not only its low 20 bits. Key persistence and generation reuse are not established; invalidate cached keys at world changes.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B 81 A0 00 00 00 48 85 C0 74 ?? 8B 40 ?? 89 02 48 8B C2 C3",
+          "ops": [
+            "read u8 14"
+          ],
+          "source": "CDAL offline actor mapping: unique signature and disassembly checked on 1.0.0.2976, 3392, 3424, 3446 and 3460; no in-game validation. See docs/guides/MOD_AUTHORS.md, Offline actor mapping."
+        },
+        {"pattern": "49 8B 3F 44 8B 4F ?? 41 81 E1 FF FF 0F 00 80 3D ?? ?? ?? ?? 00 74 ??", "ops": ["read u8 6"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The locked ClientActorManager walk loads an actor pointer from the registry array and reads its dword at +0x60 before masking a copy to the low 20 bits.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 307,
+      "name": "pa::ClientNormalInGameActor::vftable",
+      "kind": "vtable",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation. RTTI vtable of pa::ClientNormalInGameActor. Compare against the primary actor vptr or use class_name. Class identity alone does not establish NPC category, faction, hostility, mount status or lifetime. On 1.0.0.3663 this vtable has 162 slots, not 161: 2.05 inserted one at index 118 (+0x3B0), so the slots from 118 on are one later (+8); slots 0 to 117 kept their places. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientNormalInGameActor@pa@@",
+          "source": "CDAL offline actor mapping: unique signature and disassembly checked on 1.0.0.2976, 3392, 3424, 3446 and 3460; no in-game validation. See docs/guides/MOD_AUTHORS.md, Offline actor mapping."
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The MSVC type descriptor for pa::ClientNormalInGameActor leads through its offset-zero complete object locator to a primary table with 162 executable slots.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 308,
+      "name": "pa::ServerNormalInGameActor::vftable",
+      "kind": "vtable",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation. RTTI vtable of pa::ServerNormalInGameActor. Server and client actors have distinct lifetimes and execution contexts; never substitute this type for a client actor or infer hostility from the vptr. On 1.0.0.3663 this vtable has 162 slots, not 161: 2.05 inserted one at index 118 (+0x3B0), so the slots from 118 on are one later (+8); slots 0 to 117 kept their places. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVServerNormalInGameActor@pa@@",
+          "source": "CDAL offline actor mapping: unique signature and disassembly checked on 1.0.0.2976, 3392, 3424, 3446 and 3460; no in-game validation. See docs/guides/MOD_AUTHORS.md, Offline actor mapping."
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The MSVC type descriptor for pa::ServerNormalInGameActor leads through its offset-zero complete object locator to a primary table with 162 executable slots.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 309,
+      "name": "ActorComponents::TransformSync",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation. Transform-sync component pointer at +0x1A0 in the actor component table reached through Actor::Components. Checked by locked transform snapshots and GetPackedPosition callers. Not an offset directly in Actor. Component lifetime is borrowed from a live actor scope.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "49 8B 46 68 48 8B 88 A0 01 00 00 C5 FC 10 81 98 00 00 00 C5 FC 11 45 98 C5 FC 10 89 B8 00 00 00 C5 FC 11 4D B8 C5 FC 10 81 D8 00 00 00 C5 FC 11 45 D8 C5 F8 10 89 F8 00 00 00",
+          "ops": [
+            "read u32 7"
+          ],
+          "source": "CDAL offline actor mapping: unique signature and disassembly checked on 1.0.0.2976, 3392, 3424, 3446 and 3460; no in-game validation. See docs/guides/MOD_AUTHORS.md, Offline actor mapping."
+        },
+        {
+          "pattern": "rtti .?AVClientNormalInGameActor@pa@@",
+          "ops": [
+            "ptr 0x250",
+            "find_in_func 48 8B 47 68 48 8B 88 ?? ?? ?? ?? C5 FC 10 81",
+            "read u32 0x7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "ClientNormalInGameActor slot 74 takes the actor read lock, follows actor+0x68 to the component table, and copies a 0x78-byte transform starting at component+0x98 before consuming the local copy. The component pointer is the qword loaded from table+0x1A0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 310,
+      "name": "CommonTransformSyncActorComponent::GetPackedPosition",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation. PackedPosition* fn(component* rcx, PackedPosition* rdx); returns output in RAX, no stack args. Writes 16 bytes: float x/y/z at +0/+4/+8, signed int16 cellX/cellZ at +0xC/+0xE. Resolves the relative transform branch; world X=x+1000*cellX, Y=y, Z=z+1000*cellZ in checked builds. No own actor lock: native callers hold the actor read lock. Copy values, not component pointers, into script results.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "40 53 48 81 EC 80 00 00 00 8B 81 BC 00 00 00 48 8B DA C5 FB 10 81 B4 00 00 00 C5 FB 10 89 F0 00 00 00 89 44 24 28 0F B7 81 C0 00 00 00 66 89 44 24 2C",
+          "source": "CDAL offline actor mapping: unique signature and disassembly checked on 1.0.0.2976, 3392, 3424, 3446 and 3460; no in-game validation. See docs/guides/MOD_AUTHORS.md, Offline actor mapping."
+        },
+        {"pattern": "rtti .?AVTrocTrMoveActorReq@pa@@", "ops": ["ptr 0x10", "add 0x400", "expect E8 ?? ?? ?? ??", "rip 1 5", "add 0x106", "expect E8 ?? ?? ?? ?? 0F BF 48 0C", "rip 1 5", "expect 40 53 48 81 EC ?? ?? ?? ?? 8B 81 BC 00 00 00 48 8B DA C5 FB 10 81"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "component",
+            "type": "ptr"
+          },
+          {
+            "name": "position",
+            "type": "out-pointer"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The server move wrapper passes the transform component and its 16-byte output buffer to this entry. One path copies a packed position to RDX, the relative path computes it, and the caller decodes float XYZ with signed words at +0xC and +0xE.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 311,
+      "name": "CommonTransformSyncActorComponent::TransformSnapshot",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation. Start (+0x98) of the 0x78-byte transform snapshot copied under actor read lock before Transform::Get. Includes local scale/quaternion/position, signed cell indices and relative-frame state; copying only xyz or treating it as three world floats is wrong. Quaternion ordering and relative-frame ownership still need a dedicated runtime contract before exposing rotation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "49 8B 46 68 48 8B 88 A0 01 00 00 C5 FC 10 81 98 00 00 00 C5 FC 11 45 98 C5 FC 10 89 B8 00 00 00 C5 FC 11 4D B8 C5 FC 10 81 D8 00 00 00 C5 FC 11 45 D8 C5 F8 10 89 F8 00 00 00",
+          "ops": [
+            "read u32 15"
+          ],
+          "source": "CDAL offline actor mapping: unique signature and disassembly checked on 1.0.0.2976, 3392, 3424, 3446 and 3460; no in-game validation. See docs/guides/MOD_AUTHORS.md, Offline actor mapping."
+        },
+        {
+          "pattern": "rtti .?AVClientNormalInGameActor@pa@@",
+          "ops": [
+            "ptr 0x250",
+            "find_in_func 48 8B 47 68 48 8B 88 ?? ?? ?? ?? C5 FC 10 81 ?? ?? ?? ??",
+            "read u32 0xf"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "ClientNormalInGameActor slot 74 takes the actor read lock, follows actor+0x68 to the component table, and copies a 0x78-byte transform starting at component+0x98 before consuming the local copy.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 312,
+      "name": "PhysicsBody::Position",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation. 16-byte position vector at +0x90 of the physics body passed as RCX to PhysicsBody::IntegratePosition; not Actor+0x90. Checked in IntegratePosition and SolveMotion. XYZ and its relation to transform-sync output require a live physics probe; W is not a fourth spatial coordinate. Read only on the appropriate physics phase; raw writes are not teleportation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "4C 8D AB 90 00 00 00 41 0F 10 65 00 0F 28 C4",
+          "ops": [
+            "read u32 3"
+          ],
+          "source": "CDAL offline actor mapping: unique signature and disassembly checked on 1.0.0.2976, 3392, 3424, 3446 and 3460; no in-game validation. See docs/guides/MOD_AUTHORS.md, Offline actor mapping."
+        },
+        {
+          "pattern": "48 8B C4 4C 89 48 20 48 89 50 10 55 41 56 48 8D A8 38 FB FF FF",
+          "ops": [
+            "add 0x333",
+            "expect 4C 8D 83",
+            "read u32 3"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Read u32 displacement +0x90 from PhysicsBody::IntegratePosition +0x333 (lea r8, [rbx+0x90], 4C 8D 83 90 00 00 00) on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 313,
+      "name": "PhysicsBody::LinearVelocity",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation. 16-byte linear-velocity vector at +0xD0 in PhysicsBody, adjacent to a separate vector at +0xE0. Checked loads/stores in IntegratePosition; units and W semantics remain inferred. A body is not an actor, and body lifetime/thread ownership must be preserved. Do not expose raw writes.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "0F 11 9B D0 00 00 00 0F 11 AB E0 00 00 00",
+          "ops": [
+            "read u32 3"
+          ],
+          "source": "CDAL offline actor mapping: unique signature and disassembly checked on 1.0.0.2976, 3392, 3424, 3446 and 3460; no in-game validation. See docs/guides/MOD_AUTHORS.md, Offline actor mapping."
+        },
+        {
+          "pattern": "48 8B C4 4C 89 48 20 48 89 50 10 55 41 56 48 8D A8 38 FB FF FF",
+          "ops": [
+            "add 0x2B7",
+            "expect 0F 59 9B",
+            "read u32 3"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Read u32 displacement +0xD0 from PhysicsBody::IntegratePosition +0x2B7 (mulps xmm3, [rbx+0xD0], 0F 59 9B D0 00 00 00), adjacent to +0xE0, on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 314,
+      "name": "CommonStatusActorComponent::BaseFaction",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation. uint16 base faction in the status component: +0x342 on 2976, +0x36C on 3392-3460. AICondition_CheckFaction compares this and the effective faction (last override record, if any). Read under actor lock. Faction equality is not a hostility predicate; relation/team overrides are not decoded.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B 79 20 83 BF ?? ?? ?? ?? 00 75 ?? 0F B7 9F ?? ?? ?? ?? EB ?? 8B 87 ?? ?? ?? ?? FF C8 48 8B 9F ?? ?? ?? ?? 0F B7 5C C3 04",
+          "ops": [
+            "read u32 16"
+          ],
+          "source": "CDAL offline actor mapping: unique signature and disassembly checked on 1.0.0.2976, 3392, 3424, 3446 and 3460; no in-game validation. See docs/guides/MOD_AUTHORS.md, Offline actor mapping."
+        },
+        {"pattern": "rtti .?AVAICondition_CheckFaction@pa@@", "ops": ["ptr 0x8", "add 0x6D", "expect 0F B7 9F ?? ?? ?? ??", "read u32 0x3"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "AICondition_CheckFaction slot 1 reads the uint16 base faction through actor+0x68 and component table+0x20. It uses the array pointer and uint32 count to select the last eight-byte override record and loads its uint16 at +4 when the count is nonzero.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 315,
+      "name": "CommonStatusActorComponent::FactionOverrides",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation. Borrowed override-array pointer in status: +0x348 on 2976, +0x370 on 3392-3460. Eight-byte records; uint16 faction at record+4. If FactionOverrideCount is nonzero the native condition uses the last record. Read pointer/count/record under one actor read lock; ownership and other record fields are unknown.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B 79 20 83 BF ?? ?? ?? ?? 00 75 ?? 0F B7 9F ?? ?? ?? ?? EB ?? 8B 87 ?? ?? ?? ?? FF C8 48 8B 9F ?? ?? ?? ?? 0F B7 5C C3 04",
+          "ops": [
+            "read u32 33"
+          ],
+          "source": "CDAL offline actor mapping: unique signature and disassembly checked on 1.0.0.2976, 3392, 3424, 3446 and 3460; no in-game validation. See docs/guides/MOD_AUTHORS.md, Offline actor mapping."
+        },
+        {
+          "pattern": "rtti .?AVAICondition_CheckFaction@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "find_in_func 48 8B 9F ?? ?? ?? ?? 0F B7 5C C3 04",
+            "read u32 0x3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "AICondition_CheckFaction slot 1 reads the uint16 base faction through actor+0x68 and component table+0x20. It uses the array pointer and uint32 count to select the last eight-byte override record and loads its uint16 at +4 when the count is nonzero.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 316,
+      "name": "CommonStatusActorComponent::FactionOverrideCount",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation. uint32 override count in status: +0x350 on 2976, +0x378 on 3392-3460. Native faction condition reads the last eight-byte record when nonzero. Bound the count and arithmetic; this is not array capacity.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B 79 20 83 BF ?? ?? ?? ?? 00 75 ?? 0F B7 9F ?? ?? ?? ?? EB ?? 8B 87 ?? ?? ?? ?? FF C8 48 8B 9F ?? ?? ?? ?? 0F B7 5C C3 04",
+          "ops": [
+            "read u32 6"
+          ],
+          "source": "CDAL offline actor mapping: unique signature and disassembly checked on 1.0.0.2976, 3392, 3424, 3446 and 3460; no in-game validation. See docs/guides/MOD_AUTHORS.md, Offline actor mapping."
+        },
+        {"pattern": "rtti .?AVAICondition_CheckFaction@pa@@", "ops": ["ptr 0x8", "add 0x64", "expect 83 BF ?? ?? ?? ?? 00", "read u32 0x2"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "AICondition_CheckFaction slot 1 reads the uint16 base faction through actor+0x68 and component table+0x20. It uses the array pointer and uint32 count to select the last eight-byte override record and loads its uint16 at +4 when the count is nonzero.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 317,
+      "name": "CommonStatusActorComponent::DeadFlag",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation. Byte tested by AICondition_CheckDead: +0x273 on 2976, +0x293 on 3392-3460. Nonzero satisfies that condition. Zero does NOT prove alive: the condition also calls status vfunc+0x270 on 2976 or +0x268 later, whose behavior depends on the status class. Expose only a raw death flag until the complete predicate is mapped.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B 44 24 28 48 8B 48 68 48 8B 49 20 80 B9 ?? ?? ?? ?? 00 75 ?? 48 8B 01 FF 90 ?? ?? ?? ?? 84 C0 75 ?? B3 01",
+          "ops": [
+            "read u32 15"
+          ],
+          "source": "CDAL offline actor mapping: unique signature and disassembly checked on 1.0.0.2976, 3392, 3424, 3446 and 3460; no in-game validation. See docs/guides/MOD_AUTHORS.md, Offline actor mapping."
+        },
+        {"pattern": "rtti .?AVAICondition_CheckDead@pa@@", "ops": ["ptr 0x8", "expect E9 ?? ?? ?? ??", "rip 1 5", "add 0x38", "expect 80 B9 ?? ?? ?? ?? 00", "read u32 0x2"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "AICondition_CheckDead slot 1 jumps to a body that reads the actor status byte and checks it for nonzero. When it is zero, the body also calls status vfunc +0x268.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 318,
+      "name": "ServerTransformSyncActorComponent::TeleportWithDescriptor",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation. int32* fn(serverTransform* rcx, int32* errorOut rdx, descriptor* r8, uint8 notify r9b, uint8 flag5 [entry rsp+0x28], uint8 flag6 [entry rsp+0x30]); returns errorOut in RAX. Native server teleport core validates and updates transforms/movement/notifications. Requires native server/TLS context and a correctly constructed >=0xE0 descriptor. Descriptor layout changes after 2976 (position +0 -> +0xC0, quaternion +0xC -> +0xB0); auxiliary ownership, constructors, flag meanings and error codes are incomplete. Mapping anchor ONLY: do not call with a fabricated xyz buffer or expose as a ready script teleport API. Gameplay and cleanup semantics need a live trace. On 1.0.0.3840 the prototype is unchanged (RCX, RDX error out, R8 descriptor, R9B notify, two stack flags); only the frame grew (0x330 instead of 0x310). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "4D 8B E8 48 8B DA 4C 8B F9 33 F6 89 75 ?? 4C 8B 71 08 48 8D 55 ?? E8 ?? ?? ?? ?? 90 40 38 75 ??",
+          "ops": [
+            "add -0x48"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: same site instruction, surrounding code 0.92 alike, described offsets present on both builds (also resolves to the 1.0.0.3576 value)"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 18 44 88 48 20 48 89 50 10 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 A8 FD FF FF 48 81 EC 20 03 00 00 C5 F8 29 70 B8 C5 F8 29 78 A8 C5 78 29 40 98",
+          "source": "CDAL offline actor mapping: unique signature and disassembly checked on 1.0.0.2976, 3392, 3424, 3446 and 3460; no in-game validation. See docs/guides/MOD_AUTHORS.md, Offline actor mapping."
+        },
+        {
+          "pattern": "rtti .?AVTrocTrMoveActorReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x400",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "add 0x252",
+            "expect E8 ?? ?? ?? ?? 8B 00 85 C0",
+            "rip 1 5",
+            "add 0x42",
+            "expect E8 ?? ?? ?? ?? 8B 00 85 C0",
+            "rip 1 5",
+            "expect 48 8B C4 48 89 58 18 44 88 48 20 48 89 50 10 48 89 48 08"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 18 44 88 48 20 48 89 50 10 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 98 FD FF FF",
+          "ops": [],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the entry: R9B, RDX and RCX saved, the bigger frame of 1.0.0.3840"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "server_transform",
+            "type": "ptr"
+          },
+          {
+            "name": "error_out",
+            "type": "out-pointer"
+          },
+          {
+            "name": "descriptor",
+            "type": "ptr"
+          },
+          {
+            "name": "notify",
+            "type": "u8"
+          },
+          {
+            "name": "flag5",
+            "type": "u8"
+          },
+          {
+            "name": "flag6",
+            "type": "u8"
+          }
+        ],
+        "stack_argument_count": 2,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 3, "how": "The transform core saves R9B to the shadow space at entry and writes its status through RDX; its prologue and frame identify it.", "checked_builds": ["1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 319,
+      "name": "ReadLockScope::Acquire",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game validation. LockScope* fn(LockScope* rcx, lock* rdx); output is one eight-byte lock pointer, returned in RAX; no stack args. Native read acquisition including conditional contention handling and lock vfunc+0x18 with DL=1. Actor callers pass the pointer at actor+8; manager callers use embedded manager+0x10. Release once on the same thread via lock vfunc+0x20 with RCX=lock and DL=1, as native callers do. Do not reacquire a held lock or let a scope cross yields, Lua calls, actor release or world teardown. Thread affinity/reentrancy need live validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 89 11 48 8B DA F7 42 0C 00 00 00 40 48 8B F9 BE FF FF FF FF 74 ?? 33 D2 8B C6 F0 0F B1 73 08 85 C0 74 ??",
+          "source": "CDAL offline actor mapping: unique signature and disassembly checked on 1.0.0.2976, 3392, 3424, 3446 and 3460; no in-game validation. See docs/guides/MOD_AUTHORS.md, Offline actor mapping."
+        },
+        {"pattern": "rtti .?AVAICondition_CheckFaction@pa@@", "ops": ["ptr 0x8", "add 0x51", "expect E8 ?? ?? ?? ??", "rip 1 5", "expect 48 89 5C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 48 89 11 48 8B DA F7 42 0C 00 00 00 40"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "lock_scope",
+            "type": "out-pointer"
+          },
+          {
+            "name": "lock",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The faction condition calls this helper with the actor lock and stack output. It writes RDX into the one-pointer scope, handles contention, calls lock vfunc +0x18 with DL=1, and returns the scope.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1018,
+      "name": "ServerActor::Construct",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX points to destination storage and RDX is forwarded unchanged to a base initializer. This constructor initializes fields through +0xCA, installs the RTTI-identified pa::ServerActor vtable and returns the destination in RAX. The allocator, the meaning of RDX, object lifetime and safe thread are not established; the address alone does not make it safe to construct an actor. The calling shape was reviewed on each build listed in the prototype; see docs/research/PROTOTYPE_REVIEW.md. It does not establish a safe native or Lua call. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "destination",
+            "type": "out-pointer"
+          },
+          {
+            "name": "base_context",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "48 89 4C 24 08 53 48 83 EC 20 48 8B D9 E8 ?? ?? ?? ?? 90 48 8D 05 ?? ?? ?? ?? 48 89 03 33 C0 48 89 83 A0 00 00 00 C6 83 A8 00 00 00 FF",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 1)"
+        },
+        {
+          "pattern": "48 8D 05 ?? ?? ?? ?? 48 89 03 33 C0 48 89 83 A0 00 00 00 C6 83 A8 00 00 00 FF 89 83 AC 00 00 00",
+          "ops": [
+            "add -0x13"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "89 83 C0 00 00 00 88 83 C4 00 00 00 48 8D 05 ?? ?? ?? ?? 48 89 03 C6 83 CA 00 00 00 00 48 8B C3", "ops": ["add -0x41"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The constructor forwards RDX to its base initializer, initializes members through +0xCA, installs the primary pa::ServerActor vtable and returns the original RCX in RAX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1019,
+      "name": "SceneObjectServer::ReflectionCreate",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. Slot 1 of the RTTI-identified pa::ReflectMetaObjectBind<pa::SceneObjectServer,0> vtable. The body calls an allocation helper, initializes a non-null result and installs pa::SceneObjectServer vtables at offsets 0, 0x28 and 0x40; RAX is the created object or null. The incoming RCX is overwritten before the first call. The complete argument shape, allocator, ownership, lifetime and safe calling thread are not established. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 57 48 83 EC 20 48 8D 3D ?? ?? ?? ?? 48 89 7C 24 38 48 8B 05 ?? ?? ?? ?? 48 8B CF FF 50 08 90 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B D8 48 8B 05 ?? ?? ?? ?? 48 8B CF FF 50 10 48 89 5C 24 40 48 85 DB 74 ?? 48 8B CB",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 1)"
+        },
+        {
+          "pattern": "rtti .?AV?$ReflectMetaObjectBind@VSceneObjectServer@pa@@$0A@@pa@@",
+          "ops": [
+            "ptr 0x8"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "rtti .?AV?$ReflectMetaObjectBind@VSceneObjectServer@pa@@$0A@@pa@@", "ops": ["ptr 0x8", "expect 48 89 5C 24 ?? 57 48 83 EC ?? 48 8D 3D ?? ?? ?? ?? 48 89 7C 24 ?? 48 8B"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "Slot 1 of the SceneObjectServer reflection binding allocates and initializes the object, installs its RTTI-tagged vptrs at +0, +0x28 and +0x40, and returns the object or null.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1042,
+      "name": "Targeting::UpdateKeyBuckets",
+      "kind": "function",
+      "description": "Offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is the component, DL controls the operation, R8D is the key, R9W is a stored value, and entry [RSP+0x28] is the selected bucket byte. Under a native scope the function maintains four arrays of eight-byte records. For nonzero DL, insert the key/value only if the selected bucket does not already contain the key, and remove at most one matching entry from each other bucket. For zero DL, scan each bucket and remove matches by replacing the matched entry with the last one; the loop advances after removal, so it can skip a matching entry moved into that position. A selector outside 0–3 selects no bucket. It tail-calls a virtual method after releasing the scope; the vtable byte offset is 0x190 on 2976 and 0x198 on later checked builds. The targeting association is inferred from a target-component caller; key and return semantics are not established.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 18 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 30 41 0F B7 F9 41 8B D8 0F B6 F2 4C 8B F9 48 8B 41 08 48 8D 50 08",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 3)"
+        },
+        {
+          "pattern": "rtti .?AVCommonTargetActorComponent@pa@@",
+          "ops": [
+            "ptr 0x28",
+            "add 0x60D",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "find_in_func 41 0F B7 F9 41 8B D8 0F B6 F2 4C 8B F9 48 8B 41 08 48 8D 50 08 45 33 ED",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "The entry saves DL, R8D, R9W and the fifth-byte selector, then works through four keyed buckets under a referenced lock. The final path releases the scope and jumps through component vfunc +0x198.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1043,
+      "name": "CommonTargetActorComponent::CheckActorCondition",
+      "kind": "function",
+      "description": "Offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RTTI places this body in pa::CommonTargetActorComponent and pa::ServerTargetActorComponent slot 43 on 2976 and slot 44 on the later checked builds. RCX is the component, RDX an actor, R8D a category and R9B a mode. It evaluates actor fields and category/mode branches, uses a native read scope and returns a byte in AL; one switch path forwards the stored status byte, so 0 or 1 is not guaranteed. Two observed nested status bytes are at +0x272/+0x273 on 2976 and +0x292/+0x293 on later builds. The predicate is not established as detection or assassination eligibility.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "u8",
+        "arguments": [
+          {
+            "name": "component",
+            "type": "ptr"
+          },
+          {
+            "name": "actor",
+            "type": "ptr"
+          },
+          {
+            "name": "category",
+            "type": "u32"
+          },
+          {
+            "name": "mode",
+            "type": "u8"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 20 45 0F B6 F9 45 8B E0 48 8B F2 4C 8B E9 40 B5 05 41 8D 44 24 FF",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 3)"
+        },
+        {"pattern": "rtti .?AVCommonTargetActorComponent@pa@@", "ops": ["ptr 0x160", "expect 48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 83 EC ?? 45 0F"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "CommonTargetActorComponent and ServerTargetActorComponent use slot 44 for this predicate. It consumes RDX actor, R8D category and R9B mode, uses a read scope, and reads the two nested status bytes at +0x292 and +0x293.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1044,
+      "name": "CommonTargetActorComponent::UpdateTargetKey",
+      "kind": "function",
+      "description": "Offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RTTI identifies slot 40 of pa::CommonTargetActorComponent on 3392 through 3479; the corresponding 2976 body is established by its matching operations, not that slot. RCX is the component, RDX writable status storage, R8D a key and R9 points to a descriptor whose qword is used by the body. Entry [RSP+0x28] and [RSP+0x30] are byte options, and [RSP+0x38] is a pointer used by the function. It performs actor/lock checks and can store the descriptor qword at component +0x170 and key at +0x178, returning RDX in RAX. Key meaning, ownership and safe calling thread are not established. On 1.0.0.3663 the arguments and the +0x170/+0x178 stores are unchanged; its item-row lookup now passes a pointer to the descriptor's u16 at +0x30 (`add rcx,0x30` before the call) instead of the value in EDX, as in ID 106. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 4C 89 48 20 44 89 40 18 48 89 50 10 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 68 B8 48 81 EC 08 01 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 3)"
+        },
+        {"pattern": "rtti .?AVCommonTargetActorComponent@pa@@", "ops": ["ptr 0x140", "expect 48 8B C4 4C 89 48 20 44 89 40 18 48 89 50 10 55 53 56 57 41 54 41 55 41 56"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "CommonTargetActorComponent slot 40 performs the actor and lock checks and can store a descriptor qword at component+0x170 and a dword key at +0x178. The return paths return the supplied result pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1072,
+      "name": "Key128Registry::FindScope",
+      "kind": "function",
+      "description": "Locked lookup by a 16-byte key; Key128Registry is a descriptive name, not an identified native class. RCX is the registry, RDX is writable scope storage, and R8 points to the key. The helper hashes 16 bytes and compares four dwords, initializes a 0x20-byte scope, and the wrapper returns RDX in RAX. ServerTransformSyncActorComponent::TeleportWithDescriptor (ID 318) calls it, checks scope+0x10 and releases the scope with ID 305; this suggests an actor-related registry, but the key identity and owner remain unknown. The registry read lock has unbounded contention retries; this is not a safe raw-pointer or Lua read API. Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 18 48 89 6C 24 20 48 89 54 24 10 56 57 41 56 48 83 EC 30 49 8B E8",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 5)"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 54 24 ?? 56 57 41 56 48 83 EC 30 49 8B E8",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "rtti .?AVTrocTrMoveActorReq@pa@@", "ops": ["ptr 0x10", "add 0x400", "expect E8 ?? ?? ?? ??", "rip 1 5", "add 0x252", "expect E8 ?? ?? ?? ?? 8B 00 85 C0", "rip 1 5", "add 0x42", "expect E8 ?? ?? ?? ?? 8B 00 85 C0", "rip 1 5", "add 0x343", "expect E8 ?? ?? ?? ??", "rip 1 5", "expect 48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 54 24 ?? 56 57 41 56 48 83 EC ?? 49"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "registry",
+            "type": "ptr"
+          },
+          {
+            "name": "scope",
+            "type": "out-pointer"
+          },
+          {
+            "name": "key",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "The core server teleport path calls this entry with a pointer to a 16-byte key and a scope output, tests output+0x10 and releases the scope. The wrapper locks the registry and the inner lookup hashes 16 bytes and compares four dwords.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1080,
+      "name": "ActorProperty::RollScaledValue",
+      "kind": "function",
+      "description": "The ID is the function body (starting mov [rsp+0x10],rbx; mov [rsp+0x18],rbp; mov [rsp+0x20],rsi; push rdi; sub rsp,0x20; mov ebx,r8d), not the lone E9 entry jump the native callers call (0x2362790 on 3663, 0x2364450 on 3732).",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 44 89 C3 48 89 D7 48 89 CE 48 85 C9",
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: same site instruction, surrounding code 0.85 alike, described offsets present on both builds (also resolves to the 1.0.0.3576 value)"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 48 83 EC 20 44 89 C3 48 89 D7 48 89 CE 48 85 C9 75 ?? B8 01 00 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w6)"
+        },
+        {"pattern": "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 48 83 EC 20 44 89 C3 48 89 D7 48 89 CE 48 85 C9 75", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a bytes anchor written by a review of a doubt about this ID (2026-11-21)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "u32",
+        "arguments": [
+          {
+            "name": "actor",
+            "type": "ptr"
+          },
+          {
+            "name": "other_actor",
+            "type": "ptr"
+          },
+          {
+            "name": "key",
+            "type": "u32"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "EAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "Settled by a review of a doubt about this ID (bytes anchor): Stored 0xCF51350 (3663) / 0xC987810 (3732) is the body: test rcx,rcx returns 1 on null (3732 mov eax,1; 3663 builds 1 as [rip]+0xFFE75276), ReadLockScope::Acquire (319), scans 0x10-byte entries at component +0x418/+0x420, adds the second actor's +0x1A0 when kind byte is 7, LCG 0x343FD/0x269EC3, and divides at 1,000,000. The three native callers call a lone 'jmp body' thunk (0x2362790 on 3663, 0x2364450 on 3732). The description doesn't say which of the two the ID names.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1087,
+      "name": "Transform::NormalizeAndForward",
+      "kind": "function",
+      "description": "Offline disassembly checked on 1.0.0.2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is an object, RDX points to a 0x2C-byte transform-like record, and R8B/R9B are separate mode bytes. It passes the record through a helper, computes the squared length of four floats in the derived local record and normalizes them when needed, then forwards both the derived record and a copy of the input to another helper with the mode bytes. On 3462 that helper copies the derived record into object+0x1D0. Transform is a descriptive inference; native object type, coordinate convention, result, synchronization and mutation safety are unproven.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 57 48 81 EC E0 00 00 00 C5 F8 29 70 E8 C5 F8 29 78 D8 C5 78 29 40 C8",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w6)"
+        },
+        {"pattern": "rtti .?AVServerFrameEventSummonActor@pa@@", "ops": ["ptr 0x8", "add 0x28B3", "expect E8 ?? ?? ?? ??", "rip 1 5", "add 0x172", "expect E8 ?? ?? ?? ??", "rip 1 5", "expect 48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 57 48 81 EC ?? ?? ?? ?? C5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The summon context preparation path passes this wrapper a transform and distinct R8B/R9B modes. It derives a local record, sums four squared floats, conditionally normalizes them, and forwards the local record, the 0x2C-byte original and both modes.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1036,
+      "name": "CatchActorComponent::HandleNonzeroFlag",
+      "kind": "function",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479; no in-game validation. Slot 40 (+0x140) of both pa::ClientCatchActorComponent and pa::CommonCatchActorComponent primary vtables. RCX is the catch component and RDX points to a byte; a zero byte returns immediately. For a nonzero byte it queries the owner through a virtual function, conditionally acquires ReadLockScope::Acquire (ID 319), checks component and owner-dependent fields and may call a component helper. It writes component+0x24, conditionally updates +0x5C or +0x60, and may clear the qword at +0x1C and calls another virtual function before a possible second helper call. The name describes the observed flag test; the flag/event identity, exact field meanings, return contract, ownership and calling thread are unknown. A connection to catch persistence or teleportation is a mod-derived hint, not established by these instructions.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 18 48 89 74 24 20 57 41 56 41 57 48 83 EC 40 48 8B F1 80 3A 00 0F 84 ?? ?? ?? ?? 48 8B 49 08 48 8B 01 FF 90 D8 01 00 00 45 33 FF 84 C0",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w9)"
+        },
+        {"pattern": "rtti .?AVClientCatchActorComponent@pa@@", "ops": ["ptr 0x140", "expect 48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 57 41 56 41 57 48 83 EC ?? 48 8B F1 80 3A 00 0F"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "ClientCatchActorComponent and CommonCatchActorComponent share slot 40. It returns on a zero input byte, takes the owner read scope when needed, and updates component fields at +0x24, +0x5C, +0x60 and +0x1C.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1037,
+      "name": "ActorState::TestOtherEntriesOrFlag",
+      "kind": "function",
+      "description": "Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479; no in-game validation. RCX points to an unidentified state object and RDX is a pointer-sized value used for equality comparisons. The function walks entries from the collection at RCX+0x18 with null and change-count guards. It returns AL=1 when an entry has a different value at +8 and the object at entry+0x10 has byte +0xAC other than 4, or when dword RCX+0x2F8 is nonzero and qword RCX+0x2E0 differs from RDX. Otherwise AL reflects whether byte RCX+0x210 is nonzero. Read-locked callers on 2976 and 3479 pass a subobject reached through Actor::Components (ID 195) and component-table member +0xB0; the actor-state label is descriptive, and the concrete type, reference meanings, state value 4 and flag meaning are unconfirmed. On 2976/3392/3424 this ID is the native body reached by a jump thunk, not the thunk; the body is in protector code and its bytes may change. Hook coverage, lifetime and thread requirements need further checking.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 44 8B 41 1C 4C 8D 51 18 45 85 C0 75 ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w9)"
+        },
+        {"pattern": "83 B9 F8 02 00 00 00 74 ?? 48 39 91 E0 02 00 00 74 ?? B0 01 48 8B 5C 24 ?? C3", "ops": ["add -0x67"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "A read-locked caller passes the state from actor+0x68 and component table+0xB0. The body walks the +0x18 collection, checks a differing entry key and nested byte +0xAC, and falls back to the fields at +0x2F8, +0x2E0 and +0x210.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1130,
+      "name": "ActorUpdateBatch::DispatchRecords",
+      "kind": "function",
+      "description": "Walks a native list of 0x10-byte records and dispatches updates to their referenced objects. Offline disassembly checked on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX holds the list pointer at +0x1B0 and a u32 count at +0x1B8; RDX points to a writable 32-bit result and is returned in RAX. Each record's +8 pointer is used as an object with a native lock interface at +0x18. On the applicable branch the routine writes fields +0x98, +0x9C and +0x5C, invokes virtual slots +0x80 and +0x110, and stops on a nonzero status; it writes zero if the walk completes. Many separate native callers run it after their own work. ActorUpdateBatch is an inference from actor-shaped object access and surrounding callers, not a recovered native class; record ownership, result meaning, thread and lifetime are unestablished.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 20 56 57 41 54 41 56 41 57 48 83 EC 30 4C 8B FA 48 8B B1 B0 01 00 00 8B A9 B8 01 00 00 48 C1 E5 04 48 03 EE 48 3B F5 0F 84 ?? ?? ?? ?? 41 BC DF FF 00 00 0F 1F 40 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w3)"
+        },
+        {"pattern": "4C 8B FA 48 8B B1 B0 01 00 00 8B A9 B8 01 00 00 48 C1 E5 04 48 03 EE 48 3B F5 0F 84 ??", "ops": ["add -0x16"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "This function takes the list and uint32 count from RCX+0x1B0/+0x1B8 and iterates 0x10-byte records. The record+8 object is locked through +0x18, its +0x98/+0x9C/+0x5C fields are updated on the active path, and a nonzero status stops the walk.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1157,
+      "name": "Actor::SetFormationContextByte",
+      "kind": "function",
+      "description": "Stores a byte on an actor's formation-related component. RCX is the actor and DL is the byte. The body follows Actor::Components (195) at +0x68 to the component pointer at +0x190, acquires a native ReferencedLockScope::AcquireMode0 (1173), writes the byte at component+0x28, and releases the scope. On all seven checked builds, slot 7 of both RTTI-identified AIFunction_SetTargetFormation and AIFunction_SetTargetFormationToPosition calls this entry. The formation association is inferred from those callers; the component's native class, the byte's values and effects, result and safe calling thread are unknown. No in-game validation. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 57 48 83 EC ?? 0F B6 FA 48 8B 41 68 48 8B 98 90 01 00 00 48 8B 43 08 48 8D 50 08 33 C9 48 85 C0 48 0F 44 D1 41 B0 01",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w3)"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 57 48 83 EC 30 0F B6 FA 48 8B 41 68 48 8B 98 90 01 00 00",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "rtti .?AVAIFunction_SetTargetFormationToPosition@pa@@", "ops": ["ptr 0x38", "add 0x18", "expect E8 ?? ?? ?? ??", "rip 1 5", "expect 48 89 5C 24 ?? 57 48 83 EC ?? 0F B6 FA 48 8B 41 68 48 8B 98 90 01 00 00"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "Slot 7 of both formation AI classes calls this entry. The function saves DL, follows actor+0x68 to component-table+0x190, acquires the referenced lock and writes the saved byte at component+0x28.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1158,
+      "name": "ServerActorSpawn::SubmitRecord",
+      "kind": "function",
+      "description": "Prepares and submits a record through a server actor creation path. RCX is a context, RDX is a record and R8D/R9D are options whose meaning is unknown. On 3479 it looks up the key at record+0x384 in a native registry, refuses a 0xFFFF lookup result, builds temporary context, calls ServerActorSpawn::PrepareContext (1159), then on the successful path dispatches through a context vtable and returns a success-like value in AL. The corresponding key is at +0x1C0 on 2976. The spawn association is inferred from the shared preparation path and its RTTI-identified ServerFrameEventSummonActor caller, not a recovered method name. Record identity, status semantics, ownership, completion and safe thread are unproven. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. A fifth argument is read as a byte at entry RSP+0x28 when R9D is nonzero and copied into the temporary context; its meaning is unknown. The full calling shape is not established.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 55 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 41 8B F1 45 8B F0 4C 8B FA 4C 8B ?? 44 8B 92 ?? ?? 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w3)"
+        },
+        {"pattern": "41 8B F1 45 8B F0 4C 8B FA 4C 8B E1 44 8B 92 84 03 00 00 4C 8B 1D ?? ?? ?? ?? 41 83 7B", "ops": ["add -0x27"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The entry saves incoming R8D/R9D, looks up the key at record+0x384 and rejects 0xFFFF. The successful path calls the shared summon preparation routine and dispatches through the context vtable, with the fifth stack byte read when R9D is nonzero.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1159,
+      "name": "ServerActorSpawn::PrepareContext",
+      "kind": "function",
+      "description": "Prepares a context used by server actor creation and summon paths. RCX points to a pre-existing context, RDX to writable 32-bit status returned in RAX, and R9 to a name string passed to NamedObject::ResolveByString (1092). The function copies data into an object reached through context+0x18, invokes a status-producing helper, and conditionally passes a transform-like record to Transform::NormalizeAndForward (1087). Slot 1 of RTTI-identified ServerFrameEventSummonActor calls this entry on all seven checked builds, as does ServerActorSpawn::SubmitRecord (1158). The spawn association and method name are inferred from these callers; the context's native class, remaining arguments, ownership, status meanings, completion and safe thread are unproven. No in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 ?? 48 89 50 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D 68 ?? 48 81 EC ?? ?? ?? ?? C5 F8 29 70 ?? C5 F8 29 78 ?? 49 8B D9 49 8B F0 4C 8B FA 4C 8B F1 48 8B 49 18",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w3)"
+        },
+        {"pattern": "rtti .?AVServerFrameEventSummonActor@pa@@", "ops": ["ptr 0x8", "add 0x28B3", "expect E8 ?? ?? ?? ??", "rip 1 5", "expect 48 8B C4 48 89 58 18 48 89 50 10 55 56 57 41 54 41 55 41 56 41 57 48 8D"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The summon frame event slot 1 and the record-submit routine both call this entry. It copies into the object at context+0x18, forwards incoming R9 to a name lookup, and on the success path passes a 0x2C-byte transform and two mode bytes to the normalization routine.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1169,
+      "name": "ServerTransformSyncActorComponent::MoveWithDescriptor",
+      "kind": "function",
+      "description": "Server transform-sync move wrapper reached from the RTTI-identified TrocTrMoveActorReq handler on 3479. RCX is the component, RDX points to a four-byte status returned in RAX, R8 points to a native descriptor, and R9B is forwarded to a downstream operation. It uses read and reference-owning lock scopes (IDs 319 and 1173) and obtains the current packed position with ID 310. The descriptor's compared XYZ is at +0/+4/+8 on 2976 and +0xC0/+0xC4/+0xC8 on later checked builds. One distance branch passes component+0x98 and descriptor+0xC on 2976 or +0xB0 later to a helper; the other calls a wrapper that reaches TeleportWithDescriptor (ID 318). MoveWithDescriptor is a descriptive name, not a recovered native method name. Branch meaning, descriptor construction, statuses, ownership and calling thread are incomplete; ID 318's restrictions also apply. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation or complete prototype.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 41 56 41 57 48 83 EC 50 45 0F B6 F1 49 8B E8 48 8B FA 48 8B F1 48 8B 59 08 48 8D 53 08 45 33 FF 48 85 DB 49 0F 44 D7 48 8B 12 48 8D 4C 24 70 E8 ?? ?? ?? ?? 90 48 8B 03 B2 05 48 8B CB FF 90 88 01 00 00 0F B6 D8 48 8B 4C 24 70 48 8B 11 4C 8B 42 20",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w4)"
+        },
+        {"pattern": "rtti .?AVTrocTrMoveActorReq@pa@@", "ops": ["ptr 0x10", "add 0x400", "expect E8 ?? ?? ?? ??", "rip 1 5", "expect 48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 57 41 56 41 57 48 83 EC ?? 45 0F B6 F1 49 8B"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "TrocTrMoveActorReq slot 2 calls this server component wrapper. It compares signed-cell-adjusted packed coordinates with descriptor +0xC0/+0xC4/+0xC8 under native locks and returns the supplied status pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1174,
+      "name": "ActorRegistry::FindScopeByKey",
+      "kind": "function",
+      "description": "Finds a keyed object and constructs a 0x20-byte scope. RCX is a registry, RDX writable scope storage, and R8D the key; a zero key produces an empty scope. Under the registry's +0x10 native lock it searches the table at registry+8, invokes a native reference-related helper for a found object, and writes the object to scope+8, helper result to +0x10, zero to +0x11 and +0x18, then returns the scope pointer in RAX. The helper checks object+0x4A and can increment object+0x10. On 3479 native callers pass actor-associated keys, and the scope vtable is RTTI-identified as pa::DontUseThisAlwaysAttacherExceptSpecialProgrammerXXXXXX<0>. ActorRegistry is descriptive and the full object and lifetime contract remain inferred. ID 304 searches the same table through a distinct entry with additional actor-type checks and a different reference-acquisition path; do not substitute their scope contracts. The lock path has unbounded contention retries; the initial 1,000-spin comparison is not a timeout. Ownership, exact cleanup and calling thread require further review. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation or complete prototype.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 54 24 10 55 56 57 41 56 41 57 48 83 EC 30 41 8B F8 48 8B F2 48 8B E9 45 33 FF 44 89 7C 24 20 45 85 C0 75 2A 48 8D 0D ?? ?? ?? ?? 48 89 0A 4C 89 7A 08 66 44 89 7A 10 4C 89 7A 18 48 8D 05 ?? ?? ?? ?? 48 89 02 44 88 7A 11 E9 ?? ?? ?? ?? 48 8D 59 10 48 89 5C 24 78 41 BE FF FF FF FF",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w4)"
+        },
+        {"pattern": "rtti .?AVTrocTrSyncActorDataAck@pa@@", "ops": ["ptr 0x10", "add 0x16C", "expect E8 ?? ?? ?? ??", "rip 1 5", "expect 48 89 5C 24 ?? 48 89 54 24 ?? 55 56 57 41 56 41 57 48 83 EC ?? 41 8B F8 48"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "TrocTrSyncActorDataAck slot 2 passes its actor key and scope output to this entry. Under the +0x10 read lock it searches the registry, calls the reference helper that checks +0x4A, and returns a pa::DontUseThisAlwaysAttacherExceptSpecialProgrammerXXXXXX<0> scope.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1179,
+      "name": "ActorRecordState::UpdateIndexedEntry",
+      "kind": "function",
+      "description": "Updates an indexed 0x38-byte actor-related record. RCX is the state object, DL selects the record and R9 points to the replacement record. Under a referenced lock (ID 1173) the body copies the old and new records and writes the new one into the indexed array, with an early conditional refusal. When the leading keys change it looks up actors, updates associated state and releases actor scopes (ID 305). A native caller processes two such records, and ActorRecordState::RecordActorObservation (ID 1180) builds another. ActorRecordState is a descriptive name; native class, all record fields, remaining arguments, synchronization and calling thread are unconfirmed. This is an observation anchor, not a safe standalone mutation contract. Offline disassembly compared on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 20 4C 89 44 24 18 55 41 54 41 55 41 56 41 57 48 8D 6C 24 D9",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w5)"
+        },
+        {"pattern": "4C 8D 4C 24 ?? 41 0F B6 D7 48 8B CF E8 ?? ?? ?? ?? 48 8B CF E8 ?? ??", "ops": ["add 0xC", "expect E8 ?? ?? ?? ??", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The observation routine passes a stack record in R9 and the index in DL to this entry. It takes the referenced lock, uses a 0x38-byte stride to copy the old and replacement records, and releases the native actor scopes after key changes.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1180,
+      "name": "ActorRecordState::RecordActorObservation",
+      "kind": "function",
+      "description": "Builds an actor-related 0x38-byte record after native eligibility checks and passes it to ActorRecordState::UpdateIndexedEntry (ID 1179). RCX is an unidentified state object, RDX is an actor, and the body compares the actor key at actor+0x60 with its current record. It uses ReadLockScope::Acquire (319), GameClock::GetMilliseconds (333) and CommonTransformSyncActorComponent::GetPackedPosition (310), copies coordinates into a temporary record, updates an indexed record and calls a further native helper. ActorRecordState and observation describe the checked path, not a recovered class or proven detection verdict. Exact event meaning, all arguments, actor ownership, lifetime and thread remain unknown. Offline disassembly compared on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 10 44 88 48 20 55 56 57 41 54 41 55 41 56 41 57 48 8D 68 ?? 48 81 EC ?? 01 00 00 C5 F8 29 70 B8 C5 F8 29 78 A8 C5 78 29 40 98 C5 78 29 48 88 45 0F B6 F0 48 8B F2 48 8B F9",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w5)"
+        },
+        {"pattern": "0F B6 8F A0 00 00 00 41 8B C4 80 F9 02 0F 45 C1 0F B6 C0 48 6B C8 38 C5 FC 10 44 39 30 C5 FC", "ops": ["add -0x5e"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Under the read scope this routine compares RDX actor+0x60 with the current 0x38-byte record and reads the game clock and packed position. It puts the resulting key and coordinates in a replacement record, then passes its address in R9 and the index in DL to the indexed updater.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1181,
+      "name": "CommonChildContainerActorComponent::ProcessFlaggedChildren",
+      "kind": "function",
+      "description": "RTTI identifies slot +0x30 of both the common and client child-container actor component vtables. RCX is the component and RDX is writable status storage. The method walks 0x10-byte records from component+0x18 with count at +0x20, skips entries whose byte +8 is zero or whose object pointer is null, and processes eligible child objects. The last eligible child whose kind byte equals 1 is retained for one later pass; earlier matching children are overwritten in that temporary. It calls a native child helper with a selector byte 7, writes zero to the result and returns that result pointer. On 3479 the helper enters a protector jump stub; its body takes a lock, updates fields +0x98/+0x9C and calls child virtual methods. The operation on each child, ownership, synchronization and thread are not established. This is not a general child-spawn or mutation API. Offline disassembly compared on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonChildContainerActorComponent@pa@@",
+          "ops": [
+            "ptr 0x30"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w5)"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 54 24 10 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 40 4C 8B E9 45 33 E4 41 8B F4 8B 41 20 85 C0",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w5)"
+        },
+        {"pattern": "rtti .?AVCommonChildContainerActorComponent@pa@@", "ops": ["ptr 0x30", "expect 48 89 5C 24 ?? 48 89 54 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 83 EC"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "Both the common and client child-container vtables use slot 6. It walks the +0x18/+0x20 list of 0x10-byte records, skips null/unflagged entries, defers the last kind-one child, invokes the helper with selector 7 and writes zero to the status output.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1182,
+      "name": "ActorTargetState::RemoveMatchingKey",
+      "kind": "function",
+      "description": "Searches two native arrays of 0x14-byte keyed records and removes a matching entry through a compaction helper. RCX is an actor-associated state object, RDX points to a 32-bit key and R8B supplies a mode byte. On 3479, the lists start at object+0x120; a match increments the counter at +0x160 and may trigger further native callbacks and actor-scope work. A CommonTargetActorComponent vtable method calls this on a subcomponent of another actor with the caller actor key, so ActorTargetState is a descriptive inference rather than the recovered class. Entry meaning, modes, side effects, complete calling shape, ownership and thread are unconfirmed; this is not permission to clear detection or awareness. Offline disassembly compared on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 44 88 44 24 18 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 D9 48 81 EC 90 00 00 00 41 0F B6 C0",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w5)"
+        },
+        {"pattern": "rtti .?AVCommonTargetActorComponent@pa@@", "ops": ["ptr 0x28", "add 0x508", "expect E8 ?? ?? ?? ??", "rip 1 5", "expect 48 89 5C 24 ?? 44 88 44 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "CommonTargetActorComponent slot 5 calls this entry with a key pointer and mode byte. It searches two arrays of 0x14-byte records from state+0x120, invokes a compaction helper on a match and increments the counter at +0x160.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1188,
+      "name": "ActorUpdate::DispatchRegisteredObjects",
+      "kind": "function",
+      "description": "Copies an actor-shaped object list under the referenced lock acquired by ID 1173, then invokes each copied entry object through virtual slot +0xF8. On the checked builds it copies byte object+0xC8 to +0xC9 and snapshots object+0xD0 with count at +0xD8 as 0x10-byte records. It forwards the incoming XMM1 and R8 values to each callback. A native actor update caller invokes it on the actor after other component updates. ActorUpdate and registered objects are descriptive names; callback purpose, pointer ownership, the complete input/output contract and thread are not established. Offline disassembly compared on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 57 48 81 EC E0 03 00 00 C5 F8 29 B4 24 D0 03 00 00 49 8B F0 C5 F8 28 F1 48 8B D9",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w5)"
+        },
+        {"pattern": "48 8B 89 B8 00 00 00 E8 ?? ?? ?? ?? 4C 8B C3 C5 FA 10 8E B0 03 00 00 48 8B CF E8 ?? ?? ?? ??", "ops": ["add 0x1A", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The native actor update call at 0x9CF2C6 / 0x9CFB46 (3663 / 3732) passes the actor in RCX after updating the component reached through actor+0x68 then +0xB8. The callee acquires the mode-0 referenced lock, copies actor+0xC8 to +0xC9 and snapshots the array at +0xD0 using the count at +0xD8, then releases the lock and walks the 0x10-byte records, forwarding the incoming XMM1 and R8 to each object's vtable slot +0xF8.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1193,
+      "name": "GamePlayState::RemoveKeyedState",
+      "kind": "function",
+      "description": "Removes a byte-keyed state record from an actor gameplay-state component. Native callers on 3479 include virtual slot 0x158 of the RTTI-identified client, common and server GamePlayStateActorComponent classes. It acquires ReferencedLockScope::AcquireMode0 (ID 1173), scans the 4-byte records in the array pointed to by component+0x20, with the count at +0x28, for the first byte at RDX; it replaces a found entry with the last, decrements the count, clears the corresponding bit in the mask at +0x30, releases the scope and calls a change handler if the mask changed. GamePlayState and the removal name describe that observed path; the state enum, full argument/return contract, ownership and calling thread are not established. Offline only; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 56 57 41 56 48 83 EC 30 4C 8B F2 48 8B F9 48 8B 41 08 48 8D 50 08 33 DB 48 85 C0 48 0F 44 D3 41 B0 01 48 8B 12 48 8D 4C 24 20 E8 ?? ?? ?? ?? 90 8B 4F 28 85 C9 74",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w6)"
+        },
+        {"pattern": "rtti .?AVCommonGamePlayStateActorComponent@pa@@", "ops": ["ptr 0x158", "expect 48 83 EC ?? 48 8D 54 24 ?? C6 44 24 ?? 02 E8 ?? ?? ?? ?? 48 83 C4 ?? C3", "add 0xE", "rip 1 5", "expect 48 89 5C 24 ?? 48 89 6C 24 ?? 56 57 41 56 48 83 EC ?? 4C 8B F2 48 8B F9"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "On both builds, slot +0x158 of the RTTI-identified pa::ClientGamePlayStateActorComponent, pa::CommonGamePlayStateActorComponent and pa::ServerGamePlayStateActorComponent calls this entry with the component in RCX and RDX pointing to key byte 2. Under the mode-0 referenced lock, the callee finds the first record keyed by byte [RDX] in the four-byte array at component+0x20, moves the last record into its place when needed, decrements the count at +0x28 and clears the keyed bit at +0x30, then releases the lock before calling the change handler if the mask changed.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

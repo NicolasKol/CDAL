@@ -1,0 +1,19 @@
+{
+  "name": "Where am I (scope diagnostics)",
+  "version": "1.0.0",
+  "lua_api": 3,
+  "needs_ids": [
+    "WorldSystem::sInstance",
+    "WorldSystem::ActorManager",
+    "ClientActorManager::ControlledActor",
+    "ClientActorManager::FindActorScope",
+    "ClientActorScope::Release",
+    "ReadLockScope::Acquire",
+    "ClientActor::GetCutsceneHandle",
+    "StatusInfo::sTable",
+    "DefinitionTable::Capacity",
+    "DefinitionTable::CachedRows",
+    "DefinitionRow::Key",
+    "DefinitionRow::InternalName"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "World Explorer (API 6)",
+  "version": "1.0.0",
+  "author": "BSX Example",
+  "lua_api": 6,
+  "changes": true,
+  "uses": ["ui", "snapshots", "server_commands"]
+}

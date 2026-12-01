@@ -1,0 +1,12 @@
+{
+  "name": "{{NAME}}",
+  "version": "1.0.0",
+  "author": "{{AUTHOR}}",
+  "lua_api": 4,
+  "changes": true,
+  "uses": ["ui", "player", "snapshots", "inventory", "definitions", "server_commands"],
+  "needs_ids": [
+    "ItemInfo::DisplayName",
+    "Localization::sTextPoolManager"
+  ]
+}

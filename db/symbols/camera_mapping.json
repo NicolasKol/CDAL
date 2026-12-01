@@ -1,0 +1,103 @@
+{
+  "symbols": [
+    {
+      "id": 700,
+      "name": "ViewRenderer::CameraDirection",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460: copied camera basis XYZ float3 at renderer +0xD4/D8/DC. WriteCameraPose (701) copies matrix float32 elements +8/+0x18/+0x28 here, beside CameraPosition (513). ViewRenderer is an inferred role name, not RTTI. Treat this as the selected renderer camera basis, not player facing, compass/yaw, an atomic pose or a fresh-frame guarantee. A future safe read may copy it twice with stable nonzero renderer/vptr/active-reference tokens and a controlled player, following the existing camera_position guards; never dereference the borrowed active reference or call a native camera function. No Lua binding or zoom/free-fly permission is added. See docs/research/CAMERA.md for the checked bytes, interpretation and 3424 retained-evidence boundary.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 81 EC 88 00 00 00 C5 FC 10 02 C5 FC 11 41 48 C5 FC 10 4A 20 C5 FA 10 2D ?? ?? ?? ?? 48 8B 84 24 B8 00 00 00",
+          "ops": [
+            "add 0x10B",
+            "expect C5 7A 11 89 D4 00 00 00 C5 7A 11 91 D8 00 00 00 C5 7A 11 99 DC 00 00 00",
+            "read u32 4"
+          ],
+          "source": "CDAL d11-cameramap: unique writer pattern checked on five images; 3424 scan and operand bytes retained before input disappeared. See docs/research/CAMERA.md and docs/research/witnesses/CAMERA_WITNESSES.tsv."
+        },
+        {"pattern": "48 8D 05 ?? ?? ?? ?? 48 89 01 33 C0 48 89 81 58 01 00 00 48 89 81 88 01 00 00", "ops": ["rip 3 7", "ptr 0x270", "add 0x10B", "expect C5 7A 11 89 ?? ?? ?? ?? C5 7A 11 91 D8 00 00 00 C5 7A 11 99 DC 00 00 00", "read u32 4"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "In both builds the pose writer loads float32 elements at RDX+0x8, +0x18 and +0x28 into XMM9-XMM11 and stores them unchanged at RCX+0xD4, +0xD8 and +0xDC. Those stores immediately follow the R8 world XYZ copy to RCX+0xC8 through +0xD0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 701,
+      "name": "ViewRenderer::WriteCameraPose",
+      "kind": "function",
+      "description": "Checked entry on 2976/3392/3424/3446/3460: native camera-pose cache writer; camera mods hook it. RCX is the view renderer, RDX points to a 0x40-byte matrix and R8 to the world XYZ float3 copied to CameraPosition (513); matrix elements +8/+0x18/+0x28 are copied to CameraDirection (700). Other arguments carry separate origin/local-position data. Preserve every register, stack argument and return slot; no callable prototype is published because the complete argument contract is not verified on all five builds. Virtual +0x270 and the enclosing native update are checked on 2976/3392/3446/3460; the 3424 entry and cache writes have retained binary witnesses. This address does not establish controlled-player camera ownership, caller thread, native mode activation or safe mutation. Do not use it to implement free fly, zoom, teleport or a Lua native call. See docs/research/CAMERA.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 81 EC 88 00 00 00 C5 FC 10 02 C5 FC 11 41 48 C5 FC 10 4A 20 C5 FA 10 2D ?? ?? ?? ?? 48 8B 84 24 B8 00 00 00",
+          "source": "CDAL d11-cameramap: unique writer pattern checked on five images; 3424 scan and operand bytes retained before input disappeared. See docs/research/CAMERA.md and docs/research/witnesses/CAMERA_WITNESSES.tsv."
+        },
+        {"pattern": "48 8D 05 ?? ?? ?? ?? 48 89 01 33 C0 48 89 81 58 01 00 00 48 89 81 88 01 00 00", "ops": ["rip 3 7", "ptr 0x270", "expect 48 81 EC ?? ?? ?? ?? C5 FC 10 02 C5 FC 11 41 48 C5 FC 10 4A 20"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The view update at 0x3C46CD0 on 3663 and 0x3C4B220 on 3732 calls renderer vtable slot +0x270 with RCX as the renderer, RDX as the matrix and R8 as the world XYZ pointer. The slot entry copies the 0x40-byte matrix into renderer storage, R8 XYZ to +0xC8 through +0xD0 and the matrix basis to +0xD4 through +0xDC.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1059,
+      "name": "ScreenProjection::UnprojectRay",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is an unidentified projection-like object; RDX points to two 32-bit integer screen-coordinate values; the function subtracts corresponding 32-bit offsets and converts the differences as signed integers to float. R8 and R9 point to three-float output buffers. When both dimensions are nonzero the body uses the coordinates, dimensions and matrices to compute two homogeneous-divided points, writes the first to R8, writes their difference to R9 and calls a three-float normalization helper on R9. If either dimension is zero those writes are skipped. The ray/unprojection interpretation is inferred from the math; object identity, coordinate conventions and return value remain unclassified.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 10 48 89 70 18 41 54 41 56 41 57 48 81 EC 10 01 00 00 8B B1 A8 02 00 00 4D 8B F9 4D 8B E0 4C 8B F2",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 4)"
+        },
+        {"pattern": "48 8D 05 ?? ?? ?? ?? 48 89 01 33 C0 48 89 81 58 01 00 00 48 89 81 88 01 00 00", "ops": ["rip 3 7", "ptr 0x8", "expect 48 8B C4 48 89 58 ?? 48 89 70 ?? 41 54 41 56 41 57 48 81 EC ?? ?? ?? ?? 8B B1 A8 02 00 00"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Renderer vtable slot 1 (+0x8) checks both dimensions at RCX+0x2A8/+0x2AC, subtracts viewport offsets +0x70/+0x74 from the two RDX dwords and converts the differences as signed integers. With both dimensions nonzero it computes two homogeneous-divided points, writes the first to R8, then writes and normalizes the second minus the first in R9.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1066,
+      "name": "Camera::BuildParameterSnapshot",
+      "kind": "function",
+      "description": "Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is a source object, RDX writable output and XMM2 a scalar input; RAX returns the output pointer. When the source count at +0x28 is zero the function writes defaults, otherwise it scans records referenced at +0x20 with stride 0x8C, compares and interpolates values, and writes output fields through byte +0x88. The camera role is inferred from direct callers in RTTI-backed PlayerCameraMode and other player-camera methods on the checked builds; the native source class, scalar units and individual output fields are not established. The writable output must cover the observed fields. Thread, lifetime and safe use for camera changes remain unverified.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 54 24 10 55 56 57 48 8D AC 24 60 FF FF FF 48 81 EC A0 01 00 00 44 8B 51 28 33 F6 48 8B FA 4C 8B C9 C5 78 29 94 24 30 01 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w8)"
+        },
+        {
+          "pattern": "rtti .?AVPlayerCameraMode@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x20",
+            "find_in_func C5 F8 28 D0 48 8D 54 24 ?? 48 8B CF E8 ?? ?? ?? ??",
+            "add 0xC",
+            "call",
+            "expect 48 89 54 24 ?? 55 56 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 44 8B 51 28"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Primary vtable slot 4 (+0x20) of pa::gameClientScript::PlayerCameraMode calls this entry with the source in RCX, stack output in RDX and scalar in XMM2. It returns the output pointer in RAX and writes through output +0x88, using defaults for a zero count at source +0x28 and otherwise comparing and interpolating records from source +0x20 at stride 0x8C.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1209,
+      "name": "ViewRenderer::ComposeCamera",
+      "kind": "function",
+      "description": "Camera composition entry reached by the view update, checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is the inferred view renderer, RDX and R8 are matrix outputs and R9 is the selected camera reference. It selects and blends camera records, copies or blends the selected camera field at +0x9C, and builds perspective projection data from that field as well as other native camera state. Renderer is a role name, not recovered RTTI. The perspective FOV interpretation follows the projection math; selection, object ownership and thread are not established for every use. This is not a safe one-value zoom override: other native consumers read the camera field. See docs/research/CAMERA.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 4C 89 40 18 48 89 50 10 48 89 48 08 55 53 57 41 56 48 8D A8 B8 FD FF FF 48 81 EC 28 03 00 00 4C 8B F2 49 8B D9 8B 91 C0 01 00 00 49 8B F8",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w8)"
+        },
+        {
+          "pattern": "48 8B C4 4C 89 40 18 48 89 50 10 48 89 48 08 55 53 56 57 41 55 48 8D A8 C8 FD FF FF 48 81 EC 10 03 00 00 48 8B F2 49 8B D9 8B 91 C0 01 00 00 49 8B F8 89 54 24 60 4C 8B E9 85 D2 0F 84 ?? ?? ?? ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w8)"
+        },
+        {"pattern": "C5 F8 11 45 ?? E8 ?? ?? ?? ?? 40 38 3D ?? ?? ?? ?? 74 ?? 40 38 3D ?? ?? ?? ?? 75 ??", "ops": ["add 5", "call", "expect 48 8B C4 4C 89 40 ?? 48 89 50 ?? 48 89 48 ?? 55 53 57 41 56"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The view update calls this entry at 0x3C46D4E on 3663 and 0x3C4B29E on 3732 with the renderer in RCX, two matrix outputs in RDX/R8 and the selected camera reference in R9. The callee selects camera records, copies or interpolates the float at +0x9C of the selected camera, then uses it with a degrees-to-radians conversion and the aspect ratio to build the perspective matrix in the R8 output.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

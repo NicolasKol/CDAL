@@ -1,0 +1,10 @@
+{
+  "schema_version": 5,
+  "description": "Zero-code balance & item tweak pack.",
+  "items": {},
+  "gameplay": {
+    "stamina_cost_scale": 0.5,
+    "gather_multiplier": 2
+  },
+  "hooks": []
+}

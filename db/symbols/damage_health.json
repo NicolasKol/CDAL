@@ -1,0 +1,165 @@
+{
+  "symbols": [
+    {
+      "id": 690,
+      "name": "StatDefinitions::HpSelector",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Unsigned 16-bit HP status-row selector member of the runtime known-stat definition object, not a constant stat ID or physical StatEntry index. Checked offline on 2976/3392/3424/3446/3460: ApplyStatDelta (10) compares the entry DX selector, saved in BX, with this member before calling ApplyHpDelta (385). Value 0xA0 on all five. Select the native realm root (252/253), dereference its slot, then root+0, holder+8, data+0x10 before this member. The roots are definition holders, not controlled-player stat containers. This offset alone establishes neither a numeric HP row, object lifetime, client/server identity nor a safe Lua read. Preserve mapped entry lookup (47), native scopes and the current refusal. See docs/research/DAMAGE_HEALTH.md; no in-game validation. On 1.0.0.3663 the value is 0x78: ApplyStatDelta (10) compares BX with word [rcx+0x78] (checked offline). On 1.0.0.3840 the member moved from 0x78 to 0x70 (ApplyStatDelta at 0x19E12F0: cmp bx, word ptr [rcx + 0x70]).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "41 80 3C 10 00 48 0F 45 0D ?? ?? ?? ?? 48 8B 09 48 8B 51 08 48 8B 4A 10 66 3B 59 ?? 75 ??",
+          "ops": [
+            "read u8 27"
+          ],
+          "source": "ApplyStatDelta compare cmp bx,[rcx+disp] after the realm-root dereference chain; test-sig 0x78 on 3732, 0x70 on 3840, unique"
+        },
+        {
+          "pattern": "66 3B 59 ?? 75 ?? 48 8B 8C 24 ?? ?? ?? ?? 48 89 4C 24 ?? 0F B6 8C 24 ?? ?? ?? ??",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly (same operation on the same fields; see the patch-day evidence)"
+        },
+        {
+          "pattern": "66 3B 99 ?? ?? ?? ?? 75 ?? 48 8B 8C 24 ?? ?? ?? ?? 48 89 4C 24 50",
+          "source": "CDAL offline d10-damagemap: unique signature and native consumers checked on all five builds. See docs/research/DAMAGE_HEALTH.md and docs/research/witnesses/DAMAGE_HEALTH_WITNESSES.tsv.",
+          "ops": [
+            "read u32 3"
+          ]
+        },
+        {
+          "pattern": "48 8B 09 48 8B 51 08 48 8B 4A 10 66 3B 59 ?? 75 ??",
+          "ops": [
+            "read u8 0xE"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The stat-delta dispatch at 0x194D0F0 (3663) and 0x194EF80 (3732) saves entry DX in BX, selects a definition root through a thread-local byte, then follows +0, +8 and +0x10 from the selected root pointer. The word comparison with [RCX+0x78] gates the HP-specific delta call, whose body reads the same selector for mapped lookup.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 691,
+      "name": "StatEntry::Overcap",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Signed 64-bit extra-capacity member of a mapped StatEntry, value 0x20 on all five checked builds 2976/3392/3424/3446/3460. In StatEntry::ApplyDelta (223), native code adds it to StatEntry::Max (15, +0x18) for the positive-delta ceiling, separately from the floor at +0x28. Stored current is existing ID 14 (+8); it is not necessarily the time-aware value (157). Overcap is not damage, a regeneration rate or independently verified HUD maximum. A future copied health snapshot must preserve base maximum and overcap separately, check signed addition, identify the HP row and own the native actor/read scopes. Offset availability does not authorize raw pointer walks or writes. See docs/research/DAMAGE_HEALTH.md; checked offline only, no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "4C 8B 4E 20 4C 03 4E 18 49 39 C9 7F ?? 49 39 F9",
+          "source": "CDAL offline d10-damagemap: unique signature and native consumers checked on all five builds. See docs/research/DAMAGE_HEALTH.md and docs/research/witnesses/DAMAGE_HEALTH_WITNESSES.tsv.",
+          "ops": [
+            "read u8 3"
+          ]
+        },
+        {"pattern": "49 39 C0 7F ?? 49 89 C0 EB ?? 4C 8B 4E ?? 4C 03 4E 18 49 39 C9 7F ?? 49 39 F9", "ops": ["read u8 0xD"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The caller passes the mapped entry as RCX to 0xB80A3E0 (3663) and 0xB3C0FA0 (3732). The callee reads stored current at +8, branches on the sign of the delta, and uses signed comparisons against qword [+0x20] plus qword [+0x18] as the positive-delta ceiling and qword [+0x28] as the negative-delta floor.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 692,
+      "name": "SkinnedDecalList::TryCreateElement",
+      "kind": "function",
+      "description": "Native skinned-decal insertion, checked offline on 2976/3392/3424/3446/3460. Analysis-assigned list name; allocated element has RTTI pa::GameSkinnedDecalElement. RCX is the owner component embedded list (+0xF8 in the checked caller), RDX the owner component, R8 a borrowed 0x78-byte descriptor and R9 a writable native byte output. AL reports insertion; capacity checks can refuse. Copies descriptor u64 +0x40 to element +0x80, with separate owner and resource bookkeeping. Crimson Carnage substitutes an extended lifetime in a descriptor copy at this call; that does not identify a damaged actor, HP change, blood-only resource or controlled player. Preserve all arguments, outputs, allocation, capacity, references and cleanup. No complete callable construction/thread contract or prototype metadata is supplied. Never call from Lua or use this as HIT evidence. See docs/research/DAMAGE_HEALTH.md; no in-game validation. Used by Crimson Carnage - Ultimate Blood System 1.6 (byte pattern; from CDAL's research records, commit c7a67eb6).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "4C 8D 4D 30 4C 8B C3 48 8B D7 48 8D 8F F8 00 00 00 E8 ?? ?? ?? ?? 84 C0",
+          "source": "CDAL offline d10-damagemap: unique signature and native consumers checked on all five builds. See docs/research/DAMAGE_HEALTH.md and docs/research/witnesses/DAMAGE_HEALTH_WITNESSES.tsv.",
+          "ops": [
+            "add 17",
+            "call"
+          ]
+        },
+        {
+          "pattern": "rtti .?AVClientEffectActorComponent@pa@@",
+          "ops": [
+            "ptr 0x100",
+            "find_in_func 4C 8D 4D ?? 4C 8B C3 48 8B D7 48 8D 8F F8 00 00 00 E8 ?? ?? ?? ?? 84 C0",
+            "add 0x11",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "ClientEffectActorComponent vtable slot 32 passes the list at owner+0xF8 in RCX, the owner in RDX, a 0x78-stride descriptor in R8 and a writable byte in R9, then tests AL. The callee can refuse on capacity, installs the pa::GameSkinnedDecalElement vtable on the allocation and copies descriptor qword +0x40 to element +0x80.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 693,
+      "name": "SkinnedDecalList::Update",
+      "kind": "function",
+      "description": "Native skinned-decal list update/removal, checked offline on 2976/3392/3424/3446/3460. RCX is a list, XMM1 the incoming float step, R8 the borrowed owner actor; preserve R9 and the fifth byte at entry RSP+0x28 as native inputs even though their full semantics are unresolved. Advances element floats +0xBC/+0xC0, compares +0xBC against u64 lifetime +0x80 divided by 1000, calls the colour/material updater and moves expired elements through native removal/reference cleanup. Both pending/live lists and renderer records participate. Crimson Carnage wraps this path for swim washing and separately intercepts two colour calls; it is not a single read-only damage-number site. No full prototype, safe calling thread, player-only filter or Lua policy is established. Do not retain list/actor/element pointers or fabricate calls. See docs/research/DAMAGE_HEALTH.md; checked offline only. Used by Crimson Carnage - Ultimate Blood System 1.6 (byte pattern; from CDAL's research records, commit c7a67eb6).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 57 41 54 41 55 41 56 41 57 48 81 EC F0 00 00 00 C5 F8 29 70 C8 C5 F8 29 78 B8 C5 78 29 40 A8 4D 8B F0 C5 78 28 C1 48 8B F1 8B 49 20 33 ED 85 C9 0F 84 ?? ?? ?? ?? 8B 56 10 03 D1 C5 F9 6E D2",
+          "source": "CDAL offline d10-damagemap: unique signature and native consumers checked on all five builds. See docs/research/DAMAGE_HEALTH.md and docs/research/witnesses/DAMAGE_HEALTH_WITNESSES.tsv."
+        },
+        {
+          "pattern": "rtti .?AVClientEffectActorComponent@pa@@",
+          "ops": [
+            "ptr 0xF8",
+            "find_in_func 48 8D 8E F8 00 00 00 0F B6 92 ?? ?? ?? ?? 88 54 24 ?? 4C 8B C0 C5 F8 28 CF E8 ?? ?? ?? ??",
+            "add 0x19",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "ClientEffectActorComponent vtable slot 31 passes its embedded list in RCX, the float step in XMM1, the owner actor in R8 and a fifth byte. The callee advances +0xBC and +0xC0, compares elapsed +0xBC with unsigned lifetime +0x80 divided by 1000, and handles fade updates, expired elements and renderer record cleanup.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 694,
+      "name": "GameSkinnedDecalElement::UpdateMaterialFade",
+      "kind": "function",
+      "description": "Native skinned-decal material fade calculation, checked offline on 2976/3392/3424/3446/3460. RDX is the borrowed owner actor and R8 the element; preserve RCX as supplied, although the checked body replaces it before consumption. Computes attenuation from unsigned lifetimes +0x80/+0x88 (divided by 1000) and elapsed floats +0xBC/+0xC0, then updates material scalar fields reached through the owner model and element identifier +0xB8. The source-level return type is unproven; no prototype metadata. Crimson Carnage temporarily rewrites +0xBC around two calls and conditionally restores it, while expiry is handled separately by 693. This mutates rendering state, is not HP/damage evidence and is not a proved one-site blood policy. Native ownership, materials, lifetimes and cleanup must remain native. See docs/research/DAMAGE_HEALTH.md; no in-game validation. Used by Crimson Carnage - Ultimate Blood System 1.6 (byte pattern; from CDAL's research records, commit c7a67eb6).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "40 53 48 83 EC 40 49 8B 88 80 00 00 00 C5 F8 29 74 24 30 C5 F8 29 7C 24 20 C5 F8 57 C0 48 85 C9 78 ?? C4 E1 FA 2A C1 EB ?? 48 8B C1 83 E1 01 48 D1 E8 48 0B C1 C4 E1 FA 2A C0 C5 FA 58 C0 C5 FA 10 1D ?? ?? ?? ?? C5 FA 10 2D ?? ?? ?? ??",
+          "source": "CDAL offline d10-damagemap: unique signature and native consumers checked on all five builds. See docs/research/DAMAGE_HEALTH.md and docs/research/witnesses/DAMAGE_HEALTH_WITNESSES.tsv."
+        },
+        {
+          "pattern": "rtti .?AVClientEffectActorComponent@pa@@",
+          "ops": [
+            "ptr 0xF8",
+            "find_in_func 48 8D 8E F8 00 00 00 0F B6 92 ?? ?? ?? ?? 88 54 24 ?? 4C 8B C0 C5 F8 28 CF E8 ?? ?? ?? ??",
+            "add 0x19",
+            "rip 1 5",
+            "find_in_func C5 BA 58 83 C0 00 00 00 C5 FA 11 83 C0 00 00 00 4C 8B C3 49 8B D6 E8 ?? ?? ?? ??",
+            "add 0x16",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Both fade calls in the decal list update pass the actor in RDX and the element in R8. The callee pairs elapsed +0xBC/+0xC0 with the unsigned +0x80/+0x88 lifetimes divided by 1000, then uses element key +0xB8 to find the actor model record and write material scalars.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 695,
+      "name": "EffectParameterMap::ApplyOverrides",
+      "kind": "function",
+      "description": "Native effect parameter-map population, checked offline on 2976/3392/3424/3446/3460; name is assigned from the checked consumers. RCX is the destination parameter map, RDX a borrowed override descriptor and R8 native insertion context. Under descriptor +0x90 mask 0x20 it reads float +0x54 and inserts both ParticleLifeTime and ParticleLifeTimeMax. Other masks populate other parameters. Crimson Carnage intercepts one caller, tests descriptor category byte +0x116 == 9 and substitutes +0x54 plus mask 0x20 in a temporary copy; category 9 does not prove all callers are blood or player-owned. The descriptor has fields beyond the mod copy prefix; do not fabricate one or adopt a partial-copy ABI. No complete prototype or Lua call/policy contract is supplied. Renderer/resource management and cleanup stay native. See docs/research/DAMAGE_HEALTH.md; no in-game validation. Used by Crimson Carnage - Ultimate Blood System 1.6 (byte pattern; from CDAL's research records, commit c7a67eb6).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 40 4D 8B E0 48 8B DA 4C 8B F9 45 33 ED F6 82 90 00 00 00 01 0F 84 ?? ?? ?? ?? 4C 89 6D E0 C7 45 E8 FF FF FF FF 44 89 6D EC 8B 42 5C 89 45 E0",
+          "source": "CDAL offline d10-damagemap: unique signature and native consumers checked on all five builds. See docs/research/DAMAGE_HEALTH.md and docs/research/witnesses/DAMAGE_HEALTH_WITNESSES.tsv."
+        },
+        {
+          "pattern": "rtti .?AVClientGimmickActorComponent@pa@@",
+          "ops": [
+            "ptr 0x390",
+            "find_in_func 4C 8D 05 ?? ?? ?? ?? 49 8B D4 48 8D 4D ?? E8 ?? ?? ?? ?? 48 8B 4F 58 48 8B 01",
+            "add 0xE",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "ClientGimmickActorComponent vtable slot 114 calls the routine with the destination map in RCX, the override descriptor in RDX and the insertion context in R8. Its descriptor +0x90 bit 0x20 branch reads float +0x54 and passes it through the map insertion helper for both the literal ParticleLifeTime and ParticleLifeTimeMax keys.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

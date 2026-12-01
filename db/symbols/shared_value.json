@@ -1,0 +1,32 @@
+{
+  "symbols": [
+    {
+      "id": 1299,
+      "name": "SharedValue::ApplyTypedUpdate",
+      "kind": "function",
+      "description": "Looks up a keyed value and dispatches a typed update. On all seven checked builds the method called by primary vtable slot 2 of pa::CommonUpdateShareValueBuffProcessor and slots 86/87 of pa::ServerCharacterControlActorComponent reaches this routine. On 3462 RCX is an unidentified value context, RDX receives a status, an optional R8 pointer is compared with context+0x18, and a stack-supplied key is looked up through context+0x58. The body acquires ReferencedLockScope::AcquireMode0 (ID 1173), creates byte, integer or float wrappers on different paths and dispatches through virtual slots +0xC8/+0xD0. SharedValue describes the callers, not a recovered native class. Key meanings, full input and return shape, ownership, locks and calling thread remain unconfirmed; this is not a proven trust or stat API. Offline checks only; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 70 49 8B D8",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop DLC-scan follow-up, dlc2)"
+        },
+        {
+          "pattern": "rtti .?AVCommonUpdateShareValueBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0xF1",
+            "expect 48 89 54 24 ?? 45 33 C0 48 8D 94 24 ?? ?? ?? ?? 48 8B 49 58 E8",
+            "add 0x14",
+            "rip 1 5",
+            "find_in_func 48 85 DB 74 ?? 48 3B 5E 18 74 ?? 8B 05 ?? ?? ?? ?? EB ?? 44 8B 75 ?? 41 8B D6 48 8B 4E 58 E8",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "In both builds, primary vtable slot 2 of pa::CommonUpdateShareValueBuffProcessor and slots 86 and 87 of pa::ServerCharacterControlActorComponent directly call this .pdata function start. It acquires a referenced lock in mode 0, compares non-null R8 against [RCX+0x18], looks up the stack-supplied key through [RCX+0x58], dispatches byte, integer or float wrappers through value vtable offsets +0xC8/+0xD0, and writes status through the original RDX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

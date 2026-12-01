@@ -1,0 +1,17061 @@
+// SPDX-License-Identifier: LicenseRef-CDAL-BSX-Source-Available-1.0
+#include "cdal_adapter.hpp"
+#include "request_observer.hpp"
+#include "policy_detours.hpp"
+#include "rules.hpp"
+#include "clock_rate.hpp"
+#include "transform_math.hpp"
+#include "vfx_runtime.hpp"
+#include <cdal/cdal.h>
+#include <cdal/ids.hpp>
+#ifdef CDAL_HAS_HOOKS
+#include <cdal/hooks.hpp>
+#endif
+#include <algorithm>
+#include <atomic>
+#include <cctype>
+#include <cmath>
+#include <cstddef>
+#include <cstring>
+#include <limits>
+#include <map>
+#include <mutex>
+#include <stdexcept>
+#include <unordered_map>
+#include <unordered_set>
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+
+namespace bsx::lua {
+namespace {
+namespace ui_state_observer { void reset() noexcept; }
+namespace audio_api { void reset() noexcept; }
+std::string require_ids(void*, const std::vector<std::string>& names) {
+    std::vector<uint32_t> ids;
+    for (const auto& name : names) {
+        const auto id = cdal_id_by_name(name.c_str());
+        if (!id) return name;
+        ids.push_back(id);
+    }
+    char missing[2048]{};
+    return cdal_require(ids.data(), static_cast<uint32_t>(ids.size()), missing, sizeof missing) == CDAL_OK
+        ? std::string{} : std::string(missing);
+}
+Address result(const cdal_entry_info& info) {
+    if (info.kind == CDAL_KIND_OFFSET) return {0, "offset ID has no address"};
+    if (!info.ok || !info.address) return {0, "unresolved"};
+    switch (info.status) {
+    case CDAL_STATUS_VERIFIED: return {info.address, "verified"};
+    case CDAL_STATUS_SCANNED: return {info.address, "scanned"};
+    default: return {info.address, "resolved"};
+    }
+}
+Address address(void*, std::string_view name) {
+    const auto id = cdal_id_by_name(std::string(name).c_str());
+    if (!id) return {0, "unknown ID"};
+    const auto value = cdal_address(id);
+    cdal_entry_info info{}; info.struct_size = sizeof info;
+    cdal_lookup(id, &info);
+    auto out = result(info);
+    if (out.value) out.value = value;
+    return out;
+}
+Value value(void*, std::string_view name) {
+    const auto id = cdal_id_by_name(std::string(name).c_str());
+    if (!id) return {false, 0, "unknown ID"};
+    cdal_entry_info info{}; info.struct_size = sizeof info;
+    cdal_lookup(id, &info);
+    if (info.kind != CDAL_KIND_OFFSET) return {false, 0, "not an offset ID"};
+    if (!info.ok) return {false, 0, "unresolved"};
+    return {true, info.value, info.status == CDAL_STATUS_VERIFIED ? "verified"
+                              : info.status == CDAL_STATUS_SCANNED ? "scanned" : "resolved"};
+}
+PackResults load_pack(void*, std::string_view bytes, const std::filesystem::path& pinned_file) {
+    // The host holds this regular file (and its ancestry) without delete/write
+    // sharing. CDAL cannot enumerate it as a directory, so only the checked
+    // embedded bytes can be selected, including when a build needs scanning.
+    const auto path = pinned_file.u8string();
+    cdal_init_options options{};
+    options.struct_size = sizeof options;
+    options.directory_utf8 = path.c_str();
+    options.allow_scan = 1;
+    options.embedded_data = bytes.data(); options.embedded_size = bytes.size();
+    cdal_pack* handle = nullptr;
+    if (cdal_pack_open("bsx-lua", &options, &handle) != CDAL_OK)
+        throw std::runtime_error(cdal_last_error());
+    const std::unique_ptr<cdal_pack, decltype(&cdal_pack_close)> pack(handle, cdal_pack_close);
+    const auto count = cdal_pack_entry_count(handle);
+    if (count > 4096) throw std::runtime_error("site pack entry limit");
+    PackResults results;
+    for (uint32_t i = 0; i < count; ++i) {
+        cdal_entry_info info{}; info.struct_size = sizeof info;
+        cdal_pack_entry_at(handle, i, &info);
+        if (!info.name) throw std::runtime_error("invalid pack entry");
+        results.emplace(info.name, result(info));
+    }
+    return results;
+}
+
+struct SrwSharedGuard {
+    SRWLOCK* lock;
+    explicit SrwSharedGuard(SRWLOCK& l) noexcept : lock(&l) { AcquireSRWLockShared(lock); }
+    ~SrwSharedGuard() { if (lock) ReleaseSRWLockShared(lock); }
+    SrwSharedGuard(const SrwSharedGuard&) = delete;
+    SrwSharedGuard& operator=(const SrwSharedGuard&) = delete;
+};
+
+struct SrwExclusiveGuard {
+    SRWLOCK* lock;
+    explicit SrwExclusiveGuard(SRWLOCK& l) noexcept : lock(&l) { AcquireSRWLockExclusive(lock); }
+    ~SrwExclusiveGuard() { if (lock) ReleaseSRWLockExclusive(lock); }
+    SrwExclusiveGuard(const SrwExclusiveGuard&) = delete;
+    SrwExclusiveGuard& operator=(const SrwExclusiveGuard&) = delete;
+};
+
+inline int64_t clamp_llround_pos(double prod, int64_t floor_val = 0) noexcept {
+    if (!std::isfinite(prod)) return floor_val;
+    if (prod >= 8.0e18) return 8000000000000000LL;
+    if (prod <= static_cast<double>(floor_val)) return floor_val;
+    const int64_t rounded = static_cast<int64_t>(std::llround(prod));
+    return rounded < floor_val ? floor_val : rounded;
+}
+
+inline int64_t clamp_llround_neg(double prod) noexcept {
+    if (!std::isfinite(prod)) return -1;
+    if (prod <= -8.0e18) return -8000000000000000LL;
+    if (prod >= 0.0) return -1;
+    const int64_t rounded = static_cast<int64_t>(std::llround(prod));
+    return rounded >= 0 ? -1 : rounded;
+}
+
+template <typename HookT, typename FnT, typename IdT>
+inline bool publish_and_install(HookT*& slot, IdT id, FnT detour, const char* owner, std::string& err) {
+    if (slot) return true;
+    auto* h = new HookT();
+    slot = h; // publish before install() so immediate detours see original()
+    if (!h->install(id, detour, {owner, 0}, &err)) {
+        slot = nullptr;
+        delete h;
+        return false;
+    }
+    return true;
+}
+
+struct DefTableShape {
+    std::uintptr_t off_capacity = 0;
+    std::uintptr_t off_dir = 0;
+    std::uintptr_t stride = 0;
+    std::uintptr_t off_entry_row = 0;
+    std::uintptr_t off_name = 0;
+    bool name_in_entry = false;
+};
+
+bool load_def_table_shape(DefTableShape& out, bool need_name, std::string& error) {
+    out = {};
+    auto req_off = [&](uint32_t id, std::uintptr_t& dst) -> bool {
+        uint64_t v = 0;
+        if (!cdal_build_supports(id, 0) || cdal_value(id, &v) != CDAL_OK || v > 0x10000) return false;
+        dst = static_cast<std::uintptr_t>(v);
+        return true;
+    };
+    if (!req_off(cdal::ids::DefinitionTable::Capacity, out.off_capacity)) {
+        error = "DefinitionTable::Capacity unavailable on this build";
+        return false;
+    }
+    if (req_off(cdal::ids::DefinitionTable::RowEntries, out.off_dir) &&
+        req_off(cdal::ids::DefinitionEntry::Row, out.off_entry_row)) {
+        if (req_off(cdal::ids::DefinitionEntry::InternalName, out.off_name)) {
+            out.stride = 0x30;
+            out.name_in_entry = true;
+            if (out.off_entry_row + sizeof(std::uintptr_t) > out.stride ||
+                out.off_name + sizeof(std::uintptr_t) > out.stride) {
+                error = "invalid 2.06 definition entry layout";
+                return false;
+            }
+        } else {
+            out.stride = 0x18;
+            out.name_in_entry = false;
+            if (out.off_entry_row + sizeof(std::uintptr_t) > out.stride) {
+                error = "invalid 2.05 definition entry layout";
+                return false;
+            }
+            if (need_name && !req_off(cdal::ids::DefinitionRow::InternalName, out.off_name)) {
+                error = "DefinitionRow::InternalName unavailable on this build";
+                return false;
+            }
+        }
+        return true;
+    }
+    if (req_off(cdal::ids::DefinitionTable::CachedRows, out.off_dir)) {
+        out.stride = sizeof(std::uintptr_t);
+        out.off_entry_row = 0;
+        out.name_in_entry = false;
+        if (need_name && !req_off(cdal::ids::DefinitionRow::InternalName, out.off_name)) {
+            error = "DefinitionRow::InternalName unavailable on this build";
+            return false;
+        }
+        return true;
+    }
+    error = "DefinitionTable row entry IDs unavailable on this build";
+    return false;
+}
+
+struct ItemLookupEnv {
+    std::uintptr_t addr_get_by_row = 0;
+    std::uintptr_t addr_table = 0;
+    std::uintptr_t expected_vt = 0;
+    std::uintptr_t addr_empty = 0;
+    DefTableShape def;
+    bool ready() const noexcept {
+        return addr_empty != 0 &&
+               (addr_get_by_row != 0 || (addr_table != 0 && expected_vt != 0 && def.stride != 0));
+    }
+};
+
+bool load_item_lookup_env(ItemLookupEnv& out) {
+    out = {};
+    if (cdal_build_supports(cdal::ids::ItemInfo::GetByRow, 0))
+        out.addr_get_by_row = cdal_address(cdal::ids::ItemInfo::GetByRow);
+    if (cdal_build_supports(cdal::ids::ItemInfoManager::sEmptyRow, 0))
+        out.addr_empty = cdal_address(cdal::ids::ItemInfoManager::sEmptyRow);
+    if (cdal_build_supports(cdal::ids::ItemInfoManager::sInstance, 0))
+        out.addr_table = cdal_address(cdal::ids::ItemInfoManager::sInstance);
+    if (cdal_build_supports(cdal::ids::pa::ItemInfoManager::vftable, 0))
+        out.expected_vt = cdal_address(cdal::ids::pa::ItemInfoManager::vftable);
+    std::string ignored;
+    if (!load_def_table_shape(out.def, false, ignored)) out.def = {};
+    return out.ready();
+}
+
+int seh_resolve_item_info_row(const ItemLookupEnv* env, uint16_t row, std::uintptr_t& out_row) noexcept {
+    out_row = 0;
+    if (!env || !env->ready()) return 2;
+    __try {
+        std::uintptr_t empty_row = 0;
+        std::memcpy(&empty_row, reinterpret_cast<const void*>(env->addr_empty), sizeof empty_row);
+        if (!empty_row) return 2;
+        if (env->addr_table && env->expected_vt && env->def.stride) {
+            std::uintptr_t table = 0, vt = 0, rows = 0;
+            uint32_t cap = 0;
+            std::memcpy(&table, reinterpret_cast<const void*>(env->addr_table), sizeof table);
+            if (table) {
+                std::memcpy(&vt, reinterpret_cast<const void*>(table), sizeof vt);
+                if (vt == env->expected_vt) {
+                    std::memcpy(&cap, reinterpret_cast<const void*>(table + env->def.off_capacity), sizeof cap);
+                    if (cap <= 65535u && static_cast<uint32_t>(row) < cap) {
+                        std::memcpy(&rows, reinterpret_cast<const void*>(table + env->def.off_dir), sizeof rows);
+                        if (rows) {
+                            std::uintptr_t rp = 0;
+                            std::memcpy(&rp, reinterpret_cast<const void*>(
+                                rows + static_cast<std::uintptr_t>(row) * env->def.stride + env->def.off_entry_row), sizeof rp);
+                            if (rp && rp != empty_row) {
+                                out_row = rp;
+                                return 0;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if (env->addr_get_by_row) {
+            using get_item_info_fn = const void* (*)(const uint16_t* row_ptr);
+            uint16_t r = row;
+            const auto base = reinterpret_cast<std::uintptr_t>(
+                reinterpret_cast<get_item_info_fn>(env->addr_get_by_row)(&r));
+            if (!base || base == empty_row) return 1;
+            out_row = base;
+            return 0;
+        }
+        return 1;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        out_row = 0;
+        return 2;
+    }
+}
+#ifdef CDAL_HAS_HOOKS
+// The plugin host and detour have process lifetime. Never unhook during DLL detach.
+cdal::hooks::FunctionHook<SendPacket>* sender_hook = nullptr;
+std::int32_t* sender_detour(void* framework, std::int32_t* out, std::uint32_t session,
+                            const std::uint8_t* packet, std::uint16_t bytes,
+                            std::uint8_t flag, std::uint16_t selector) {
+    return observe_send(sender_hook->original(), framework, out, session, packet, bytes, flag, selector);
+}
+bool observe_requests(void*, std::string& error) {
+    // Only the bound FRAME thread installs. Publish storage before installation
+    // makes the detour reachable; CDAL publishes original() before activation.
+    if (!sender_hook) sender_hook = new cdal::hooks::FunctionHook<SendPacket>;
+    auto& hook = *sender_hook;
+    return hook || hook.install(cdal::ids::ClientRequest::SendPacket, sender_detour, {"BSX.Lua", 0}, &error);
+}
+bool install_policy(void*, PolicyId id, const std::shared_ptr<Policies>& values, std::string& error) {
+    if (id != PolicyId::precipitation) { error = "unknown compiled policy"; return false; }
+    // Recheck the exact-build and ID contract in the production hook adapter.
+    if (!cdal_build_matched()) {
+        error = "precipitation requires an exact checked game build"; return false;
+    }
+    using namespace cdal::ids;
+    const uint32_t ids[]{Weather::GetRainIntensity, Weather::GetSnowIntensity,
+        WorldSystem::sInstance, WorldSystem::RenderManager, RenderManager::WeatherState};
+    char missing[1024]{};
+    if (cdal_require(ids, 5, missing, sizeof missing) != CDAL_OK) {
+        error = std::string(cdal_build_name()) + ": " + missing; return false;
+    }
+    for (auto req_id : ids) if (!cdal_build_supports(req_id, 0)) {
+        error = "precipitation requires an exact checked game build"; return false;
+    }
+    std::uint64_t manager_offset = 0, weather_offset = 0;
+    if (cdal_value(WorldSystem::RenderManager, &manager_offset) != CDAL_OK ||
+        cdal_value(RenderManager::WeatherState, &weather_offset) != CDAL_OK ||
+        manager_offset > 0x10000 || weather_offset > 0x10000) {
+        error = "precipitation context layout differs from the checked build"; return false;
+    }
+    // This bounded retained object is shared with Runtime. No script/Lua state is
+    // retained. Keep disabled partial installs forwarding; never unhook in flight.
+    struct Retained {
+        std::shared_ptr<Policies> values;
+        PrecipitationBinding binding;
+        cdal_hook_handle rain = 0, snow = 0;
+        Retained(const std::shared_ptr<Policies>& v, WeatherContext context) : values(v), binding{*v, context} {}
+    };
+    static Retained* retained = nullptr;
+    if (!retained) {
+        retained = new Retained(values, {cdal_address(WorldSystem::sInstance),
+            static_cast<std::uintptr_t>(manager_offset), static_cast<std::uintptr_t>(weather_offset)});
+        precipitation_binding = &retained->binding; // before either hook is reachable
+    }
+    if (retained->values != values) { error = "precipitation hooks belong to another host"; return false; }
+    const cdal::hooks::Options owner{"BSX.Lua", 0};
+    const auto options = owner.c();
+    // Use CDAL's original slots directly from MASM so native register outputs
+    // survive the numeric adapter. CDAL publishes each slot before activation.
+    if (!retained->rain && cdal_hook_function_id(Weather::GetRainIntensity,
+            reinterpret_cast<void*>(bsx_lua_rain_detour), &bsx_lua_rain_next, &options, &retained->rain) != CDAL_OK) {
+        error = std::string("rain policy hook: ") + cdal_last_error(); return false;
+    }
+    if (!retained->snow && cdal_hook_function_id(Weather::GetSnowIntensity,
+            reinterpret_cast<void*>(bsx_lua_snow_detour), &bsx_lua_snow_next, &options, &retained->snow) != CDAL_OK) {
+        error = std::string("snow policy hook: ") + cdal_last_error(); return false;
+    }
+    return true;
+}
+static_assert(sizeof(rules::Context) == sizeof(cdal_context), "rule context layout");
+static_assert(offsetof(rules::Context, rflags) == offsetof(cdal_context, rflags), "rule context layout");
+static_assert(offsetof(rules::Context, rax) == offsetof(cdal_context, rax), "rule context layout");
+static_assert(offsetof(rules::Context, rsp) == offsetof(cdal_context, rsp), "rule context layout");
+static_assert(offsetof(rules::Context, rip) == offsetof(cdal_context, rip), "rule context layout");
+// One `ret` instruction in executable memory for `ret` rules at a function
+// entry: the mid hook resumes there, which returns to the caller with the
+// registers the rule set. Allocated once, kept for process lifetime.
+std::uintptr_t return_stub(std::string& error) {
+    static std::uintptr_t stub = [] {
+        auto* page = static_cast<std::uint8_t*>(VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+        if (!page) return std::uintptr_t{0};
+        page[0] = 0xC3;
+        DWORD old = 0;
+        if (!VirtualProtect(page, 4096, PAGE_EXECUTE_READ, &old)) return std::uintptr_t{0};
+        FlushInstructionCache(GetCurrentProcess(), page, 1);
+        return reinterpret_cast<std::uintptr_t>(page);
+    }();
+    if (!stub) error = "could not allocate the return stub";
+    return stub;
+}
+// `after = true`: a CDAL function hook whose detour is a generated thunk
+// (rules::build_after_thunk). The thunk page, its next-function slot and the
+// rule stay allocated for the process lifetime: a game thread may still be
+// inside the thunk, or about to return into it, after the hook is removed.
+struct AfterHook {
+    void* next = nullptr;  // CDAL writes the next function in the chain here before activation
+    std::shared_ptr<rules::Rule> rule;
+    cdal_hook_handle handle{};
+};
+std::shared_ptr<void> after_rule(std::uint32_t id, const std::shared_ptr<rules::Rule>& compiled,
+                                 std::string_view owner, std::string& error) {
+    cdal_entry_info entry{};
+    entry.struct_size = sizeof entry;
+    if (cdal_lookup(id, &entry) != CDAL_OK || entry.kind != CDAL_KIND_FUNCTION) {
+        error = "`after` needs a function ID (kind func): it runs when that function returns"; return {};
+    }
+    auto* page = static_cast<std::uint8_t*>(VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    if (!page) { error = "could not allocate the after-call thunk"; return {}; }
+    auto* block = new AfterHook{};  // never freed, see above
+    block->rule = compiled;
+    const auto size = rules::build_after_thunk(page, reinterpret_cast<std::uintptr_t>(&block->next), compiled.get());
+    if (!size) { delete block; VirtualFree(page, 0, MEM_RELEASE); error = "could not build after-call thunk"; return {}; }
+    rules::write_after_unwind(page, size);
+    // Unwind data, so exceptions and faults in the function (or later hooks)
+    // unwind through the thunk to the game's handlers. Kept for the process lifetime.
+    if (!RtlAddFunctionTable(reinterpret_cast<PRUNTIME_FUNCTION>(page + rules::after_function_offset), 1,
+                             reinterpret_cast<DWORD64>(page))) {
+        delete block;
+        VirtualFree(page, 0, MEM_RELEASE);
+        error = "could not register the after-call thunk's unwind data"; return {};
+    }
+    DWORD old = 0;
+    if (!VirtualProtect(page, 4096, PAGE_EXECUTE_READ, &old)) { error = "could not protect the after-call thunk"; return {}; }
+    FlushInstructionCache(GetCurrentProcess(), page, 4096);
+    const std::string owner_name(owner);
+    const cdal::hooks::Options options_owner{owner_name, 0};
+    const auto options = options_owner.c();
+    if (cdal_hook_function_id(id, page, &block->next, &options, &block->handle) != CDAL_OK) {
+        error = std::string("after hook: ") + cdal_last_error(); return {};
+    }
+    return std::shared_ptr<void>(block, [](AfterHook* b) { if (b && b->handle) cdal_unhook(b->handle); });  // unhook only
+}
+std::shared_ptr<void> rule(void*, std::string_view name, const std::shared_ptr<rules::Rule>& compiled,
+                         std::string_view owner, std::string& error) {
+    const auto id = cdal_id_by_name(std::string(name).c_str());
+    if (!id) { error = "unknown ID"; return {}; }
+    if (compiled->returns) {
+        cdal_entry_info entry{};
+        entry.struct_size = sizeof entry;
+        if (cdal_lookup(id, &entry) != CDAL_OK || entry.kind != CDAL_KIND_FUNCTION) {
+            error = "`ret` needs a function ID (kind func): it returns from the function's entry"; return {};
+        }
+        compiled->return_target = return_stub(error);
+        if (!compiled->return_target) return {};
+    }
+    if (compiled->jumps) {
+        const auto at = cdal_address(id);
+        if (!at) { error = std::string("no address on this build: ") + cdal_last_error(); return {}; }
+        compiled->jump_target = at + static_cast<std::uintptr_t>(compiled->jump_offset);
+    }
+    if (compiled->expect_size) {
+        // Compare with the bytes the game shipped, so another CDAL hook already
+        // placed at this site does not cause a false mismatch.
+        const auto at = cdal_address(id);
+        if (!at) { error = std::string("no address on this build: ") + cdal_last_error(); return {}; }
+        std::string why;
+        const auto original = cdal::hooks::read_original(at, compiled->expect_size, nullptr, &why);
+        if (original.size() != compiled->expect_size) { error = "cannot read the game's bytes for `expect`: " + why; return {}; }
+        why = rules::check_expect(*compiled, original.data());
+        if (!why.empty()) { error = why; return {}; }
+    }
+    if (compiled->after) return after_rule(id, compiled, owner, error);
+    auto keep = compiled;  // the callback owns the block; CDAL never frees a placed callback
+    auto handle = std::make_shared<cdal::hooks::MidHook>(cdal::hooks::MidHook::create(id,
+        [keep](cdal_context& ctx) { rules::apply(*keep, reinterpret_cast<rules::Context&>(ctx)); },
+        {std::string(owner), 0}, &error));
+    if (!*handle) return {};
+    return handle;
+}
+// `cdal.clock_rate`: process-lifetime CDAL function hooks on the Windows clock
+// exports, owner BSX.Lua, installed on the first change. Each detour calls the
+// next function once and forwards its result and failure unchanged; only a
+// reading requested from the game's executable (by return address) is scaled.
+// The hooks take the highest priority, so they run first in each chain: the
+// return address is still the game's call, whatever other CDAL hooks follow.
+// No Lua, allocation, lock or log runs on these paths.
+namespace clock_hooks {
+std::uintptr_t game_begin = 0, game_end = 0;
+void* qpc_next = nullptr; void* ms64_next = nullptr; void* tick_next = nullptr; void* time_next = nullptr;
+bool time_hooked = false;
+#if defined(_MSC_VER)
+#define BSX_CALLER() reinterpret_cast<std::uintptr_t>(_ReturnAddress())
+#else
+#define BSX_CALLER() reinterpret_cast<std::uintptr_t>(__builtin_return_address(0))
+#endif
+bool from_game(std::uintptr_t at) noexcept { return at >= game_begin && at < game_end; }
+BOOL WINAPI qpc(LARGE_INTEGER* out) {
+    const auto caller = BSX_CALLER();
+    const BOOL ok = reinterpret_cast<BOOL(WINAPI*)(LARGE_INTEGER*)>(qpc_next)(out);
+    auto& c = clock::process_clock();
+    if (ok && out && from_game(caller)) {
+        if (c.active()) out->QuadPart = c.scale_qpc(out->QuadPart);
+        else c.note_qpc(out->QuadPart);
+    }
+    return ok;
+}
+ULONGLONG WINAPI ms64() {
+    const auto caller = BSX_CALLER();
+    const auto real = reinterpret_cast<ULONGLONG(WINAPI*)()>(ms64_next)();
+    auto& c = clock::process_clock();
+    if (!from_game(caller)) return real;
+    if (c.active()) return c.scale_ms64(real);
+    c.note_ms64(real);
+    return real;
+}
+DWORD WINAPI tick() {
+    const auto caller = BSX_CALLER();
+    const auto real = reinterpret_cast<DWORD(WINAPI*)()>(tick_next)();
+    auto& c = clock::process_clock();
+    if (!from_game(caller)) return real;
+    if (c.active()) return c.scale_tick32(real);
+    c.note_tick32(real);
+    return real;
+}
+DWORD WINAPI time_get() {
+    const auto caller = BSX_CALLER();
+    const auto real = reinterpret_cast<DWORD(WINAPI*)()>(time_next)();
+    auto& c = clock::process_clock();
+    if (!from_game(caller)) return real;
+    if (c.active()) return c.scale_time32(real);
+    c.note_time32(real);
+    return real;
+}
+constexpr std::int32_t first_in_chain = 0x7FFFFFFF;
+// The hook's position in its chain (0 runs first) and the owner running first.
+bool chain_first(cdal_hook_handle handle, std::string& first_owner) {
+    const auto count = cdal_hook_count();
+    std::uintptr_t target = 0; std::uint32_t index = UINT32_MAX;
+    for (std::uint32_t i = 0; i < count; ++i) {
+        cdal_hook_info info{}; info.struct_size = sizeof info;
+        if (cdal_hook_at(i, &info) == CDAL_OK && info.handle == handle) { target = info.target; index = info.chain_index; break; }
+    }
+    if (index == 0) return true;
+    for (std::uint32_t i = 0; i < count; ++i) {
+        cdal_hook_info info{}; info.struct_size = sizeof info;
+        if (cdal_hook_at(i, &info) == CDAL_OK && info.target == target && info.chain_index == 0) {
+            first_owner = info.owner ? info.owner : "";
+            break;
+        }
+    }
+    return false;
+}
+bool hook(const char* name, FARPROC at, void* detour, void** next, cdal_hook_handle* out, std::string& error) {
+    const cdal::hooks::Options owner{"BSX.Lua", first_in_chain};
+    const auto options = owner.c();
+    if (!at) { error = std::string("clock hook: ") + name + " not found"; return false; }
+    if (cdal_hook_function(reinterpret_cast<std::uintptr_t>(at), detour, next, &options, out) != CDAL_OK) {
+        error = std::string("clock hook ") + name + ": " + cdal_last_error();
+        return false;
+    }
+    // Only the first hook in a chain sees the game's own return address. Equal
+    // priorities run in the order they were placed, so another mod that hooked
+    // this export earlier at the same highest priority would hide the caller.
+    std::string first;
+    if (chain_first(*out, first)) return true;
+    // *next stays the chain's valid continuation for a call already inside the detour.
+    cdal_unhook(*out); *out = 0;
+    error = std::string("clock hook ") + name + ": another hook (" + (first.empty() ? "unknown owner" : first) +
+            ") already runs first on it, so BSX cannot tell the game's own reads apart";
+    return false;
+}
+// Kernel32 clocks: all three or none, once. timeGetTime: whenever winmm.dll
+// is loaded, retried on every later rate change and periodic rebase, so a
+// winmm loaded after the first change is still covered. Returns whether
+// timeGetTime was hooked by this call.
+bool install(bool& time_new, std::string& error) {
+    static bool kernel_done = false;
+    time_new = false;
+    if (!kernel_done) {
+        const auto game = reinterpret_cast<std::uintptr_t>(GetModuleHandleW(nullptr));
+        const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(game);
+        const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(game + dos->e_lfanew);
+        game_begin = game; game_end = game + nt->OptionalHeader.SizeOfImage;
+        const auto kernel = GetModuleHandleW(L"kernel32.dll");
+        cdal_hook_handle h[3]{};
+        const bool ok =
+            hook("QueryPerformanceCounter", kernel ? GetProcAddress(kernel, "QueryPerformanceCounter") : nullptr, reinterpret_cast<void*>(&qpc), &qpc_next, &h[0], error) &&
+            hook("GetTickCount64", kernel ? GetProcAddress(kernel, "GetTickCount64") : nullptr, reinterpret_cast<void*>(&ms64), &ms64_next, &h[1], error) &&
+            hook("GetTickCount", kernel ? GetProcAddress(kernel, "GetTickCount") : nullptr, reinterpret_cast<void*>(&tick), &tick_next, &h[2], error);
+        if (!ok) { for (auto handle : h) if (handle) cdal_unhook(handle); return false; }
+        kernel_done = true;  // kept for the process lifetime; factor 1 restores real rates
+    }
+    if (!time_hooked) {
+        if (const auto winmm = GetModuleHandleW(L"winmm.dll")) {
+            cdal_hook_handle h{};
+            std::string ignored;  // a failed timeGetTime hook leaves that clock unscaled; retried later
+            if (hook("timeGetTime", GetProcAddress(winmm, "timeGetTime"), reinterpret_cast<void*>(&time_get), &time_next, &h, ignored)) time_new = time_hooked = true;
+        }
+    }
+    return true;
+}
+} // namespace clock_hooks
+bool clock_rate(void*, double factor, std::string& error) {
+    auto& c = clock::process_clock();
+    if (!c.active() && factor == 1.0) return true;
+    clock::Reading now;
+    if (!clock_hooks::install(now.time32_new, error)) return false;
+    LARGE_INTEGER q{}; QueryPerformanceCounter(&q);  // called from this module: never scaled
+    now.qpc = q.QuadPart; now.ms64 = GetTickCount64(); now.tick32 = GetTickCount();
+    now.time32_valid = clock_hooks::time_hooked;
+    if (now.time32_valid) now.time32 = reinterpret_cast<DWORD(WINAPI*)()>(clock_hooks::time_next)();
+    if (!c.set(factor, now)) { error = "factor must be 0.1 to 100"; return false; }
+    return true;
+}
+std::shared_ptr<void> patch(void*, std::string_view name, std::string_view bytes,
+                          std::string_view owner, std::string& error) {
+    const auto id = cdal_id_by_name(std::string(name).c_str());
+    if (!id) { error = "unknown ID"; return {}; }
+    const std::vector<std::uint8_t> replacement(bytes.begin(), bytes.end());
+    auto handle = std::make_shared<cdal::hooks::Patch>(
+        cdal::hooks::Patch::create(id, 0, replacement, {std::string(owner), 0}, &error));
+    if (!*handle) return {};
+    return handle;
+}
+
+namespace wave16_api {
+void ensure_quest_observer();
+} // namespace wave16_api
+
+namespace snapshot_provider {
+constexpr uint32_t max_captured_actors = 256;
+constexpr uint32_t max_scan_candidates = 2048;
+constexpr uint64_t stale_snapshot_ms = 2000;
+
+struct ActorCandidate {
+    std::uintptr_t address = 0;
+    double dist2 = 0.0;
+};
+
+struct CapturedActor {
+    std::uintptr_t address = 0;
+    uint32_t key = 0;
+    uint8_t controlled = 0;
+    uint8_t has_dead = 0;
+    uint8_t dead = 0;
+    uint8_t has_position = 0;
+    double position[3]{};
+    uint8_t has_yaw = 0;
+    double yaw_deg = 0.0;
+    uint8_t has_char_row = 0;
+    uint16_t char_row = 0;
+    uint8_t has_faction = 0;
+    uint16_t faction = 0;
+    uint8_t kind = 0;
+};
+
+struct CaptureBuffer {
+    uint64_t sequence = 0;
+    uint64_t tick_ms = 0;
+    std::uintptr_t manager = 0;
+    std::uintptr_t controlled = 0;
+    uint32_t controlled_key = 0;
+    uint32_t total_count = 0;
+    uint32_t copied_count = 0;
+    CapturedActor actors[max_captured_actors]{};
+};
+
+struct State {
+    bool initialized = false;
+    SRWLOCK lock = SRWLOCK_INIT;
+    std::atomic_flag capture_busy = ATOMIC_FLAG_INIT;
+    std::atomic<uint64_t> sequence{0};
+    CaptureBuffer staging{};
+    CaptureBuffer latest{};
+    ActorCandidate candidates[max_scan_candidates]{};
+    std::uintptr_t addr_world_global = 0;
+    std::uintptr_t addr_find_scope = 0;
+    std::uintptr_t addr_release_scope = 0;
+    std::uintptr_t addr_read_lock = 0;
+    std::uintptr_t addr_get_stat_entry = 0;
+    std::uintptr_t addr_get_value_at = 0;
+    std::uintptr_t addr_get_clock_ms = 0;
+    std::uintptr_t addr_get_cutscene = 0;
+    std::uintptr_t addr_status_table = 0;
+    std::uintptr_t vt_client_normal = 0;
+    std::uintptr_t vt_client_child = 0;
+    std::uintptr_t vt_client_equip = 0;
+    std::uintptr_t vt_client_inv = 0;
+    std::uintptr_t addr_is_safe_zone = 0;
+    std::uintptr_t addr_is_town = 0;
+    std::uintptr_t addr_is_in_battle = 0;
+    std::uintptr_t addr_is_weapon_out = 0;
+    std::uintptr_t addr_is_in_cc_state = 0;
+    std::uintptr_t addr_get_weight_level = 0;
+    std::uintptr_t addr_get_weather_mask = 0;
+    std::uintptr_t addr_ui_owner_root = 0;
+    std::uintptr_t off_world_actor_mgr = 0;
+    std::uintptr_t off_mgr_registry = 0;
+    std::uintptr_t off_mgr_controlled = 0;
+    std::uintptr_t off_reg_actors = 0;
+    std::uintptr_t off_reg_count = 0;
+    std::uintptr_t off_actor_key = 0;
+    std::uintptr_t off_actor_components = 0;
+    std::uintptr_t off_comp_status = 0;
+    std::uintptr_t off_status_dead = 0;
+    std::uintptr_t off_status_container = 0;
+    std::uintptr_t off_status_char_row = 0;
+    std::uintptr_t off_status_base_faction = 0;
+    std::uintptr_t off_status_faction_overrides = 0;
+    std::uintptr_t off_status_faction_override_count = 0;
+    std::uintptr_t off_comp_equip = 0;
+    std::uintptr_t off_comp_inventory = 0;
+    std::uintptr_t off_equip_active_key = 0;
+    std::uintptr_t off_equip_active_occ = 0;
+    std::uintptr_t off_comp_tsync = 0;
+    std::uintptr_t off_tsync_snapshot = 0;
+    std::uintptr_t off_snapshot_relative = 0;
+    std::uintptr_t off_def_capacity = 0;
+    std::uintptr_t off_def_dir = 0;
+    std::uintptr_t off_def_row = 0;
+    std::uintptr_t def_stride = 0;
+    std::uintptr_t off_def_row_key = 0;
+    std::uintptr_t off_stat_current = 0;
+    std::uintptr_t off_stat_max = 0;
+    std::uintptr_t off_stat_overcap = 0;
+    bool has_char_row_off = false;
+    bool has_faction_off = false;
+    bool has_equip_slot_off = false;
+    bool has_char_name_lookup = false;
+    bool has_char_display_lookup = false;
+    bool def_name_in_entry = false;
+    std::uintptr_t addr_char_table = 0;
+    std::uintptr_t vt_char_mgr = 0;
+    std::uintptr_t addr_char_empty = 0;
+    std::uintptr_t addr_text_pool = 0;
+    std::uintptr_t off_def_name = 0;
+    std::uintptr_t off_char_display_name = 0;
+    SRWLOCK marker_lock = SRWLOCK_INIT;
+    bool marker_valid = false;
+    float marker_pos[3]{};
+    uint64_t marker_seq = 0;
+    uint64_t marker_tick_ms = 0;
+    SRWLOCK target_lock = SRWLOCK_INIT;
+    bool target_hook_ready = false;
+    uint32_t target_key = 0;
+    uint64_t target_seq = 0;
+    uint64_t target_tick_ms = 0;
+    cdal::hooks::MidHook* list_hook = nullptr;
+    cdal::hooks::MidHook* marker_hook = nullptr;
+    cdal::hooks::MidHook* target_hook = nullptr;
+    static constexpr uint32_t seen_cap = 8192;
+    std::uintptr_t seen_addr[seen_cap]{};
+    uint32_t seen_gen[seen_cap]{};
+    uint32_t seen_epoch = 1;
+} state;
+
+bool derive_character_display_offset(std::uintptr_t& out) noexcept {
+    out = 0;
+    static std::atomic<int> cached{-1}; // -1 unknown, 0 unavailable, >0 offset
+    int c = cached.load(std::memory_order_acquire);
+    if (c >= 0) {
+        if (c > 0) { out = static_cast<std::uintptr_t>(c); return true; }
+        return false;
+    }
+    if (!cdal_build_supports(cdal::ids::CharacterInfo::ReadBinary, 0) ||
+        !cdal_build_supports(cdal::ids::LocalizableString::ReadBinary, 0)) {
+        cached.store(0, std::memory_order_release);
+        return false;
+    }
+    const auto read_bin = cdal_address(cdal::ids::CharacterInfo::ReadBinary);
+    const auto local_read_bin = cdal_address(cdal::ids::LocalizableString::ReadBinary);
+    if (!read_bin || !local_read_bin) {
+        cached.store(0, std::memory_order_release);
+        return false;
+    }
+    std::vector<uint8_t> bytes;
+#ifdef CDAL_HAS_HOOKS
+    std::string why;
+    bytes = cdal::hooks::read_original(read_bin, 0x2400, nullptr, &why);
+#endif
+    if (bytes.size() < 32) {
+        cached.store(0, std::memory_order_release);
+        return false;
+    }
+    std::uintptr_t found = 0;
+    for (std::size_t i = 16; i + 5 <= bytes.size(); ++i) {
+        if (bytes[i] != 0xE8) continue;
+        int32_t rel = 0;
+        std::memcpy(&rel, bytes.data() + i + 1, sizeof rel);
+        const auto dst = static_cast<std::uintptr_t>(static_cast<intptr_t>(read_bin + i + 5) + rel);
+        if (dst != local_read_bin) continue;
+        for (std::size_t back = 1; back <= 14 && i >= back; ++back) {
+            const std::size_t p = i - back;
+            if ((bytes[p] == 0x48 || bytes[p] == 0x49) && p + 4 <= i && bytes[p + 1] == 0x8D) {
+                const uint8_t modrm = bytes[p + 2];
+                const uint8_t reg = (modrm >> 3) & 7;
+                const uint8_t mod = (modrm >> 6) & 3;
+                const uint8_t rm = modrm & 7;
+                if (reg == 2 && rm != 4 && rm != 5) { // lea rdx, [base + disp]
+                    if (mod == 2 && p + 7 <= i) {
+                        int32_t disp = 0;
+                        std::memcpy(&disp, bytes.data() + p + 3, sizeof disp);
+                        if (disp > 0 && disp < 0x1000) { found = static_cast<std::uintptr_t>(disp); break; }
+                    } else if (mod == 1 && p + 4 <= i) {
+                        const int8_t disp = static_cast<int8_t>(bytes[p + 3]);
+                        if (disp > 0) { found = static_cast<std::uintptr_t>(disp); break; }
+                    }
+                }
+            }
+        }
+        if (found) break;
+    }
+    if (!found) {
+        cached.store(0, std::memory_order_release);
+        return false;
+    }
+    cached.store(static_cast<int>(found), std::memory_order_release);
+    out = found;
+    return true;
+}
+
+bool seh_copy(void* dst, const void* src, std::size_t size) noexcept {
+    __try {
+        std::memcpy(dst, src, size);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool seh_read_character_name_pod(uint16_t char_row, char (&buf)[128], std::size_t& out_len) noexcept {
+    out_len = 0;
+    if (!state.has_char_name_lookup) return false;
+    __try {
+        std::uintptr_t table = 0, vt = 0, rows = 0, row = 0, empty_row = 0, holder = 0, chars = 0;
+        uint32_t capacity = 0;
+        if (!seh_copy(&table, reinterpret_cast<const void*>(state.addr_char_table), sizeof table) || !table)
+            return false;
+        if (!seh_copy(&vt, reinterpret_cast<const void*>(table), sizeof vt) || vt != state.vt_char_mgr)
+            return false;
+        if (!seh_copy(&capacity, reinterpret_cast<const void*>(table + state.off_def_capacity), sizeof capacity) ||
+            capacity > 65535 || char_row >= capacity)
+            return false;
+        if (!seh_copy(&rows, reinterpret_cast<const void*>(table + state.off_def_dir), sizeof rows) || !rows)
+            return false;
+        const std::uintptr_t entry_addr =
+            rows + static_cast<std::uintptr_t>(char_row) * state.def_stride + state.off_def_row;
+        if (!seh_copy(&row, reinterpret_cast<const void*>(entry_addr), sizeof row) || !row)
+            return false;
+        if (!seh_copy(&empty_row, reinterpret_cast<const void*>(state.addr_char_empty), sizeof empty_row) ||
+            !empty_row || row == empty_row)
+            return false;
+        const std::uintptr_t name_addr =
+            (state.def_name_in_entry
+                ? (rows + static_cast<std::uintptr_t>(char_row) * state.def_stride)
+                : row) +
+            state.off_def_name;
+        if (!seh_copy(&holder, reinterpret_cast<const void*>(name_addr), sizeof holder) || !holder)
+            return false;
+        if (!seh_copy(&chars, reinterpret_cast<const void*>(holder), sizeof chars) || !chars)
+            return false;
+        std::size_t len = 0;
+        const auto* src = reinterpret_cast<const char*>(chars);
+        for (; len < sizeof(buf) - 1; ++len) {
+            const char ch = src[len];
+            if (ch == '\0') break;
+            buf[len] = static_cast<unsigned char>(ch) < 32 ? ' ' : ch;
+        }
+        buf[len] = '\0';
+        if (len == 0) return false;
+        std::uintptr_t after_holder = 0, after_chars = 0, after_row = 0;
+        if (!seh_copy(&after_row, reinterpret_cast<const void*>(entry_addr), sizeof after_row) || after_row != row ||
+            !seh_copy(&after_holder, reinterpret_cast<const void*>(name_addr), sizeof after_holder) || after_holder != holder ||
+            !seh_copy(&after_chars, reinterpret_cast<const void*>(holder), sizeof after_chars) || after_chars != chars)
+            return false;
+        out_len = len;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        out_len = 0;
+        return false;
+    }
+}
+
+bool seh_read_character_name(uint16_t char_row, std::string& out) noexcept {
+    out.clear();
+    char buf[128]{};
+    std::size_t len = 0;
+    if (!seh_read_character_name_pod(char_row, buf, len) || len == 0) return false;
+    try {
+        out.assign(buf, len);
+        return true;
+    } catch (...) {
+        out.clear();
+        return false;
+    }
+}
+
+bool seh_read_character_display_pod(uint16_t char_row, char (&buf)[128], std::size_t& out_len) noexcept {
+    out_len = 0;
+    if (!state.has_char_name_lookup || !state.has_char_display_lookup || !state.addr_text_pool || !state.off_char_display_name)
+        return false;
+    __try {
+        std::uintptr_t table = 0, vt = 0, rows = 0, row = 0, empty_row = 0;
+        uint32_t capacity = 0;
+        if (!seh_copy(&table, reinterpret_cast<const void*>(state.addr_char_table), sizeof table) || !table)
+            return false;
+        if (!seh_copy(&vt, reinterpret_cast<const void*>(table), sizeof vt) || vt != state.vt_char_mgr)
+            return false;
+        if (!seh_copy(&capacity, reinterpret_cast<const void*>(table + state.off_def_capacity), sizeof capacity) ||
+            capacity > 65535 || char_row >= capacity)
+            return false;
+        if (!seh_copy(&rows, reinterpret_cast<const void*>(table + state.off_def_dir), sizeof rows) || !rows)
+            return false;
+        const std::uintptr_t entry_addr =
+            rows + static_cast<std::uintptr_t>(char_row) * state.def_stride + state.off_def_row;
+        if (!seh_copy(&row, reinterpret_cast<const void*>(entry_addr), sizeof row) || !row)
+            return false;
+        if (!seh_copy(&empty_row, reinterpret_cast<const void*>(state.addr_char_empty), sizeof empty_row) ||
+            !empty_row || row == empty_row)
+            return false;
+        std::uintptr_t provider = 0, mgr = 0, pool = 0;
+        uint32_t str_off = 0, pool_size = 0;
+        if (!seh_copy(&provider, reinterpret_cast<const void*>(row + state.off_char_display_name), sizeof provider) || !provider)
+            return false;
+        if (!seh_copy(&str_off, reinterpret_cast<const void*>(provider + 0x18), sizeof str_off))
+            return false;
+        if (!seh_copy(&mgr, reinterpret_cast<const void*>(state.addr_text_pool), sizeof mgr) || !mgr)
+            return false;
+        if (!seh_copy(&pool, reinterpret_cast<const void*>(mgr + 0x58), sizeof pool) || !pool)
+            return false;
+        if (!seh_copy(&pool_size, reinterpret_cast<const void*>(mgr + 0x60), sizeof pool_size) || str_off >= pool_size)
+            return false;
+        const std::size_t avail = static_cast<std::size_t>(pool_size - str_off);
+        const std::size_t max_copy = (std::min)(avail, sizeof(buf) - 1);
+        const auto* src = reinterpret_cast<const char*>(pool + static_cast<std::uintptr_t>(str_off));
+        std::size_t len = 0;
+        for (; len < max_copy; ++len) {
+            const char ch = src[len];
+            if (ch == '\0') break;
+            buf[len] = static_cast<unsigned char>(ch) < 32 ? ' ' : ch;
+        }
+        buf[len] = '\0';
+        if (len == 0 || (len == avail && src[len - 1] != '\0')) return false;
+        std::uintptr_t after_row = 0, after_prov = 0, after_mgr = 0, after_pool = 0;
+        uint32_t after_off = 0, after_size = 0;
+        if (!seh_copy(&after_row, reinterpret_cast<const void*>(entry_addr), sizeof after_row) || after_row != row ||
+            !seh_copy(&after_prov, reinterpret_cast<const void*>(row + state.off_char_display_name), sizeof after_prov) || after_prov != provider ||
+            !seh_copy(&after_off, reinterpret_cast<const void*>(provider + 0x18), sizeof after_off) || after_off != str_off ||
+            !seh_copy(&after_mgr, reinterpret_cast<const void*>(state.addr_text_pool), sizeof after_mgr) || after_mgr != mgr ||
+            !seh_copy(&after_pool, reinterpret_cast<const void*>(mgr + 0x58), sizeof after_pool) || after_pool != pool ||
+            !seh_copy(&after_size, reinterpret_cast<const void*>(mgr + 0x60), sizeof after_size) || after_size != pool_size)
+            return false;
+        out_len = len;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        out_len = 0;
+        return false;
+    }
+}
+
+bool seh_read_character_display_name(uint16_t char_row, std::string& out) noexcept {
+    out.clear();
+    char buf[128]{};
+    std::size_t len = 0;
+    if (!seh_read_character_display_pod(char_row, buf, len) || len == 0) return false;
+    try {
+        out.assign(buf, len);
+        return true;
+    } catch (...) {
+        out.clear();
+        return false;
+    }
+}
+
+void target_update_mid(cdal_context& ctx) {
+    if (!ctx.rcx || !state.addr_world_global) return;
+    std::uintptr_t owner = 0;
+    if (!seh_copy(&owner, reinterpret_cast<const void*>(ctx.rcx + 8), sizeof owner) || !owner) return;
+    uint32_t owner_key = 0;
+    if (!seh_copy(&owner_key, reinterpret_cast<const void*>(owner + state.off_actor_key), sizeof owner_key) || !owner_key)
+        return;
+    std::uintptr_t world = 0, mgr = 0, controlled = 0;
+    uint32_t ctrl_key = 0;
+    if (!seh_copy(&world, reinterpret_cast<const void*>(state.addr_world_global), sizeof world) || !world ||
+        !seh_copy(&mgr, reinterpret_cast<const void*>(world + state.off_world_actor_mgr), sizeof mgr) || !mgr ||
+        !seh_copy(&controlled, reinterpret_cast<const void*>(mgr + state.off_mgr_controlled), sizeof controlled) || !controlled ||
+        !seh_copy(&ctrl_key, reinterpret_cast<const void*>(controlled + state.off_actor_key), sizeof ctrl_key) ||
+        owner_key != ctrl_key)
+        return;
+    const uint32_t new_key = static_cast<uint32_t>(ctx.r8 & 0xFFFFFFFFu);
+    if (TryAcquireSRWLockExclusive(&state.target_lock)) {
+        state.target_key = new_key;
+        ++state.target_seq;
+        state.target_tick_ms = GetTickCount64();
+        ReleaseSRWLockExclusive(&state.target_lock);
+    }
+}
+
+void map_marker_mid(cdal_context& ctx) {
+    uint8_t is_set = 0;
+    if (!ctx.rbp || !seh_copy(&is_set, reinterpret_cast<const void*>(ctx.rbp), sizeof is_set)) return;
+    if (is_set == 1) {
+        float pos[3]{};
+        if (!ctx.rsi || !seh_copy(pos, reinterpret_cast<const void*>(ctx.rsi), sizeof pos)) return;
+        if (!std::isfinite(pos[0]) || !std::isfinite(pos[1]) || !std::isfinite(pos[2])) return;
+        if (pos[0] == 0.0f && pos[1] == 0.0f && pos[2] == 0.0f) return;
+        if (TryAcquireSRWLockExclusive(&state.marker_lock)) {
+            state.marker_valid = true;
+            state.marker_pos[0] = pos[0];
+            state.marker_pos[1] = pos[1];
+            state.marker_pos[2] = pos[2];
+            ++state.marker_seq;
+            state.marker_tick_ms = GetTickCount64();
+            ReleaseSRWLockExclusive(&state.marker_lock);
+        }
+    } else if (TryAcquireSRWLockExclusive(&state.marker_lock)) {
+        state.marker_valid = false;
+        state.marker_pos[0] = 0.0f;
+        state.marker_pos[1] = 0.0f;
+        state.marker_pos[2] = 0.0f;
+        ++state.marker_seq;
+        ReleaseSRWLockExclusive(&state.marker_lock);
+    }
+}
+
+void fill_captured_actor(std::uintptr_t a, uint32_t known_key, bool controlled, CapturedActor& dst) noexcept {
+    dst = {};
+    dst.address = a;
+    dst.key = known_key;
+    if (!dst.key) (void)seh_copy(&dst.key, reinterpret_cast<const void*>(a + state.off_actor_key), sizeof dst.key);
+    dst.controlled = controlled ? 1 : 0;
+    std::uintptr_t vt = 0;
+    if (seh_copy(&vt, reinterpret_cast<const void*>(a), sizeof vt) && vt) {
+        if (state.vt_client_normal && vt == state.vt_client_normal) dst.kind = 1;
+        else if (state.vt_client_child && vt == state.vt_client_child) dst.kind = 2;
+    }
+    std::uintptr_t comp = 0, status = 0, tsync = 0;
+    if (seh_copy(&comp, reinterpret_cast<const void*>(a + state.off_actor_components), sizeof comp) && comp) {
+        uint8_t dead_byte = 0;
+        if (seh_copy(&status, reinterpret_cast<const void*>(comp + state.off_comp_status), sizeof status) && status) {
+            if (seh_copy(&dead_byte, reinterpret_cast<const void*>(status + state.off_status_dead), sizeof dead_byte)) {
+                dst.has_dead = 1;
+                dst.dead = dead_byte != 0 ? 1 : 0;
+            }
+            if (state.has_char_row_off) {
+                uint16_t crow = 0;
+                if (seh_copy(&crow, reinterpret_cast<const void*>(status + state.off_status_char_row), sizeof crow)) {
+                    dst.has_char_row = 1;
+                    dst.char_row = crow;
+                }
+            }
+            if (state.has_faction_off) {
+                uint16_t base_fac = 0;
+                std::uintptr_t ov_ptr = 0;
+                uint32_t ov_cnt = 0;
+                if (seh_copy(&base_fac, reinterpret_cast<const void*>(status + state.off_status_base_faction), sizeof base_fac)) {
+                    dst.has_faction = 1;
+                    dst.faction = base_fac;
+                    if (seh_copy(&ov_ptr, reinterpret_cast<const void*>(status + state.off_status_faction_overrides), sizeof ov_ptr) &&
+                        seh_copy(&ov_cnt, reinterpret_cast<const void*>(status + state.off_status_faction_override_count), sizeof ov_cnt) &&
+                        ov_ptr && ov_cnt > 0 && ov_cnt <= 64) {
+                        uint16_t ov_fac = 0;
+                        if (seh_copy(&ov_fac, reinterpret_cast<const void*>(ov_ptr + static_cast<std::uintptr_t>(ov_cnt - 1) * 8 + 4), sizeof ov_fac))
+                            dst.faction = ov_fac;
+                    }
+                }
+            }
+        }
+        unsigned char xf[0x78]{};
+        double pos[3]{};
+        bool has_yaw = false;
+        double yaw_deg = 0.0;
+        const char* pos_err = nullptr;
+        if (seh_copy(&tsync, reinterpret_cast<const void*>(comp + state.off_comp_tsync), sizeof tsync) && tsync &&
+            seh_copy(xf, reinterpret_cast<const void*>(tsync + state.off_tsync_snapshot), sizeof xf) &&
+            compute_world_transform(xf, state.off_snapshot_relative, pos, has_yaw, yaw_deg, pos_err)) {
+            dst.has_position = 1;
+            dst.position[0] = pos[0];
+            dst.position[1] = pos[1];
+            dst.position[2] = pos[2];
+            if (has_yaw) {
+                dst.has_yaw = 1;
+                dst.yaw_deg = yaw_deg;
+            }
+        }
+    }
+}
+
+bool try_read_actor_world_pos(std::uintptr_t a, double (&pos)[3]) noexcept {
+    std::uintptr_t comp = 0, tsync = 0;
+    unsigned char xf[0x78]{};
+    const char* err = nullptr;
+    return seh_copy(&comp, reinterpret_cast<const void*>(a + state.off_actor_components), sizeof comp) && comp &&
+           seh_copy(&tsync, reinterpret_cast<const void*>(comp + state.off_comp_tsync), sizeof tsync) && tsync &&
+           seh_copy(xf, reinterpret_cast<const void*>(tsync + state.off_tsync_snapshot), sizeof xf) &&
+           compute_world_position(xf, state.off_snapshot_relative, pos, err);
+}
+
+void capture_actors(std::uintptr_t mgr) noexcept {
+    std::uintptr_t reg = 0, arr = 0, controlled = 0;
+    uint32_t count = 0, ctrl_key = 0, copied = 0;
+    bool controlled_in_registry = false;
+    if (!mgr || !seh_copy(&reg, reinterpret_cast<const void*>(mgr + state.off_mgr_registry), sizeof reg) || !reg)
+        return;
+    if (!seh_copy(&arr, reinterpret_cast<const void*>(reg + state.off_reg_actors), sizeof arr) ||
+        !seh_copy(&count, reinterpret_cast<const void*>(reg + state.off_reg_count), sizeof count))
+        return;
+    (void)seh_copy(&controlled, reinterpret_cast<const void*>(mgr + state.off_mgr_controlled), sizeof controlled);
+    bool have_ctrl_pos = false;
+    double ctrl_pos[3]{};
+    if (controlled) {
+        (void)seh_copy(&ctrl_key, reinterpret_cast<const void*>(controlled + state.off_actor_key), sizeof ctrl_key);
+        fill_captured_actor(controlled, ctrl_key, true, state.staging.actors[copied]);
+        if (state.staging.actors[copied].has_position) {
+            have_ctrl_pos = true;
+            ctrl_pos[0] = state.staging.actors[copied].position[0];
+            ctrl_pos[1] = state.staging.actors[copied].position[1];
+            ctrl_pos[2] = state.staging.actors[copied].position[2];
+        }
+        ++copied;
+    }
+
+    if (++state.seen_epoch == 0u) {
+        std::memset(state.seen_gen, 0, sizeof state.seen_gen);
+        state.seen_epoch = 1u;
+    }
+    const uint32_t epoch = state.seen_epoch;
+    uint32_t cand_count = 0;
+    auto push_candidate = [&](std::uintptr_t a) noexcept {
+        if (!a) return;
+        if (a == controlled) {
+            controlled_in_registry = true;
+            return;
+        }
+        if (a < 0x10000ULL || a >= 0x00007FFFFFFFFFFFULL || (a & 7ULL) != 0ULL) return;
+        uint32_t slot = static_cast<uint32_t>(((a >> 4) ^ (a >> 17)) & (State::seen_cap - 1u));
+        for (uint32_t probe = 0; probe < State::seen_cap; ++probe) {
+            if (state.seen_gen[slot] != epoch) {
+                state.seen_gen[slot] = epoch;
+                state.seen_addr[slot] = a;
+                break;
+            }
+            if (state.seen_addr[slot] == a) return;
+            slot = (slot + 1u) & (State::seen_cap - 1u);
+        }
+        if (cand_count >= max_scan_candidates) return;
+        double d2 = (std::numeric_limits<double>::max)();
+        if (have_ctrl_pos) {
+            double pos[3]{};
+            if (try_read_actor_world_pos(a, pos)) {
+                const double dx = pos[0] - ctrl_pos[0];
+                const double dy = pos[1] - ctrl_pos[1];
+                const double dz = pos[2] - ctrl_pos[2];
+                d2 = dx * dx + dy * dy + dz * dz;
+            }
+        }
+        state.candidates[cand_count++] = ActorCandidate{a, d2};
+    };
+
+    auto scan_flat_array = [&](std::uintptr_t array_ptr, uint32_t array_count) noexcept {
+        if (!array_ptr || array_ptr < 0x10000ULL || array_ptr >= 0x00007FFFFFFFFFFFULL || array_count == 0u) return;
+        const uint32_t n = (std::min)(array_count, max_scan_candidates);
+        for (uint32_t i = 0; i < n; ++i) {
+            std::uintptr_t a = 0;
+            if (seh_copy(&a, reinterpret_cast<const void*>(array_ptr + static_cast<std::uintptr_t>(i) * sizeof(std::uintptr_t)), sizeof a) && a)
+                push_candidate(a);
+        }
+    };
+
+    // ClientActorRegistry on 1.0.0.3576 / 1.0.0.3732 splits active actors by actor type across
+    // reg+0x58/+0x60 (non-zero actor types: NPCs, enemies, monsters), reg+0x28/+0x30 (type 0),
+    // and reg+0x48/+0x50 (IDs 301/302). Scan all three and deduplicate with zero heap allocations.
+    if (state.off_reg_actors == 0x48 && state.off_reg_count == 0x50) {
+        std::uintptr_t aux_arr = 0;
+        uint32_t aux_cnt = 0;
+        if (seh_copy(&aux_arr, reinterpret_cast<const void*>(reg + 0x58), sizeof aux_arr) &&
+            seh_copy(&aux_cnt, reinterpret_cast<const void*>(reg + 0x60), sizeof aux_cnt)) {
+            scan_flat_array(aux_arr, aux_cnt);
+        }
+        aux_arr = 0; aux_cnt = 0;
+        if (seh_copy(&aux_arr, reinterpret_cast<const void*>(reg + 0x28), sizeof aux_arr) &&
+            seh_copy(&aux_cnt, reinterpret_cast<const void*>(reg + 0x30), sizeof aux_cnt)) {
+            scan_flat_array(aux_arr, aux_cnt);
+        }
+    }
+    scan_flat_array(arr, count);
+
+    // Master registry hash map fallback at reg+0x88..+0xA0 (verified in FindActorByKey).
+    if (cand_count == 0u && state.off_reg_actors == 0x48 && state.off_reg_count == 0x50) {
+        uint32_t bucket_cap = 0, item_cnt = 0;
+        std::uintptr_t buckets = 0, ptr_array = 0;
+        if (seh_copy(&bucket_cap, reinterpret_cast<const void*>(reg + 0x88), sizeof bucket_cap) &&
+            seh_copy(&item_cnt, reinterpret_cast<const void*>(reg + 0x8C), sizeof item_cnt) &&
+            seh_copy(&buckets, reinterpret_cast<const void*>(reg + 0x98), sizeof buckets) &&
+            seh_copy(&ptr_array, reinterpret_cast<const void*>(reg + 0xA0), sizeof ptr_array) &&
+            bucket_cap > 0u && bucket_cap <= 8192u && item_cnt > 0u && buckets >= 0x10000ULL && ptr_array >= 0x10000ULL) {
+            const uint32_t max_b = (std::min)(bucket_cap, 4096u);
+            for (uint32_t b = 0; b < max_b && cand_count < max_scan_candidates; ++b) {
+                const std::uintptr_t bucket_ptr = buckets + static_cast<std::uintptr_t>(b) * 0x100u;
+                uint32_t bcount = 0;
+                if (!seh_copy(&bcount, reinterpret_cast<const void*>(bucket_ptr), sizeof bcount) || bcount == 0u) continue;
+                const uint32_t bn = (std::min)(bcount, 31u);
+                for (uint32_t e = 0; e < bn && cand_count < max_scan_candidates; ++e) {
+                    uint32_t idx = 0;
+                    if (!seh_copy(&idx, reinterpret_cast<const void*>(bucket_ptr + static_cast<std::uintptr_t>(e) * 8u + 0x0Cu), sizeof idx) ||
+                        idx >= 262144u)
+                        continue;
+                    std::uintptr_t node = 0, actor = 0;
+                    if (seh_copy(&node, reinterpret_cast<const void*>(ptr_array + static_cast<std::uintptr_t>(idx) * sizeof(std::uintptr_t)), sizeof node) &&
+                        node >= 0x10000ULL &&
+                        seh_copy(&actor, reinterpret_cast<const void*>(node + 0x08u), sizeof actor) &&
+                        actor) {
+                        push_candidate(actor);
+                    }
+                }
+            }
+        }
+    }
+
+    const uint32_t rem_slots = max_captured_actors > copied ? (max_captured_actors - copied) : 0u;
+    if (have_ctrl_pos && cand_count > 1u) {
+        const uint32_t keep = (std::min)(cand_count, rem_slots);
+        if (keep > 0u && keep < cand_count) {
+            std::partial_sort(state.candidates, state.candidates + keep, state.candidates + cand_count,
+                [](const ActorCandidate& x, const ActorCandidate& y) { return x.dist2 < y.dist2; });
+        } else if (keep > 1u) {
+            std::sort(state.candidates, state.candidates + cand_count,
+                [](const ActorCandidate& x, const ActorCandidate& y) { return x.dist2 < y.dist2; });
+        }
+    }
+    const uint32_t keep = (std::min)(cand_count, rem_slots);
+    for (uint32_t k = 0; k < keep && copied < max_captured_actors; ++k) {
+        fill_captured_actor(state.candidates[k].address, 0, false, state.staging.actors[copied++]);
+    }
+
+    state.staging.sequence = state.sequence.fetch_add(1, std::memory_order_relaxed) + 1;
+    state.staging.tick_ms = GetTickCount64();
+    state.staging.manager = mgr;
+    state.staging.controlled = controlled;
+    state.staging.controlled_key = ctrl_key;
+    state.staging.total_count = cand_count + (controlled ? 1u : 0u);
+    state.staging.copied_count = copied;
+    if (TryAcquireSRWLockExclusive(&state.lock)) {
+        state.latest = state.staging;
+        ReleaseSRWLockExclusive(&state.lock);
+    }
+}
+
+void actor_list_mid(cdal_context& ctx) {
+    if (state.capture_busy.test_and_set(std::memory_order_acquire)) return;
+    capture_actors(static_cast<std::uintptr_t>(ctx.rdi));
+    state.capture_busy.clear(std::memory_order_release);
+}
+
+bool seh_probe_cutscene(std::uintptr_t mgr, uint32_t key, uint64_t& out_handle) noexcept {
+    using find_scope_fn = void* (*)(void* mgr, uint64_t* scope, uint32_t key);
+    using release_scope_fn = void (*)(uint64_t* scope);
+    using get_cutscene_fn = uint64_t* (*)(void* actor, uint64_t* out);
+    uint64_t scope[4]{0, 0, 0, 0};
+    bool acquired = false;
+    bool ok = false;
+    __try {
+        reinterpret_cast<find_scope_fn>(state.addr_find_scope)(reinterpret_cast<void*>(mgr), scope, key);
+        acquired = true;
+        const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        const auto actor = static_cast<std::uintptr_t>(scope[1]);
+        if (valid && actor) {
+            std::uintptr_t comp = 0, dep_slot = 0, dep = 0, dep_lock = 0;
+            if (seh_copy(&comp, reinterpret_cast<const void*>(actor + state.off_actor_components), sizeof comp) && comp &&
+                seh_copy(&dep_slot, reinterpret_cast<const void*>(comp + 0xA8), sizeof dep_slot) && dep_slot &&
+                seh_copy(&dep, reinterpret_cast<const void*>(dep_slot + 0x18), sizeof dep) && dep &&
+                seh_copy(&dep_lock, reinterpret_cast<const void*>(dep + 8), sizeof dep_lock) && dep_lock) {
+                uint64_t h = 0;
+                reinterpret_cast<get_cutscene_fn>(state.addr_get_cutscene)(reinterpret_cast<void*>(actor), &h);
+                out_handle = h;
+                ok = true;
+            }
+        }
+        reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope);
+        acquired = false;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (acquired) {
+            __try { reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+        ok = false;
+    }
+    return ok;
+}
+
+void seh_probe_controlled_env(std::uintptr_t mgr, uint32_t key, std::uintptr_t expected_actor, WorldSnapshot& out) noexcept {
+    if (!mgr || !key || !state.addr_find_scope || !state.addr_release_scope) return;
+    if (!state.addr_is_safe_zone && !state.addr_is_town && !state.addr_get_weather_mask &&
+        !state.has_equip_slot_off && !state.addr_is_in_battle && !state.addr_is_in_cc_state &&
+        !state.addr_get_weight_level)
+        return;
+    using find_scope_fn = void* (*)(void* mgr, uint64_t* scope, uint32_t key);
+    using release_scope_fn = void (*)(uint64_t* scope);
+    using try_lock_fn = uint8_t (*)(void* lock, uint8_t shared);
+    using unlock_fn = void (*)(void* lock, uint8_t shared);
+    using is_flag_fn = uint8_t (*)(void* actor);
+    using cc_state_fn = uint8_t (*)(void* actor, uint32_t cc_hash);
+    using weight_lvl_fn = uint8_t (*)(void* holder);
+    using weather_mask_fn = void (*)(void* actor, uint32_t* out_mask, uint8_t* out_flag);
+    uint64_t scope[4]{0, 0, 0, 0};
+    bool acquired = false;
+    std::uintptr_t lock = 0, lock_vtable = 0, rel_addr = 0;
+    bool lock_ok = true;
+    bool lock_held = false;
+    __try {
+        reinterpret_cast<find_scope_fn>(state.addr_find_scope)(reinterpret_cast<void*>(mgr), scope, key);
+        acquired = true;
+        const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        const auto actor = static_cast<std::uintptr_t>(scope[1]);
+        if (valid && actor && (!expected_actor || actor == expected_actor)) {
+            if (seh_copy(&lock, reinterpret_cast<const void*>(actor + 8), sizeof lock) && lock &&
+                seh_copy(&lock_vtable, reinterpret_cast<const void*>(lock), sizeof lock_vtable) && lock_vtable &&
+                seh_copy(&rel_addr, reinterpret_cast<const void*>(lock_vtable + 0x20), sizeof rel_addr) && rel_addr) {
+                uint32_t lock_flags = 0;
+                (void)seh_copy(&lock_flags, reinterpret_cast<const void*>(lock + 0x0C), sizeof lock_flags);
+                if (!(lock_flags & 0x40000000u)) {
+                    std::uintptr_t try_addr = 0;
+                    if (seh_copy(&try_addr, reinterpret_cast<const void*>(lock_vtable + 0x28), sizeof try_addr) && try_addr) {
+                        if (reinterpret_cast<try_lock_fn>(try_addr)(reinterpret_cast<void*>(lock), 1))
+                            lock_held = true;
+                        else
+                            lock_ok = false;
+                    }
+                }
+            }
+            std::uintptr_t comp = 0, tsync = 0;
+            if (lock_ok && seh_copy(&comp, reinterpret_cast<const void*>(actor + state.off_actor_components), sizeof comp) && comp) {
+                if (state.has_equip_slot_off) {
+                    std::uintptr_t equip = 0, equip_vt = 0, equip_owner = 0;
+                    uint32_t skey = 0, socc = 0;
+                    if (seh_copy(&equip, reinterpret_cast<const void*>(comp + state.off_comp_equip), sizeof equip) && equip &&
+                        seh_copy(&equip_vt, reinterpret_cast<const void*>(equip), sizeof equip_vt) && equip_vt == state.vt_client_equip &&
+                        seh_copy(&equip_owner, reinterpret_cast<const void*>(equip + 8), sizeof equip_owner) && equip_owner == actor &&
+                        seh_copy(&skey, reinterpret_cast<const void*>(equip + state.off_equip_active_key), sizeof skey) &&
+                        seh_copy(&socc, reinterpret_cast<const void*>(equip + state.off_equip_active_occ), sizeof socc)) {
+                        out.has_active_slot = true;
+                        out.active_slot_key = skey;
+                        out.active_slot_occurrence = socc;
+                        if (state.addr_is_weapon_out) {
+                            out.weapon_out = reinterpret_cast<is_flag_fn>(state.addr_is_weapon_out)(
+                                reinterpret_cast<void*>(equip)) != 0;
+                            out.has_weapon_out = true;
+                        }
+                    }
+                }
+                if (state.addr_is_in_battle) {
+                    std::uintptr_t type_obj = 0;
+                    if (seh_copy(&type_obj, reinterpret_cast<const void*>(actor + 0x88), sizeof type_obj) && type_obj) {
+                        out.in_battle = reinterpret_cast<is_flag_fn>(state.addr_is_in_battle)(
+                            reinterpret_cast<void*>(actor)) != 0;
+                        out.has_in_battle = true;
+                    }
+                }
+                if (state.addr_get_weight_level && state.off_comp_inventory && state.vt_client_inv) {
+                    std::uintptr_t inv = 0, inv_vt = 0, inv_owner = 0;
+                    if (seh_copy(&inv, reinterpret_cast<const void*>(comp + state.off_comp_inventory), sizeof inv) && inv &&
+                        seh_copy(&inv_vt, reinterpret_cast<const void*>(inv), sizeof inv_vt) && inv_vt == state.vt_client_inv &&
+                        seh_copy(&inv_owner, reinterpret_cast<const void*>(inv + 8), sizeof inv_owner) && inv_owner == actor) {
+                        out.weight_level = static_cast<int32_t>(
+                            reinterpret_cast<weight_lvl_fn>(state.addr_get_weight_level)(reinterpret_cast<void*>(inv)));
+                        out.has_weight_level = true;
+                    }
+                }
+            }
+            if (lock_held) {
+                reinterpret_cast<unlock_fn>(rel_addr)(reinterpret_cast<void*>(lock), 1);
+                lock_held = false;
+            }
+            if (lock_ok && comp) {
+                if (seh_copy(&tsync, reinterpret_cast<const void*>(comp + state.off_comp_tsync), sizeof tsync) && tsync) {
+                    std::uintptr_t regions = 0, p4b0 = 0, pb0 = 0, field_child = 0;
+                    if (state.addr_is_town && seh_copy(&regions, reinterpret_cast<const void*>(tsync + 0x38), sizeof regions) && regions) {
+                        out.in_town = reinterpret_cast<is_flag_fn>(state.addr_is_town)(reinterpret_cast<void*>(actor)) != 0;
+                        out.has_in_town = true;
+                    }
+                    if (state.addr_is_safe_zone &&
+                        seh_copy(&p4b0, reinterpret_cast<const void*>(tsync + 0x4B0), sizeof p4b0) && p4b0 &&
+                        seh_copy(&pb0, reinterpret_cast<const void*>(comp + 0xB0), sizeof pb0) && pb0) {
+                        out.in_safe_zone = reinterpret_cast<is_flag_fn>(state.addr_is_safe_zone)(reinterpret_cast<void*>(actor)) != 0;
+                        out.has_in_safe_zone = true;
+                    }
+                    if (state.addr_get_weather_mask &&
+                        seh_copy(&field_child, reinterpret_cast<const void*>(tsync + 8), sizeof field_child) && field_child) {
+                        uint32_t mask = 0;
+                        uint8_t ov_byte = 0;
+                        reinterpret_cast<weather_mask_fn>(state.addr_get_weather_mask)(reinterpret_cast<void*>(actor), &mask, &ov_byte);
+                        out.has_weather_mask = true;
+                        out.weather_mask = mask;
+                    }
+                }
+                if (state.addr_is_in_cc_state) {
+                    std::uintptr_t c40 = 0, d_ptr = 0, s_ptr = 0;
+                    if (seh_copy(&c40, reinterpret_cast<const void*>(comp + 0x40), sizeof c40) && c40 &&
+                        seh_copy(&d_ptr, reinterpret_cast<const void*>(c40 + 0xB0), sizeof d_ptr) && d_ptr &&
+                        seh_copy(&s_ptr, reinterpret_cast<const void*>(d_ptr), sizeof s_ptr) && s_ptr) {
+                        std::uintptr_t lock_holder = 0;
+                        if (seh_copy(&lock_holder, reinterpret_cast<const void*>(s_ptr + 8), sizeof lock_holder) && lock_holder) {
+                            out.in_cc_state = reinterpret_cast<cc_state_fn>(state.addr_is_in_cc_state)(
+                                reinterpret_cast<void*>(actor), 0) != 0;
+                            out.has_in_cc_state = true;
+                        }
+                    }
+                }
+            }
+        }
+        reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope);
+        acquired = false;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (lock_held && lock && rel_addr) {
+            __try { reinterpret_cast<unlock_fn>(rel_addr)(reinterpret_cast<void*>(lock), 1); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+        if (acquired) {
+            __try { reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+    }
+}
+
+int seh_check_stat_cached(uint32_t stat_id) noexcept {
+    std::uintptr_t table = 0, rows = 0, row = 0;
+    uint32_t capacity = 0, row_key = 0;
+    if (!seh_copy(&table, reinterpret_cast<const void*>(state.addr_status_table), sizeof table) || !table) return 2;
+    if (!seh_copy(&capacity, reinterpret_cast<const void*>(table + state.off_def_capacity), sizeof capacity) || capacity > 65535) return 2;
+    if (stat_id >= capacity) return 1;
+    if (!seh_copy(&rows, reinterpret_cast<const void*>(table + state.off_def_dir), sizeof rows) || !rows) return 2;
+    const std::uintptr_t entry_addr = rows + static_cast<std::uintptr_t>(stat_id) * state.def_stride + state.off_def_row;
+    if (!seh_copy(&row, reinterpret_cast<const void*>(entry_addr), sizeof row) || !row) return 2;
+    if (!seh_copy(&row_key, reinterpret_cast<const void*>(row + state.off_def_row_key), sizeof row_key)) return 3;
+    return 0;
+}
+
+enum class StatErr : int { Ok = 0, ScopeUnavailable, LockBusy, NoStatus, NoEntry, Fault };
+
+StatErr seh_read_stat(std::uintptr_t mgr, uint32_t actor_key, std::uintptr_t expected_actor,
+                      uint16_t stat_id, StatSnapshot& out) noexcept {
+    if (!mgr || !actor_key || !expected_actor || !state.addr_find_scope || !state.addr_release_scope ||
+        !state.addr_read_lock || !state.addr_get_stat_entry || !state.addr_get_clock_ms || !state.addr_get_value_at) {
+        return StatErr::ScopeUnavailable;
+    }
+    using find_scope_fn = void* (*)(void* mgr, uint64_t* scope, uint32_t key);
+    using release_scope_fn = void (*)(uint64_t* scope);
+    using read_lock_fn = void (*)(void** lock_scope, void* lock);
+    using try_lock_fn = uint8_t (*)(void* lock, uint8_t shared);
+    using unlock_fn = void (*)(void* lock, uint8_t shared);
+    using get_stat_entry_fn = void* (*)(void* container, uint16_t stat_id);
+    using get_clock_ms_fn = uint64_t (*)(void);
+    using get_value_at_fn = int64_t* (*)(void* entry, int64_t* out_val, uint64_t now_ms, uint16_t* out_rem);
+    uint64_t scope[4]{0, 0, 0, 0};
+    void* lock_scope = nullptr;
+    void* lock = nullptr;
+    std::uintptr_t lock_vtable = 0, rel_addr = 0;
+    bool scope_acquired = false;
+    bool lock_acquired = false;
+    StatErr err = StatErr::ScopeUnavailable;
+    __try {
+        reinterpret_cast<find_scope_fn>(state.addr_find_scope)(reinterpret_cast<void*>(mgr), scope, actor_key);
+        scope_acquired = true;
+        const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        const auto actor = static_cast<std::uintptr_t>(scope[1]);
+        if (valid && actor && actor == expected_actor) {
+            if (seh_copy(&lock, reinterpret_cast<const void*>(actor + 8), sizeof lock) && lock &&
+                seh_copy(&lock_vtable, reinterpret_cast<const void*>(lock), sizeof lock_vtable) && lock_vtable &&
+                seh_copy(&rel_addr, reinterpret_cast<const void*>(lock_vtable + 0x20), sizeof rel_addr) && rel_addr) {
+                uint32_t lock_flags = 0;
+                (void)seh_copy(&lock_flags, static_cast<const unsigned char*>(lock) + 0x0C, sizeof lock_flags);
+                bool can_read = false;
+                if (!(lock_flags & 0x40000000u)) {
+                    std::uintptr_t try_addr = 0;
+                    if (seh_copy(&try_addr, reinterpret_cast<const void*>(lock_vtable + 0x28), sizeof try_addr) && try_addr) {
+                        if (reinterpret_cast<try_lock_fn>(try_addr)(lock, 1)) {
+                            lock_acquired = true;
+                            can_read = true;
+                        } else {
+                            err = StatErr::LockBusy;
+                        }
+                    } else {
+                        reinterpret_cast<read_lock_fn>(state.addr_read_lock)(&lock_scope, lock);
+                        lock_acquired = true;
+                        can_read = true;
+                    }
+                } else {
+                    can_read = true;
+                }
+                if (can_read) {
+                    std::uintptr_t comp = 0, status = 0, container = 0;
+                    if (!seh_copy(&comp, reinterpret_cast<const void*>(actor + state.off_actor_components), sizeof comp) || !comp ||
+                        !seh_copy(&status, reinterpret_cast<const void*>(comp + state.off_comp_status), sizeof status) || !status ||
+                        !seh_copy(&container, reinterpret_cast<const void*>(status + state.off_status_container), sizeof container) || !container) {
+                        err = StatErr::NoStatus;
+                    } else {
+                        void* entry = reinterpret_cast<get_stat_entry_fn>(state.addr_get_stat_entry)(
+                            reinterpret_cast<void*>(container), stat_id);
+                        if (!entry) {
+                            err = StatErr::NoEntry;
+                        } else {
+                            const uint64_t now_ms = reinterpret_cast<get_clock_ms_fn>(state.addr_get_clock_ms)();
+                            int64_t live = 0, stored = 0, base_max = 0, over = 0;
+                            uint16_t rem = 0;
+                            reinterpret_cast<get_value_at_fn>(state.addr_get_value_at)(entry, &live, now_ms, &rem);
+                            const auto ep = reinterpret_cast<const unsigned char*>(entry);
+                            (void)seh_copy(&stored, ep + state.off_stat_current, sizeof stored);
+                            (void)seh_copy(&base_max, ep + state.off_stat_max, sizeof base_max);
+                            (void)seh_copy(&over, ep + state.off_stat_overcap, sizeof over);
+                            out.stat_id = stat_id;
+                            out.current = live;
+                            out.stored = stored;
+                            out.base_max = base_max;
+                            out.override_max = over;
+                            out.max = (over > 0 && base_max > INT64_MAX - over) ? INT64_MAX
+                                    : (over < 0 && base_max < INT64_MIN - over) ? INT64_MIN
+                                    : base_max + over;
+                            out.remainder = rem;
+                            err = StatErr::Ok;
+                        }
+                    }
+                    if (lock_acquired) {
+                        reinterpret_cast<unlock_fn>(rel_addr)(lock, 1);
+                        lock_acquired = false;
+                    }
+                }
+            }
+        }
+        reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope);
+        scope_acquired = false;
+        return err;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (lock_acquired && lock && rel_addr) {
+            __try { reinterpret_cast<unlock_fn>(rel_addr)(lock, 1); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+        if (scope_acquired) {
+            __try { reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+        return StatErr::Fault;
+    }
+}
+
+bool live_manager_matches(std::uintptr_t snap_mgr) noexcept {
+    if (!snap_mgr) return false;
+    std::uintptr_t live_world = 0, live_mgr = 0;
+    return seh_copy(&live_world, reinterpret_cast<const void*>(state.addr_world_global), sizeof live_world) && live_world &&
+           seh_copy(&live_mgr, reinterpret_cast<const void*>(live_world + state.off_world_actor_mgr), sizeof live_mgr) &&
+           live_mgr == snap_mgr;
+}
+
+bool install_snapshot(void*, std::string& error) {
+    if (state.initialized) return true;
+    if (!cdal_build_matched()) { error = "snapshot provider requires exact game build match"; return false; }
+    std::vector<uint32_t> req = {
+        cdal::ids::WorldSystem::sInstance,
+        cdal::ids::WorldSystem::ActorManager,
+        cdal::ids::ClientActorManager::ActorListRead,
+        cdal::ids::ClientActorManager::ActorRegistry,
+        cdal::ids::ClientActorManager::ControlledActor,
+        cdal::ids::ClientActorRegistry::Actors,
+        cdal::ids::ClientActorRegistry::ActorCount,
+        cdal::ids::Actor::Key,
+        cdal::ids::Actor::Components,
+        cdal::ids::ActorComponents::Status,
+        cdal::ids::CommonStatusActorComponent::DeadFlag,
+        cdal::ids::CommonStatusActorComponent::StatContainer,
+        cdal::ids::ActorComponents::TransformSync,
+        cdal::ids::CommonTransformSyncActorComponent::TransformSnapshot,
+        cdal::ids::TransformSnapshot::RelativeFrame,
+        cdal::ids::ClientActorManager::FindActorScope,
+        cdal::ids::ClientActorScope::Release,
+        cdal::ids::ReadLockScope::Acquire,
+        cdal::ids::StatusComponent::GetStatEntry,
+        cdal::ids::StatEntry::GetValueAt,
+        cdal::ids::GameClock::GetMilliseconds,
+        cdal::ids::ClientActor::GetCutsceneHandle,
+        cdal::ids::StatusInfo::sTable,
+        cdal::ids::DefinitionTable::Capacity,
+        cdal::ids::DefinitionRow::Key,
+        cdal::ids::StatEntry::Current,
+        cdal::ids::StatEntry::Max,
+        cdal::ids::StatEntry::Overcap
+    };
+    uint64_t row_entries_val = 0, entry_row_val = 0, entry_name_val = 0;
+    const bool has_205_def =
+        cdal_build_supports(cdal::ids::DefinitionTable::RowEntries, 0) &&
+        cdal_build_supports(cdal::ids::DefinitionEntry::Row, 0) &&
+        cdal_value(cdal::ids::DefinitionTable::RowEntries, &row_entries_val) == CDAL_OK &&
+        cdal_value(cdal::ids::DefinitionEntry::Row, &entry_row_val) == CDAL_OK;
+    const bool has_206_name =
+        has_205_def &&
+        cdal_build_supports(cdal::ids::DefinitionEntry::InternalName, 0) &&
+        cdal_value(cdal::ids::DefinitionEntry::InternalName, &entry_name_val) == CDAL_OK;
+    if (has_205_def) {
+        req.push_back(cdal::ids::DefinitionTable::RowEntries);
+        req.push_back(cdal::ids::DefinitionEntry::Row);
+        if (has_206_name) req.push_back(cdal::ids::DefinitionEntry::InternalName);
+    } else {
+        req.push_back(cdal::ids::DefinitionTable::CachedRows);
+    }
+    char missing[1024]{};
+    if (cdal_require(req.data(), static_cast<uint32_t>(req.size()), missing, sizeof missing) != CDAL_OK) {
+        error = missing[0] ? missing : cdal_last_error();
+        return false;
+    }
+    for (uint32_t id : req) {
+        if (!cdal_build_supports(id, 0)) {
+            cdal_entry_info info{}; info.struct_size = sizeof info;
+            cdal_lookup(id, &info);
+            error = std::string(info.name ? info.name : "snapshot ID") + ": not supported by build database";
+            return false;
+        }
+    }
+    const auto addr_of = [&](uint32_t id, std::uintptr_t& out) -> bool {
+        out = cdal_address(id);
+        return out != 0;
+    };
+    const auto off_of = [&](uint32_t id, std::uintptr_t& out) -> bool {
+        uint64_t v = 0;
+        if (cdal_value(id, &v) != CDAL_OK || v > 0x10000) return false;
+        out = static_cast<std::uintptr_t>(v);
+        return true;
+    };
+    if (!(addr_of(cdal::ids::WorldSystem::sInstance, state.addr_world_global) &&
+          addr_of(cdal::ids::ClientActorManager::FindActorScope, state.addr_find_scope) &&
+          addr_of(cdal::ids::ClientActorScope::Release, state.addr_release_scope) &&
+          addr_of(cdal::ids::ReadLockScope::Acquire, state.addr_read_lock) &&
+          addr_of(cdal::ids::StatusComponent::GetStatEntry, state.addr_get_stat_entry) &&
+          addr_of(cdal::ids::StatEntry::GetValueAt, state.addr_get_value_at) &&
+          addr_of(cdal::ids::GameClock::GetMilliseconds, state.addr_get_clock_ms) &&
+          addr_of(cdal::ids::ClientActor::GetCutsceneHandle, state.addr_get_cutscene) &&
+          addr_of(cdal::ids::StatusInfo::sTable, state.addr_status_table) &&
+          off_of(cdal::ids::WorldSystem::ActorManager, state.off_world_actor_mgr) &&
+          off_of(cdal::ids::ClientActorManager::ActorRegistry, state.off_mgr_registry) &&
+          off_of(cdal::ids::ClientActorManager::ControlledActor, state.off_mgr_controlled) &&
+          off_of(cdal::ids::ClientActorRegistry::Actors, state.off_reg_actors) &&
+          off_of(cdal::ids::ClientActorRegistry::ActorCount, state.off_reg_count) &&
+          off_of(cdal::ids::Actor::Key, state.off_actor_key) &&
+          off_of(cdal::ids::Actor::Components, state.off_actor_components) &&
+          off_of(cdal::ids::ActorComponents::Status, state.off_comp_status) &&
+          off_of(cdal::ids::CommonStatusActorComponent::DeadFlag, state.off_status_dead) &&
+          off_of(cdal::ids::CommonStatusActorComponent::StatContainer, state.off_status_container) &&
+          off_of(cdal::ids::ActorComponents::TransformSync, state.off_comp_tsync) &&
+          off_of(cdal::ids::CommonTransformSyncActorComponent::TransformSnapshot, state.off_tsync_snapshot) &&
+          off_of(cdal::ids::TransformSnapshot::RelativeFrame, state.off_snapshot_relative) &&
+          off_of(cdal::ids::DefinitionTable::Capacity, state.off_def_capacity) &&
+          off_of(cdal::ids::DefinitionRow::Key, state.off_def_row_key) &&
+          off_of(cdal::ids::StatEntry::Current, state.off_stat_current) &&
+          off_of(cdal::ids::StatEntry::Max, state.off_stat_max) &&
+          off_of(cdal::ids::StatEntry::Overcap, state.off_stat_overcap))) {
+        error = "invalid snapshot ID address or offset";
+        return false;
+    }
+    if (state.off_snapshot_relative < sizeof(PositionPackedTransform) ||
+        state.off_snapshot_relative > 0x78 - sizeof(PositionPackedTransform) ||
+        state.off_snapshot_relative % alignof(float) != 0) {
+        error = "invalid relative transform offset";
+        return false;
+    }
+    if (has_205_def) {
+        state.off_def_dir = static_cast<std::uintptr_t>(row_entries_val);
+        state.off_def_row = static_cast<std::uintptr_t>(entry_row_val);
+        state.def_name_in_entry = has_206_name;
+        state.def_stride = has_206_name ? 0x30 : 0x18;
+        if (state.off_def_row + sizeof(std::uintptr_t) > state.def_stride ||
+            (has_206_name && entry_name_val + sizeof(std::uintptr_t) > state.def_stride)) {
+            error = "invalid definition entry layout";
+            return false;
+        }
+    } else {
+        if (!off_of(cdal::ids::DefinitionTable::CachedRows, state.off_def_dir)) {
+            error = "invalid DefinitionTable::CachedRows offset";
+            return false;
+        }
+        state.off_def_row = 0;
+        state.def_name_in_entry = false;
+        state.def_stride = sizeof(std::uintptr_t);
+    }
+    const auto opt_addr_of = [&](uint32_t id, std::uintptr_t& out) -> bool {
+        cdal_entry_info info{};
+        info.struct_size = sizeof info;
+        if (!cdal_build_supports(id, 0) || cdal_lookup(id, &info) != CDAL_OK || !info.ok || !info.address)
+            return false;
+        out = info.address;
+        return true;
+    };
+    const auto opt_off_of = [&](uint32_t id, std::uintptr_t& out) -> bool {
+        cdal_entry_info info{};
+        info.struct_size = sizeof info;
+        if (!cdal_build_supports(id, 0) || cdal_lookup(id, &info) != CDAL_OK ||
+            info.kind != CDAL_KIND_OFFSET || !info.ok || info.value > 0x10000)
+            return false;
+        out = static_cast<std::uintptr_t>(info.value);
+        return true;
+    };
+    (void)opt_addr_of(cdal::ids::pa::ClientNormalInGameActor::vftable, state.vt_client_normal);
+    (void)opt_addr_of(cdal::ids::pa::ClientChildOnlyInGameActor::vftable, state.vt_client_child);
+    (void)opt_addr_of(cdal::ids::pa::ClientInventoryActorComponent::vftable, state.vt_client_inv);
+    (void)opt_off_of(cdal::ids::ActorComponents::Inventory, state.off_comp_inventory);
+    (void)opt_addr_of(cdal::ids::Actor::IsInSafeZone, state.addr_is_safe_zone);
+    (void)opt_addr_of(cdal::ids::Actor::IsInTown, state.addr_is_town);
+    (void)opt_addr_of(cdal::ids::Actor::IsInBattle, state.addr_is_in_battle);
+    (void)opt_addr_of(cdal::ids::CommonEquipSlotActorComponent::IsWeaponOut, state.addr_is_weapon_out);
+    (void)opt_addr_of(cdal::ids::Actor::IsInCCState, state.addr_is_in_cc_state);
+    (void)opt_addr_of(cdal::ids::Inventory::GetWeightLevel, state.addr_get_weight_level);
+    (void)opt_addr_of(cdal::ids::ActorWeather::GetStateMask, state.addr_get_weather_mask);
+    (void)opt_addr_of(cdal::ids::UiPhaseManager::OwnerRoot, state.addr_ui_owner_root);
+    state.has_char_row_off = opt_off_of(cdal::ids::CommonStatusActorComponent::CharacterInfoRow, state.off_status_char_row);
+    state.has_faction_off =
+        opt_off_of(cdal::ids::CommonStatusActorComponent::BaseFaction, state.off_status_base_faction) &&
+        opt_off_of(cdal::ids::CommonStatusActorComponent::FactionOverrides, state.off_status_faction_overrides) &&
+        opt_off_of(cdal::ids::CommonStatusActorComponent::FactionOverrideCount, state.off_status_faction_override_count);
+    state.has_equip_slot_off =
+        opt_addr_of(cdal::ids::pa::ClientEquipSlotActorComponent::vftable, state.vt_client_equip) &&
+        opt_off_of(cdal::ids::ActorComponents::Equipment, state.off_comp_equip) &&
+        opt_off_of(cdal::ids::CommonEquipSlotActorComponent::ActiveSlotNameKey, state.off_equip_active_key) &&
+        opt_off_of(cdal::ids::CommonEquipSlotActorComponent::ActiveSlotOccurrence, state.off_equip_active_occ);
+    if (state.def_name_in_entry) {
+        state.off_def_name = static_cast<std::uintptr_t>(entry_name_val);
+    }
+    state.has_char_name_lookup =
+        opt_addr_of(cdal::ids::CharacterInfoManager::sInstance, state.addr_char_table) &&
+        opt_addr_of(cdal::ids::pa::CharacterInfoManager::vftable, state.vt_char_mgr) &&
+        opt_addr_of(cdal::ids::CharacterInfoManager::sEmptyRow, state.addr_char_empty) &&
+        (state.def_name_in_entry || opt_off_of(cdal::ids::DefinitionRow::InternalName, state.off_def_name));
+    state.has_char_display_lookup =
+        state.has_char_name_lookup &&
+        opt_addr_of(cdal::ids::Localization::sTextPoolManager, state.addr_text_pool) &&
+        derive_character_display_offset(state.off_char_display_name);
+    if (!state.list_hook) {
+        auto hook = cdal::hooks::MidHook::create(
+            cdal::ids::ClientActorManager::ActorListRead, actor_list_mid, {"BSX.Lua.Snapshot", 0}, &error);
+        if (!hook) return false;
+        state.list_hook = new cdal::hooks::MidHook(std::move(hook)); // process-lifetime hook
+    }
+    if (!state.marker_hook &&
+        cdal_build_supports(cdal::ids::pa::TrocTrCreateOrChangeSelfDestinationReq::Slot2_Callee_Check, 0)) {
+        const auto marker_addr = cdal_address(cdal::ids::pa::TrocTrCreateOrChangeSelfDestinationReq::Slot2_Callee_Check);
+        if (marker_addr) {
+            static constexpr std::uint8_t kExpectedSelfDest[10] = {
+                0x80, 0x7D, 0x00, 0x01, 0x75, 0x11, 0xC5, 0xFB, 0x10, 0x06
+            };
+            std::string why;
+            const auto orig = cdal::hooks::read_original(marker_addr, sizeof kExpectedSelfDest, nullptr, &why);
+            if (orig.size() == sizeof kExpectedSelfDest &&
+                std::memcmp(orig.data(), kExpectedSelfDest, sizeof kExpectedSelfDest) == 0) {
+                std::string m_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::pa::TrocTrCreateOrChangeSelfDestinationReq::Slot2_Callee_Check,
+                    map_marker_mid, {"BSX.Lua", 0}, &m_err);
+                if (hook) state.marker_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.target_hook &&
+        cdal_build_supports(cdal::ids::CommonTargetActorComponent::UpdateTargetKey, 0)) {
+        const auto target_addr = cdal_address(cdal::ids::CommonTargetActorComponent::UpdateTargetKey);
+        if (target_addr) {
+            std::string t_err;
+            auto hook = cdal::hooks::MidHook::create(
+                cdal::ids::CommonTargetActorComponent::UpdateTargetKey,
+                target_update_mid, {"BSX.Lua.Snapshot", 0}, &t_err);
+                if (hook) {
+                    state.target_hook = new cdal::hooks::MidHook(std::move(hook));
+                    state.target_hook_ready = true;
+                }
+            }
+        }
+        wave16_api::ensure_quest_observer();
+        state.initialized = true;
+        return true;
+    }
+
+void seh_read_weather_ctrl(WorldSnapshot& out) noexcept {
+    if (!state.addr_ui_owner_root) return;
+    std::uintptr_t root = 0, ctrl = 0, start_ptr = 0, target_ptr = 0;
+    uint32_t override_count = 0;
+    float t[5]{}, s[5]{}, e[5]{};
+    if (!seh_copy(&root, reinterpret_cast<const void*>(state.addr_ui_owner_root), sizeof root) || !root ||
+        !seh_copy(&ctrl, reinterpret_cast<const void*>(root + 0x70), sizeof ctrl) || !ctrl ||
+        !seh_copy(&override_count, reinterpret_cast<const void*>(ctrl + 0x88), sizeof override_count) ||
+        override_count > 256 ||
+        !seh_copy(&start_ptr, reinterpret_cast<const void*>(ctrl + 0x90), sizeof start_ptr) || !start_ptr ||
+        !seh_copy(&target_ptr, reinterpret_cast<const void*>(ctrl + 0x98), sizeof target_ptr) || !target_ptr ||
+        !seh_copy(t, reinterpret_cast<const void*>(ctrl + 0xA0), sizeof t) ||
+        !seh_copy(s, reinterpret_cast<const void*>(start_ptr + 0x10), sizeof s) ||
+        !seh_copy(e, reinterpret_cast<const void*>(target_ptr + 0x10), sizeof e)) {
+        return;
+    }
+    float v[5]{};
+    for (int i = 0; i < 5; ++i) {
+        if (!std::isfinite(t[i]) || !std::isfinite(s[i]) || !std::isfinite(e[i])) return;
+        const float w = t[i] < 0.0f ? 0.0f : (t[i] > 1.0f ? 1.0f : t[i]);
+        v[i] = s[i] + (e[i] - s[i]) * w;
+    }
+    out.has_weather_ctrl = 1;
+    out.weather_override_count = override_count;
+    out.weather_precipitation = v[0];
+    out.weather_humidity = v[1];
+    out.weather_cloudiness = v[2];
+    out.weather_wind_direction = v[3] * 57.295779513f;
+    out.weather_wind_speed = v[4];
+}
+
+bool snapshot_world(void*, uint32_t max_actors, WorldSnapshot& out, std::string& error) {
+    out = {};
+    if (!state.initialized) { error = "snapshot provider not installed"; return false; }
+    CaptureBuffer copy{};
+    {
+        SrwSharedGuard guard(state.lock);
+        copy = state.latest;
+    }
+    if (!copy.sequence || !copy.manager) { error = "actor snapshot not captured yet"; return false; }
+    if (GetTickCount64() - copy.tick_ms > stale_snapshot_ms || !live_manager_matches(copy.manager)) {
+        error = "actor snapshot is stale";
+        return false;
+    }
+    const uint32_t cap = (std::min)(copy.copied_count, (std::min)(max_actors, max_captured_actors));
+    out.sequence = copy.sequence;
+    out.controlled = copy.controlled;
+    out.controlled_key = copy.controlled_key;
+    out.total_count = copy.total_count;
+    out.truncated = copy.total_count > cap;
+    std::unordered_map<uint16_t, std::string> char_name_cache;
+    auto resolve_char_name = [&](uint16_t row_id) -> const std::string& {
+        auto it = char_name_cache.find(row_id);
+        if (it != char_name_cache.end()) return it->second;
+        std::string resolved;
+        (void)seh_read_character_name(row_id, resolved);
+        return char_name_cache.emplace(row_id, std::move(resolved)).first->second;
+    };
+    std::unordered_map<uint16_t, std::string> char_disp_cache;
+    auto resolve_char_display_name = [&](uint16_t row_id) -> const std::string& {
+        auto it = char_disp_cache.find(row_id);
+        if (it != char_disp_cache.end()) return it->second;
+        std::string resolved;
+        (void)seh_read_character_display_name(row_id, resolved);
+        return char_disp_cache.emplace(row_id, std::move(resolved)).first->second;
+    };
+    for (uint32_t i = 0; i < copy.copied_count; ++i) {
+        if (copy.actors[i].controlled) {
+            if (copy.actors[i].has_dead) {
+                out.has_controlled_dead = true;
+                out.controlled_dead = copy.actors[i].dead != 0;
+            }
+            if (copy.actors[i].has_char_row) {
+                out.has_controlled_character_row = true;
+                out.controlled_character_row = copy.actors[i].char_row;
+                const auto& cname = resolve_char_name(copy.actors[i].char_row);
+                if (!cname.empty()) {
+                    out.has_controlled_character_name = true;
+                    out.controlled_character_name = cname;
+                }
+                const auto& dname = resolve_char_display_name(copy.actors[i].char_row);
+                if (!dname.empty()) {
+                    out.has_controlled_display_name = true;
+                    out.controlled_display_name = dname;
+                }
+            }
+            if (copy.actors[i].has_faction) {
+                out.has_controlled_faction = true;
+                out.controlled_faction = copy.actors[i].faction;
+            }
+            break;
+        }
+    }
+    out.actors.reserve(cap);
+    for (uint32_t i = 0; i < cap; ++i) {
+        const auto& src = copy.actors[i];
+        SnapshotActor a;
+        a.address = src.address;
+        a.key = src.key;
+        a.controlled = src.controlled != 0;
+        a.has_dead = src.has_dead != 0;
+        a.dead = src.dead != 0;
+        a.has_position = src.has_position != 0;
+        a.position[0] = src.position[0];
+        a.position[1] = src.position[1];
+        a.position[2] = src.position[2];
+        a.has_yaw = src.has_yaw != 0;
+        a.yaw_deg = src.yaw_deg;
+        a.has_character_row = src.has_char_row != 0;
+        a.character_row = src.char_row;
+        if (a.has_character_row) {
+            const auto& cname = resolve_char_name(a.character_row);
+            if (!cname.empty()) {
+                a.has_character_name = true;
+                a.character_name = cname;
+            }
+            const auto& dname = resolve_char_display_name(a.character_row);
+            if (!dname.empty()) {
+                a.has_display_name = true;
+                a.display_name = dname;
+            }
+        }
+        a.has_faction = src.has_faction != 0;
+        a.faction = src.faction;
+        a.kind = src.kind;
+        out.actors.push_back(std::move(a));
+    }
+    if (copy.controlled_key) {
+        uint64_t handle = 0;
+        if (seh_probe_cutscene(copy.manager, copy.controlled_key, handle)) {
+            out.has_cutscene = true;
+            out.cutscene_handle = handle;
+            out.in_cutscene = (handle & 0x1FFFFFFFull) != 0;
+        }
+        seh_probe_controlled_env(copy.manager, copy.controlled_key, copy.controlled, out);
+    }
+    seh_read_weather_ctrl(out);
+    return true;
+}
+
+bool snapshot_stat(void*, std::uintptr_t actor, uint32_t stat_id, StatSnapshot& out, std::string& error) {
+    out = {};
+    if (!state.initialized) { error = "snapshot provider not installed"; return false; }
+    if (stat_id >= 65535) { error = "stat_id must be an integer from 0 through 65534"; return false; }
+    CaptureBuffer copy{};
+    {
+        SrwSharedGuard guard(state.lock);
+        copy = state.latest;
+    }
+    if (!copy.sequence || !copy.manager) { error = "actor snapshot not captured yet"; return false; }
+    if (GetTickCount64() - copy.tick_ms > stale_snapshot_ms || !live_manager_matches(copy.manager)) {
+        error = "actor snapshot is stale";
+        return false;
+    }
+    uint32_t key = 0;
+    bool found = false;
+    for (uint32_t i = 0; i < copy.copied_count; ++i) {
+        if (copy.actors[i].address == actor) {
+            key = copy.actors[i].key;
+            found = true;
+            break;
+        }
+    }
+    if (!found || !key) { error = "actor is not in the current snapshot"; return false; }
+    const int cache_status = seh_check_stat_cached(stat_id);
+    if (cache_status == 1) { error = "row outside definition capacity"; return false; }
+    if (cache_status == 2) { error = "definition row not loaded"; return false; }
+    if (cache_status != 0) { error = "unreadable stat definition row"; return false; }
+    switch (seh_read_stat(copy.manager, key, actor, static_cast<uint16_t>(stat_id), out)) {
+    case StatErr::Ok: return true;
+    case StatErr::ScopeUnavailable: error = "actor scope unavailable"; return false;
+    case StatErr::LockBusy: error = "actor read lock busy"; return false;
+    case StatErr::NoStatus: error = "actor has no status component"; return false;
+    case StatErr::NoEntry: error = "stat entry not present"; return false;
+    case StatErr::Fault: error = "fault while reading stat entry"; return false;
+    }
+    error = "stat snapshot failed";
+    return false;
+}
+
+bool read_map_marker(void*, MapMarkerSnapshot& out, std::string& error) {
+    out = {};
+    if (!state.initialized) { error = "snapshot provider not installed"; return false; }
+    if (!state.marker_hook) { error = "map marker observer unavailable on this build"; return false; }
+    uint64_t tick = 0;
+    {
+        SrwSharedGuard guard(state.marker_lock);
+        out.valid = state.marker_valid;
+        out.x = state.marker_pos[0];
+        out.y = state.marker_pos[1];
+        out.z = state.marker_pos[2];
+        out.sequence = state.marker_seq;
+        tick = state.marker_tick_ms;
+    }
+    if (out.valid) {
+        const uint64_t now = GetTickCount64();
+        out.age_ms = now >= tick ? (now - tick) : 0;
+    }
+    return true;
+}
+
+void reset_map_marker(void*) {
+    {
+        SrwExclusiveGuard guard(state.marker_lock);
+        state.marker_valid = false;
+        state.marker_pos[0] = 0.0f;
+        state.marker_pos[1] = 0.0f;
+        state.marker_pos[2] = 0.0f;
+        state.marker_tick_ms = 0;
+    }
+    {
+        SrwExclusiveGuard guard(state.target_lock);
+        state.target_key = 0;
+        state.target_tick_ms = 0;
+    }
+}
+
+bool read_target(void*, TargetSnapshot& out, std::string& error) {
+    out = {};
+    if (!state.initialized) { error = "snapshot provider not installed"; return false; }
+    if (!state.target_hook_ready) { error = "target observer unavailable on this build"; return false; }
+    out.available = true;
+    uint64_t tick = 0;
+    {
+        SrwSharedGuard guard(state.target_lock);
+        out.actor_key = state.target_key;
+        out.sequence = state.target_seq;
+        tick = state.target_tick_ms;
+    }
+    if (out.actor_key != 0 && tick != 0) {
+        const uint64_t now = GetTickCount64();
+        out.age_ms = now >= tick ? (now - tick) : 0;
+    }
+    return true;
+}
+bool read_player_state(void* u, PlayerStateSnapshot& out, std::string& error) {
+    out = {};
+    WorldSnapshot snap;
+    if (!snapshot_world(u, 1, snap, error)) return false;
+    out.has_in_safe_zone = snap.has_in_safe_zone;
+    out.in_safe_zone = snap.in_safe_zone;
+    out.has_in_town = snap.has_in_town;
+    out.in_town = snap.in_town;
+    out.has_in_battle = snap.has_in_battle;
+    out.in_battle = snap.in_battle;
+    out.has_weapon_out = snap.has_weapon_out;
+    out.weapon_out = snap.weapon_out;
+    out.has_in_cc_state = snap.has_in_cc_state;
+    out.in_cc_state = snap.in_cc_state;
+    out.has_weight_level = snap.has_weight_level;
+    out.weight_level = snap.weight_level;
+    out.has_wanted_level = snap.has_wanted_level;
+    out.wanted_level = snap.wanted_level;
+    return true;
+}
+} // namespace snapshot_provider
+
+namespace input_dye_api {
+using snapshot_provider::seh_copy;
+struct InputState {
+    std::atomic<bool> capture_kb{false};
+    std::atomic<bool> capture_mouse{false};
+    std::atomic<bool> capture_cam{false};
+    std::atomic<bool> freecam_block{false};
+    std::atomic<std::uintptr_t> controlled_actor{0};
+    std::atomic<std::uintptr_t> player_input_comp{0};
+    std::atomic<uint8_t> last_mode{0};
+    std::atomic<bool> mode_valid{false};
+    std::uintptr_t off_block_flags = 0;
+    std::uintptr_t addr_world = 0;
+    std::uintptr_t off_world_actor_mgr = 0;
+    std::uintptr_t off_mgr_controlled = 0;
+    uint8_t expected_mode = 8;
+    cdal::hooks::MidHook* control_hook = nullptr;
+    using RefreshBlockFlagsFn = void(__cdecl*)(void*);
+    cdal::hooks::FunctionHook<RefreshBlockFlagsFn>* refresh_block_hook = nullptr;
+    SRWLOCK init_lock = SRWLOCK_INIT;
+    bool input_attempted = false;
+    bool input_ready = false;
+    std::string input_err;
+} g_input;
+
+bool seh_write_block_flags(std::uintptr_t comp, std::uintptr_t off, uint16_t val) noexcept {
+    __try {
+        *reinterpret_cast<uint16_t*>(comp + off) = val;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool seh_zero_move_vec(std::uintptr_t comp) noexcept {
+    __try {
+        *reinterpret_cast<uint64_t*>(comp + 0x48) = 0;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool resolve_player_input_owner(std::uintptr_t comp, std::uintptr_t& out_actor) noexcept {
+    out_actor = 0;
+    if (!comp || !g_input.addr_world) return false;
+    std::uintptr_t owner = 0, ws = 0, mgr = 0, ctrl = 0;
+    if (seh_copy(&owner, reinterpret_cast<const void*>(comp + 8), sizeof owner) && owner &&
+        seh_copy(&ws, reinterpret_cast<const void*>(g_input.addr_world), sizeof ws) && ws &&
+        seh_copy(&mgr, reinterpret_cast<const void*>(ws + g_input.off_world_actor_mgr), sizeof mgr) && mgr &&
+        seh_copy(&ctrl, reinterpret_cast<const void*>(mgr + g_input.off_mgr_controlled), sizeof ctrl) && ctrl == owner) {
+        out_actor = ctrl;
+        return true;
+    }
+    return false;
+}
+
+void __cdecl refresh_block_flags_detour(void* comp) {
+    if (g_input.refresh_block_hook && g_input.refresh_block_hook->original()) {
+        g_input.refresh_block_hook->original()(comp);
+    }
+    if (!comp || !g_input.off_block_flags) return;
+    if (!g_input.freecam_block.load(std::memory_order_acquire) &&
+        !g_input.capture_kb.load(std::memory_order_acquire) &&
+        !g_input.capture_mouse.load(std::memory_order_acquire) &&
+        !g_input.capture_cam.load(std::memory_order_acquire)) {
+        return;
+    }
+    const auto comp_addr = reinterpret_cast<std::uintptr_t>(comp);
+    std::uintptr_t ctrl = 0;
+    if (!resolve_player_input_owner(comp_addr, ctrl)) return;
+    g_input.controlled_actor.store(ctrl, std::memory_order_release);
+    g_input.player_input_comp.store(comp_addr, std::memory_order_release);
+    (void)seh_write_block_flags(comp_addr, g_input.off_block_flags, 0x0101u);
+}
+
+bool ensure_input_hook(std::string& error) {
+    SrwExclusiveGuard guard(g_input.init_lock);
+    if (g_input.input_attempted) {
+        error = g_input.input_err;
+        return g_input.input_ready;
+    }
+    g_input.input_attempted = true;
+    uint64_t off_bf = 0, exp_m = 0, off_am = 0, off_ctrl = 0;
+    const auto world_g = cdal_address(cdal::ids::WorldSystem::sInstance);
+    if (!cdal_build_supports(cdal::ids::ClientInputActorComponent::ControlGateBranch, 0) ||
+        !cdal_build_supports(cdal::ids::ClientInputActorComponent::BlockFlags, 0) ||
+        !cdal_build_supports(cdal::ids::ClientInputActorComponent::PlayerInputMode, 0) ||
+        cdal_value(cdal::ids::ClientInputActorComponent::BlockFlags, &off_bf) != CDAL_OK ||
+        cdal_value(cdal::ids::ClientInputActorComponent::PlayerInputMode, &exp_m) != CDAL_OK ||
+        !world_g ||
+        cdal_value(cdal::ids::WorldSystem::ActorManager, &off_am) != CDAL_OK ||
+        cdal_value(cdal::ids::ClientActorManager::ControlledActor, &off_ctrl) != CDAL_OK ||
+        off_bf > 0x2000 || off_am > 0x2000 || off_ctrl > 0x2000) {
+        g_input.input_err = "ClientInputActorComponent IDs unavailable on this build";
+        error = g_input.input_err;
+        return false;
+    }
+    g_input.off_block_flags = static_cast<std::uintptr_t>(off_bf);
+    g_input.expected_mode = static_cast<uint8_t>(exp_m & 0xFFu);
+    g_input.addr_world = world_g;
+    g_input.off_world_actor_mgr = static_cast<std::uintptr_t>(off_am);
+    g_input.off_mgr_controlled = static_cast<std::uintptr_t>(off_ctrl);
+    auto hook = cdal::hooks::MidHook::create(
+        cdal::ids::ClientInputActorComponent::ControlGateBranch,
+        [](cdal_context& ctx) {
+            std::uintptr_t ctrl = 0;
+            if (resolve_player_input_owner(ctx.rdi, ctrl)) {
+                g_input.controlled_actor.store(ctrl, std::memory_order_release);
+                g_input.player_input_comp.store(ctx.rdi, std::memory_order_release);
+                g_input.last_mode.store(static_cast<uint8_t>(ctx.rbx & 0xFFu), std::memory_order_relaxed);
+                g_input.mode_valid.store(true, std::memory_order_release);
+                if (g_input.freecam_block.load(std::memory_order_acquire) ||
+                    g_input.capture_kb.load(std::memory_order_acquire) ||
+                    g_input.capture_mouse.load(std::memory_order_acquire) ||
+                    g_input.capture_cam.load(std::memory_order_acquire)) {
+                    // Zero the cached movement vector and skip the input read at ControlGateBranch.
+                    (void)seh_zero_move_vec(ctx.rdi);
+                    ctx.rflags &= ~uint64_t{0x40u};
+                }
+            }
+        },
+        {"BSX.Lua.Input", 0}, &g_input.input_err);
+    if (!hook) {
+        error = g_input.input_err;
+        return false;
+    }
+    g_input.control_hook = new cdal::hooks::MidHook(std::move(hook));
+    if (!g_input.refresh_block_hook && cdal_build_supports(cdal::ids::ClientInputActorComponent::RefreshBlockFlags, 0)) {
+        const auto raddr = cdal_address(cdal::ids::ClientInputActorComponent::RefreshBlockFlags);
+        if (raddr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(raddr, 10, nullptr, &why);
+            if (orig.size() == 10 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 && orig[4] == 0x10 &&
+                orig[5] == 0x57 && orig[6] == 0x48 && orig[7] == 0x83 && orig[8] == 0xEC && orig[9] == 0x40) {
+                std::string r_err;
+                auto* rh = new cdal::hooks::FunctionHook<InputState::RefreshBlockFlagsFn>();
+                if (rh->install(cdal::ids::ClientInputActorComponent::RefreshBlockFlags, &refresh_block_flags_detour, {"BSX.Lua.Input", 0}, &r_err)) {
+                    g_input.refresh_block_hook = rh;
+                } else {
+                    delete rh;
+                }
+            }
+        }
+    }
+    g_input.input_ready = true;
+    return true;
+}
+
+void set_freecam_block(bool enabled) noexcept {
+    if (enabled) {
+        std::string ignored;
+        (void)ensure_input_hook(ignored);
+    }
+    g_input.freecam_block.store(enabled, std::memory_order_release);
+}
+
+bool read_input_block_flags(void*, InputBlockFlags& out, std::string& error) {
+    out = {};
+    if (!ensure_input_hook(error)) return false;
+    out.expected_mode = g_input.expected_mode;
+    out.capture_keyboard = g_input.capture_kb.load(std::memory_order_acquire);
+    out.capture_mouse = g_input.capture_mouse.load(std::memory_order_acquire);
+    out.capture_camera = g_input.capture_cam.load(std::memory_order_acquire);
+    const auto comp = g_input.player_input_comp.load(std::memory_order_acquire);
+    const auto ctrl = g_input.controlled_actor.load(std::memory_order_acquire);
+    if (!comp || !ctrl) {
+        out.valid = false;
+        return true;
+    }
+    std::uintptr_t owner = 0;
+    uint8_t bf = 0;
+    if (seh_copy(&owner, reinterpret_cast<const void*>(comp + 8), sizeof owner) && owner == ctrl &&
+        seh_copy(&bf, reinterpret_cast<const void*>(comp + g_input.off_block_flags), sizeof bf)) {
+        out.valid = true;
+        out.move_blocked = bf;
+        out.mode = g_input.mode_valid.load(std::memory_order_acquire)
+            ? g_input.last_mode.load(std::memory_order_relaxed) : g_input.expected_mode;
+    }
+    return true;
+}
+
+bool set_input_capture(void*, bool keyboard, bool mouse, bool camera, std::string& error) {
+    if ((keyboard || mouse || camera) && !ensure_input_hook(error)) return false;
+    g_input.capture_kb.store(keyboard, std::memory_order_release);
+    g_input.capture_mouse.store(mouse, std::memory_order_release);
+    g_input.capture_cam.store(camera, std::memory_order_release);
+    return true;
+}
+
+int seh_read_dyeable_byte(const ItemLookupEnv* env, std::uintptr_t off_dye,
+                          uint16_t row, uint8_t& out_flag) noexcept {
+    std::uintptr_t base = 0;
+    const int rc = seh_resolve_item_info_row(env, row, base);
+    if (rc != 0) return rc;
+    return seh_copy(&out_flag, reinterpret_cast<const void*>(base + off_dye), sizeof out_flag) ? 0 : 2;
+}
+
+bool read_item_dyeable(void*, uint16_t row, bool& out_dyeable, std::string& error) {
+    out_dyeable = false;
+    uint64_t off_dye = 0;
+    if (!cdal_build_supports(cdal::ids::ItemInfo::IsDyeable, 0) ||
+        cdal_value(cdal::ids::ItemInfo::IsDyeable, &off_dye) != CDAL_OK || off_dye > 0x1000) {
+        error = "ItemInfo::IsDyeable IDs unavailable on this build";
+        return false;
+    }
+    ItemLookupEnv env{};
+    if (!load_item_lookup_env(env)) {
+        error = "ItemInfoManager lookup IDs unresolved";
+        return false;
+    }
+    uint8_t flag = 0;
+    const int rc = seh_read_dyeable_byte(&env, static_cast<std::uintptr_t>(off_dye), row, flag);
+    if (rc == 1) { error = "item row not loaded in ItemInfoManager"; return false; }
+    if (rc != 0) { error = "failed reading ItemInfo::IsDyeable"; return false; }
+    out_dyeable = flag != 0;
+    return true;
+}
+} // namespace input_dye_api
+
+namespace wave21_api {
+void push_combat_damage(uint32_t target_key, uint32_t source_key, int64_t raw_delta,
+                        int32_t amount, uint32_t flags, uint8_t native_flag) noexcept;
+void push_attack_hit(uint32_t target_key, uint32_t attacker_key, int64_t raw_delta,
+                     int32_t amount, uint32_t flags, uint8_t native_flag) noexcept;
+void push_kill(uint32_t target_key, uint32_t killer_key, uint32_t flags, int64_t overkill) noexcept;
+void push_groggy_changed(uint32_t actor_key, bool groggy, bool add_mode, uint16_t selector, int32_t amount, int32_t stack_count) noexcept;
+}
+
+namespace server_queue {
+constexpr uint32_t max_queued_commands = 32;
+
+enum class CmdKind : uint8_t {
+    StatAdd = 0,
+    InventoryAdd = 1,
+    InventoryRemove = 2,
+    Teleport = 3,
+    ApplyBuff = 4,
+    RemoveBuff = 5,
+    ClearBuffs = 6,
+    AddGroggy = 7,
+    SyncFallDamage = 8,
+    SyncStatBonuses = 9,
+};
+
+enum class TickKind : uint8_t {
+    SetTime = 0,
+    SetWeather = 1,
+    ResetWeather = 2,
+    ClientInvAdd = 3,
+    ClientInvRemove = 4,
+    ClientTeleport = 5,
+    ClientEquip = 6,
+    ClientUnequip = 7,
+    RefreshContainers = 8,
+    OpenUiPanel = 9,
+    ClientApplyImpulse = 10,
+    ApplyResolutionScale = 11,
+    ApplyPartVisibility = 12,
+};
+
+struct Command {
+    CmdKind kind = CmdKind::StatAdd;
+    uint32_t target_key = 0;
+    uint32_t stat_id = 0;
+    int64_t delta = 0;
+    uint16_t row = 0;
+    uint16_t bucket = 0;
+    int16_t slot = 0;
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    bool has_yaw = false;
+    float yaw_deg = 0.0f;
+    uint32_t buff_duration_ms = 0;
+    uint16_t skill_row = 0xFFFFu;
+    uint32_t skill_level = 1;
+    uint32_t buff_index = 0;
+    uint32_t buff_uid = 0;
+    int32_t groggy_amount = 0;
+    uint16_t groggy_selector = 0xFFFFu;
+};
+
+struct TickCommand {
+    TickKind kind = TickKind::SetTime;
+    uint8_t hour = 0;
+    uint8_t minute = 0;
+    uint8_t second = 0;
+    bool same_day = false;
+    float precip = 0.0f;
+    float humidity = 0.0f;
+    float cloud = 0.0f;
+    float wind_dir = 0.0f;
+    float wind_speed = 0.0f;
+    float rain = 0.0f;
+    float snow = 0.0f;
+    WeatherAtmosphereOpts ex{};
+    uint32_t target_key = 0;
+    uint16_t row = 0;
+    uint16_t bucket = 0;
+    int16_t slot = 0;
+    uint16_t equip_index = 0;
+    uint16_t equip_slot_tag = 0xFFFFu;
+    int64_t delta = 0;
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    bool snap_ground = false;
+    char panel_name[64]{};
+    float scalar = 1.0f;
+    uint32_t impulse_type = 0;
+};
+
+thread_local bool g_in_bsx_inv_add = false;
+thread_local bool g_in_bsx_inv_remove = false;
+thread_local bool g_in_bsx_stat_add = false;
+thread_local bool g_in_bsx_impulse = false;
+thread_local bool g_in_bsx_groggy = false;
+
+constexpr uint8_t kBsxWeatherKey[16] = {
+    0x42, 0x53, 0x58, 0x4C, 0x57, 0x45, 0x41, 0x54,
+    0x48, 0x45, 0x52, 0x4F, 0x56, 0x52, 0x30, 0x31
+};
+
+struct State {
+    bool initialized = false;
+    using DrainHook = cdal::hooks::FunctionHook<void (*)(void*, void*, uint8_t, uint8_t*)>;
+    using TimeTickHook = cdal::hooks::FunctionHook<void (*)(void*, float)>;
+    using WeatherSimHook = cdal::hooks::FunctionHook<void (*)(void*, float)>;
+    using WeatherComposeHook = cdal::hooks::FunctionHook<void (*)(void*, float)>;
+    using WeatherWindPackHook = cdal::hooks::FunctionHook<void (*)(void**, void*)>;
+    using BoolEvalHook = cdal::hooks::FunctionHook<uint8_t (*)(void*, void*)>;
+    using DetectEvalHook = cdal::hooks::FunctionHook<uint8_t (*)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t)>;
+    using WantedStateHook = cdal::hooks::FunctionHook<uint8_t (*)(void*, uint64_t)>;
+    using CrimeTargetHook = cdal::hooks::FunctionHook<uint8_t (*)(void*, void*, void*, void*, uint8_t, uint64_t)>;
+    using WriteCameraPoseHook = cdal::hooks::FunctionHook<void (*)(void*, float*, float*, float*, float*, float*, float*)>;
+    using ComposeCameraHook = cdal::hooks::FunctionHook<void (*)(void*, void*, void*, void*)>;
+    using CameraGetTransformHook = cdal::hooks::FunctionHook<void* (*)(void*, void*)>;
+    using WorldMapSetZoomHook = cdal::hooks::FunctionHook<void (*)(void*, float)>;
+    using ChanceLookupHook = cdal::hooks::FunctionHook<int64_t (*)(void*, uint8_t, uint64_t)>;
+    using PartVisHook = cdal::hooks::FunctionHook<float (*)(void*, const uint32_t*, void*, uint8_t)>;
+    using SetMeshPartHook = cdal::hooks::FunctionHook<void (*)(void*, uint8_t, uint8_t)>;
+    using SetDecorationHook = cdal::hooks::FunctionHook<void (*)(void*, uint32_t, uint8_t, uint8_t)>;
+    using OpenPanelHook = cdal::hooks::FunctionHook<void* (*)(void*, const char*, const char*)>;
+    using ItemTimingHook = cdal::hooks::FunctionHook<void* (*)(void*, int64_t, uint16_t)>;
+    using ProgressRatioHook = cdal::hooks::FunctionHook<float (*)(void*, uint64_t)>;
+    using PetLooseHook = cdal::hooks::FunctionHook<uint8_t (*)(void*, void*)>;
+    using PetBodyHook = cdal::hooks::FunctionHook<uint8_t (*)(void*, void*)>;
+    using WantedSurchargeHook = cdal::hooks::FunctionHook<uint8_t (*)(uint8_t, int64_t*)>;
+    using WantedAllowsHook = cdal::hooks::FunctionHook<uint8_t (*)(void*, void*, uint16_t)>;
+    using MiniGameBanHook = cdal::hooks::FunctionHook<uint8_t (*)(void*, uint32_t)>;
+    using TrailByteHook = cdal::hooks::FunctionHook<uint64_t (*)(void*, uint64_t, uint64_t, uint64_t)>;
+    using EnqueueImpulseHook = cdal::hooks::FunctionHook<void* (*)(void*, const void*)>;
+    using UpdateGroggyHook = cdal::hooks::FunctionHook<void (*)(void*, uint8_t, uint16_t, int32_t)>;
+    using SetResScaleHook = cdal::hooks::FunctionHook<void (*)(void*, float)>;
+    DrainHook* drain_hook = nullptr;
+    TimeTickHook* time_hook = nullptr;
+    WeatherSimHook* weather_cloud_sim_hook = nullptr;
+    WeatherSimHook* weather_sim_hook = nullptr;
+    WeatherComposeHook* weather_compose_hook = nullptr;
+    WeatherWindPackHook* weather_wind_pack_hook = nullptr;
+    cdal::hooks::MidHook* scale_hook = nullptr;
+    std::atomic<bool> time_scale_active{false};
+    std::atomic<float> time_scale_value{1.0f};
+    std::atomic<bool> game_speed_active{false};
+    std::atomic<float> game_speed_value{1.0f};
+    cdal::hooks::MidHook* interact_hook_a = nullptr;
+    cdal::hooks::MidHook* interact_hook_b = nullptr;
+    std::atomic<bool> interact_hold_active{false};
+    std::atomic<float> interact_hold_seconds{0.0f};
+    cdal::hooks::MidHook* durability_hook = nullptr;
+    std::atomic<float> durability_wear_scale{1.0f};
+    cdal::hooks::MidHook* gather_hook = nullptr;
+    cdal::hooks::MidHook* adjust_amount_hook = nullptr;
+    std::atomic<int32_t> gather_mult{1};
+    std::atomic<uint64_t> last_gather_insert_ms{0};
+    std::atomic<uint64_t> last_server_scaled_ms{0};
+    std::atomic<uint16_t> last_server_scaled_row{0xFFFFu};
+    std::atomic<int64_t> last_server_scaled_amt{0};
+    cdal::hooks::MidHook* damage_hook = nullptr;
+    std::atomic<bool> combat_damage_obs{false};
+    cdal::hooks::MidHook* stat_rate_hook = nullptr;
+    cdal::hooks::MidHook* stat_delta_hook = nullptr;
+    cdal::hooks::MidHook* skill_oneoff_hook = nullptr;
+    std::uintptr_t addr_stat_def_client_root = 0;
+    std::uintptr_t off_stamina_selector = 0;
+    std::atomic<uint16_t> stamina_selector{0xFFFFu};
+    std::atomic<uint16_t> mp_selector{0xFFFFu};
+    std::atomic<std::uintptr_t> client_stamina_entry{0};
+    std::atomic<std::uintptr_t> server_stamina_entry{0};
+    std::atomic<std::uintptr_t> client_mp_entry{0};
+    std::atomic<std::uintptr_t> server_mp_entry{0};
+    std::atomic<float> damage_dealt_scale{1.0f};
+    std::atomic<float> damage_taken_scale{1.0f};
+    std::atomic<float> stamina_cost_scale{1.0f};
+    std::atomic<float> mp_cost_scale{1.0f};
+    cdal::hooks::MidHook* skill_xp_hook = nullptr;
+    std::atomic<float> skill_xp_mult{1.0f};
+    cdal::hooks::MidHook* ammo_hook = nullptr;
+    std::atomic<bool> ammo_saving_enabled{false};
+    cdal::hooks::MidHook* infinite_items_hook = nullptr;
+    std::atomic<int32_t> infinite_items_mode{0};
+    BoolEvalHook* flight_nofly_hook = nullptr;
+    BoolEvalHook* flight_town_hook = nullptr;
+    cdal::hooks::MidHook* flight_abyss_hook = nullptr;
+    cdal::hooks::MidHook* flight_blocked_hook = nullptr;
+    cdal::hooks::MidHook* flight_village_hook = nullptr;
+    cdal::hooks::MidHook* flight_roof_hook = nullptr;
+    std::atomic<bool> flight_freedom_enabled{false};
+    cdal::hooks::MidHook* movement_hook = nullptr;
+    std::atomic<bool> free_fly_enabled{false};
+    std::atomic<float> free_fly_speed{25.0f};
+    std::atomic<float> move_speed_scale{1.0f};
+    std::atomic<float> jump_scale_val{1.0f};
+    std::atomic<int64_t> last_fly_step_qpc{0};
+    std::atomic<std::uintptr_t> player_physics_body{0};
+    std::atomic<std::uintptr_t> client_player_actor{0};
+    std::atomic<std::uintptr_t> server_player_actor{0};
+    std::atomic<uint32_t> player_actor_key{0};
+    std::atomic<float> cam_fwd_x{0.0f};
+    std::atomic<float> cam_fwd_z{1.0f};
+    std::uintptr_t off_comp_char_ctrl = 0;
+    std::uintptr_t vt_client_char_ctrl = 0;
+    std::uintptr_t off_char_ctrl_move = 0;
+    std::uintptr_t off_move_physics_body = 0;
+    std::uintptr_t addr_view_renderer = 0;
+    std::uintptr_t off_vr_cam_pos = 0;
+    std::uintptr_t off_vr_active_cam = 0;
+    std::uintptr_t off_tsync_snapshot = 0;
+    std::uintptr_t off_tsync_rel_frame = 0;
+    cdal::hooks::MidHook* timewrap_hook = nullptr;
+    std::atomic<bool> no_timewrap_cooldown_enabled{false};
+    cdal::hooks::MidHook* parry_hook = nullptr;
+    cdal::hooks::MidHook* parry_timing_hook = nullptr;
+    std::atomic<float> parry_window_scale{1.0f};
+    cdal::hooks::MidHook* menu_scale_hook = nullptr;
+    std::uintptr_t off_menu_req_scale = 0;
+    std::atomic<bool> menu_time_scale_active{false};
+    std::atomic<float> menu_time_scale_value{0.3f};
+    cdal::hooks::MidHook* fov_store_hook = nullptr;
+    cdal::hooks::MidHook* fov_blend_hook = nullptr;
+    std::atomic<bool> camera_fov_active{false};
+    std::atomic<float> camera_fov_deg{70.0f};
+    DetectEvalHook* stealth_hook = nullptr;
+    std::atomic<bool> stealth_enabled{false};
+    WantedStateHook* wanted_eval_hook = nullptr;
+    CrimeTargetHook* wanted_crime_hook = nullptr;
+    std::atomic<bool> no_wanted_enabled{false};
+    cdal::hooks::MidHook* shop_price_hook = nullptr;
+    std::atomic<float> shop_price_scale{1.0f};
+    std::atomic<std::uintptr_t> client_player_container{0};
+    std::atomic<std::uintptr_t> server_player_container{0};
+    std::atomic<std::uintptr_t> client_player_char_ctrl{0};
+    uint64_t last_container_refresh_ms = 0;
+
+    // Wave B hooks & state
+    WriteCameraPoseHook* cam_pose_hook = nullptr;
+    ComposeCameraHook* compose_cam_hook = nullptr;
+    CameraGetTransformHook* cam_get_xform_hook = nullptr;
+    std::atomic<std::uintptr_t> main_camera_ptr{0};
+    std::atomic<bool> cam_pose_valid{false};
+    std::atomic<uint64_t> cam_pose_seq{0};
+    std::atomic<float> cam_pose_x{0.0f}, cam_pose_y{0.0f}, cam_pose_z{0.0f};
+    std::atomic<float> cam_pose_fwd_x{0.0f}, cam_pose_fwd_y{0.0f}, cam_pose_fwd_z{1.0f};
+    std::atomic<float> cam_pose_right_x{1.0f}, cam_pose_right_y{0.0f}, cam_pose_right_z{0.0f};
+    std::atomic<float> cam_pose_up_x{0.0f}, cam_pose_up_y{1.0f}, cam_pose_up_z{0.0f};
+    std::atomic<float> cam_pose_fov{0.0f};
+    std::atomic<bool> cam_has_proj{false};
+    std::atomic<float> cam_proj_x{0.0f}, cam_proj_y{0.0f};
+    std::atomic<float> cam_dir_sign{1.0f};
+    std::atomic<bool> cam_dir_sign_locked{false};
+    std::atomic<float> camera_roll_deg{0.0f};
+    std::atomic<bool> free_cam_enabled{false};
+    std::atomic<bool> free_cam_initialized{false};
+    std::atomic<bool> freecam_stepped_this_frame{false};
+    bool freecam_froze_anim = false;
+    std::atomic<float> free_cam_speed{20.0f};
+    std::atomic<float> free_cam_x{0.0f}, free_cam_y{0.0f}, free_cam_z{0.0f};
+    std::atomic<int64_t> last_freecam_qpc{0};
+    std::atomic<bool> dof_override_active{false};
+    std::atomic<bool> dof_enabled{false};
+    std::atomic<float> dof_focus_dist{5.0f}, dof_focal_len{35.0f}, dof_aperture{2.8f}, dof_bokeh_size{4.0f};
+    std::atomic<bool> dof_live_valid{false}, dof_live_enabled{false};
+    std::atomic<float> dof_live_focus{0.0f}, dof_live_focal{0.0f}, dof_live_aperture{0.0f}, dof_live_bokeh{0.0f};
+    WorldMapSetZoomHook* map_zoom_hook = nullptr;
+    std::atomic<bool> map_zoom_valid{false};
+    std::atomic<float> last_map_zoom{1.0f};
+    std::atomic<float> map_zoom_scale{1.0f};
+    cdal::hooks::MidHook* craft_buff_gate_hook = nullptr;
+    ChanceLookupHook* chance_lookup_hook = nullptr;
+    std::atomic<float> craft_cost_scale{1.0f};
+    ItemTimingHook* item_cooldown_hook = nullptr;
+    std::atomic<float> item_cooldown_scale{1.0f};
+    cdal::hooks::MidHook* loot_drop_hook = nullptr;
+    std::atomic<float> loot_drop_scale{1.0f};
+    cdal::hooks::MidHook* catch_quantity_hook = nullptr;
+    std::atomic<int32_t> catch_quantity_scale{1};
+    std::atomic<int32_t> fish_catch_multiplier{1};
+    std::atomic<int32_t> bug_catch_multiplier{1};
+    cdal::hooks::MidHook* trap_chance_hook = nullptr;
+    std::atomic<float> trap_chance_scale{1.0f};
+    cdal::hooks::MidHook* parry_range_hook = nullptr;
+    std::atomic<float> parry_range_scale{1.0f};
+    cdal_hook_handle wind_hook = 0;
+    ProgressRatioHook* conquest_gauge_hook = nullptr;
+    std::atomic<float> conquest_gauge_scale{1.0f};
+    cdal::hooks::MidHook* boss_rush_limit_hook = nullptr;
+    std::atomic<float> boss_rush_limit_scale{1.0f};
+    PetLooseHook* pet_loose_hook = nullptr;
+    std::atomic<bool> pet_loose_loot_blocked{false};
+    PetBodyHook* pet_body_hook = nullptr;
+    std::atomic<bool> pet_body_loot_blocked{false};
+    std::atomic<uint16_t> dead_loot_pet_row{0xFFFFu};
+    std::atomic<bool> dragon_anywhere_enabled{false};
+    cdal::hooks::MidHook* mount_display_hook = nullptr;
+    std::atomic<bool> mount_display_stamina_lock{false};
+    std::atomic<bool> mount_cmp_rdx{true};
+    std::atomic<bool> durability_uses_r15{false};
+    std::atomic<bool> craft_gate_uses_rcx{false};
+    std::atomic<bool> trap_cmp_rsi{false};
+    WantedSurchargeHook* wanted_surcharge_hook = nullptr;
+    WantedAllowsHook* wanted_allows_hook = nullptr;
+    std::atomic<bool> ignore_wanted_surcharge{false};
+    MiniGameBanHook* minigame_ban_hook = nullptr;
+    std::atomic<bool> minigame_ban_bypass{false};
+    TrailByteHook* trails_hook = nullptr;
+    std::atomic<bool> trails_enabled{true};
+    PartVisHook* part_vis_hook = nullptr;
+    std::uintptr_t addr_set_part_vis = 0;
+    std::uintptr_t addr_clear_part_vis = 0;
+    std::uintptr_t last_applied_mesh_set = 0;
+    bool part_vis_resync_needed = false;
+    std::atomic<uint32_t> active_part_override_count{0};
+    SetMeshPartHook* cust_mesh_hook = nullptr;
+    SetDecorationHook* cust_deco_hook = nullptr;
+    std::uintptr_t off_partvis_char_ctrl = 0;
+    std::uintptr_t addr_indexed_str_table = 0;
+    OpenPanelHook* ui_panel_hook = nullptr;
+    std::atomic<std::uintptr_t> last_ui_panel_mgr{0};
+    SRWLOCK aux_lock = SRWLOCK_INIT;
+    struct PartState {
+        uint32_t key = 0;
+        int8_t override_mode = -1;
+        float last_native = -1.0f;
+        std::string cached_name;
+        bool name_checked = false;
+    };
+    std::vector<PartState> parts;
+    bool cust_valid = false;
+    std::vector<std::pair<uint32_t, uint8_t>> cust_meshes;
+    std::string install_diag_summary;
+    std::vector<std::pair<uint32_t, uint8_t>> cust_decos;
+    struct ObservedPanel {
+        char name[64]{};
+        uint8_t len = 0;
+    };
+    ObservedPanel observed_ui_panels[64]{};
+    uint32_t observed_ui_panel_count = 0;
+
+    SRWLOCK lock = SRWLOCK_INIT;
+    std::atomic<uint32_t> queued_count{0};
+    Command queue[max_queued_commands]{};
+    uint32_t head = 0;
+    uint32_t count = 0;
+
+    std::atomic<uint32_t> tick_queued_count{0};
+    TickCommand tick_queue[max_queued_commands]{};
+    uint32_t tick_head = 0;
+    uint32_t tick_count = 0;
+    struct SavedClimateFields {
+        bool valid = false;
+        float precip = 0.0f;
+        float cloudiness = 0.0f;
+        float humidity = 0.0f;
+        float wind_speed = 0.0f;
+        float puddle_rate = 0.0f;
+        float snow_puddle_rate = 0.0f;
+        float snow_amount = 0.0f;
+        float snow_rate = 0.0f;
+        float wind_degree = 0.0f;
+        float rain_droplet_amount = 0.0f;
+        float rain_droplet_rate = 0.0f;
+        float snow = 0.0f;
+        float rain = 0.0f;
+        float dust_term_b = 0.0f;
+    };
+    std::atomic<bool> weather_override_active{false};
+    bool weather_climate_ready = false;
+    bool weather_saved = false;
+    float target_precip = 0.0f;
+    float target_cloudiness = 0.0f;
+    float target_humidity = 0.0f;
+    float target_wind_dir = 0.0f;
+    float target_wind_speed = 0.0f;
+    float target_rain = 0.0f;
+    float target_snow = 0.0f;
+    WeatherAtmosphereOpts target_atmos_ex{};
+    SavedClimateFields orig_climate_active{};
+    SavedClimateFields orig_climate_base{};
+    struct SavedAtmos2Fields {
+        bool valid = false;
+        float haze_density = 0.25f;
+        float sky_clarity = 1.0f;
+        float mist_density = 0.007f;
+        float mist_dist = 600.0f;
+        float cloud_base_density = 0.4f;
+        float cloud_fade_range = 0.0f;
+        float cirrus_density = 0.5f;
+        float cirrus_r = 1.0f;
+        float cirrus_g = 1.0f;
+        float cirrus_b = 1.0f;
+    };
+    SavedAtmos2Fields orig_atmos2_active{};
+    SavedAtmos2Fields orig_atmos2_base{};
+
+    std::uintptr_t addr_world_global = 0;
+    std::uintptr_t addr_char_root = 0;
+    std::uintptr_t addr_find_char_scope = 0;
+    std::uintptr_t addr_release_scope = 0;
+    std::uintptr_t addr_get_clock_ms = 0;
+    std::uintptr_t addr_apply_stat_delta = 0;
+    std::uintptr_t addr_get_stat_entry = 0;
+    std::uintptr_t addr_add_max_flat = 0;
+    std::uintptr_t addr_add_max_rate = 0;
+    std::uintptr_t vt_client_normal = 0;
+    std::uintptr_t vt_client_child = 0;
+    std::uintptr_t vt_server_normal = 0;
+    std::uintptr_t vt_server_child = 0;
+
+    std::uintptr_t off_world_actor_mgr = 0;
+    std::uintptr_t off_mgr_controlled = 0;
+    std::uintptr_t off_actor_key = 0;
+    std::uintptr_t off_actor_components = 0;
+    std::uintptr_t off_comp_status = 0;
+    std::uintptr_t off_status_container = 0;
+
+    // Optional Phase 2 inventory IDs.
+    bool inventory_ready = false;
+    ItemLookupEnv item_lookup{};
+    std::uintptr_t addr_find_client_scope = 0;
+    std::uintptr_t addr_item_get_by_row = 0;
+    std::uintptr_t addr_item_empty_row = 0;
+    std::uintptr_t addr_tr_item_construct = 0;
+    std::uintptr_t addr_usable_destroy = 0;
+    std::uintptr_t addr_inv_get_holder = 0;
+    std::uintptr_t addr_inv_get_item = 0;
+    std::uintptr_t addr_inv_get_bucket = 0;
+    std::uintptr_t addr_inv_insert_holder = 0;
+    std::uintptr_t addr_inv_apply = 0;
+    std::uintptr_t addr_inv_policy_byte = 0;
+    std::uintptr_t addr_inv_write_merge = 0;
+    std::uintptr_t addr_inv_remove_slot = 0;
+    std::uintptr_t addr_inv_free_planned = 0;
+    std::uintptr_t off_holder_buckets = 0;
+    std::uintptr_t off_holder_bucket_count = 0;
+    std::uintptr_t off_bucket_tag = 0;
+    std::uintptr_t off_item_row = 0;
+    std::uintptr_t off_item_amount = 0;
+    std::uintptr_t off_placement_stride = 0;
+    std::uintptr_t off_placement_slot = 0;
+    std::uintptr_t addr_usable_construct = 0;
+    std::uintptr_t addr_ui_inv_notify = 0;
+    std::uintptr_t off_tls_client_heap_flag = 0;
+    std::uintptr_t addr_mem_alloc_inst = 0;
+    std::uintptr_t addr_mem_free_client = 0;
+    std::uintptr_t addr_mem_free = 0;
+    std::uintptr_t off_item_max_stack = 0;
+    std::uintptr_t off_item_max_dur = 0;
+    std::uintptr_t off_item_cooldown = 0;
+    std::uintptr_t addr_difficulty_dword = 0;
+    std::uintptr_t addr_store_get_by_row = 0;
+    std::uintptr_t addr_buff_get_by_row = 0;
+
+    // Optional equipment actions (run on FieldTime::Tick thread).
+    bool equip_ready = false;
+    std::uintptr_t addr_req_equip = 0;
+    std::uintptr_t addr_client_unequip = 0;
+    std::uintptr_t addr_usable_copy = 0;
+    std::uintptr_t vt_client_equip = 0;
+    std::uintptr_t off_comp_equip = 0;
+
+    // Optional Phase 2 time & weather IDs (run on FieldTime::Tick thread).
+    bool time_ready = false;
+    bool weather_ready = false;
+    bool weather_ctrl_ready = false;
+    std::uintptr_t addr_field_get_time = 0;
+    std::uintptr_t addr_field_server_time = 0;
+    std::uintptr_t addr_field_client_time = 0;
+    std::uintptr_t addr_set_trigger_override = 0;
+    std::uintptr_t addr_ui_owner_root = 0;
+    std::uintptr_t off_world_render_mgr = 0;
+    std::uintptr_t off_render_weather_state = 0;
+    std::uintptr_t off_ws_resource = 0;
+    std::uintptr_t off_wr_climate = 0;
+    std::uintptr_t off_climate_rain = 0;
+    std::uintptr_t off_climate_snow = 0;
+
+    // Optional Phase 2 teleport IDs.
+    bool teleport_ready = false;
+    bool ground_snap_ready = false;
+    std::uintptr_t addr_init_teleport_desc = 0;
+    std::uintptr_t addr_teleport = 0;
+    std::uintptr_t addr_req_packed_pos = 0;
+    std::uintptr_t vt_client_tsync = 0;
+    std::uintptr_t off_comp_tsync = 0;
+    std::uintptr_t addr_ground_root_global = 0;
+    std::uintptr_t addr_ground_height_fn = 0;
+    std::atomic<bool> snap_cancel{false};
+    std::atomic<bool> snap_hold_gravity{false};
+    bool snap_active = false;
+    uint32_t snap_key = 0;
+    float snap_x = 0.0f;
+    float snap_z = 0.0f;
+    float snap_last_gy = 0.0f;
+    float snap_fallback_y = 0.0f;
+    bool snap_has_fallback_y = false;
+    int snap_stable_hits = 0;
+    uint64_t snap_start_ms = 0;
+    uint64_t snap_last_poll_ms = 0;
+
+    // Lua API 8 combat, regen, buffs, groggy, world, render state
+    std::atomic<float> attack_speed_scale{1.0f};
+    std::atomic<float> move_speed_stat_scale{1.0f};
+    std::atomic<float> action_speed_scale{1.0f};
+    std::atomic<uint64_t> last_player_attack_ms{0};
+    bool action_speed_was_active = false;
+    std::uintptr_t addr_anim_ease_slot = 0;
+    bool anim_ease_verified = false;
+    std::atomic<int64_t> hitstop_deadline_qpc{0};
+    std::atomic<float> hitstop_scale{0.05f};
+    std::atomic<float> knockback_scale{1.0f};
+    EnqueueImpulseHook* impulse_hook = nullptr;
+    std::atomic<float> life_steal_ratio{0.0f};
+    std::atomic<int64_t> pending_lifesteal_hp{0};
+    std::atomic<float> groggy_scale{1.0f};
+    std::atomic<bool> groggy_changed_obs{false};
+    UpdateGroggyHook* groggy_hook = nullptr;
+    std::atomic<float> hp_regen_scale{1.0f};
+    std::atomic<float> stamina_regen_scale{1.0f};
+    std::atomic<float> mp_regen_scale{1.0f};
+    std::atomic<bool> no_fall_damage_desired{false};
+    std::atomic<uint64_t> snap_nofall_until_ms{0};
+    uint64_t last_nofall_clear_ms = 0;
+    uint32_t fall_damage_applied_key = 0;
+    std::uintptr_t addr_fall_add = 0;
+    std::uintptr_t addr_fall_rem = 0;
+    std::atomic<float> day_speed_scale{1.0f};
+    cdal::hooks::MidHook* day_speed_hook = nullptr;
+    double day_speed_accum = 0.0;
+    std::atomic<bool> fast_travel_anywhere_enabled{false};
+    cdal::hooks::MidHook* fast_travel_hook = nullptr;
+    std::atomic<bool> resolution_scale_active{false};
+    std::atomic<float> resolution_scale_value{1.0f};
+    std::atomic<float> resolution_scale_orig{1.0f};
+    std::atomic<bool> res_orig_captured{false};
+    std::atomic<std::uintptr_t> render_device_ptr{0};
+    SetResScaleHook* res_scale_hook = nullptr;
+    std::atomic<bool> attack_hit_obs{false};
+    std::atomic<bool> kill_obs{false};
+    std::atomic<bool> has_stat_bonuses{false};
+    std::atomic<bool> stat_bonus_dirty{false};
+    std::atomic<std::uintptr_t> last_stat_bonus_actor{0};
+    struct StatBonusTable {
+        static constexpr uint32_t kCap = 128;
+        struct Entry {
+            uint32_t id = 0;
+            int64_t val = 0;
+        };
+        Entry entries[kCap]{};
+        uint32_t count = 0;
+
+        bool empty() const noexcept { return count == 0; }
+        void clear() noexcept { count = 0; }
+        bool find_val(uint32_t id, int64_t& out) const noexcept {
+            for (uint32_t i = 0; i < count; ++i) {
+                if (entries[i].id == id) {
+                    out = entries[i].val;
+                    return true;
+                }
+            }
+            return false;
+        }
+        bool set(uint32_t id, int64_t val) noexcept {
+            for (uint32_t i = 0; i < count; ++i) {
+                if (entries[i].id == id) {
+                    entries[i].val = val;
+                    return true;
+                }
+            }
+            if (count >= kCap) return false;
+            entries[count++] = {id, val};
+            return true;
+        }
+        void erase(uint32_t id) noexcept {
+            for (uint32_t i = 0; i < count; ++i) {
+                if (entries[i].id == id) {
+                    entries[i] = entries[count - 1];
+                    --count;
+                    return;
+                }
+            }
+        }
+    };
+    StatBonusTable stat_bonus_desired{};
+    StatBonusTable stat_bonus_applied{};
+    StatBonusTable stat_rate_desired{};
+    StatBonusTable stat_rate_applied{};
+    uint32_t cached_atk_spd_stat_id = 0xFFFFFFFFu;
+    uint32_t cached_mov_spd_stat_id = 0xFFFFFFFFu;
+};
+
+State state;
+
+bool seh_copy(void* dst, const void* src, std::size_t size) noexcept {
+    if (!dst || !src || !size) return false;
+    __try {
+        std::memcpy(dst, src, size);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool seh_write_u64(std::uintptr_t addr, uint64_t val) noexcept {
+    if (!addr) return false;
+    __try {
+        *reinterpret_cast<uint64_t*>(addr) = val;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+int seh_read_controlled_key(uint32_t& out_key) noexcept {
+    out_key = 0;
+    std::uintptr_t world = 0, mgr = 0, actor = 0, vtable = 0;
+    if (!seh_copy(&world, reinterpret_cast<const void*>(state.addr_world_global), sizeof world) || !world)
+        return 1;
+    if (!seh_copy(&mgr, reinterpret_cast<const void*>(world + state.off_world_actor_mgr), sizeof mgr) || !mgr)
+        return 1;
+    if (!seh_copy(&actor, reinterpret_cast<const void*>(mgr + state.off_mgr_controlled), sizeof actor) || !actor)
+        return 2;
+    if (!seh_copy(&vtable, reinterpret_cast<const void*>(actor), sizeof vtable))
+        return 3;
+    if (vtable != state.vt_client_normal && vtable != state.vt_client_child)
+        return 3;
+    uint32_t key = 0;
+    if (!seh_copy(&key, reinterpret_cast<const void*>(actor + state.off_actor_key), sizeof key) || !key)
+        return 4;
+    out_key = key;
+    return 0;
+}
+
+bool seh_read_client_player_pos(float& px, float& py, float& pz) noexcept {
+    px = py = pz = 0.0f;
+    if (!state.addr_world_global || !state.off_comp_tsync || !state.off_tsync_snapshot ||
+        !state.off_tsync_rel_frame || state.off_tsync_rel_frame >= 0x78u)
+        return false;
+    std::uintptr_t world = 0, mgr = 0, actor = 0, vtable = 0, comp = 0, tsync = 0, tsync_vt = 0, owner = 0;
+    if (!seh_copy(&world, reinterpret_cast<const void*>(state.addr_world_global), sizeof world) || !world ||
+        !seh_copy(&mgr, reinterpret_cast<const void*>(world + state.off_world_actor_mgr), sizeof mgr) || !mgr ||
+        !seh_copy(&actor, reinterpret_cast<const void*>(mgr + state.off_mgr_controlled), sizeof actor) || !actor ||
+        !seh_copy(&vtable, reinterpret_cast<const void*>(actor), sizeof vtable) ||
+        (vtable != state.vt_client_normal && vtable != state.vt_client_child) ||
+        !seh_copy(&comp, reinterpret_cast<const void*>(actor + state.off_actor_components), sizeof comp) || !comp ||
+        !seh_copy(&tsync, reinterpret_cast<const void*>(comp + state.off_comp_tsync), sizeof tsync) || !tsync ||
+        !seh_copy(&tsync_vt, reinterpret_cast<const void*>(tsync), sizeof tsync_vt) ||
+        tsync_vt != state.vt_client_tsync ||
+        !seh_copy(&owner, reinterpret_cast<const void*>(tsync + 8), sizeof owner) ||
+        owner != actor) {
+        return false;
+    }
+    unsigned char raw[0x78]{};
+    if (!seh_copy(raw, reinterpret_cast<const void*>(tsync + state.off_tsync_snapshot), sizeof raw))
+        return false;
+    double out[3]{};
+    const char* reason = nullptr;
+    if (!compute_world_position(raw, static_cast<std::size_t>(state.off_tsync_rel_frame), out, reason))
+        return false;
+    px = static_cast<float>(out[0]);
+    py = static_cast<float>(out[1]);
+    pz = static_cast<float>(out[2]);
+    return std::isfinite(px) && std::isfinite(py) && std::isfinite(pz);
+}
+
+void seh_refresh_stat_selectors() noexcept {
+    if (state.addr_stat_def_client_root && state.off_stamina_selector) {
+        std::uintptr_t p = 0;
+        if (seh_copy(&p, reinterpret_cast<const void*>(state.addr_stat_def_client_root), sizeof p) && p &&
+            seh_copy(&p, reinterpret_cast<const void*>(p + 0x0), sizeof p) && p &&
+            seh_copy(&p, reinterpret_cast<const void*>(p + 0x8), sizeof p) && p &&
+            seh_copy(&p, reinterpret_cast<const void*>(p + 0x10), sizeof p) && p) {
+            uint16_t sel = 0xFFFFu;
+            if (seh_copy(&sel, reinterpret_cast<const void*>(p + state.off_stamina_selector), sizeof sel) &&
+                sel != 0xFFFFu) {
+                state.stamina_selector.store(sel, std::memory_order_release);
+            }
+        }
+    }
+}
+
+bool seh_query_ground_height(float wx, float wz, float& out_y) noexcept {
+    out_y = 0.0f;
+    if (!state.ground_snap_ready || !state.addr_ground_root_global || !state.addr_ground_height_fn)
+        return false;
+    __try {
+        std::uintptr_t root = 0;
+        if (!seh_copy(&root, reinterpret_cast<const void*>(state.addr_ground_root_global), sizeof root) || !root)
+            return false;
+        std::uintptr_t mgr = 0;
+        if (!seh_copy(&mgr, reinterpret_cast<const void*>(root + 0x30), sizeof mgr) || !mgr)
+            return false;
+        std::uintptr_t vtable = 0;
+        if (!seh_copy(&vtable, reinterpret_cast<const void*>(mgr), sizeof vtable) || !vtable)
+            return false;
+        std::uintptr_t slot_fn = 0;
+        if (!seh_copy(&slot_fn, reinterpret_cast<const void*>(vtable + 0x220), sizeof slot_fn) || !slot_fn)
+            return false;
+        using get_query_obj_fn = void* (*)(void*);
+        void* query_obj = reinterpret_cast<get_query_obj_fn>(slot_fn)(reinterpret_cast<void*>(mgr));
+        if (!query_obj) return false;
+        const float pos[3] = { wx, 0.0f, wz };
+        float ground_y = 0.0f;
+        using query_height_fn = uint8_t (*)(void*, const float*, float*);
+        const uint8_t ok = reinterpret_cast<query_height_fn>(state.addr_ground_height_fn)(
+            query_obj, pos, &ground_y);
+        if (!ok || !std::isfinite(ground_y) || ground_y <= -400.0f || std::fabs(ground_y) < 1e-4f)
+            return false;
+        out_y = ground_y;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void seh_scale_gather_insert(uint64_t actor_reg, uint64_t vec_reg, int32_t mult) noexcept {
+    if (mult <= 1 || !actor_reg || !vec_reg) return;
+    if (!state.item_lookup.ready() || !state.off_item_max_stack) return;
+    uint32_t controlled_key = 0;
+    if (seh_read_controlled_key(controlled_key) != 0 || controlled_key == 0) return;
+    const auto actor = static_cast<std::uintptr_t>(actor_reg);
+    std::uintptr_t vtable = 0;
+    uint32_t actor_key = 0;
+    if (!seh_copy(&vtable, reinterpret_cast<const void*>(actor), sizeof vtable)) return;
+    const bool is_server = (vtable == state.vt_server_normal || vtable == state.vt_server_child);
+    const bool is_client = (vtable == state.vt_client_normal || vtable == state.vt_client_child);
+    if (!is_server && !is_client) return;
+    if (!seh_copy(&actor_key, reinterpret_cast<const void*>(actor + state.off_actor_key), sizeof actor_key) ||
+        actor_key != controlled_key)
+        return;
+    uint64_t vec_data = 0;
+    uint32_t vec_count = 0;
+    if (!seh_copy(&vec_data, reinterpret_cast<const void*>(vec_reg), sizeof vec_data) ||
+        !seh_copy(&vec_count, reinterpret_cast<const void*>(vec_reg + 8), sizeof vec_count))
+        return;
+    if (!vec_data || vec_count == 0 || vec_count > 32) return;
+    const uint64_t now_ms = GetTickCount64();
+    state.last_gather_insert_ms.store(now_ms, std::memory_order_release);
+    __try {
+        for (uint32_t i = 0; i < vec_count; ++i) {
+            const std::uintptr_t item = static_cast<std::uintptr_t>(vec_data) + static_cast<std::uintptr_t>(i) * 0xC8u;
+            uint16_t row = 0xFFFFu;
+            int64_t amount = 0;
+            if (!seh_copy(&row, reinterpret_cast<const void*>(item + state.off_item_row), sizeof row)) break;
+            if (row == 0xFFFFu || row == 2075u) continue;
+            if (!seh_copy(&amount, reinterpret_cast<const void*>(item + state.off_item_amount), sizeof amount)) break;
+            if (amount < 1 || amount > 50) continue;
+            if (is_client) {
+                const uint64_t s_ms = state.last_server_scaled_ms.load(std::memory_order_acquire);
+                const uint16_t s_row = state.last_server_scaled_row.load(std::memory_order_relaxed);
+                const int64_t s_amt = state.last_server_scaled_amt.load(std::memory_order_relaxed);
+                if (now_ms >= s_ms && (now_ms - s_ms) < 500 && row == s_row && amount == s_amt) {
+                    continue;
+                }
+            }
+            std::uintptr_t info = 0;
+            if (seh_resolve_item_info_row(&state.item_lookup, row, info) != 0 || !info) continue;
+            int64_t max_stack = 0;
+            if (!seh_copy(&max_stack, reinterpret_cast<const unsigned char*>(info) + state.off_item_max_stack, sizeof max_stack))
+                continue;
+            if (max_stack <= 1) continue;
+            int64_t scaled = amount * static_cast<int64_t>(mult);
+            if (scaled > max_stack) scaled = max_stack;
+            if (scaled > amount) {
+                std::memcpy(reinterpret_cast<unsigned char*>(item + state.off_item_amount), &scaled, sizeof scaled);
+                if (is_server) {
+                    state.last_server_scaled_row.store(row, std::memory_order_relaxed);
+                    state.last_server_scaled_amt.store(scaled, std::memory_order_relaxed);
+                    state.last_server_scaled_ms.store(now_ms, std::memory_order_release);
+                }
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+
+void seh_scale_adjust_amount(uint64_t item_reg, uint64_t& delta_reg, int32_t mult) noexcept {
+    if (mult <= 1 || !item_reg || g_in_bsx_inv_add) return;
+    if (!state.item_lookup.ready() || !state.off_item_max_stack ||
+        !state.off_item_row || !state.off_item_amount)
+        return;
+    const uint64_t now_ms = GetTickCount64();
+    const uint64_t last_ins = state.last_gather_insert_ms.load(std::memory_order_acquire);
+    if (now_ms >= last_ins && (now_ms - last_ins) <= 5) return;
+    const int64_t delta = static_cast<int64_t>(delta_reg);
+    if (delta < 1 || delta > 50) return;
+    const auto item = static_cast<std::uintptr_t>(item_reg);
+    uint16_t row = 0xFFFFu;
+    int64_t cur = 0;
+    if (!seh_copy(&row, reinterpret_cast<const void*>(item + state.off_item_row), sizeof row) ||
+        row == 0xFFFFu || row == 2075u)
+        return;
+    const uint64_t s_ms = state.last_server_scaled_ms.load(std::memory_order_acquire);
+    const uint16_t s_row = state.last_server_scaled_row.load(std::memory_order_relaxed);
+    const int64_t s_amt = state.last_server_scaled_amt.load(std::memory_order_relaxed);
+    if (now_ms >= s_ms && (now_ms - s_ms) < 500 && row == s_row && delta == s_amt)
+        return;
+    if (!seh_copy(&cur, reinterpret_cast<const void*>(item + state.off_item_amount), sizeof cur) || cur < 0)
+        return;
+    __try {
+        std::uintptr_t info = 0;
+        if (seh_resolve_item_info_row(&state.item_lookup, row, info) != 0 || !info) return;
+        int64_t max_stack = 0;
+        if (!seh_copy(&max_stack, reinterpret_cast<const unsigned char*>(info) + state.off_item_max_stack, sizeof max_stack))
+            return;
+        if (max_stack <= 1 || cur >= max_stack) return;
+        int64_t scaled = delta * static_cast<int64_t>(mult);
+        const int64_t room = max_stack - cur;
+        if (scaled > room) scaled = room;
+        if (scaled > delta) {
+            delta_reg = static_cast<uint64_t>(scaled);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+
+void seh_notify_client_inv_ui(uint32_t target_key, uint16_t bucket_tag, int16_t slot,
+                              uint16_t row, int64_t count, bool is_add) noexcept {
+    if (!state.addr_ui_inv_notify || !state.addr_usable_construct || !state.addr_usable_destroy ||
+        !state.addr_world_global)
+        return;
+    using tr_construct_fn = void* (*)(void*, const uint16_t*, int64_t);
+    using usable_construct_fn = void* (*)(void*);
+    using usable_destroy_fn = void (*)(void*);
+    using mem_alloc_inst_fn = void* (*)();
+    using mem_free_fn = void (*)(void*);
+    struct alignas(16) NativeVec {
+        uint64_t data = 0;
+        uint32_t count = 0;
+        uint32_t capacity = 0;
+    };
+    using ui_inv_notify_fn = void (*)(void* dispatcher, const void* item_value,
+                                      uint16_t bucket_tag, uint16_t slot,
+                                      NativeVec* out_vec, uint32_t actor_key,
+                                      uint8_t is_add_flag, uint8_t flag8, uint8_t is_remove_flag);
+    alignas(16) uint8_t item_buf[0xD0]{};
+    bool constructed = false;
+    NativeVec out_vec{};
+    __try {
+        std::uintptr_t world = 0, ui_mgr = 0, dispatcher = 0;
+        if (!seh_copy(&world, reinterpret_cast<const void*>(state.addr_world_global), sizeof world) || !world ||
+            !seh_copy(&ui_mgr, reinterpret_cast<const void*>(world + 0x80), sizeof ui_mgr) || !ui_mgr ||
+            !seh_copy(&dispatcher, reinterpret_cast<const void*>(ui_mgr + 0x340), sizeof dispatcher) || !dispatcher) {
+            return;
+        }
+        void* item_ptr = nullptr;
+        if (is_add && state.addr_tr_item_construct && row != 0xFFFFu) {
+            item_ptr = reinterpret_cast<tr_construct_fn>(state.addr_tr_item_construct)(
+                item_buf, &row, count > 0 ? count : 1);
+            constructed = (item_ptr != nullptr);
+        }
+        if (!item_ptr) {
+            item_ptr = reinterpret_cast<usable_construct_fn>(state.addr_usable_construct)(item_buf);
+            constructed = (item_ptr != nullptr);
+        }
+        if (!item_ptr) return;
+        const uint16_t notify_slot = (slot >= 0) ? static_cast<uint16_t>(slot) : static_cast<uint16_t>(0xFFFFu);
+        reinterpret_cast<ui_inv_notify_fn>(state.addr_ui_inv_notify)(
+            reinterpret_cast<void*>(dispatcher),
+            item_ptr,
+            bucket_tag,
+            notify_slot,
+            &out_vec,
+            target_key,
+            is_add ? 1u : 0u,
+            0u,
+            is_add ? 0u : 1u);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    if (out_vec.data != 0 && state.addr_mem_alloc_inst && state.addr_mem_free_client && state.addr_mem_free) {
+        __try {
+            (void)reinterpret_cast<mem_alloc_inst_fn>(state.addr_mem_alloc_inst)();
+            bool use_client_heap = false;
+            const auto teb = reinterpret_cast<const unsigned char*>(NtCurrentTeb());
+            const auto tls_arr = teb
+                ? *reinterpret_cast<const std::uintptr_t* const*>(teb + 0x58)
+                : nullptr;
+            if (tls_arr && state.off_tls_client_heap_flag != 0) {
+                std::uintptr_t tls0 = 0;
+                if (seh_copy(&tls0, tls_arr, sizeof tls0) && tls0) {
+                    uint8_t flag = 0;
+                    if (seh_copy(&flag, reinterpret_cast<const void*>(tls0 + state.off_tls_client_heap_flag), sizeof flag)) {
+                        use_client_heap = (flag != 0);
+                    }
+                }
+            }
+            const auto free_addr = use_client_heap ? state.addr_mem_free_client : state.addr_mem_free;
+            reinterpret_cast<mem_free_fn>(free_addr)(reinterpret_cast<void*>(out_vec.data));
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+    }
+    if (constructed) {
+        __try {
+            reinterpret_cast<usable_destroy_fn>(state.addr_usable_destroy)(item_buf);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+    }
+}
+
+bool seh_apply_stat_command(uint32_t target_key, uint32_t stat_id, int64_t delta) noexcept {
+    if (target_key == 0) {
+        target_key = state.player_actor_key.load(std::memory_order_acquire);
+        if (target_key == 0) return false;
+    }
+    using find_char_fn = void* (*)(void*, void*, uint32_t);
+    using release_scope_fn = void (*)(void*);
+    using get_clock_ms_fn = int64_t (*)();
+    using get_stat_entry_fn = void* (*)(void* container, uint16_t stat_id);
+    using apply_stat_delta_fn = void (*)(void*, uint16_t, int64_t, int64_t, void*,
+                                         uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, uint64_t*);
+
+    uint64_t scope[8]{};
+    bool scope_acquired = false;
+    bool applied = false;
+    const bool prev_in_add = g_in_bsx_stat_add;
+    g_in_bsx_stat_add = true;
+    __try {
+        std::uintptr_t root_wrapper = 0, char_mgr = 0;
+        if (!seh_copy(&root_wrapper, reinterpret_cast<const void*>(state.addr_char_root), sizeof root_wrapper) || !root_wrapper ||
+            !seh_copy(&char_mgr, reinterpret_cast<const void*>(root_wrapper), sizeof char_mgr) || !char_mgr) {
+            g_in_bsx_stat_add = prev_in_add;
+            return false;
+        }
+        reinterpret_cast<find_char_fn>(state.addr_find_char_scope)(
+            reinterpret_cast<void*>(char_mgr), scope, target_key);
+        scope_acquired = true;
+        const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        const auto actor = static_cast<std::uintptr_t>(scope[1]);
+        if (valid && actor) {
+            std::uintptr_t vtable = 0, comp = 0, status = 0, status_owner = 0, container = 0;
+            if (seh_copy(&vtable, reinterpret_cast<const void*>(actor), sizeof vtable) &&
+                (vtable == state.vt_server_normal || vtable == state.vt_server_child) &&
+                seh_copy(&comp, reinterpret_cast<const void*>(actor + state.off_actor_components), sizeof comp) && comp &&
+                seh_copy(&status, reinterpret_cast<const void*>(comp + state.off_comp_status), sizeof status) && status &&
+                seh_copy(&status_owner, reinterpret_cast<const void*>(status + 8), sizeof status_owner) && status_owner == actor &&
+                seh_copy(&container, reinterpret_cast<const void*>(status + state.off_status_container), sizeof container) && container) {
+                bool entry_ok = true;
+                if (state.addr_get_stat_entry) {
+                    entry_ok = reinterpret_cast<get_stat_entry_fn>(state.addr_get_stat_entry)(
+                        reinterpret_cast<void*>(container), static_cast<uint16_t>(stat_id)) != nullptr;
+                }
+                if (entry_ok) {
+                    const int64_t now_ms = reinterpret_cast<get_clock_ms_fn>(state.addr_get_clock_ms)();
+                    uint64_t applied_out = 0;
+                    reinterpret_cast<apply_stat_delta_fn>(state.addr_apply_stat_delta)(
+                        reinterpret_cast<void*>(container), static_cast<uint16_t>(stat_id), now_ms, delta,
+                        nullptr, 0, 0, 0x13, 0x0a, 0, &applied_out);
+                    applied = true;
+                }
+            }
+        }
+        reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope);
+        scope_acquired = false;
+        g_in_bsx_stat_add = prev_in_add;
+        return applied;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (scope_acquired) {
+            __try { reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+        g_in_bsx_stat_add = prev_in_add;
+        return false;
+    }
+}
+
+bool seh_apply_stat_rate_command(uint32_t target_key, uint32_t stat_id, int64_t rate_delta,
+                                 bool& used_rate_path) noexcept {
+    used_rate_path = false;
+    if (target_key == 0) {
+        target_key = state.player_actor_key.load(std::memory_order_acquire);
+        if (target_key == 0) return false;
+    }
+    using find_char_fn = void* (*)(void*, void*, uint32_t);
+    using release_scope_fn = void (*)(void*);
+    using get_clock_ms_fn = int64_t (*)();
+    using get_stat_entry_fn = void* (*)(void* container, uint16_t stat_id);
+    using add_max_rate_fn = void (*)(void*, uint16_t, int64_t, int64_t, uint8_t);
+    using add_max_flat_fn = void (*)(void*, uint16_t, int64_t, const int64_t*, uint8_t);
+    using apply_stat_delta_fn = void (*)(void*, uint16_t, int64_t, int64_t, void*,
+                                         uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, uint64_t*);
+
+    uint64_t scope[8]{};
+    bool scope_acquired = false;
+    bool applied = false;
+    const bool prev_in_add = g_in_bsx_stat_add;
+    g_in_bsx_stat_add = true;
+    __try {
+        std::uintptr_t root_wrapper = 0, char_mgr = 0;
+        if (!seh_copy(&root_wrapper, reinterpret_cast<const void*>(state.addr_char_root), sizeof root_wrapper) || !root_wrapper ||
+            !seh_copy(&char_mgr, reinterpret_cast<const void*>(root_wrapper), sizeof char_mgr) || !char_mgr) {
+            g_in_bsx_stat_add = prev_in_add;
+            return false;
+        }
+        reinterpret_cast<find_char_fn>(state.addr_find_char_scope)(
+            reinterpret_cast<void*>(char_mgr), scope, target_key);
+        scope_acquired = true;
+        const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        const auto actor = static_cast<std::uintptr_t>(scope[1]);
+        if (valid && actor) {
+            std::uintptr_t vtable = 0, comp = 0, status = 0, status_owner = 0, container = 0;
+            if (seh_copy(&vtable, reinterpret_cast<const void*>(actor), sizeof vtable) &&
+                (vtable == state.vt_server_normal || vtable == state.vt_server_child) &&
+                seh_copy(&comp, reinterpret_cast<const void*>(actor + state.off_actor_components), sizeof comp) && comp &&
+                seh_copy(&status, reinterpret_cast<const void*>(comp + state.off_comp_status), sizeof status) && status &&
+                seh_copy(&status_owner, reinterpret_cast<const void*>(status + 8), sizeof status_owner) && status_owner == actor &&
+                seh_copy(&container, reinterpret_cast<const void*>(status + state.off_status_container), sizeof container) && container) {
+                void* entry = nullptr;
+                if (state.addr_get_stat_entry) {
+                    entry = reinterpret_cast<get_stat_entry_fn>(state.addr_get_stat_entry)(
+                        reinterpret_cast<void*>(container), static_cast<uint16_t>(stat_id));
+                }
+                if (entry) {
+                    const int64_t now_ms = reinterpret_cast<get_clock_ms_fn>(state.addr_get_clock_ms)();
+                    int64_t base_max = 0;
+                    (void)seh_copy(&base_max, reinterpret_cast<const uint8_t*>(entry) + 0x58, sizeof base_max);
+                    if (base_max > 0 && state.addr_add_max_rate) {
+                        reinterpret_cast<add_max_rate_fn>(state.addr_add_max_rate)(
+                            reinterpret_cast<void*>(container), static_cast<uint16_t>(stat_id), now_ms, rate_delta, 1);
+                        used_rate_path = true;
+                        applied = true;
+                    } else if (state.addr_add_max_flat) {
+                        reinterpret_cast<add_max_flat_fn>(state.addr_add_max_flat)(
+                            reinterpret_cast<void*>(container), static_cast<uint16_t>(stat_id), now_ms, &rate_delta, 1);
+                        applied = true;
+                    } else if (state.addr_apply_stat_delta) {
+                        uint64_t applied_out = 0;
+                        reinterpret_cast<apply_stat_delta_fn>(state.addr_apply_stat_delta)(
+                            reinterpret_cast<void*>(container), static_cast<uint16_t>(stat_id), now_ms, rate_delta,
+                            nullptr, 0, 0, 0x13, 0x0a, 0, &applied_out);
+                        applied = true;
+                    }
+                }
+            }
+        }
+        reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope);
+        scope_acquired = false;
+        g_in_bsx_stat_add = prev_in_add;
+        return applied;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (scope_acquired) {
+            __try { reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+        g_in_bsx_stat_add = prev_in_add;
+        return false;
+    }
+}
+
+enum class StatBonusApplyStatus : uint8_t { Applied = 0, NoEntry = 1, TransientError = 2 };
+
+StatBonusApplyStatus seh_apply_stat_bonus_command(uint32_t target_key, uint32_t stat_id, int64_t flat_delta) noexcept {
+    if (target_key == 0) {
+        target_key = state.player_actor_key.load(std::memory_order_acquire);
+        if (target_key == 0) return StatBonusApplyStatus::TransientError;
+    }
+    using find_char_fn = void* (*)(void*, void*, uint32_t);
+    using release_scope_fn = void (*)(void*);
+    using get_clock_ms_fn = int64_t (*)();
+    using get_stat_entry_fn = void* (*)(void* container, uint16_t stat_id);
+    using add_max_flat_fn = void (*)(void*, uint16_t, int64_t, const int64_t*, uint8_t);
+    using apply_stat_delta_fn = void (*)(void*, uint16_t, int64_t, int64_t, void*,
+                                         uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, uint64_t*);
+
+    uint64_t scope[8]{};
+    bool scope_acquired = false;
+    StatBonusApplyStatus status = StatBonusApplyStatus::TransientError;
+    const bool prev_in_add = g_in_bsx_stat_add;
+    g_in_bsx_stat_add = true;
+    __try {
+        std::uintptr_t root_wrapper = 0, char_mgr = 0;
+        if (!seh_copy(&root_wrapper, reinterpret_cast<const void*>(state.addr_char_root), sizeof root_wrapper) || !root_wrapper ||
+            !seh_copy(&char_mgr, reinterpret_cast<const void*>(root_wrapper), sizeof char_mgr) || !char_mgr) {
+            g_in_bsx_stat_add = prev_in_add;
+            return StatBonusApplyStatus::TransientError;
+        }
+        reinterpret_cast<find_char_fn>(state.addr_find_char_scope)(
+            reinterpret_cast<void*>(char_mgr), scope, target_key);
+        scope_acquired = true;
+        const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        const auto actor = static_cast<std::uintptr_t>(scope[1]);
+        if (valid && actor) {
+            std::uintptr_t vtable = 0, comp = 0, status_comp = 0, status_owner = 0, container = 0;
+            if (seh_copy(&vtable, reinterpret_cast<const void*>(actor), sizeof vtable) &&
+                (vtable == state.vt_server_normal || vtable == state.vt_server_child) &&
+                seh_copy(&comp, reinterpret_cast<const void*>(actor + state.off_actor_components), sizeof comp) && comp &&
+                seh_copy(&status_comp, reinterpret_cast<const void*>(comp + state.off_comp_status), sizeof status_comp) && status_comp &&
+                seh_copy(&status_owner, reinterpret_cast<const void*>(status_comp + 8), sizeof status_owner) && status_owner == actor &&
+                seh_copy(&container, reinterpret_cast<const void*>(status_comp + state.off_status_container), sizeof container) && container) {
+                void* entry = nullptr;
+                bool entry_ok = true;
+                if (state.addr_get_stat_entry) {
+                    entry = reinterpret_cast<get_stat_entry_fn>(state.addr_get_stat_entry)(
+                        reinterpret_cast<void*>(container), static_cast<uint16_t>(stat_id));
+                    entry_ok = (entry != nullptr);
+                }
+                if (!entry_ok) {
+                    status = StatBonusApplyStatus::NoEntry;
+                } else {
+                    const int64_t now_ms = reinterpret_cast<get_clock_ms_fn>(state.addr_get_clock_ms)();
+                    if (state.addr_add_max_flat) {
+                        reinterpret_cast<add_max_flat_fn>(state.addr_add_max_flat)(
+                            reinterpret_cast<void*>(container), static_cast<uint16_t>(stat_id), now_ms, &flat_delta, 1);
+                        status = StatBonusApplyStatus::Applied;
+                    } else if (state.addr_apply_stat_delta) {
+                        uint64_t applied_out = 0;
+                        reinterpret_cast<apply_stat_delta_fn>(state.addr_apply_stat_delta)(
+                            reinterpret_cast<void*>(container), static_cast<uint16_t>(stat_id), now_ms, flat_delta,
+                            nullptr, 0, 0, 0x13, 0x0a, 0, &applied_out);
+                        status = StatBonusApplyStatus::Applied;
+                    }
+                }
+            }
+        }
+        reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope);
+        scope_acquired = false;
+        g_in_bsx_stat_add = prev_in_add;
+        return status;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (scope_acquired) {
+            __try { reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+        g_in_bsx_stat_add = prev_in_add;
+        return StatBonusApplyStatus::TransientError;
+    }
+}
+
+void enqueue_tick_best_effort(const TickCommand& cmd) noexcept;
+bool install_damage_hook(std::string& error);
+bool enable_combat_damage_observer(std::string& error);
+
+bool seh_inv_add_on_actor(std::uintptr_t actor, uint16_t row, int64_t count, const void* item_info,
+                          uint16_t* out_bucket_tag = nullptr, int16_t* out_slot = nullptr) noexcept {
+    using tr_item_construct_fn = void* (*)(void* buf, const uint16_t* row_ptr, int64_t count);
+    using usable_destroy_fn = void (*)(void* buf);
+    using get_holder_fn = void* (*)(void* actor);
+    using get_bucket_fn = void (*)(void* holder, uint16_t* out_tag, uint16_t row, uint8_t flag);
+    using insert_holder_fn = int32_t* (*)(void* bucket, int32_t* res, void* actor, void* in_vec,
+                                          int16_t extra_slots, void* out_vec, uint8_t f7, uint8_t f8, uint8_t f9);
+    using apply_planned_fn = int32_t* (*)(void* holder, int32_t* res, const void* placement, int16_t slot);
+    using policy_byte_fn = uint8_t (*)(void* holder);
+    using write_merge_fn = int32_t* (*)(void* bucket, int32_t* res, const void* placement, int16_t slot, uint8_t policy);
+    using free_planned_fn = void (*)(void* out_vec);
+
+    struct NativeVec {
+        void* data;
+        uint32_t count;
+        uint32_t capacity;
+    };
+
+    const bool prev_in_add = g_in_bsx_inv_add;
+    g_in_bsx_inv_add = true;
+    bool constructed = false;
+    alignas(16) unsigned char item_buf[0xC8]{};
+    NativeVec out_vec{nullptr, 0, 0};
+    bool applied = false;
+    uint16_t used_bucket = 0xFFFFu;
+    int16_t first_slot = -1;
+    __try {
+        void* holder = reinterpret_cast<get_holder_fn>(state.addr_inv_get_holder)(reinterpret_cast<void*>(actor));
+        if (holder) {
+            reinterpret_cast<tr_item_construct_fn>(state.addr_tr_item_construct)(item_buf, &row, count);
+            constructed = true;
+
+            uint16_t bucket_tag = 0xFFFF;
+            reinterpret_cast<get_bucket_fn>(state.addr_inv_get_bucket)(holder, &bucket_tag, row, 0);
+            if (bucket_tag == 0xFFFF && item_info) {
+                (void)seh_copy(&bucket_tag,
+                    reinterpret_cast<const unsigned char*>(item_info) + 0x248, sizeof bucket_tag);
+            }
+
+            std::uintptr_t buckets_ptr = 0;
+            uint32_t bucket_count = 0;
+            void* target_bucket = nullptr;
+            if (seh_copy(&buckets_ptr,
+                    reinterpret_cast<const unsigned char*>(holder) + state.off_holder_buckets, sizeof buckets_ptr) &&
+                buckets_ptr &&
+                seh_copy(&bucket_count,
+                    reinterpret_cast<const unsigned char*>(holder) + state.off_holder_bucket_count, sizeof bucket_count) &&
+                bucket_count <= 256) {
+                for (uint32_t i = 0; i < bucket_count; ++i) {
+                    std::uintptr_t b_ptr = 0;
+                    uint16_t tag = 0xFFFF;
+                    if (seh_copy(&b_ptr, reinterpret_cast<const void*>(buckets_ptr + i * sizeof(std::uintptr_t)), sizeof b_ptr) &&
+                        b_ptr &&
+                        seh_copy(&tag, reinterpret_cast<const void*>(b_ptr + state.off_bucket_tag), sizeof tag) &&
+                        tag == bucket_tag) {
+                        target_bucket = reinterpret_cast<void*>(b_ptr);
+                        break;
+                    }
+                }
+            }
+
+            if (target_bucket) {
+                NativeVec in_vec{item_buf, 1, 1};
+                int32_t plan_res = -1;
+                reinterpret_cast<insert_holder_fn>(state.addr_inv_insert_holder)(
+                    target_bucket, &plan_res, reinterpret_cast<void*>(actor),
+                    &in_vec, 0, &out_vec, 0, 0, 1);
+                if (plan_res == 0 && out_vec.data && out_vec.count > 0 && out_vec.count <= 40) {
+                    for (uint32_t p = 0; p < out_vec.count; ++p) {
+                        const auto* placement = reinterpret_cast<const unsigned char*>(out_vec.data) +
+                            static_cast<std::size_t>(p) * state.off_placement_stride;
+                        int16_t slot = -1;
+                        if (seh_copy(&slot, placement + state.off_placement_slot, sizeof slot)) {
+                            int32_t ares = -1;
+                            if (state.addr_inv_apply) {
+                                reinterpret_cast<apply_planned_fn>(state.addr_inv_apply)(holder, &ares, placement, slot);
+                            } else {
+                                const uint8_t policy =
+                                    reinterpret_cast<policy_byte_fn>(state.addr_inv_policy_byte)(holder);
+                                reinterpret_cast<write_merge_fn>(state.addr_inv_write_merge)(
+                                    target_bucket, &ares, placement, slot, policy);
+                            }
+                            if (first_slot < 0) first_slot = slot;
+                        }
+                    }
+                    used_bucket = bucket_tag;
+                    applied = true;
+                }
+            }
+        }
+        if (out_vec.data) {
+            reinterpret_cast<free_planned_fn>(state.addr_inv_free_planned)(&out_vec);
+            out_vec = {};
+        }
+        if (constructed) {
+            reinterpret_cast<usable_destroy_fn>(state.addr_usable_destroy)(item_buf);
+            constructed = false;
+        }
+        if (applied) {
+            if (out_bucket_tag) *out_bucket_tag = used_bucket;
+            if (out_slot) *out_slot = first_slot;
+        }
+        g_in_bsx_inv_add = prev_in_add;
+        return applied;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (out_vec.data) {
+            __try { reinterpret_cast<free_planned_fn>(state.addr_inv_free_planned)(&out_vec); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+        if (constructed) {
+            __try { reinterpret_cast<usable_destroy_fn>(state.addr_usable_destroy)(item_buf); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+        g_in_bsx_inv_add = prev_in_add;
+        return false;
+    }
+}
+
+bool seh_inv_remove_on_actor(std::uintptr_t actor, uint16_t bucket, int16_t slot, int64_t count) noexcept {
+    using get_holder_fn = void* (*)(void* actor);
+    using get_item_fn = const void* (*)(void* holder, uint16_t bucket, int16_t slot);
+    using remove_slot_fn = int32_t* (*)(void* holder, int32_t* res, uint16_t bucket, int16_t slot, int64_t amount);
+    __try {
+        void* holder = reinterpret_cast<get_holder_fn>(state.addr_inv_get_holder)(reinterpret_cast<void*>(actor));
+        if (!holder) return false;
+        const void* item = reinterpret_cast<get_item_fn>(state.addr_inv_get_item)(holder, bucket, slot);
+        uint16_t item_row = 0xFFFF;
+        int64_t item_amount = 0;
+        if (item &&
+            seh_copy(&item_row, reinterpret_cast<const unsigned char*>(item) + state.off_item_row, sizeof item_row) &&
+            item_row != 0xFFFF &&
+            seh_copy(&item_amount, reinterpret_cast<const unsigned char*>(item) + state.off_item_amount, sizeof item_amount) &&
+            item_amount >= count) {
+            int32_t rres = -1;
+            const bool prev_in_rem = g_in_bsx_inv_remove;
+            g_in_bsx_inv_remove = true;
+            __try {
+                reinterpret_cast<remove_slot_fn>(state.addr_inv_remove_slot)(holder, &rres, bucket, slot, count);
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+                g_in_bsx_inv_remove = prev_in_rem;
+                return false;
+            }
+            g_in_bsx_inv_remove = prev_in_rem;
+            return rres == 0;
+        }
+        return false;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void seh_apply_tick_client_inv(bool is_add, uint32_t target_key, uint16_t row,
+                               uint16_t bucket, int16_t slot, int64_t count) noexcept {
+    if (!state.inventory_ready || !state.addr_find_client_scope) return;
+    using find_client_fn = void* (*)(void*, void*, uint32_t);
+    using release_scope_fn = void (*)(void*);
+
+    uint64_t scope[8]{};
+    bool scope_acquired = false;
+    __try {
+        const void* item_info = nullptr;
+        if (is_add) {
+            std::uintptr_t item_addr = 0;
+            if (seh_resolve_item_info_row(&state.item_lookup, row, item_addr) != 0 || !item_addr)
+                return;
+            item_info = reinterpret_cast<const void*>(item_addr);
+        }
+        std::uintptr_t world = 0, mgr = 0;
+        if (!seh_copy(&world, reinterpret_cast<const void*>(state.addr_world_global), sizeof world) || !world ||
+            !seh_copy(&mgr, reinterpret_cast<const void*>(world + state.off_world_actor_mgr), sizeof mgr) || !mgr)
+            return;
+        reinterpret_cast<find_client_fn>(state.addr_find_client_scope)(
+            reinterpret_cast<void*>(mgr), scope, target_key);
+        scope_acquired = true;
+        const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        const auto actor = static_cast<std::uintptr_t>(scope[1]);
+        std::uintptr_t vtable = 0;
+        bool notify_add = false;
+        bool notify_remove = false;
+        uint16_t notify_bucket = bucket;
+        int16_t notify_slot = slot;
+        if (valid && actor &&
+            seh_copy(&vtable, reinterpret_cast<const void*>(actor), sizeof vtable) &&
+            (vtable == state.vt_client_normal || vtable == state.vt_client_child)) {
+            if (is_add)
+                notify_add = seh_inv_add_on_actor(actor, row, count, item_info, &notify_bucket, &notify_slot);
+            else
+                notify_remove = seh_inv_remove_on_actor(actor, bucket, slot, count);
+        }
+        reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope);
+        scope_acquired = false;
+        if (notify_add)
+            seh_notify_client_inv_ui(target_key, notify_bucket, notify_slot, row, count, true);
+        else if (notify_remove)
+            seh_notify_client_inv_ui(target_key, bucket, slot, 0xFFFFu, count, false);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (scope_acquired) {
+            __try { reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+    }
+}
+
+bool seh_apply_inventory_add(uint32_t target_key, uint16_t row, int64_t count) noexcept {
+    if (!state.inventory_ready || count <= 0) return false;
+    using find_char_fn = void* (*)(void*, void*, uint32_t);
+    using release_scope_fn = void (*)(void*);
+
+    uint64_t scope[8]{};
+    bool scope_acquired = false;
+    bool applied = false;
+    __try {
+        std::uintptr_t item_addr = 0;
+        if (seh_resolve_item_info_row(&state.item_lookup, row, item_addr) != 0 || !item_addr)
+            return false;
+        const void* item_info = reinterpret_cast<const void*>(item_addr);
+
+        std::uintptr_t root_wrapper = 0, char_mgr = 0;
+        if (!seh_copy(&root_wrapper, reinterpret_cast<const void*>(state.addr_char_root), sizeof root_wrapper) || !root_wrapper ||
+            !seh_copy(&char_mgr, reinterpret_cast<const void*>(root_wrapper), sizeof char_mgr) || !char_mgr)
+            return false;
+
+        reinterpret_cast<find_char_fn>(state.addr_find_char_scope)(
+            reinterpret_cast<void*>(char_mgr), scope, target_key);
+        scope_acquired = true;
+        const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        const auto actor = static_cast<std::uintptr_t>(scope[1]);
+        std::uintptr_t vtable = 0;
+        if (valid && actor &&
+            seh_copy(&vtable, reinterpret_cast<const void*>(actor), sizeof vtable) &&
+            (vtable == state.vt_server_normal || vtable == state.vt_server_child)) {
+            applied = seh_inv_add_on_actor(actor, row, count, item_info);
+        }
+        reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope);
+        scope_acquired = false;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (scope_acquired) {
+            __try { reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+        return false;
+    }
+    if (applied) {
+        TickCommand mirror{};
+        mirror.kind = TickKind::ClientInvAdd;
+        mirror.target_key = target_key;
+        mirror.row = row;
+        mirror.delta = count;
+        enqueue_tick_best_effort(mirror);
+    }
+    return applied;
+}
+
+bool seh_apply_inventory_remove(uint32_t target_key, uint16_t bucket, int16_t slot, int64_t count) noexcept {
+    if (!state.inventory_ready || count <= 0 || slot < 0) return false;
+    using find_char_fn = void* (*)(void*, void*, uint32_t);
+    using release_scope_fn = void (*)(void*);
+
+    uint64_t scope[8]{};
+    bool scope_acquired = false;
+    bool removed = false;
+    __try {
+        std::uintptr_t root_wrapper = 0, char_mgr = 0;
+        if (!seh_copy(&root_wrapper, reinterpret_cast<const void*>(state.addr_char_root), sizeof root_wrapper) || !root_wrapper ||
+            !seh_copy(&char_mgr, reinterpret_cast<const void*>(root_wrapper), sizeof char_mgr) || !char_mgr)
+            return false;
+        reinterpret_cast<find_char_fn>(state.addr_find_char_scope)(
+            reinterpret_cast<void*>(char_mgr), scope, target_key);
+        scope_acquired = true;
+        const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        const auto actor = static_cast<std::uintptr_t>(scope[1]);
+        std::uintptr_t vtable = 0;
+        if (valid && actor &&
+            seh_copy(&vtable, reinterpret_cast<const void*>(actor), sizeof vtable) &&
+            (vtable == state.vt_server_normal || vtable == state.vt_server_child)) {
+            removed = seh_inv_remove_on_actor(actor, bucket, slot, count);
+        }
+        reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope);
+        scope_acquired = false;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (scope_acquired) {
+            __try { reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+        return false;
+    }
+    if (removed) {
+        TickCommand mirror{};
+        mirror.kind = TickKind::ClientInvRemove;
+        mirror.target_key = target_key;
+        mirror.bucket = bucket;
+        mirror.slot = slot;
+        mirror.delta = count;
+        enqueue_tick_best_effort(mirror);
+    }
+    return removed;
+}
+
+bool seh_apply_teleport(uint32_t target_key, float x, float y, float z, bool has_yaw, float yaw_deg) noexcept {
+    if (!state.teleport_ready) return false;
+    using find_char_fn = void* (*)(void*, void*, uint32_t);
+    using release_scope_fn = void (*)(void*);
+    using get_clock_ms_fn = uint64_t (*)();
+    using init_desc_fn = void* (*)(void* desc);
+    using teleport_fn = int32_t* (*)(void* tsync, int32_t* res, const void* desc, uint8_t f4, uint8_t f5, uint8_t f6);
+
+    uint64_t scope[8]{};
+    bool scope_acquired = false;
+    bool applied = false;
+    float qy = 0.0f, qw = 1.0f;
+    if (has_yaw) {
+        constexpr double deg_to_rad = 0.017453292519943295769;
+        const double half = static_cast<double>(yaw_deg) * deg_to_rad * 0.5;
+        qy = static_cast<float>(std::sin(half));
+        qw = static_cast<float>(std::cos(half));
+    }
+    __try {
+        std::uintptr_t root_wrapper = 0, char_mgr = 0;
+        if (!seh_copy(&root_wrapper, reinterpret_cast<const void*>(state.addr_char_root), sizeof root_wrapper) || !root_wrapper ||
+            !seh_copy(&char_mgr, reinterpret_cast<const void*>(root_wrapper), sizeof char_mgr) || !char_mgr)
+            return false;
+        reinterpret_cast<find_char_fn>(state.addr_find_char_scope)(
+            reinterpret_cast<void*>(char_mgr), scope, target_key);
+        scope_acquired = true;
+        const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        const auto actor = static_cast<std::uintptr_t>(scope[1]);
+        std::uintptr_t vtable = 0, comp = 0, tsync = 0;
+        if (valid && actor &&
+            seh_copy(&vtable, reinterpret_cast<const void*>(actor), sizeof vtable) &&
+            (vtable == state.vt_server_normal || vtable == state.vt_server_child) &&
+            seh_copy(&comp, reinterpret_cast<const void*>(actor + state.off_actor_components), sizeof comp) && comp &&
+            seh_copy(&tsync, reinterpret_cast<const void*>(comp + state.off_comp_tsync), sizeof tsync) && tsync) {
+            alignas(16) unsigned char desc[0xE0]{};
+            reinterpret_cast<init_desc_fn>(state.addr_init_teleport_desc)(desc);
+            *reinterpret_cast<double*>(desc + 0x88) = 0.0078125;
+            *reinterpret_cast<float*>(desc + 0x90) = 1.0f;
+            *reinterpret_cast<float*>(desc + 0xA0) = 1.0f;
+            *reinterpret_cast<float*>(desc + 0xB0) = 0.0f;
+            *reinterpret_cast<float*>(desc + 0xB4) = qy;
+            *reinterpret_cast<float*>(desc + 0xB8) = 0.0f;
+            *reinterpret_cast<float*>(desc + 0xBC) = qw;
+            *reinterpret_cast<float*>(desc + 0xC0) = x;
+            *reinterpret_cast<float*>(desc + 0xC4) = y;
+            *reinterpret_cast<float*>(desc + 0xC8) = z;
+            *reinterpret_cast<uint64_t*>(desc + 0xD0) =
+                reinterpret_cast<get_clock_ms_fn>(state.addr_get_clock_ms)();
+            desc[0xDD] = 1;
+            int32_t tres = 0;
+            reinterpret_cast<teleport_fn>(state.addr_teleport)(
+                reinterpret_cast<void*>(tsync), &tres, desc, 1, 1, 1);
+            applied = true;
+        }
+        reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope);
+        scope_acquired = false;
+        return applied;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (scope_acquired) {
+            __try { reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+        return false;
+    }
+}
+
+void seh_apply_tick_time(void* field_time_mgr, uint8_t hour, uint8_t minute, uint8_t second, bool same_day) noexcept {
+    if (!state.time_ready || !field_time_mgr) return;
+#pragma pack(push, 1)
+    struct FieldTimeSnap32 {
+        uint32_t day;
+        uint32_t hour;
+        uint32_t minute;
+        uint32_t second;
+        uint32_t millisecond;
+        uint8_t day_mod_7;
+        uint8_t unk15;
+        uint16_t speed;
+        uint64_t stamp;
+    };
+#pragma pack(pop)
+    static_assert(sizeof(FieldTimeSnap32) == 32);
+
+    using get_time_fn = void* (*)(void* field_obj, void* out_32);
+    using get_clock_ms_fn = uint64_t (*)();
+    __try {
+        FieldTimeSnap32 snap{};
+        bool got_snap = false;
+        std::uintptr_t field_obj_ptr = 0, field_obj = 0;
+        if (seh_copy(&field_obj_ptr, reinterpret_cast<const unsigned char*>(field_time_mgr) + 0x20, sizeof field_obj_ptr) &&
+            field_obj_ptr &&
+            seh_copy(&field_obj, reinterpret_cast<const void*>(field_obj_ptr), sizeof field_obj) &&
+            field_obj) {
+            reinterpret_cast<get_time_fn>(state.addr_field_get_time)(reinterpret_cast<void*>(field_obj), &snap);
+            got_snap = true;
+        }
+        if (!got_snap) {
+            if (!seh_copy(&snap, reinterpret_cast<const void*>(state.addr_field_client_time), sizeof snap))
+                return;
+        }
+        const uint32_t old_secs = snap.hour * 3600u + snap.minute * 60u + snap.second;
+        const uint32_t new_secs = static_cast<uint32_t>(hour) * 3600u +
+            static_cast<uint32_t>(minute) * 60u + static_cast<uint32_t>(second);
+        if (!same_day && new_secs <= old_secs) {
+            ++snap.day;
+        }
+        snap.hour = hour;
+        snap.minute = minute;
+        snap.second = second;
+        snap.millisecond = 0;
+        snap.day_mod_7 = static_cast<uint8_t>(snap.day % 7u);
+        snap.stamp = reinterpret_cast<get_clock_ms_fn>(state.addr_get_clock_ms)();
+
+        std::memcpy(reinterpret_cast<void*>(state.addr_field_server_time), &snap, sizeof snap);
+        std::memcpy(reinterpret_cast<void*>(state.addr_field_client_time), &snap, sizeof snap);
+        uint8_t use_local = 0;
+        if (seh_copy(&use_local, reinterpret_cast<const unsigned char*>(field_time_mgr) + 0x29, sizeof use_local) &&
+            use_local != 0) {
+            std::memcpy(reinterpret_cast<unsigned char*>(field_time_mgr) + 0x30, &snap, sizeof snap);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+
+bool seh_is_canon_ptr(std::uintptr_t p) noexcept {
+    return p >= 0x10000ULL && p < 0x00007FFFFFFFFFFFULL;
+}
+
+bool seh_walk_weather_climate(std::uintptr_t& out_ws, std::uintptr_t& out_climate) noexcept {
+    out_ws = 0;
+    out_climate = 0;
+    if (!state.weather_climate_ready || !state.addr_world_global) return false;
+    std::uintptr_t world = 0, render = 0, ws = 0, res = 0, clim = 0;
+    if (!seh_copy(&world, reinterpret_cast<const void*>(state.addr_world_global), sizeof world) || !seh_is_canon_ptr(world) ||
+        !seh_copy(&render, reinterpret_cast<const void*>(world + state.off_world_render_mgr), sizeof render) || !seh_is_canon_ptr(render) ||
+        !seh_copy(&ws, reinterpret_cast<const void*>(render + state.off_render_weather_state), sizeof ws) || !seh_is_canon_ptr(ws) ||
+        !seh_copy(&res, reinterpret_cast<const void*>(ws + state.off_ws_resource), sizeof res) || !seh_is_canon_ptr(res) ||
+        !seh_copy(&clim, reinterpret_cast<const void*>(res + state.off_wr_climate), sizeof clim) || !seh_is_canon_ptr(clim))
+        return false;
+    out_ws = ws;
+    out_climate = clim;
+    return true;
+}
+
+bool seh_walk_weather_base_climate(std::uintptr_t ws, std::uintptr_t& out_base_clim) noexcept {
+    out_base_clim = 0;
+    if (!seh_is_canon_ptr(ws)) return false;
+    std::uintptr_t p68 = 0, p70 = 0, base_clim = 0;
+    if (!seh_copy(&p68, reinterpret_cast<const void*>(ws + 0x68), sizeof p68) || !seh_is_canon_ptr(p68) ||
+        !seh_copy(&p70, reinterpret_cast<const void*>(p68 + 0x70), sizeof p70) || !seh_is_canon_ptr(p70) ||
+        p70 <= 0x28u ||
+        !seh_copy(&base_clim, reinterpret_cast<const void*>(p70 - 0x28u + 0x48u), sizeof base_clim) ||
+        !seh_is_canon_ptr(base_clim)) {
+        return false;
+    }
+    out_base_clim = base_clim;
+    return true;
+}
+
+bool seh_walk_weather_atmos2(std::uintptr_t ws, std::uintptr_t& out_atmos2) noexcept {
+    out_atmos2 = 0;
+    if (!state.weather_climate_ready || !seh_is_canon_ptr(ws)) return false;
+    std::uintptr_t res = 0, atmos2 = 0;
+    if (!seh_copy(&res, reinterpret_cast<const void*>(ws + state.off_ws_resource), sizeof res) || !seh_is_canon_ptr(res) ||
+        !seh_copy(&atmos2, reinterpret_cast<const void*>(res + state.off_wr_climate + 8u), sizeof atmos2) ||
+        !seh_is_canon_ptr(atmos2)) {
+        return false;
+    }
+    out_atmos2 = atmos2;
+    return true;
+}
+
+bool seh_walk_weather_base_atmos2(std::uintptr_t ws, std::uintptr_t& out_base_atmos2) noexcept {
+    out_base_atmos2 = 0;
+    if (!seh_is_canon_ptr(ws)) return false;
+    std::uintptr_t p68 = 0, p70 = 0, base_atmos2 = 0;
+    if (!seh_copy(&p68, reinterpret_cast<const void*>(ws + 0x68), sizeof p68) || !seh_is_canon_ptr(p68) ||
+        !seh_copy(&p70, reinterpret_cast<const void*>(p68 + 0x70), sizeof p70) || !seh_is_canon_ptr(p70) ||
+        p70 <= 0x28u ||
+        !seh_copy(&base_atmos2, reinterpret_cast<const void*>(p70 - 0x28u + 0x50u), sizeof base_atmos2) ||
+        !seh_is_canon_ptr(base_atmos2)) {
+        return false;
+    }
+    out_base_atmos2 = base_atmos2;
+    return true;
+}
+
+void seh_save_atmos2_fields(std::uintptr_t a, State::SavedAtmos2Fields& out) noexcept {
+    out = {};
+    if (!seh_is_canon_ptr(a)) return;
+    if (!seh_copy(&out.cloud_base_density, reinterpret_cast<const void*>(a + 0xACu), sizeof(float)) ||
+        !seh_copy(&out.cirrus_density, reinterpret_cast<const void*>(a + 0xD8u), sizeof(float))) {
+        return;
+    }
+    (void)seh_copy(&out.haze_density, reinterpret_cast<const void*>(a + 0x88u), sizeof(float));
+    (void)seh_copy(&out.sky_clarity, reinterpret_cast<const void*>(a + 0x8Cu), sizeof(float));
+    (void)seh_copy(&out.mist_density, reinterpret_cast<const void*>(a + 0x9Cu), sizeof(float));
+    (void)seh_copy(&out.mist_dist, reinterpret_cast<const void*>(a + 0xA0u), sizeof(float));
+    (void)seh_copy(&out.cloud_fade_range, reinterpret_cast<const void*>(a + 0xC8u), sizeof(float));
+    (void)seh_copy(&out.cirrus_r, reinterpret_cast<const void*>(a + 0xDCu), sizeof(float));
+    (void)seh_copy(&out.cirrus_g, reinterpret_cast<const void*>(a + 0xE0u), sizeof(float));
+    (void)seh_copy(&out.cirrus_b, reinterpret_cast<const void*>(a + 0xE4u), sizeof(float));
+    out.valid = true;
+}
+
+struct WeatherCloudTargets {
+    float c = 0.0f;
+    float p = 0.0f;
+    float h = 0.0f;
+    float ws = 0.0f;
+    float base_density = 0.04f;
+    float cloud_alpha = 0.06f;
+    float fade_range = 5000.0f;
+    float cirrus_density = 0.02f;
+    float cirrus_r = 0.02f;
+    float cirrus_g = 0.02f;
+    float cirrus_b = 0.02f;
+    float fog_t = 0.0f;
+    float haze_density = 0.25f;
+    float sky_clarity = 1.0f;
+    float mist_density = 0.004f;
+    float mist_dist = 2000.0f;
+    float sun_scale = 1.0f;
+    float cloud_speed = 0.5f;
+    float thick_mul = 1.0f;
+};
+
+WeatherCloudTargets compute_weather_cloud_targets(float precip, float humidity, float cloud,
+                                                  float wind_speed, float rain, float snow,
+                                                  const WeatherAtmosphereOpts& ex) noexcept {
+    WeatherCloudTargets t{};
+    t.c = std::clamp(cloud, 0.0f, 1.0f);
+    t.p = std::clamp((std::max)(precip, (std::max)(rain, snow)), 0.0f, 1.0f);
+    t.h = std::clamp(humidity, 0.0f, 1.0f);
+    t.ws = std::clamp(wind_speed, 0.0f, 100.0f);
+
+    if (ex.cloud_density >= 0.0f) {
+        t.base_density = std::clamp(ex.cloud_density, 0.0f, 1.0f);
+    } else if (t.c <= 0.08f && t.p < 0.01f) {
+        t.base_density = 0.04f;
+    } else {
+        t.base_density = std::clamp(0.25f + t.c * 0.68f, 0.0f, 0.98f);
+        if (t.p > 0.01f) {
+            t.base_density = (std::max)(t.base_density, std::clamp(0.58f + t.p * 0.36f, 0.0f, 0.98f));
+        }
+    }
+
+    if (ex.cloud_alpha >= 0.0f) {
+        t.cloud_alpha = std::clamp(ex.cloud_alpha, 0.0f, 1.0f);
+    } else if (t.c <= 0.08f && t.p < 0.01f) {
+        t.cloud_alpha = 0.06f;
+    } else {
+        t.cloud_alpha = std::clamp(0.45f + t.c * 0.55f + t.p * 0.15f, 0.0f, 1.0f);
+    }
+
+    const float fade_t = std::clamp((t.base_density - 0.35f) / 0.25f, 0.0f, 1.0f);
+    t.fade_range = (1.0f - fade_t) * 5000.0f;
+
+    if (t.c <= 0.08f && t.p < 0.01f && ex.cloud_density < 0.0f) {
+        t.cirrus_density = 0.02f;
+    } else {
+        const float eff_c = (ex.cloud_density >= 0.0f) ? (std::max)(t.c, ex.cloud_density) : t.c;
+        t.cirrus_density = std::clamp(eff_c * 0.95f, 0.0f, 1.0f);
+    }
+    t.cirrus_r = std::clamp(t.cirrus_density * 0.92f, 0.0f, 1.0f);
+    t.cirrus_g = std::clamp(t.cirrus_density * 0.86f, 0.0f, 1.0f);
+    t.cirrus_b = std::clamp(t.cirrus_density * 0.80f, 0.0f, 1.0f);
+
+    t.fog_t = (ex.fog >= 0.0f)
+        ? std::clamp(ex.fog, 0.0f, 1.0f)
+        : std::clamp((t.h - 0.45f) * 1.10f + t.p * 0.35f, 0.0f, 1.0f);
+    t.haze_density = 0.25f + std::clamp(t.fog_t * 0.85f + t.c * 0.30f, 0.0f, 1.0f) * 24.0f;
+    t.sky_clarity = 1.0f - t.fog_t;
+    t.mist_density = 0.004f + (t.fog_t * t.fog_t) * 0.16f;
+    t.mist_dist = 600.0f + (1.0f - t.fog_t) * 1400.0f;
+
+    t.sun_scale = (ex.sun_brightness >= 0.0f)
+        ? std::clamp(ex.sun_brightness, 0.1f, 2.0f)
+        : std::clamp(1.0f - t.c * 0.40f - t.p * 0.28f, 0.30f, 1.0f);
+    t.cloud_speed = (ex.cloud_speed >= 0.0f)
+        ? std::clamp(ex.cloud_speed, 0.0f, 5.0f)
+        : std::clamp(0.5f + t.ws / 12.0f, 0.35f, 3.5f);
+    if (ex.cloud_thickness >= 0.0f) {
+        t.thick_mul = std::clamp(ex.cloud_thickness, 0.1f, 4.0f);
+    } else if (t.c <= 0.08f && t.p < 0.01f) {
+        t.thick_mul = 0.6f;
+    } else {
+        t.thick_mul = 1.0f + t.c * 0.75f + t.p * 0.45f;
+    }
+    return t;
+}
+
+void seh_write_atmos2_fields(std::uintptr_t a, float precip, float humidity, float cloud,
+                             float wind_speed, float rain, float snow,
+                             const WeatherAtmosphereOpts& ex) noexcept {
+    if (!seh_is_canon_ptr(a)) return;
+    const auto t = compute_weather_cloud_targets(precip, humidity, cloud, wind_speed, rain, snow, ex);
+    *reinterpret_cast<float*>(a + 0x88u) = t.haze_density;
+    *reinterpret_cast<float*>(a + 0x8Cu) = t.sky_clarity;
+    *reinterpret_cast<float*>(a + 0x9Cu) = t.mist_density;
+    *reinterpret_cast<float*>(a + 0xA0u) = t.mist_dist;
+    *reinterpret_cast<float*>(a + 0xACu) = t.base_density;
+    *reinterpret_cast<float*>(a + 0xC8u) = t.fade_range;
+    *reinterpret_cast<float*>(a + 0xD8u) = t.cirrus_density;
+    *reinterpret_cast<float*>(a + 0xDCu) = t.cirrus_r;
+    *reinterpret_cast<float*>(a + 0xE0u) = t.cirrus_g;
+    *reinterpret_cast<float*>(a + 0xE4u) = t.cirrus_b;
+}
+
+void seh_restore_atmos2_fields(std::uintptr_t a, const State::SavedAtmos2Fields& orig) noexcept {
+    if (!orig.valid || !seh_is_canon_ptr(a)) return;
+    *reinterpret_cast<float*>(a + 0x88u) = orig.haze_density;
+    *reinterpret_cast<float*>(a + 0x8Cu) = orig.sky_clarity;
+    *reinterpret_cast<float*>(a + 0x9Cu) = orig.mist_density;
+    *reinterpret_cast<float*>(a + 0xA0u) = orig.mist_dist;
+    *reinterpret_cast<float*>(a + 0xACu) = orig.cloud_base_density;
+    *reinterpret_cast<float*>(a + 0xC8u) = orig.cloud_fade_range;
+    *reinterpret_cast<float*>(a + 0xD8u) = orig.cirrus_density;
+    *reinterpret_cast<float*>(a + 0xDCu) = orig.cirrus_r;
+    *reinterpret_cast<float*>(a + 0xE0u) = orig.cirrus_g;
+    *reinterpret_cast<float*>(a + 0xE4u) = orig.cirrus_b;
+}
+
+bool seh_has_extended_climate_offsets() noexcept {
+    return state.off_climate_rain >= 0x44u &&
+           state.off_climate_snow < state.off_climate_rain &&
+           (state.off_climate_rain - state.off_climate_snow) == 4u;
+}
+
+void seh_save_climate_fields(std::uintptr_t c, State::SavedClimateFields& out) noexcept {
+    out = {};
+    if (!seh_is_canon_ptr(c)) return;
+    if (!seh_copy(&out.rain, reinterpret_cast<const void*>(c + state.off_climate_rain), sizeof(float)) ||
+        !seh_copy(&out.snow, reinterpret_cast<const void*>(c + state.off_climate_snow), sizeof(float))) {
+        return;
+    }
+    if (seh_has_extended_climate_offsets()) {
+        const std::uintptr_t r = state.off_climate_rain;
+        (void)seh_copy(&out.precip, reinterpret_cast<const void*>(c + (r - 0x44u)), sizeof(float));
+        (void)seh_copy(&out.cloudiness, reinterpret_cast<const void*>(c + (r - 0x40u)), sizeof(float));
+        (void)seh_copy(&out.humidity, reinterpret_cast<const void*>(c + (r - 0x3Cu)), sizeof(float));
+        (void)seh_copy(&out.wind_speed, reinterpret_cast<const void*>(c + (r - 0x38u)), sizeof(float));
+        (void)seh_copy(&out.puddle_rate, reinterpret_cast<const void*>(c + (r - 0x34u)), sizeof(float));
+        (void)seh_copy(&out.snow_puddle_rate, reinterpret_cast<const void*>(c + (r - 0x2Cu)), sizeof(float));
+        (void)seh_copy(&out.snow_amount, reinterpret_cast<const void*>(c + (r - 0x28u)), sizeof(float));
+        (void)seh_copy(&out.snow_rate, reinterpret_cast<const void*>(c + (r - 0x24u)), sizeof(float));
+        (void)seh_copy(&out.wind_degree, reinterpret_cast<const void*>(c + (r - 0x1Cu)), sizeof(float));
+        (void)seh_copy(&out.rain_droplet_amount, reinterpret_cast<const void*>(c + (r - 0x0Cu)), sizeof(float));
+        (void)seh_copy(&out.rain_droplet_rate, reinterpret_cast<const void*>(c + (r - 0x08u)), sizeof(float));
+        (void)seh_copy(&out.dust_term_b, reinterpret_cast<const void*>(c + (r + 0x3Cu)), sizeof(float));
+    }
+    out.valid = true;
+}
+
+void seh_write_climate_fields(std::uintptr_t c, float precip, float humidity, float cloud,
+                              float wind_dir, float wind_speed, float rain, float snow,
+                              const WeatherAtmosphereOpts& ex) noexcept {
+    if (!seh_is_canon_ptr(c)) return;
+    *reinterpret_cast<float*>(c + state.off_climate_rain) = rain;
+    *reinterpret_cast<float*>(c + state.off_climate_snow) = snow;
+    if (seh_has_extended_climate_offsets()) {
+        const std::uintptr_t r = state.off_climate_rain;
+        const float puddle = (ex.wetness >= 0.0f)
+            ? std::clamp(ex.wetness, 0.0f, 1.0f)
+            : ((rain > 0.05f) ? std::clamp(rain * 0.85f, 0.0f, 1.0f) : 0.0f);
+        const float droplets = (ex.wetness >= 0.0f) ? std::clamp(ex.wetness, 0.0f, 1.0f) : rain;
+        const float snow_puddle = (snow > 0.05f) ? std::clamp(snow * 0.85f, 0.0f, 1.0f) : 0.0f;
+        *reinterpret_cast<float*>(c + (r - 0x44u)) = precip;
+        *reinterpret_cast<float*>(c + (r - 0x40u)) = cloud;
+        *reinterpret_cast<float*>(c + (r - 0x3Cu)) = humidity;
+        *reinterpret_cast<float*>(c + (r - 0x38u)) = wind_speed;
+        *reinterpret_cast<float*>(c + (r - 0x34u)) = puddle;
+        *reinterpret_cast<float*>(c + (r - 0x2Cu)) = snow_puddle;
+        *reinterpret_cast<float*>(c + (r - 0x28u)) = snow;
+        *reinterpret_cast<float*>(c + (r - 0x24u)) = snow;
+        *reinterpret_cast<float*>(c + (r - 0x1Cu)) = wind_dir;
+        *reinterpret_cast<float*>(c + (r - 0x0Cu)) = droplets;
+        *reinterpret_cast<float*>(c + (r - 0x08u)) = droplets;
+        if (ex.dust >= 0.0f) {
+            *reinterpret_cast<float*>(c + (r + 0x3Cu)) = std::clamp(ex.dust, 0.0f, 10.0f);
+        }
+    }
+}
+
+void seh_restore_climate_fields(std::uintptr_t c, const State::SavedClimateFields& orig) noexcept {
+    if (!orig.valid || !seh_is_canon_ptr(c)) return;
+    *reinterpret_cast<float*>(c + state.off_climate_rain) = orig.rain;
+    *reinterpret_cast<float*>(c + state.off_climate_snow) = orig.snow;
+    if (seh_has_extended_climate_offsets()) {
+        const std::uintptr_t r = state.off_climate_rain;
+        *reinterpret_cast<float*>(c + (r - 0x44u)) = orig.precip;
+        *reinterpret_cast<float*>(c + (r - 0x40u)) = orig.cloudiness;
+        *reinterpret_cast<float*>(c + (r - 0x3Cu)) = orig.humidity;
+        *reinterpret_cast<float*>(c + (r - 0x38u)) = orig.wind_speed;
+        *reinterpret_cast<float*>(c + (r - 0x34u)) = orig.puddle_rate;
+        *reinterpret_cast<float*>(c + (r - 0x2Cu)) = orig.snow_puddle_rate;
+        *reinterpret_cast<float*>(c + (r - 0x28u)) = orig.snow_amount;
+        *reinterpret_cast<float*>(c + (r - 0x24u)) = orig.snow_rate;
+        *reinterpret_cast<float*>(c + (r - 0x1Cu)) = orig.wind_degree;
+        *reinterpret_cast<float*>(c + (r - 0x0Cu)) = orig.rain_droplet_amount;
+        *reinterpret_cast<float*>(c + (r - 0x08u)) = orig.rain_droplet_rate;
+        *reinterpret_cast<float*>(c + (r + 0x3Cu)) = orig.dust_term_b;
+    }
+}
+
+void seh_apply_weather_to_ws(std::uintptr_t ws) noexcept {
+    if (!state.weather_climate_ready || !seh_is_canon_ptr(ws)) return;
+    std::uintptr_t res = 0, clim = 0;
+    if (!seh_copy(&res, reinterpret_cast<const void*>(ws + state.off_ws_resource), sizeof res) || !seh_is_canon_ptr(res) ||
+        !seh_copy(&clim, reinterpret_cast<const void*>(res + state.off_wr_climate), sizeof clim) || !seh_is_canon_ptr(clim)) {
+        return;
+    }
+    std::uintptr_t base_clim = 0;
+    if (seh_walk_weather_base_climate(ws, base_clim) && base_clim != clim) {
+        seh_write_climate_fields(base_clim, state.target_precip, state.target_humidity,
+                                 state.target_cloudiness, state.target_wind_dir, state.target_wind_speed,
+                                 state.target_rain, state.target_snow, state.target_atmos_ex);
+    }
+    seh_write_climate_fields(clim, state.target_precip, state.target_humidity,
+                             state.target_cloudiness, state.target_wind_dir, state.target_wind_speed,
+                             state.target_rain, state.target_snow, state.target_atmos_ex);
+    std::uintptr_t atmos2 = 0, base_atmos2 = 0;
+    const bool has_atmos2 = seh_walk_weather_atmos2(ws, atmos2);
+    if (seh_walk_weather_base_atmos2(ws, base_atmos2) && base_atmos2 != atmos2) {
+        seh_write_atmos2_fields(base_atmos2, state.target_precip, state.target_humidity,
+                                state.target_cloudiness, state.target_wind_speed,
+                                state.target_rain, state.target_snow, state.target_atmos_ex);
+    }
+    if (has_atmos2) {
+        seh_write_atmos2_fields(atmos2, state.target_precip, state.target_humidity,
+                                state.target_cloudiness, state.target_wind_speed,
+                                state.target_rain, state.target_snow, state.target_atmos_ex);
+    }
+}
+
+void seh_apply_composed_weather(std::uintptr_t ws) noexcept {
+    if (!state.weather_override_active.load(std::memory_order_acquire)) return;
+    __try {
+        seh_apply_weather_to_ws(ws);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+
+void seh_apply_wind_pack_override(void* out_pack) noexcept {
+    if (!out_pack || !state.weather_override_active.load(std::memory_order_acquire)) return;
+    __try {
+        auto* p = reinterpret_cast<unsigned char*>(out_pack);
+        const auto t = compute_weather_cloud_targets(
+            state.target_precip, state.target_humidity, state.target_cloudiness,
+            state.target_wind_speed, state.target_rain, state.target_snow, state.target_atmos_ex);
+        auto read_f = [&](std::size_t off) noexcept {
+            float v = 0.0f;
+            std::memcpy(&v, p + off, sizeof v);
+            return std::isfinite(v) ? v : 0.0f;
+        };
+        auto write_f = [&](std::size_t off, float v) noexcept {
+            if (std::isfinite(v)) std::memcpy(p + off, &v, sizeof v);
+        };
+        // Offsets verified against Weather::GetWindPack (ID 144) & AtmosphereConstant reflection table.
+        write_f(0x044u, t.haze_density);
+        const float orig_absorb = read_f(0x048u);
+        if (orig_absorb > 1e-5f) write_f(0x048u, orig_absorb * (1.0f + t.c * 0.45f + t.p * 0.55f));
+        const float orig_sun = read_f(0x054u);
+        write_f(0x054u, (orig_sun > 1e-4f) ? (orig_sun * t.sun_scale) : t.sun_scale);
+        const float orig_fog = read_f(0x05Cu);
+        if (t.fog_t > 0.02f) {
+            write_f(0x05Cu, (std::max)(orig_fog, t.mist_density));
+        } else if (state.target_atmos_ex.fog >= 0.0f || t.c <= 0.10f) {
+            write_f(0x05Cu, (std::min)(orig_fog, 0.004f));
+        }
+        write_f(0x06Cu, t.base_density);
+        const float orig_contrast = read_f(0x070u);
+        if (t.c > 0.25f && orig_contrast > 1e-4f) {
+            write_f(0x070u, orig_contrast * (0.95f + t.c * 0.30f));
+        }
+        const float orig_alpha = read_f(0x078u);
+        if (state.target_atmos_ex.cloud_alpha >= 0.0f) {
+            write_f(0x078u, t.cloud_alpha);
+        } else if (t.c > 0.12f || t.p > 0.01f) {
+            write_f(0x078u, (std::max)(orig_alpha, t.cloud_alpha));
+        } else {
+            write_f(0x078u, (std::min)(orig_alpha, t.cloud_alpha));
+        }
+        const float orig_scroll = read_f(0x07Cu);
+        write_f(0x07Cu, (orig_scroll > 1e-4f) ? (orig_scroll * t.cloud_speed) : t.cloud_speed);
+        const float orig_thick = read_f(0x090u);
+        if (orig_thick > 1e-4f) write_f(0x090u, orig_thick * t.thick_mul);
+        write_f(0x09Cu, t.fade_range);
+        write_f(0x0B4u, t.cirrus_density);
+        write_f(0x0BCu, t.cirrus_r);
+        write_f(0x0C0u, t.cirrus_g);
+        write_f(0x0C4u, t.cirrus_b);
+        const float orig_flow = read_f(0x0C8u);
+        write_f(0x0C8u, (orig_flow > 1e-4f) ? (orig_flow * t.cloud_speed) : (t.cloud_speed * 0.5f));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+
+void seh_refresh_climate_override() noexcept {
+    if (!state.weather_climate_ready || !state.weather_override_active.load(std::memory_order_acquire)) return;
+    __try {
+        std::uintptr_t ws = 0, clim = 0;
+        if (!seh_walk_weather_climate(ws, clim)) return;
+        // Leave [ws + 0x31] untouched (0) so Weather::Compose and precipitation getters run normally.
+        seh_apply_weather_to_ws(ws);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+
+void seh_apply_tick_weather(bool enable, float precip, float humidity, float cloud,
+                            float wind_dir, float wind_speed, float rain, float snow,
+                            const WeatherAtmosphereOpts& ex) noexcept {
+    if (!state.weather_ready) return;
+    using set_override_fn = void (*)(void* ctrl, const void* rec, const uint8_t* key16, uint8_t enable);
+    __try {
+        if (state.weather_ctrl_ready) {
+            std::uintptr_t root = 0, ctrl = 0;
+            if (seh_copy(&root, reinterpret_cast<const void*>(state.addr_ui_owner_root), sizeof root) && root &&
+                seh_copy(&ctrl, reinterpret_cast<const void*>(root + 0x70), sizeof ctrl) && ctrl) {
+                alignas(16) unsigned char rec[0x40]{};
+                // Remove any prior BSX entry before applying a new one (native list does not dedup keys).
+                reinterpret_cast<set_override_fn>(state.addr_set_trigger_override)(
+                    reinterpret_cast<void*>(ctrl), rec, kBsxWeatherKey, 0);
+                if (enable) {
+                    *reinterpret_cast<float*>(rec + 0x28) = precip;
+                    *reinterpret_cast<float*>(rec + 0x2C) = humidity;
+                    *reinterpret_cast<float*>(rec + 0x30) = cloud;
+                    *reinterpret_cast<float*>(rec + 0x34) = wind_dir;
+                    *reinterpret_cast<float*>(rec + 0x38) = wind_speed;
+                    reinterpret_cast<set_override_fn>(state.addr_set_trigger_override)(
+                        reinterpret_cast<void*>(ctrl), rec, kBsxWeatherKey, 1);
+                }
+                // Set weights [ctrl+0xA0..0xB0] to 0.9999f (< 1.0f) so WeatherController::Tick runs Evaluation on the next tick.
+                for (std::size_t off = 0xA0; off <= 0xB0; off += sizeof(float)) {
+                    *reinterpret_cast<float*>(ctrl + off) = 0.9999f;
+                }
+            }
+        }
+        std::uintptr_t ws = 0, clim = 0;
+        const bool has_climate = state.weather_climate_ready && seh_walk_weather_climate(ws, clim);
+        std::uintptr_t base_clim = 0;
+        const bool has_base = has_climate && seh_walk_weather_base_climate(ws, base_clim) && base_clim != clim;
+        std::uintptr_t atmos2 = 0, base_atmos2 = 0;
+        const bool has_atmos2 = has_climate && seh_walk_weather_atmos2(ws, atmos2);
+        const bool has_base_atmos2 = has_climate && seh_walk_weather_base_atmos2(ws, base_atmos2) && base_atmos2 != atmos2;
+        if (enable) {
+            if (has_climate && !state.weather_saved) {
+                seh_save_climate_fields(clim, state.orig_climate_active);
+                if (has_base) seh_save_climate_fields(base_clim, state.orig_climate_base);
+                else state.orig_climate_base = {};
+                if (has_atmos2) seh_save_atmos2_fields(atmos2, state.orig_atmos2_active);
+                else state.orig_atmos2_active = {};
+                if (has_base_atmos2) seh_save_atmos2_fields(base_atmos2, state.orig_atmos2_base);
+                else state.orig_atmos2_base = {};
+                state.weather_saved = true;
+            }
+            state.target_precip = precip;
+            state.target_cloudiness = cloud;
+            state.target_humidity = humidity;
+            state.target_wind_dir = wind_dir;
+            state.target_wind_speed = wind_speed;
+            state.target_rain = rain;
+            state.target_snow = snow;
+            state.target_atmos_ex = ex;
+            state.weather_override_active.store(true, std::memory_order_release);
+            if (has_climate) {
+                seh_apply_weather_to_ws(ws);
+            }
+        } else {
+            state.weather_override_active.store(false, std::memory_order_release);
+            state.target_atmos_ex = {};
+            if (has_climate && state.weather_saved) {
+                if (has_base) seh_restore_climate_fields(base_clim, state.orig_climate_base);
+                seh_restore_climate_fields(clim, state.orig_climate_active);
+                if (has_base_atmos2) seh_restore_atmos2_fields(base_atmos2, state.orig_atmos2_base);
+                if (has_atmos2) seh_restore_atmos2_fields(atmos2, state.orig_atmos2_active);
+                state.orig_atmos2_base = {};
+                state.orig_atmos2_active = {};
+                state.weather_saved = false;
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+
+bool enqueue_server(const Command& cmd, std::string& error);
+void seh_refresh_player_containers() noexcept;
+
+bool effective_no_fall_damage() noexcept {
+    if (state.no_fall_damage_desired.load(std::memory_order_acquire)) return true;
+    const uint64_t until = state.snap_nofall_until_ms.load(std::memory_order_acquire);
+    return until != 0 && GetTickCount64() < until;
+}
+
+void arm_temp_no_fall_damage(uint64_t duration_ms) noexcept {
+    const uint64_t deadline = GetTickCount64() + duration_ms;
+    uint64_t cur = state.snap_nofall_until_ms.load(std::memory_order_acquire);
+    while (cur < deadline &&
+           !state.snap_nofall_until_ms.compare_exchange_weak(
+               cur, deadline, std::memory_order_acq_rel, std::memory_order_acquire)) {}
+    if (state.initialized) {
+        Command fc{};
+        fc.kind = CmdKind::SyncFallDamage;
+        std::string ignored;
+        (void)enqueue_server(fc, ignored);
+    }
+}
+
+void seh_apply_tick_client_teleport(uint32_t target_key, float wx, float wy, float wz,
+                                    bool snap_ground) noexcept {
+    if (!state.teleport_ready || !state.addr_find_client_scope || !state.addr_req_packed_pos) return;
+    state.snap_active = false;
+    state.snap_hold_gravity.store(false, std::memory_order_release);
+    state.snap_has_fallback_y = false;
+    state.snap_fallback_y = 0.0f;
+    state.snap_stable_hits = 0;
+    float target_y = wy;
+    seh_refresh_player_containers();
+    arm_temp_no_fall_damage(10000ULL);
+    if (snap_ground && state.ground_snap_ready) {
+        bool far_jump = false;
+        float cur_x = 0.0f, cur_y = 0.0f, cur_z = 0.0f;
+        if (seh_read_client_player_pos(cur_x, cur_y, cur_z)) {
+            const float dx = wx - cur_x;
+            const float dz = wz - cur_z;
+            far_jump = (dx * dx + dz * dz) > (120.0f * 120.0f);
+        }
+        const bool has_valid_wy = std::isfinite(wy) && wy > -300.0f && std::fabs(wy) > 0.5f;
+        float ground_y = 0.0f;
+        if (!far_jump && seh_query_ground_height(wx, wz, ground_y)) {
+            target_y = has_valid_wy ? (std::max)(ground_y + 1.5f, wy + 0.40f) : (ground_y + 2.0f);
+        } else if (state.movement_hook == nullptr) {
+            // Without the gravity-hold hook, never launch high into the sky.
+            target_y = has_valid_wy ? (wy + 1.0f) : wy;
+        } else {
+            // Hover gently just above a known saved height instead of shooting to 570m,
+            // so even before terrain and static rock colliders finish streaming there is no drop.
+            target_y = has_valid_wy ? (wy + 3.0f) : ((std::max)(wy, 450.0f) + 120.0f);
+            state.snap_cancel.store(false, std::memory_order_release);
+            state.snap_hold_gravity.store(true, std::memory_order_release);
+            state.snap_active = true;
+            state.snap_key = target_key;
+            state.snap_x = wx;
+            state.snap_z = wz;
+            state.snap_last_gy = 0.0f;
+            state.snap_fallback_y = wy;
+            state.snap_has_fallback_y = has_valid_wy;
+            state.snap_stable_hits = 0;
+            const uint64_t now_ms = GetTickCount64();
+            state.snap_start_ms = now_ms;
+            state.snap_last_poll_ms = now_ms;
+        }
+    }
+#pragma pack(push, 1)
+    struct PackedPosition16 {
+        float x;
+        float y;
+        float z;
+        int16_t cx;
+        int16_t cz;
+    };
+#pragma pack(pop)
+    static_assert(sizeof(PackedPosition16) == 16);
+
+    using find_client_fn = void* (*)(void*, void*, uint32_t);
+    using release_scope_fn = void (*)(void*);
+    using req_packed_pos_fn = void (*)(void* tsync, const PackedPosition16* packed,
+                                       uint8_t priority, uint8_t flag4, uint8_t flag5);
+
+    uint64_t scope[8]{};
+    bool scope_acquired = false;
+    __try {
+        std::uintptr_t world = 0, mgr = 0;
+        if (!seh_copy(&world, reinterpret_cast<const void*>(state.addr_world_global), sizeof world) || !world ||
+            !seh_copy(&mgr, reinterpret_cast<const void*>(world + state.off_world_actor_mgr), sizeof mgr) || !mgr)
+            return;
+        reinterpret_cast<find_client_fn>(state.addr_find_client_scope)(
+            reinterpret_cast<void*>(mgr), scope, target_key);
+        scope_acquired = true;
+        const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        const auto actor = static_cast<std::uintptr_t>(scope[1]);
+        std::uintptr_t vtable = 0, comp = 0, tsync = 0, tsync_vt = 0, tsync_owner = 0;
+        if (valid && actor &&
+            seh_copy(&vtable, reinterpret_cast<const void*>(actor), sizeof vtable) &&
+            (vtable == state.vt_client_normal || vtable == state.vt_client_child) &&
+            seh_copy(&comp, reinterpret_cast<const void*>(actor + state.off_actor_components), sizeof comp) && comp &&
+            seh_copy(&tsync, reinterpret_cast<const void*>(comp + state.off_comp_tsync), sizeof tsync) && tsync &&
+            seh_copy(&tsync_vt, reinterpret_cast<const void*>(tsync), sizeof tsync_vt) &&
+            tsync_vt == state.vt_client_tsync &&
+            seh_copy(&tsync_owner, reinterpret_cast<const void*>(tsync + 8), sizeof tsync_owner) &&
+            tsync_owner == actor) {
+            const double cx_d = std::trunc(static_cast<double>(wx) / 1000.0);
+            const double cz_d = std::trunc(static_cast<double>(wz) / 1000.0);
+            const auto cx = static_cast<int16_t>(cx_d);
+            const auto cz = static_cast<int16_t>(cz_d);
+            PackedPosition16 packed{
+                wx - static_cast<float>(cx) * 1000.0f,
+                target_y,
+                wz - static_cast<float>(cz) * 1000.0f,
+                cx,
+                cz
+            };
+            reinterpret_cast<req_packed_pos_fn>(state.addr_req_packed_pos)(
+                reinterpret_cast<void*>(tsync), &packed, 4, 0, 0);
+        }
+        reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope);
+        scope_acquired = false;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (scope_acquired) {
+            __try { reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+    }
+}
+
+void seh_refresh_player_containers() noexcept {
+    seh_refresh_stat_selectors();
+    std::uintptr_t client_cont = 0, server_cont = 0;
+    std::uintptr_t c_actor = 0, s_actor = 0, phys_body = 0, c_char_ctrl = 0;
+    std::uintptr_t c_stam = 0, s_stam = 0, c_mp = 0, s_mp = 0;
+    std::uintptr_t world = 0, mgr = 0, actor = 0, vtable = 0, comp = 0, status = 0;
+    uint32_t key = 0;
+    if (seh_copy(&world, reinterpret_cast<const void*>(state.addr_world_global), sizeof world) && world &&
+        seh_copy(&mgr, reinterpret_cast<const void*>(world + state.off_world_actor_mgr), sizeof mgr) && mgr &&
+        seh_copy(&actor, reinterpret_cast<const void*>(mgr + state.off_mgr_controlled), sizeof actor) && actor &&
+        seh_copy(&vtable, reinterpret_cast<const void*>(actor), sizeof vtable) &&
+        (vtable == state.vt_client_normal || vtable == state.vt_client_child) &&
+        seh_copy(&key, reinterpret_cast<const void*>(actor + state.off_actor_key), sizeof key) && key &&
+        seh_copy(&comp, reinterpret_cast<const void*>(actor + state.off_actor_components), sizeof comp) && comp) {
+        c_actor = actor;
+        if (seh_copy(&status, reinterpret_cast<const void*>(comp + state.off_comp_status), sizeof status) && status) {
+            (void)seh_copy(&client_cont, reinterpret_cast<const void*>(status + state.off_status_container), sizeof client_cont);
+        }
+        if (state.off_comp_char_ctrl && state.vt_client_char_ctrl) {
+            std::uintptr_t ctrl = 0, ctrl_vt = 0, move_ctrl = 0, body = 0;
+            if (seh_copy(&ctrl, reinterpret_cast<const void*>(comp + state.off_comp_char_ctrl), sizeof ctrl) && ctrl &&
+                seh_copy(&ctrl_vt, reinterpret_cast<const void*>(ctrl), sizeof ctrl_vt) &&
+                ctrl_vt == state.vt_client_char_ctrl) {
+                c_char_ctrl = ctrl;
+                if (state.off_char_ctrl_move && state.off_move_physics_body &&
+                    seh_copy(&move_ctrl, reinterpret_cast<const void*>(ctrl + state.off_char_ctrl_move), sizeof move_ctrl) && move_ctrl &&
+                    seh_copy(&body, reinterpret_cast<const void*>(move_ctrl + state.off_move_physics_body), sizeof body) && body) {
+                    phys_body = body;
+                }
+            }
+        }
+    }
+    state.client_player_actor.store(c_actor, std::memory_order_release);
+    state.client_player_char_ctrl.store(c_char_ctrl, std::memory_order_release);
+    state.player_actor_key.store(key, std::memory_order_release);
+    state.client_player_container.store(client_cont, std::memory_order_release);
+    state.player_physics_body.store(phys_body, std::memory_order_release);
+
+    using get_stat_entry_fn = void* (*)(void* container, uint16_t stat_id);
+    if (client_cont && state.addr_get_stat_entry) {
+        __try {
+            c_stam = reinterpret_cast<std::uintptr_t>(
+                reinterpret_cast<get_stat_entry_fn>(state.addr_get_stat_entry)(
+                    reinterpret_cast<void*>(client_cont), 25u));
+            c_mp = reinterpret_cast<std::uintptr_t>(
+                reinterpret_cast<get_stat_entry_fn>(state.addr_get_stat_entry)(
+                    reinterpret_cast<void*>(client_cont), 26u));
+            if (c_stam) {
+                uint16_t sel = 0xFFFFu;
+                if (seh_copy(&sel, reinterpret_cast<const void*>(c_stam), sizeof sel) && sel != 0xFFFFu &&
+                    state.stamina_selector.load(std::memory_order_relaxed) == 0xFFFFu) {
+                    state.stamina_selector.store(sel, std::memory_order_release);
+                }
+            }
+            if (c_mp) {
+                uint16_t sel = 0xFFFFu;
+                if (seh_copy(&sel, reinterpret_cast<const void*>(c_mp), sizeof sel) && sel != 0xFFFFu) {
+                    state.mp_selector.store(sel, std::memory_order_release);
+                }
+            }
+        } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    }
+    state.client_stamina_entry.store(c_stam, std::memory_order_release);
+    state.client_mp_entry.store(c_mp, std::memory_order_release);
+
+    if (!key) {
+        state.server_player_actor.store(0, std::memory_order_release);
+        state.server_player_container.store(0, std::memory_order_release);
+        state.server_stamina_entry.store(0, std::memory_order_release);
+        state.server_mp_entry.store(0, std::memory_order_release);
+        return;
+    }
+    using find_char_fn = void* (*)(void*, void*, uint32_t);
+    using release_scope_fn = void (*)(void*);
+    uint64_t scope[8]{};
+    bool scope_acquired = false;
+    __try {
+        std::uintptr_t root_wrapper = 0, char_mgr = 0;
+        if (seh_copy(&root_wrapper, reinterpret_cast<const void*>(state.addr_char_root), sizeof root_wrapper) && root_wrapper &&
+            seh_copy(&char_mgr, reinterpret_cast<const void*>(root_wrapper), sizeof char_mgr) && char_mgr) {
+            reinterpret_cast<find_char_fn>(state.addr_find_char_scope)(
+                reinterpret_cast<void*>(char_mgr), scope, key);
+            scope_acquired = true;
+            const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+            const auto sactor = static_cast<std::uintptr_t>(scope[1]);
+            std::uintptr_t svt = 0, scomp = 0, sstatus = 0, sown = 0;
+            if (valid && sactor &&
+                seh_copy(&svt, reinterpret_cast<const void*>(sactor), sizeof svt) &&
+                (svt == state.vt_server_normal || svt == state.vt_server_child)) {
+                s_actor = sactor;
+                if (seh_copy(&scomp, reinterpret_cast<const void*>(sactor + state.off_actor_components), sizeof scomp) && scomp &&
+                    seh_copy(&sstatus, reinterpret_cast<const void*>(scomp + state.off_comp_status), sizeof sstatus) && sstatus &&
+                    seh_copy(&sown, reinterpret_cast<const void*>(sstatus + 8), sizeof sown) && sown == sactor) {
+                    if (seh_copy(&server_cont, reinterpret_cast<const void*>(sstatus + state.off_status_container), sizeof server_cont) &&
+                        server_cont && state.addr_get_stat_entry) {
+                        s_stam = reinterpret_cast<std::uintptr_t>(
+                            reinterpret_cast<get_stat_entry_fn>(state.addr_get_stat_entry)(
+                                reinterpret_cast<void*>(server_cont), 25u));
+                        s_mp = reinterpret_cast<std::uintptr_t>(
+                            reinterpret_cast<get_stat_entry_fn>(state.addr_get_stat_entry)(
+                                reinterpret_cast<void*>(server_cont), 26u));
+                        if (s_stam && state.stamina_selector.load(std::memory_order_relaxed) == 0xFFFFu) {
+                            uint16_t sel = 0xFFFFu;
+                            if (seh_copy(&sel, reinterpret_cast<const void*>(s_stam), sizeof sel) && sel != 0xFFFFu) {
+                                state.stamina_selector.store(sel, std::memory_order_release);
+                            }
+                        }
+                        if (s_mp && state.mp_selector.load(std::memory_order_relaxed) == 0xFFFFu) {
+                            uint16_t sel = 0xFFFFu;
+                            if (seh_copy(&sel, reinterpret_cast<const void*>(s_mp), sizeof sel) && sel != 0xFFFFu) {
+                                state.mp_selector.store(sel, std::memory_order_release);
+                            }
+                        }
+                    }
+                }
+            }
+            reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope);
+            scope_acquired = false;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (scope_acquired) {
+            __try { reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+    }
+    state.server_player_actor.store(s_actor, std::memory_order_release);
+    state.server_player_container.store(server_cont, std::memory_order_release);
+    state.server_stamina_entry.store(s_stam, std::memory_order_release);
+    state.server_mp_entry.store(s_mp, std::memory_order_release);
+}
+
+bool read_camera_pose_atomics(float& x, float& y, float& z,
+                              float& fx, float& fy, float& fz,
+                              float& rx, float& ry, float& rz,
+                              float& ux, float& uy, float& uz,
+                              float& fov, float& roll) noexcept {
+    for (int attempt = 0; attempt < 8; ++attempt) {
+        const uint64_t seq1 = state.cam_pose_seq.load(std::memory_order_acquire);
+        if ((seq1 & 1u) != 0u) continue;
+        if (!state.cam_pose_valid.load(std::memory_order_acquire)) return false;
+        x = state.cam_pose_x.load(std::memory_order_relaxed);
+        y = state.cam_pose_y.load(std::memory_order_relaxed);
+        z = state.cam_pose_z.load(std::memory_order_relaxed);
+        fx = state.cam_pose_fwd_x.load(std::memory_order_relaxed);
+        fy = state.cam_pose_fwd_y.load(std::memory_order_relaxed);
+        fz = state.cam_pose_fwd_z.load(std::memory_order_relaxed);
+        rx = state.cam_pose_right_x.load(std::memory_order_relaxed);
+        ry = state.cam_pose_right_y.load(std::memory_order_relaxed);
+        rz = state.cam_pose_right_z.load(std::memory_order_relaxed);
+        ux = state.cam_pose_up_x.load(std::memory_order_relaxed);
+        uy = state.cam_pose_up_y.load(std::memory_order_relaxed);
+        uz = state.cam_pose_up_z.load(std::memory_order_relaxed);
+        fov = state.cam_pose_fov.load(std::memory_order_relaxed);
+        roll = state.camera_roll_deg.load(std::memory_order_relaxed);
+        if (state.cam_pose_seq.load(std::memory_order_acquire) == seq1) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void seh_refresh_camera_forward() noexcept {
+    {
+        float x = 0, y = 0, z = 0, fx = 0, fy = 0, fz = 0;
+        float rx = 0, ry = 0, rz = 0, ux = 0, uy = 0, uz = 0, fov = 0, roll = 0;
+        if (read_camera_pose_atomics(x, y, z, fx, fy, fz, rx, ry, rz, ux, uy, uz, fov, roll)) {
+            const float len = std::sqrt(fx * fx + fz * fz);
+            if (len >= 0.05f && std::isfinite(len)) {
+                state.cam_fwd_x.store(fx / len, std::memory_order_release);
+                state.cam_fwd_z.store(fz / len, std::memory_order_release);
+                return;
+            }
+        }
+    }
+    if (!state.addr_view_renderer || !state.off_vr_cam_pos) return;
+    std::uintptr_t vr = 0;
+    float cam[3]{};
+    float px = 0.0f, py = 0.0f, pz = 0.0f;
+    if (!seh_copy(&vr, reinterpret_cast<const void*>(state.addr_view_renderer), sizeof vr) || !vr ||
+        !seh_copy(cam, reinterpret_cast<const void*>(vr + state.off_vr_cam_pos), sizeof cam) ||
+        !seh_read_client_player_pos(px, py, pz)) {
+        return;
+    }
+    if (!std::isfinite(cam[0]) || !std::isfinite(cam[2])) return;
+    const float dx = px - cam[0];
+    const float dz = pz - cam[2];
+    const float len = std::sqrt(dx * dx + dz * dz);
+    if (len >= 0.05f && std::isfinite(len)) {
+        state.cam_fwd_x.store(dx / len, std::memory_order_release);
+        state.cam_fwd_z.store(dz / len, std::memory_order_release);
+    }
+}
+
+void seh_apply_tick_equip(uint32_t target_key, uint16_t bucket_tag, uint16_t index, uint16_t slot_tag) noexcept {
+    if (!state.equip_ready) return;
+    using find_client_fn = void* (*)(void*, void*, uint32_t);
+    using release_scope_fn = void (*)(void*);
+    using get_holder_fn = void* (*)(void*);
+    using get_item_fn = const void* (*)(void*, uint16_t, int16_t);
+    using get_bucket_fn = void (*)(void*, uint16_t*, uint16_t, uint8_t);
+    using item_construct_fn = void* (*)(void*);
+    using item_copy_fn = void* (*)(void*, const void*);
+    using item_destroy_fn = void (*)(void*);
+    using req_equip_fn = int32_t* (*)(void*, int32_t*, const void*, uint16_t);
+
+    uint64_t scope[8]{};
+    bool scope_acquired = false;
+    bool constructed = false;
+    alignas(16) uint8_t view[0xD0]{};
+    __try {
+        std::uintptr_t world = 0, mgr = 0;
+        if (!seh_copy(&world, reinterpret_cast<const void*>(state.addr_world_global), sizeof world) || !world ||
+            !seh_copy(&mgr, reinterpret_cast<const void*>(world + state.off_world_actor_mgr), sizeof mgr) || !mgr)
+            return;
+        reinterpret_cast<find_client_fn>(state.addr_find_client_scope)(
+            reinterpret_cast<void*>(mgr), scope, target_key);
+        scope_acquired = true;
+        const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        const auto actor = static_cast<std::uintptr_t>(scope[1]);
+        std::uintptr_t vtable = 0, type_ptr = 0;
+        uint8_t type_kind = 0;
+        if (valid && actor &&
+            seh_copy(&vtable, reinterpret_cast<const void*>(actor), sizeof vtable) &&
+            (vtable == state.vt_client_normal || vtable == state.vt_client_child) &&
+            seh_copy(&type_ptr, reinterpret_cast<const void*>(actor + 0x88), sizeof type_ptr) && type_ptr &&
+            seh_copy(&type_kind, reinterpret_cast<const void*>(type_ptr + 1), sizeof type_kind) && type_kind == 1) {
+            void* holder = reinterpret_cast<get_holder_fn>(state.addr_inv_get_holder)(reinterpret_cast<void*>(actor));
+            if (holder) {
+                const void* item = reinterpret_cast<get_item_fn>(state.addr_inv_get_item)(
+                    holder, bucket_tag, static_cast<int16_t>(index));
+                uint16_t row = 0xFFFFu;
+                int64_t amount = 0;
+                if (item &&
+                    seh_copy(&row, reinterpret_cast<const unsigned char*>(item) + state.off_item_row, sizeof row) &&
+                    row != 0xFFFFu &&
+                    seh_copy(&amount, reinterpret_cast<const unsigned char*>(item) + state.off_item_amount, sizeof amount) &&
+                    amount > 0) {
+                    uint16_t resolved_bucket = 0xFFFFu;
+                    reinterpret_cast<get_bucket_fn>(state.addr_inv_get_bucket)(holder, &resolved_bucket, row, 0);
+                    if (resolved_bucket == bucket_tag) {
+                        reinterpret_cast<item_construct_fn>(state.addr_usable_construct)(view);
+                        constructed = true;
+                        reinterpret_cast<item_copy_fn>(state.addr_usable_copy)(view, item);
+                        std::memcpy(view + 0xCA, &index, sizeof index);
+                        int32_t res = -1;
+                        reinterpret_cast<req_equip_fn>(state.addr_req_equip)(
+                            reinterpret_cast<void*>(actor), &res, view, slot_tag);
+                        reinterpret_cast<item_destroy_fn>(state.addr_usable_destroy)(view);
+                        constructed = false;
+                    }
+                }
+            }
+        }
+        reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope);
+        scope_acquired = false;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (constructed) {
+            __try { reinterpret_cast<item_destroy_fn>(state.addr_usable_destroy)(view); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+        if (scope_acquired) {
+            __try { reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+    }
+}
+
+void seh_apply_tick_unequip(uint32_t target_key, uint16_t slot_tag) noexcept {
+    if (!state.equip_ready) return;
+    using find_client_fn = void* (*)(void*, void*, uint32_t);
+    using release_scope_fn = void (*)(void*);
+    using unequip_fn = int32_t* (*)(void*, int32_t*, uint16_t);
+
+    uint64_t scope[8]{};
+    bool scope_acquired = false;
+    __try {
+        std::uintptr_t world = 0, mgr = 0;
+        if (!seh_copy(&world, reinterpret_cast<const void*>(state.addr_world_global), sizeof world) || !world ||
+            !seh_copy(&mgr, reinterpret_cast<const void*>(world + state.off_world_actor_mgr), sizeof mgr) || !mgr)
+            return;
+        reinterpret_cast<find_client_fn>(state.addr_find_client_scope)(
+            reinterpret_cast<void*>(mgr), scope, target_key);
+        scope_acquired = true;
+        const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        const auto actor = static_cast<std::uintptr_t>(scope[1]);
+        std::uintptr_t vtable = 0, comp = 0, equip = 0, equip_vt = 0, equip_owner = 0;
+        if (valid && actor &&
+            seh_copy(&vtable, reinterpret_cast<const void*>(actor), sizeof vtable) &&
+            (vtable == state.vt_client_normal || vtable == state.vt_client_child) &&
+            seh_copy(&comp, reinterpret_cast<const void*>(actor + state.off_actor_components), sizeof comp) && comp &&
+            seh_copy(&equip, reinterpret_cast<const void*>(comp + state.off_comp_equip), sizeof equip) && equip &&
+            seh_copy(&equip_vt, reinterpret_cast<const void*>(equip), sizeof equip_vt) &&
+            equip_vt == state.vt_client_equip &&
+            seh_copy(&equip_owner, reinterpret_cast<const void*>(equip + 8), sizeof equip_owner) &&
+            equip_owner == actor) {
+            int32_t res = -1;
+            reinterpret_cast<unequip_fn>(state.addr_client_unequip)(
+                reinterpret_cast<void*>(equip), &res, slot_tag);
+        }
+        reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope);
+        scope_acquired = false;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (scope_acquired) {
+            __try { reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+    }
+}
+
+bool is_canonical_ptr(std::uintptr_t p) noexcept {
+    return p >= 0x10000ULL && p < 0x00007FFFFFFFFFFFULL;
+}
+
+bool ensure_anim_ease_verified(std::string& error) {
+    if (state.anim_ease_verified) return true;
+    if (!cdal_build_supports(cdal::ids::ClientFrameEventEaseAnimationSpeed::Slot1, 0)) {
+        error = "ClientFrameEventEaseAnimationSpeed::Slot1 unavailable on this build";
+        return false;
+    }
+    const auto addr = cdal_address(cdal::ids::ClientFrameEventEaseAnimationSpeed::Slot1);
+    if (!addr) {
+        error = "ClientFrameEventEaseAnimationSpeed::Slot1 unresolved";
+        return false;
+    }
+    std::string why;
+    const auto orig = cdal::hooks::read_original(addr, 10, nullptr, &why);
+    static constexpr uint8_t kExpected[10] = {0x4D, 0x8B, 0x48, 0x08, 0x41, 0xB8, 0x78, 0x00, 0x00, 0x00};
+    if (orig.size() != sizeof kExpected || std::memcmp(orig.data(), kExpected, sizeof kExpected) != 0) {
+        error = why.empty() ? "ClientFrameEventEaseAnimationSpeed::Slot1 prologue mismatch" : why;
+        return false;
+    }
+    state.addr_anim_ease_slot = addr;
+    state.anim_ease_verified = true;
+    return true;
+}
+
+bool seh_write_player_anim_speed(float speed, float hold_sec) noexcept {
+    if (!state.anim_ease_verified) return false;
+    const auto actor = state.client_player_actor.load(std::memory_order_acquire);
+    if (!is_canonical_ptr(actor)) return false;
+    const auto comp_off = state.off_actor_components ? state.off_actor_components : std::uintptr_t(0x68);
+    __try {
+        std::uintptr_t vt = 0;
+        if (!seh_copy(&vt, reinterpret_cast<const void*>(actor), sizeof vt) ||
+            (vt != state.vt_client_normal && vt != state.vt_client_child)) {
+            return false;
+        }
+        std::uintptr_t comps = 0, p40 = 0, p130 = 0, p130_0 = 0, p8 = 0;
+        std::uintptr_t weak = 0, block = 0, ctrl = 0;
+        if (!seh_copy(&comps, reinterpret_cast<const void*>(actor + comp_off), sizeof comps) || !is_canonical_ptr(comps) ||
+            !seh_copy(&p40, reinterpret_cast<const void*>(comps + 0x40), sizeof p40) || !is_canonical_ptr(p40) ||
+            !seh_copy(&p130, reinterpret_cast<const void*>(p40 + 0x130), sizeof p130) || !is_canonical_ptr(p130) ||
+            !seh_copy(&p130_0, reinterpret_cast<const void*>(p130), sizeof p130_0) || !is_canonical_ptr(p130_0) ||
+            !seh_copy(&p8, reinterpret_cast<const void*>(p130_0 + 8), sizeof p8) || !is_canonical_ptr(p8) ||
+            !seh_copy(&weak, reinterpret_cast<const void*>(p8 + 0x50), sizeof weak) || !is_canonical_ptr(weak) ||
+            !seh_copy(&block, reinterpret_cast<const void*>(weak + 8), sizeof block) || !is_canonical_ptr(block)) {
+            return false;
+        }
+        uint8_t flag15 = 1;
+        if (!seh_copy(&flag15, reinterpret_cast<const void*>(block + 0x15), sizeof flag15) || flag15 != 0) {
+            return false;
+        }
+        const std::uintptr_t node = block - 0x28u;
+        if (!is_canonical_ptr(node) ||
+            !seh_copy(&ctrl, reinterpret_cast<const void*>(node + 0x210), sizeof ctrl) || !is_canonical_ptr(ctrl)) {
+            return false;
+        }
+        *reinterpret_cast<float*>(ctrl + 0x40) = speed;
+        *reinterpret_cast<float*>(ctrl + 0x44) = 0.0f;
+        *reinterpret_cast<float*>(ctrl + 0x48) = hold_sec;
+        *reinterpret_cast<float*>(ctrl + 0x4C) = 0.0f;
+        *reinterpret_cast<float*>(ctrl + 0x50) = hold_sec;
+        *reinterpret_cast<uint8_t*>(ctrl + 0x54) = 1;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+struct NativePartKeySpan {
+    const uint32_t* data;
+    uint32_t count;
+    uint32_t pad;
+};
+
+struct NativeMeshPartEntry {
+    uint32_t key;
+    uint32_t pad;
+    std::uintptr_t node;
+};
+
+bool seh_read_player_mesh_set(std::uintptr_t& out_mesh_set) noexcept {
+    out_mesh_set = 0;
+    std::uintptr_t pctrl = state.client_player_char_ctrl.load(std::memory_order_acquire);
+    if (!is_canonical_ptr(pctrl) && state.addr_world_global && state.off_comp_char_ctrl && state.vt_client_char_ctrl) {
+        std::uintptr_t world = 0, mgr = 0, actor = 0, vt = 0, comp = 0, ctrl = 0, ctrl_vt = 0;
+        if (seh_copy(&world, reinterpret_cast<const void*>(state.addr_world_global), sizeof world) && is_canonical_ptr(world) &&
+            seh_copy(&mgr, reinterpret_cast<const void*>(world + state.off_world_actor_mgr), sizeof mgr) && is_canonical_ptr(mgr) &&
+            seh_copy(&actor, reinterpret_cast<const void*>(mgr + state.off_mgr_controlled), sizeof actor) && is_canonical_ptr(actor) &&
+            seh_copy(&vt, reinterpret_cast<const void*>(actor), sizeof vt) &&
+            (vt == state.vt_client_normal || vt == state.vt_client_child) &&
+            seh_copy(&comp, reinterpret_cast<const void*>(actor + state.off_actor_components), sizeof comp) && is_canonical_ptr(comp) &&
+            seh_copy(&ctrl, reinterpret_cast<const void*>(comp + state.off_comp_char_ctrl), sizeof ctrl) && is_canonical_ptr(ctrl) &&
+            seh_copy(&ctrl_vt, reinterpret_cast<const void*>(ctrl), sizeof ctrl_vt) && ctrl_vt == state.vt_client_char_ctrl) {
+            pctrl = ctrl;
+        }
+    }
+    if (!is_canonical_ptr(pctrl)) return false;
+    std::uintptr_t p130 = 0, p130_0 = 0, scene = 0, mesh_set = 0;
+    if (!seh_copy(&p130, reinterpret_cast<const void*>(pctrl + 0x130), sizeof p130) || !is_canonical_ptr(p130) ||
+        !seh_copy(&p130_0, reinterpret_cast<const void*>(p130), sizeof p130_0) || !is_canonical_ptr(p130_0) ||
+        !seh_copy(&scene, reinterpret_cast<const void*>(p130_0 + 8), sizeof scene) || !is_canonical_ptr(scene) ||
+        !seh_copy(&mesh_set, reinterpret_cast<const void*>(scene + 0xB0), sizeof mesh_set) || !is_canonical_ptr(mesh_set)) {
+        return false;
+    }
+    out_mesh_set = mesh_set;
+    return true;
+}
+
+bool seh_enumerate_mesh_set_parts(std::uintptr_t mesh_set, uint32_t* out_keys, float* out_vis,
+                                  uint32_t max_count, uint32_t& out_count) noexcept {
+    out_count = 0;
+    if (!is_canonical_ptr(mesh_set) || !out_keys || !out_vis || max_count == 0) return false;
+    __try {
+        std::uintptr_t arr = 0;
+        uint32_t cnt = 0;
+        if (!seh_copy(&arr, reinterpret_cast<const void*>(mesh_set + 0x58), sizeof arr) ||
+            !seh_copy(&cnt, reinterpret_cast<const void*>(mesh_set + 0x60), sizeof cnt)) {
+            return false;
+        }
+        if (cnt == 0 || !is_canonical_ptr(arr)) return true;
+        if (cnt > 4096u) return false;
+        const uint32_t n = (std::min)(cnt, max_count);
+        for (uint32_t i = 0; i < n; ++i) {
+            NativeMeshPartEntry rec{};
+            if (!seh_copy(&rec, reinterpret_cast<const void*>(arr + static_cast<std::uintptr_t>(i) * sizeof(NativeMeshPartEntry)), sizeof rec)) {
+                break;
+            }
+            if (rec.key == 0) continue;
+            float eff = -1.0f;
+            if (is_canonical_ptr(rec.node)) {
+                uint32_t mask = 0;
+                if (seh_copy(&mask, reinterpret_cast<const void*>(rec.node + 0x70), sizeof mask) && (mask >> 16) != 0) {
+                    for (uint32_t b = 31u; b >= 16u; --b) {
+                        if (mask & (1u << b)) {
+                            eff = (mask & (1u << (b - 16u))) ? 1.0f : 0.0f;
+                            break;
+                        }
+                    }
+                }
+            }
+            out_keys[out_count] = rec.key;
+            out_vis[out_count] = eff;
+            ++out_count;
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool seh_call_part_vis_keys(std::uintptr_t mesh_set, const uint32_t* keys, uint32_t count, int8_t mode) noexcept {
+    if (!is_canonical_ptr(mesh_set) || !keys || count == 0) return false;
+    const NativePartKeySpan span{keys, count, 0u};
+    __try {
+        if (mode == 0 || mode == 1) {
+            if (!state.addr_set_part_vis) return false;
+            using set_part_vis_fn = void(__cdecl*)(void*, const NativePartKeySpan*, uint8_t, uint8_t, uint8_t, uint8_t, uint8_t);
+            reinterpret_cast<set_part_vis_fn>(state.addr_set_part_vis)(
+                reinterpret_cast<void*>(mesh_set), &span, static_cast<uint8_t>(mode == 1 ? 1u : 0u), 15u, 0u, 0u, 0u);
+            return true;
+        }
+        if (!state.addr_clear_part_vis) return false;
+        using clear_part_vis_fn = void(__cdecl*)(void*, const NativePartKeySpan*, uint8_t, uint8_t, uint8_t);
+        reinterpret_cast<clear_part_vis_fn>(state.addr_clear_part_vis)(
+            reinterpret_cast<void*>(mesh_set), &span, 15u, 1u, 0u);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void seh_apply_tick_part_visibility(uint32_t key, int8_t mode) noexcept {
+    std::uintptr_t mesh_set = 0;
+    if (!seh_read_player_mesh_set(mesh_set)) {
+        state.part_vis_resync_needed = true;
+        return;
+    }
+    if (key != 0) {
+        if (!seh_call_part_vis_keys(mesh_set, &key, 1u, mode)) {
+            state.part_vis_resync_needed = true;
+        }
+        return;
+    }
+    uint32_t keys[512]{};
+    float vis[512]{};
+    uint32_t cnt = 0;
+    (void)seh_enumerate_mesh_set_parts(mesh_set, keys, vis, 512u, cnt);
+    {
+        SrwSharedGuard guard(state.aux_lock);
+        for (const auto& ps : state.parts) {
+            if (ps.key == 0 || cnt >= 512u) continue;
+            bool exists = false;
+            for (uint32_t i = 0; i < cnt; ++i) {
+                if (keys[i] == ps.key) { exists = true; break; }
+            }
+            if (!exists) keys[cnt++] = ps.key;
+        }
+    }
+    if (cnt > 0) {
+        (void)seh_call_part_vis_keys(mesh_set, keys, cnt, -1);
+    }
+}
+
+void seh_resync_all_part_overrides(std::uintptr_t mesh_set) noexcept {
+    if (!is_canonical_ptr(mesh_set)) return;
+    uint32_t hide_keys[512]{};
+    uint32_t show_keys[512]{};
+    uint32_t hide_cnt = 0;
+    uint32_t show_cnt = 0;
+    {
+        SrwSharedGuard guard(state.aux_lock);
+        for (const auto& ps : state.parts) {
+            if (ps.key == 0) continue;
+            if (ps.override_mode == 0 && hide_cnt < 512u) {
+                hide_keys[hide_cnt++] = ps.key;
+            } else if (ps.override_mode == 1 && show_cnt < 512u) {
+                show_keys[show_cnt++] = ps.key;
+            }
+        }
+    }
+    if (hide_cnt > 0) (void)seh_call_part_vis_keys(mesh_set, hide_keys, hide_cnt, 0);
+    if (show_cnt > 0) (void)seh_call_part_vis_keys(mesh_set, show_keys, show_cnt, 1);
+}
+
+void* __cdecl enqueue_impulse_detour(void* comp, const void* req) {
+    auto* orig = state.impulse_hook ? state.impulse_hook->original() : nullptr;
+    if (!orig) return nullptr;
+    const float ks = state.knockback_scale.load(std::memory_order_acquire);
+    if (!g_in_bsx_impulse && req && std::isfinite(ks) && std::fabs(ks - 1.0f) > 1e-4f) {
+        alignas(16) uint8_t buf[0x180]{};
+        if (seh_copy(buf, req, sizeof buf)) {
+            auto* fvec = reinterpret_cast<float*>(buf + 0x04);
+            fvec[0] *= ks;
+            fvec[1] *= ks;
+            fvec[2] *= ks;
+            return orig(comp, buf);
+        }
+    }
+    return orig(comp, req);
+}
+
+bool ensure_impulse_hook(std::string& error) {
+    if (state.impulse_hook) return true;
+    if (!cdal_build_supports(cdal::ids::ClientPhysicsActorComponent::EnqueueImpulse, 0)) {
+        error = "ClientPhysicsActorComponent::EnqueueImpulse unavailable on this build";
+        return false;
+    }
+    const auto addr = cdal_address(cdal::ids::ClientPhysicsActorComponent::EnqueueImpulse);
+    if (!addr) {
+        error = "ClientPhysicsActorComponent::EnqueueImpulse unresolved";
+        return false;
+    }
+    std::string why;
+    const auto orig = cdal::hooks::read_original(addr, 16, nullptr, &why);
+    static constexpr uint8_t kExpected[16] = {
+        0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x74,
+        0x24, 0x18, 0x48, 0x89, 0x7C, 0x24, 0x20, 0x55
+    };
+    if (orig.size() != sizeof kExpected || std::memcmp(orig.data(), kExpected, sizeof kExpected) != 0) {
+        error = why.empty() ? "ClientPhysicsActorComponent::EnqueueImpulse prologue mismatch" : why;
+        return false;
+    }
+    if (!publish_and_install(state.impulse_hook, cdal::ids::ClientPhysicsActorComponent::EnqueueImpulse, &enqueue_impulse_detour, "BSX.Lua.Server", error)) {
+        return false;
+    }
+    return true;
+}
+
+void __cdecl update_groggy_detour(void* comp, uint8_t add_mode, uint16_t selector, int32_t amount) {
+    int32_t eff_amount = amount;
+    if (!g_in_bsx_groggy && add_mode != 0 && amount > 0) {
+        const float gs = state.groggy_scale.load(std::memory_order_acquire);
+        if (std::isfinite(gs) && std::fabs(gs - 1.0f) > 1e-4f) {
+            if (gs <= 0.0f) eff_amount = 0;
+            else {
+                const int64_t scaled = clamp_llround_pos(static_cast<double>(amount) * static_cast<double>(gs), 1);
+                eff_amount = static_cast<int32_t>((std::min<int64_t>)(scaled, (std::numeric_limits<int32_t>::max)()));
+            }
+        }
+    }
+    if (state.groggy_hook && state.groggy_hook->original()) {
+        state.groggy_hook->original()(comp, add_mode, selector, eff_amount);
+    }
+    if (state.groggy_changed_obs.load(std::memory_order_acquire) && comp) {
+        std::uintptr_t owner = 0;
+        uint32_t key = 0;
+        int32_t stack = 0;
+        if (seh_copy(&owner, reinterpret_cast<const char*>(comp) + 8, sizeof owner) && is_canonical_ptr(owner)) {
+            if (state.off_actor_key) {
+                (void)seh_copy(&key, reinterpret_cast<const void*>(owner + state.off_actor_key), sizeof key);
+            }
+            (void)seh_copy(&stack, reinterpret_cast<const char*>(comp) + 0x340, sizeof stack);
+            wave21_api::push_groggy_changed(key, stack > 0, add_mode != 0, selector, eff_amount, stack);
+        }
+    }
+}
+
+bool ensure_groggy_hook(std::string& error) {
+    if (state.groggy_hook) return true;
+    if (!cdal_build_supports(cdal::ids::CommonStatusActorComponent::UpdateGroggyContribution, 0)) {
+        error = "CommonStatusActorComponent::UpdateGroggyContribution unavailable on this build";
+        return false;
+    }
+    const auto addr = cdal_address(cdal::ids::CommonStatusActorComponent::UpdateGroggyContribution);
+    if (!addr) {
+        error = "UpdateGroggyContribution unresolved";
+        return false;
+    }
+    std::string why;
+    const auto orig = cdal::hooks::read_original(addr, 11, nullptr, &why);
+    static constexpr uint8_t kExpected[11] = {0x48, 0x89, 0x5C, 0x24, 0x20, 0x66, 0x44, 0x89, 0x44, 0x24, 0x18};
+    if (orig.size() != sizeof kExpected || std::memcmp(orig.data(), kExpected, sizeof kExpected) != 0) {
+        error = why.empty() ? "UpdateGroggyContribution prologue mismatch" : why;
+        return false;
+    }
+    return publish_and_install(state.groggy_hook, cdal::ids::CommonStatusActorComponent::UpdateGroggyContribution, &update_groggy_detour, "BSX.Lua.Server", error);
+}
+
+bool ensure_day_speed_hook(std::string& error) {
+    if (state.day_speed_hook) return true;
+    if (!cdal_build_supports(cdal::ids::FieldTime::Tick_ScaleDelta, 0)) {
+        error = "FieldTime::Tick_ScaleDelta unavailable on this build";
+        return false;
+    }
+    const auto addr = cdal_address(cdal::ids::FieldTime::Tick_ScaleDelta);
+    if (!addr) {
+        error = "FieldTime::Tick_ScaleDelta unresolved";
+        return false;
+    }
+    std::string why;
+    const auto orig = cdal::hooks::read_original(addr, 3, nullptr, &why);
+    if (orig.size() != 3 || orig[0] != 0x48 || orig[1] != 0x03 || orig[2] != 0xD0) {
+        error = why.empty() ? "FieldTime::Tick_ScaleDelta site bytes mismatch" : why;
+        return false;
+    }
+    auto hook = cdal::hooks::MidHook::create(
+        cdal::ids::FieldTime::Tick_ScaleDelta,
+        [](cdal_context& ctx) {
+            const float sc = state.day_speed_scale.load(std::memory_order_acquire);
+            if (!std::isfinite(sc) || std::fabs(sc - 1.0f) <= 1e-4f) return;
+            const double want = static_cast<double>(ctx.rdx) * static_cast<double>(sc) + state.day_speed_accum;
+            double whole_d = std::floor(want);
+            if (whole_d < 0.0) whole_d = 0.0;
+            state.day_speed_accum = want - whole_d;
+            ctx.rdx = static_cast<uint64_t>(static_cast<int64_t>(whole_d));
+        },
+        {"BSX.Lua.Server", 0}, &error);
+    if (!hook) return false;
+    state.day_speed_hook = new cdal::hooks::MidHook(std::move(hook));
+    return true;
+}
+
+bool ensure_fast_travel_hook(std::string& error) {
+    if (state.fast_travel_hook) return true;
+    if (!cdal_build_supports(cdal::ids::WorldMap::FastTravelBlockedCheck, 0)) {
+        error = "WorldMap::FastTravelBlockedCheck unavailable on this build";
+        return false;
+    }
+    const auto addr = cdal_address(cdal::ids::WorldMap::FastTravelBlockedCheck);
+    if (!addr) {
+        error = "WorldMap::FastTravelBlockedCheck unresolved";
+        return false;
+    }
+    std::string why;
+    const auto orig = cdal::hooks::read_original(addr, 2, nullptr, &why);
+    if (orig.size() != 2 || orig[0] != 0x84 || orig[1] != 0xC0) {
+        error = why.empty() ? "WorldMap::FastTravelBlockedCheck site bytes mismatch" : why;
+        return false;
+    }
+    auto hook = cdal::hooks::MidHook::create(
+        cdal::ids::WorldMap::FastTravelBlockedCheck,
+        [](cdal_context& ctx) {
+            if (state.fast_travel_anywhere_enabled.load(std::memory_order_acquire)) {
+                ctx.rax &= ~0xFFULL;
+            }
+        },
+        {"BSX.Lua.Server", 0}, &error);
+    if (!hook) return false;
+    state.fast_travel_hook = new cdal::hooks::MidHook(std::move(hook));
+    return true;
+}
+
+void __cdecl set_res_scale_detour(void* device, float scale) {
+    if (device) {
+        state.render_device_ptr.store(reinterpret_cast<std::uintptr_t>(device), std::memory_order_release);
+        if (!state.res_orig_captured.exchange(true, std::memory_order_acq_rel)) {
+            float cur = scale;
+            (void)seh_copy(&cur, reinterpret_cast<const char*>(device) + 0x38, sizeof cur);
+            if (!std::isfinite(cur) || cur < 0.25f || cur > 2.0f) cur = scale;
+            if (!std::isfinite(cur) || cur < 0.25f || cur > 2.0f) cur = 1.0f;
+            state.resolution_scale_orig.store(cur, std::memory_order_release);
+        }
+    }
+    float eff = scale;
+    if (state.resolution_scale_active.load(std::memory_order_acquire)) {
+        eff = state.resolution_scale_value.load(std::memory_order_acquire);
+    }
+    if (state.res_scale_hook && state.res_scale_hook->original()) {
+        state.res_scale_hook->original()(device, eff);
+    }
+}
+
+bool ensure_res_scale_hook(std::string& error) {
+    if (state.res_scale_hook) return true;
+    if (!cdal_build_supports(cdal::ids::RenderDevice::SetResolutionScale, 0)) {
+        error = "RenderDevice::SetResolutionScale unavailable on this build";
+        return false;
+    }
+    const auto addr = cdal_address(cdal::ids::RenderDevice::SetResolutionScale);
+    if (!addr) {
+        error = "RenderDevice::SetResolutionScale unresolved";
+        return false;
+    }
+    std::string why;
+    const auto orig = cdal::hooks::read_original(addr, 11, nullptr, &why);
+    static constexpr uint8_t kExpected[11] = {0x40, 0x57, 0x48, 0x83, 0xEC, 0x60, 0xC5, 0xF8, 0x2E, 0x49, 0x38};
+    if (orig.size() != sizeof kExpected || std::memcmp(orig.data(), kExpected, sizeof kExpected) != 0) {
+        error = why.empty() ? "RenderDevice::SetResolutionScale prologue mismatch" : why;
+        return false;
+    }
+    return publish_and_install(state.res_scale_hook, cdal::ids::RenderDevice::SetResolutionScale, &set_res_scale_detour, "BSX.Lua.Server", error);
+}
+
+void seh_apply_tick_res_scale(std::uintptr_t device, float scale) noexcept {
+    if (!is_canonical_ptr(device) || !state.res_scale_hook || !state.res_scale_hook->original()) return;
+    __try {
+        state.res_scale_hook->original()(reinterpret_cast<void*>(device), scale);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+
+void seh_apply_tick_impulse(uint32_t target_key, float dx, float dy, float dz, float scalar, uint32_t type) noexcept {
+    if (!cdal_build_supports(cdal::ids::ClientPhysicsActorComponent::EnqueueImpulse, 0)) return;
+    const auto fn_imp = cdal_address(cdal::ids::ClientPhysicsActorComponent::EnqueueImpulse);
+    if (!fn_imp) return;
+    std::uintptr_t actor = 0;
+    if (target_key == 0) {
+        actor = state.client_player_actor.load(std::memory_order_acquire);
+        if (!is_canonical_ptr(actor)) {
+            uint32_t pkey = 0;
+            if (seh_read_controlled_key(pkey) != 0 || pkey == 0) return;
+            target_key = pkey;
+        }
+    }
+    using find_client_fn = void* (*)(void*, void*, uint32_t);
+    using release_scope_fn = void (*)(void*);
+    using enqueue_imp_fn = void* (*)(void*, const void*);
+    uint64_t scope[8]{};
+    bool scope_acquired = false;
+    const bool prev_imp = g_in_bsx_impulse;
+    g_in_bsx_impulse = true;
+    __try {
+        std::uintptr_t chosen = actor;
+        if (chosen) {
+            std::uintptr_t vt = 0;
+            if (!seh_copy(&vt, reinterpret_cast<const void*>(chosen), sizeof vt) ||
+                (vt != state.vt_client_normal && vt != state.vt_client_child)) {
+                chosen = 0;
+            }
+        }
+        if (!chosen && target_key == 0) {
+            uint32_t pkey = 0;
+            if (seh_read_controlled_key(pkey) == 0 && pkey != 0) target_key = pkey;
+        }
+        if (!chosen && target_key != 0) {
+            if (!state.addr_find_client_scope || !state.addr_release_scope || !state.addr_world_global || !state.off_world_actor_mgr) {
+                g_in_bsx_impulse = prev_imp;
+                return;
+            }
+            std::uintptr_t world = 0, mgr = 0;
+            if (!seh_copy(&world, reinterpret_cast<const void*>(state.addr_world_global), sizeof world) || !world ||
+                !seh_copy(&mgr, reinterpret_cast<const void*>(world + state.off_world_actor_mgr), sizeof mgr) || !mgr) {
+                g_in_bsx_impulse = prev_imp;
+                return;
+            }
+            reinterpret_cast<find_client_fn>(state.addr_find_client_scope)(reinterpret_cast<void*>(mgr), scope, target_key);
+            scope_acquired = true;
+            const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+            chosen = static_cast<std::uintptr_t>(scope[1]);
+            std::uintptr_t vt = 0;
+            if (!valid || !is_canonical_ptr(chosen) ||
+                !seh_copy(&vt, reinterpret_cast<const void*>(chosen), sizeof vt) ||
+                (vt != state.vt_client_normal && vt != state.vt_client_child)) {
+                chosen = 0;
+            }
+        }
+        if (is_canonical_ptr(chosen)) {
+            std::uintptr_t comps = 0, phys = 0;
+            if (seh_copy(&comps, reinterpret_cast<const void*>(chosen + state.off_actor_components), sizeof comps) &&
+                is_canonical_ptr(comps) &&
+                seh_copy(&phys, reinterpret_cast<const void*>(comps + 0x68), sizeof phys) &&
+                is_canonical_ptr(phys)) {
+                alignas(16) uint8_t req[0x180]{};
+                *reinterpret_cast<uint32_t*>(req + 0x00) = type;
+                *reinterpret_cast<float*>(req + 0x04) = dx;
+                *reinterpret_cast<float*>(req + 0x08) = dy;
+                *reinterpret_cast<float*>(req + 0x0C) = dz;
+                *reinterpret_cast<uint32_t*>(req + 0x44) = 0x100u;
+                *reinterpret_cast<int64_t*>(req + 0x5C) = -1LL;
+                *reinterpret_cast<float*>(req + 0xA8) = scalar;
+                req[0xB4] = 1;
+                reinterpret_cast<enqueue_imp_fn>(fn_imp)(reinterpret_cast<void*>(phys), req);
+            }
+        }
+        if (scope_acquired) {
+            reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope);
+            scope_acquired = false;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (scope_acquired) {
+            __try { reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+    }
+    g_in_bsx_impulse = prev_imp;
+}
+
+bool seh_call_fall_key_fn(std::uintptr_t fn_addr, std::uintptr_t comp, uint32_t key) noexcept {
+    if (!fn_addr || !is_canonical_ptr(comp) || !key) return false;
+    using fall_fn = void (*)(void*, uint32_t);
+    __try {
+        reinterpret_cast<fall_fn>(fn_addr)(reinterpret_cast<void*>(comp), key);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool seh_sync_fall_damage(bool desired) noexcept {
+    if (!state.addr_fall_add && cdal_build_supports(cdal::ids::FallDamageIgnoreState::AddTargetKey, 0)) {
+        state.addr_fall_add = cdal_address(cdal::ids::FallDamageIgnoreState::AddTargetKey);
+    }
+    if (!state.addr_fall_rem && cdal_build_supports(cdal::ids::FallDamageIgnoreState::RemoveTargetKey, 0)) {
+        state.addr_fall_rem = cdal_address(cdal::ids::FallDamageIgnoreState::RemoveTargetKey);
+    }
+    if (!state.addr_fall_add || !state.addr_fall_rem || !state.addr_char_root ||
+        !state.addr_find_char_scope || !state.addr_release_scope)
+        return false;
+    uint32_t pkey = state.player_actor_key.load(std::memory_order_acquire);
+    if (!pkey && !desired) pkey = state.fall_damage_applied_key;
+    if (!pkey) return false;
+    using find_char_fn = void* (*)(void*, void*, uint32_t);
+    using release_scope_fn = void (*)(void*);
+    uint64_t scope[8]{};
+    bool scope_acquired = false;
+    bool result = false;
+    __try {
+        std::uintptr_t root_wrapper = 0, char_mgr = 0;
+        if (!seh_copy(&root_wrapper, reinterpret_cast<const void*>(state.addr_char_root), sizeof root_wrapper) || !root_wrapper ||
+            !seh_copy(&char_mgr, reinterpret_cast<const void*>(root_wrapper), sizeof char_mgr) || !char_mgr) {
+            return false;
+        }
+        reinterpret_cast<find_char_fn>(state.addr_find_char_scope)(reinterpret_cast<void*>(char_mgr), scope, pkey);
+        scope_acquired = true;
+        const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        const auto actor = static_cast<std::uintptr_t>(scope[1]);
+        std::uintptr_t vt = 0, comps = 0, fc = 0;
+        uint32_t actor_key = 0;
+        if (valid && is_canonical_ptr(actor) &&
+            seh_copy(&vt, reinterpret_cast<const void*>(actor), sizeof vt) &&
+            (vt == state.vt_server_normal || vt == state.vt_server_child) &&
+            seh_copy(&comps, reinterpret_cast<const void*>(actor + state.off_actor_components), sizeof comps) && is_canonical_ptr(comps) &&
+            seh_copy(&fc, reinterpret_cast<const void*>(comps + 0x30), sizeof fc) && is_canonical_ptr(fc)) {
+            (void)seh_copy(&actor_key, reinterpret_cast<const void*>(actor + state.off_actor_key), sizeof actor_key);
+            if (fc && actor_key) {
+                const uint32_t cur = state.fall_damage_applied_key;
+                if (desired) {
+                    if (cur && cur != actor_key) {
+                        (void)seh_call_fall_key_fn(state.addr_fall_rem, fc, cur);
+                        state.fall_damage_applied_key = 0;
+                    }
+                    if (state.fall_damage_applied_key != actor_key && seh_call_fall_key_fn(state.addr_fall_add, fc, actor_key)) {
+                        state.fall_damage_applied_key = actor_key;
+                    }
+                    result = (state.fall_damage_applied_key == actor_key);
+                } else {
+                    if (cur != 0) {
+                        (void)seh_call_fall_key_fn(state.addr_fall_rem, fc, cur);
+                        state.fall_damage_applied_key = 0;
+                    }
+                    result = true;
+                }
+            }
+        }
+        reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope);
+        scope_acquired = false;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (scope_acquired) {
+            __try { reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+        return false;
+    }
+    return result;
+}
+
+void sync_stat_bonuses_server() noexcept {
+    const auto cur_actor = state.server_player_actor.load(std::memory_order_acquire);
+    const auto cur_key = state.player_actor_key.load(std::memory_order_acquire);
+    if (!is_canonical_ptr(cur_actor) || cur_key == 0) {
+        state.stat_bonus_dirty.store(true, std::memory_order_release);
+        return;
+    }
+    if (!TryAcquireSRWLockExclusive(&state.aux_lock)) {
+        state.stat_bonus_dirty.store(true, std::memory_order_release);
+        return;
+    }
+    if (cur_actor != state.last_stat_bonus_actor.load(std::memory_order_acquire)) {
+        state.stat_bonus_applied.clear();
+        state.stat_rate_applied.clear();
+        state.last_stat_bonus_actor.store(cur_actor, std::memory_order_release);
+    }
+    const State::StatBonusTable desired_snap = state.stat_bonus_desired;
+    const State::StatBonusTable rate_desired_snap = state.stat_rate_desired;
+    State::StatBonusTable bonus_app_snap = state.stat_bonus_applied;
+    State::StatBonusTable rate_app_snap = state.stat_rate_applied;
+    ReleaseSRWLockExclusive(&state.aux_lock);
+
+    struct DiffOp { uint32_t id = 0; int64_t desired = 0; int64_t diff = 0; };
+    DiffOp ops[State::StatBonusTable::kCap]{};
+    uint32_t op_count = 0;
+    DiffOp rate_ops[State::StatBonusTable::kCap]{};
+    uint32_t rate_op_count = 0;
+
+    for (uint32_t i = 0; i < desired_snap.count && op_count < State::StatBonusTable::kCap; ++i) {
+        const auto& kv = desired_snap.entries[i];
+        int64_t app = 0;
+        (void)bonus_app_snap.find_val(kv.id, app);
+        const int64_t diff = kv.val - app;
+        if (diff != 0) ops[op_count++] = {kv.id, kv.val, diff};
+    }
+    for (uint32_t i = 0; i < bonus_app_snap.count && op_count < State::StatBonusTable::kCap; ++i) {
+        const auto& kv = bonus_app_snap.entries[i];
+        int64_t ignored = 0;
+        if (!desired_snap.find_val(kv.id, ignored) && kv.val != 0) {
+            ops[op_count++] = {kv.id, 0, -kv.val};
+        }
+    }
+    for (uint32_t i = 0; i < rate_desired_snap.count && rate_op_count < State::StatBonusTable::kCap; ++i) {
+        const auto& kv = rate_desired_snap.entries[i];
+        int64_t app = 0;
+        (void)rate_app_snap.find_val(kv.id, app);
+        const int64_t diff = kv.val - app;
+        if (diff != 0) rate_ops[rate_op_count++] = {kv.id, kv.val, diff};
+    }
+    for (uint32_t i = 0; i < rate_app_snap.count && rate_op_count < State::StatBonusTable::kCap; ++i) {
+        const auto& kv = rate_app_snap.entries[i];
+        int64_t ignored = 0;
+        if (!rate_desired_snap.find_val(kv.id, ignored) && kv.val != 0) {
+            rate_ops[rate_op_count++] = {kv.id, 0, -kv.val};
+        }
+    }
+
+    bool all_ok = true;
+    for (uint32_t i = 0; i < op_count; ++i) {
+        const auto& op = ops[i];
+        const auto st = seh_apply_stat_bonus_command(cur_key, op.id, op.diff);
+        if (st == StatBonusApplyStatus::Applied) {
+            if (op.desired == 0) bonus_app_snap.erase(op.id);
+            else (void)bonus_app_snap.set(op.id, op.desired);
+        } else if (st == StatBonusApplyStatus::TransientError) {
+            all_ok = false;
+        }
+    }
+    for (uint32_t i = 0; i < rate_op_count; ++i) {
+        const auto& rop = rate_ops[i];
+        bool used_rate = false;
+        if (seh_apply_stat_rate_command(cur_key, rop.id, rop.diff, used_rate)) {
+            if (rop.desired == 0) rate_app_snap.erase(rop.id);
+            else (void)rate_app_snap.set(rop.id, rop.desired);
+        } else {
+            all_ok = false;
+        }
+    }
+    if (TryAcquireSRWLockExclusive(&state.aux_lock)) {
+        if (state.last_stat_bonus_actor.load(std::memory_order_acquire) == cur_actor) {
+            state.stat_bonus_applied = bonus_app_snap;
+            state.stat_rate_applied = rate_app_snap;
+        }
+        ReleaseSRWLockExclusive(&state.aux_lock);
+    } else {
+        all_ok = false;
+    }
+    state.stat_bonus_dirty.store(!all_ok, std::memory_order_release);
+}
+
+bool seh_apply_buff_server(uint32_t target_key, uint16_t buff_row, uint32_t duration_ms,
+                           uint16_t skill_row, uint32_t skill_level, uint32_t buff_index,
+                           uint32_t& out_uid) noexcept {
+    out_uid = 0;
+    if (!cdal_build_supports(cdal::ids::pa::ServerSkillActorComponent::Slot47, 0) ||
+        !cdal_build_supports(cdal::ids::BuffRecord::Construct, 0) ||
+        !cdal_build_supports(cdal::ids::pa::ServerSkillActorComponent::vftable, 0)) {
+        return false;
+    }
+    const auto fn_apply = cdal_address(cdal::ids::pa::ServerSkillActorComponent::Slot47);
+    const auto fn_ctor = cdal_address(cdal::ids::BuffRecord::Construct);
+    const auto vt_skill = cdal_address(cdal::ids::pa::ServerSkillActorComponent::vftable);
+    if (!fn_apply || !fn_ctor || !vt_skill) return false;
+    uint32_t eff_key = target_key ? target_key : state.player_actor_key.load(std::memory_order_acquire);
+    if (!eff_key) return false;
+    using find_char_fn = void* (*)(void*, void*, uint32_t);
+    using release_scope_fn = void (*)(void*);
+    using ctor_fn = void* (*)(void* rec);
+    using clock_ms_fn = int64_t (*)();
+    struct ApplyBuffArgs { const void* rec; void* caster; void* target; };
+    using apply_fn = void* (*)(void* comp, int32_t* out_err, const ApplyBuffArgs* args, uint8_t f4, uint8_t f5, uint32_t* out_uid);
+    uint64_t scope[8]{};
+    bool scope_acquired = false;
+    bool ok = false;
+    __try {
+        std::uintptr_t root_wrapper = 0, char_mgr = 0;
+        if (!seh_copy(&root_wrapper, reinterpret_cast<const void*>(state.addr_char_root), sizeof root_wrapper) || !root_wrapper ||
+            !seh_copy(&char_mgr, reinterpret_cast<const void*>(root_wrapper), sizeof char_mgr) || !char_mgr) {
+            return false;
+        }
+        reinterpret_cast<find_char_fn>(state.addr_find_char_scope)(reinterpret_cast<void*>(char_mgr), scope, eff_key);
+        scope_acquired = true;
+        const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        const auto actor = static_cast<std::uintptr_t>(scope[1]);
+        std::uintptr_t vt = 0, comps = 0, skill_comp = 0, sc_vt = 0;
+        if (valid && is_canonical_ptr(actor) &&
+            seh_copy(&vt, reinterpret_cast<const void*>(actor), sizeof vt) &&
+            (vt == state.vt_server_normal || vt == state.vt_server_child) &&
+            seh_copy(&comps, reinterpret_cast<const void*>(actor + state.off_actor_components), sizeof comps) && is_canonical_ptr(comps) &&
+            seh_copy(&skill_comp, reinterpret_cast<const void*>(comps + 0xF0), sizeof skill_comp) && is_canonical_ptr(skill_comp) &&
+            seh_copy(&sc_vt, reinterpret_cast<const void*>(skill_comp), sizeof sc_vt) && sc_vt == vt_skill) {
+            alignas(16) uint8_t rec[0x150]{};
+            reinterpret_cast<ctor_fn>(fn_ctor)(rec);
+            *reinterpret_cast<uint16_t*>(rec + 0xE8) = skill_row;
+            *reinterpret_cast<uint16_t*>(rec + 0xEA) = buff_row;
+            const uint64_t now_ms = state.addr_get_clock_ms
+                ? static_cast<uint64_t>(reinterpret_cast<clock_ms_fn>(state.addr_get_clock_ms)())
+                : static_cast<uint64_t>(GetTickCount64());
+            *reinterpret_cast<uint64_t*>(rec + 0x118) = now_ms;
+            *reinterpret_cast<uint64_t*>(rec + 0x120) = duration_ms > 0 ? (now_ms + duration_ms) : 0ULL;
+            *reinterpret_cast<uint32_t*>(rec + 0x130) = 0xFFFFFFFFu;
+            *reinterpret_cast<uint32_t*>(rec + 0x134) = buff_index;
+            *reinterpret_cast<uint32_t*>(rec + 0x138) = eff_key;
+            *reinterpret_cast<uint32_t*>(rec + 0x13C) = eff_key;
+            *reinterpret_cast<int32_t*>(rec + 0x144) = static_cast<int32_t>(skill_level > 0 ? skill_level : 1u);
+            ApplyBuffArgs args{rec, reinterpret_cast<void*>(actor), reinterpret_cast<void*>(actor)};
+            int32_t err_code = 0;
+            uint32_t uid = 0;
+            reinterpret_cast<apply_fn>(fn_apply)(reinterpret_cast<void*>(skill_comp), &err_code, &args, 0u, 0u, &uid);
+            out_uid = uid;
+            ok = (err_code == 0 || uid != 0);
+        }
+        reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope);
+        scope_acquired = false;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (scope_acquired) {
+            __try { reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+        return false;
+    }
+    return ok;
+}
+
+bool seh_remove_buff_server(uint32_t target_key, uint32_t uid) noexcept {
+    if (!uid || !cdal_build_supports(cdal::ids::ServerSkillActorComponent::RemoveBuff, 0) ||
+        !cdal_build_supports(cdal::ids::pa::ServerSkillActorComponent::vftable, 0)) {
+        return false;
+    }
+    const auto fn_rem = cdal_address(cdal::ids::ServerSkillActorComponent::RemoveBuff);
+    const auto vt_skill = cdal_address(cdal::ids::pa::ServerSkillActorComponent::vftable);
+    if (!fn_rem || !vt_skill) return false;
+    const uint32_t eff_key = target_key ? target_key : state.player_actor_key.load(std::memory_order_acquire);
+    if (!eff_key) return false;
+    using find_char_fn = void* (*)(void*, void*, uint32_t);
+    using release_scope_fn = void (*)(void*);
+    using rem_fn = void* (*)(void* comp, int32_t* out_err, const uint32_t* p_uid, uint8_t send_unapply);
+    uint64_t scope[8]{};
+    bool scope_acquired = false;
+    bool ok = false;
+    __try {
+        std::uintptr_t root_wrapper = 0, char_mgr = 0;
+        if (!seh_copy(&root_wrapper, reinterpret_cast<const void*>(state.addr_char_root), sizeof root_wrapper) || !root_wrapper ||
+            !seh_copy(&char_mgr, reinterpret_cast<const void*>(root_wrapper), sizeof char_mgr) || !char_mgr) {
+            return false;
+        }
+        reinterpret_cast<find_char_fn>(state.addr_find_char_scope)(reinterpret_cast<void*>(char_mgr), scope, eff_key);
+        scope_acquired = true;
+        const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        const auto actor = static_cast<std::uintptr_t>(scope[1]);
+        std::uintptr_t vt = 0, comps = 0, skill_comp = 0, sc_vt = 0;
+        if (valid && is_canonical_ptr(actor) &&
+            seh_copy(&vt, reinterpret_cast<const void*>(actor), sizeof vt) &&
+            (vt == state.vt_server_normal || vt == state.vt_server_child) &&
+            seh_copy(&comps, reinterpret_cast<const void*>(actor + state.off_actor_components), sizeof comps) && is_canonical_ptr(comps) &&
+            seh_copy(&skill_comp, reinterpret_cast<const void*>(comps + 0xF0), sizeof skill_comp) && is_canonical_ptr(skill_comp) &&
+            seh_copy(&sc_vt, reinterpret_cast<const void*>(skill_comp), sizeof sc_vt) && sc_vt == vt_skill) {
+            int32_t err_code = 0;
+            uint32_t u = uid;
+            reinterpret_cast<rem_fn>(fn_rem)(reinterpret_cast<void*>(skill_comp), &err_code, &u, 1u);
+            ok = (err_code == 0);
+        }
+        reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope);
+        scope_acquired = false;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (scope_acquired) {
+            __try { reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+        return false;
+    }
+    return ok;
+}
+
+uint32_t seh_clear_buffs_server(uint32_t target_key) noexcept {
+    if (!cdal_build_supports(cdal::ids::ServerSkillActorComponent::RemoveBuff, 0) ||
+        !cdal_build_supports(cdal::ids::pa::ServerSkillActorComponent::vftable, 0)) {
+        return 0;
+    }
+    const auto fn_rem = cdal_address(cdal::ids::ServerSkillActorComponent::RemoveBuff);
+    const auto vt_skill = cdal_address(cdal::ids::pa::ServerSkillActorComponent::vftable);
+    if (!fn_rem || !vt_skill) return 0;
+    const uint32_t eff_key = target_key ? target_key : state.player_actor_key.load(std::memory_order_acquire);
+    if (!eff_key) return 0;
+    using find_char_fn = void* (*)(void*, void*, uint32_t);
+    using release_scope_fn = void (*)(void*);
+    using rem_fn = void* (*)(void* comp, int32_t* out_err, const uint32_t* p_uid, uint8_t send_unapply);
+    uint64_t scope[8]{};
+    bool scope_acquired = false;
+    uint32_t removed = 0;
+    __try {
+        std::uintptr_t root_wrapper = 0, char_mgr = 0;
+        if (!seh_copy(&root_wrapper, reinterpret_cast<const void*>(state.addr_char_root), sizeof root_wrapper) || !root_wrapper ||
+            !seh_copy(&char_mgr, reinterpret_cast<const void*>(root_wrapper), sizeof char_mgr) || !char_mgr) {
+            return 0;
+        }
+        reinterpret_cast<find_char_fn>(state.addr_find_char_scope)(reinterpret_cast<void*>(char_mgr), scope, eff_key);
+        scope_acquired = true;
+        const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        const auto actor = static_cast<std::uintptr_t>(scope[1]);
+        std::uintptr_t vt = 0, comps = 0, skill_comp = 0, sc_vt = 0;
+        if (valid && is_canonical_ptr(actor) &&
+            seh_copy(&vt, reinterpret_cast<const void*>(actor), sizeof vt) &&
+            (vt == state.vt_server_normal || vt == state.vt_server_child) &&
+            seh_copy(&comps, reinterpret_cast<const void*>(actor + state.off_actor_components), sizeof comps) && is_canonical_ptr(comps) &&
+            seh_copy(&skill_comp, reinterpret_cast<const void*>(comps + 0xF0), sizeof skill_comp) && is_canonical_ptr(skill_comp) &&
+            seh_copy(&sc_vt, reinterpret_cast<const void*>(skill_comp), sizeof sc_vt) && sc_vt == vt_skill) {
+            std::uintptr_t arr = 0;
+            uint32_t cnt = 0;
+            uint32_t uids[64]{};
+            uint32_t uid_count = 0;
+            if (seh_copy(&arr, reinterpret_cast<const void*>(skill_comp + 0x58), sizeof arr) && is_canonical_ptr(arr) &&
+                seh_copy(&cnt, reinterpret_cast<const void*>(skill_comp + 0x60), sizeof cnt) && cnt > 0) {
+                const uint32_t lim = cnt < 64u ? cnt : 64u;
+                for (uint32_t i = 0; i < lim; ++i) {
+                    uint32_t u = 0;
+                    if (seh_copy(&u, reinterpret_cast<const void*>(arr + static_cast<std::uintptr_t>(i) * 0x150u + 0x130u), sizeof u) && u != 0 && u != 0xFFFFFFFFu) {
+                        uids[uid_count++] = u;
+                    }
+                }
+            }
+            for (uint32_t i = 0; i < uid_count; ++i) {
+                int32_t err_code = 0;
+                uint32_t u = uids[i];
+                reinterpret_cast<rem_fn>(fn_rem)(reinterpret_cast<void*>(skill_comp), &err_code, &u, 1u);
+                if (err_code == 0) ++removed;
+            }
+        }
+        reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope);
+        scope_acquired = false;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (scope_acquired) {
+            __try { reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+    }
+    return removed;
+}
+
+bool seh_add_groggy_server(uint32_t target_key, int32_t amount, uint16_t selector) noexcept {
+    if (!cdal_build_supports(cdal::ids::CommonStatusActorComponent::UpdateGroggyContribution, 0)) return false;
+    const auto fn_grog = cdal_address(cdal::ids::CommonStatusActorComponent::UpdateGroggyContribution);
+    if (!fn_grog) return false;
+    const uint32_t eff_key = target_key ? target_key : state.player_actor_key.load(std::memory_order_acquire);
+    if (!eff_key) return false;
+    using find_char_fn = void* (*)(void*, void*, uint32_t);
+    using release_scope_fn = void (*)(void*);
+    using grog_fn = void (*)(void*, uint8_t, uint16_t, int32_t);
+    uint64_t scope[8]{};
+    bool scope_acquired = false;
+    bool ok = false;
+    const bool prev_grog = g_in_bsx_groggy;
+    g_in_bsx_groggy = true;
+    __try {
+        std::uintptr_t root_wrapper = 0, char_mgr = 0;
+        if (!seh_copy(&root_wrapper, reinterpret_cast<const void*>(state.addr_char_root), sizeof root_wrapper) || !root_wrapper ||
+            !seh_copy(&char_mgr, reinterpret_cast<const void*>(root_wrapper), sizeof char_mgr) || !char_mgr) {
+            g_in_bsx_groggy = prev_grog;
+            return false;
+        }
+        reinterpret_cast<find_char_fn>(state.addr_find_char_scope)(reinterpret_cast<void*>(char_mgr), scope, eff_key);
+        scope_acquired = true;
+        const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        const auto actor = static_cast<std::uintptr_t>(scope[1]);
+        std::uintptr_t vt = 0, comps = 0, status = 0;
+        if (valid && is_canonical_ptr(actor) &&
+            seh_copy(&vt, reinterpret_cast<const void*>(actor), sizeof vt) &&
+            (vt == state.vt_server_normal || vt == state.vt_server_child) &&
+            seh_copy(&comps, reinterpret_cast<const void*>(actor + state.off_actor_components), sizeof comps) && is_canonical_ptr(comps) &&
+            seh_copy(&status, reinterpret_cast<const void*>(comps + state.off_comp_status), sizeof status) && is_canonical_ptr(status)) {
+            const uint8_t add_mode = amount >= 0 ? 1u : 0u;
+            const int32_t mag = amount < 0 ? -amount : amount;
+            reinterpret_cast<grog_fn>(fn_grog)(reinterpret_cast<void*>(status), add_mode, selector, mag);
+            ok = true;
+        }
+        reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope);
+        scope_acquired = false;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (scope_acquired) {
+            __try { reinterpret_cast<release_scope_fn>(state.addr_release_scope)(scope); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+        ok = false;
+    }
+    g_in_bsx_groggy = prev_grog;
+    return ok;
+}
+
+void __cdecl execute_queued_detour(void* reserved, void* event, uint8_t reserved_b, uint8_t* continue_loop) {
+    if (state.drain_hook && state.drain_hook->original())
+        state.drain_hook->original()(reserved, event, reserved_b, continue_loop);
+    thread_local bool in_drain = false;
+    if (in_drain) return;
+    if (state.queued_count.load(std::memory_order_acquire) == 0 &&
+        state.pending_lifesteal_hp.load(std::memory_order_acquire) <= 0) return;
+    if (!continue_loop || *continue_loop == 0) return;
+    in_drain = true;
+    for (int budget = 0; budget < 4; ++budget) {
+        Command cmd{};
+        bool has = false;
+        if (!TryAcquireSRWLockExclusive(&state.lock)) break;
+        if (state.count > 0) {
+            cmd = state.queue[state.head];
+            state.head = (state.head + 1) % max_queued_commands;
+            --state.count;
+            state.queued_count.store(state.count, std::memory_order_release);
+            has = true;
+        }
+        ReleaseSRWLockExclusive(&state.lock);
+        if (!has) break;
+        switch (cmd.kind) {
+        case CmdKind::StatAdd:
+            (void)seh_apply_stat_command(cmd.target_key, cmd.stat_id, cmd.delta);
+            break;
+        case CmdKind::InventoryAdd:
+            (void)seh_apply_inventory_add(cmd.target_key, cmd.row, cmd.delta);
+            break;
+        case CmdKind::InventoryRemove:
+            (void)seh_apply_inventory_remove(cmd.target_key, cmd.bucket, cmd.slot, cmd.delta);
+            break;
+        case CmdKind::Teleport:
+            (void)seh_apply_teleport(cmd.target_key, cmd.x, cmd.y, cmd.z, cmd.has_yaw, cmd.yaw_deg);
+            break;
+        case CmdKind::ApplyBuff: {
+            uint32_t ignored_uid = 0;
+            (void)seh_apply_buff_server(cmd.target_key, cmd.row, cmd.buff_duration_ms,
+                                        cmd.skill_row, cmd.skill_level, cmd.buff_index, ignored_uid);
+            break;
+        }
+        case CmdKind::RemoveBuff:
+            (void)seh_remove_buff_server(cmd.target_key, cmd.buff_uid);
+            break;
+        case CmdKind::ClearBuffs:
+            (void)seh_clear_buffs_server(cmd.target_key);
+            break;
+        case CmdKind::AddGroggy:
+            (void)seh_add_groggy_server(cmd.target_key, cmd.groggy_amount, cmd.groggy_selector);
+            break;
+        case CmdKind::SyncFallDamage:
+            (void)seh_sync_fall_damage(effective_no_fall_damage());
+            break;
+        case CmdKind::SyncStatBonuses:
+            sync_stat_bonuses_server();
+            break;
+        }
+    }
+    const int64_t ls_heal = state.pending_lifesteal_hp.exchange(0, std::memory_order_acq_rel);
+    if (ls_heal > 0) {
+        (void)seh_apply_stat_command(0, 0, ls_heal);
+    }
+    in_drain = false;
+}
+
+uint8_t __cdecl veh_region_detour(void* a1, void* a2) {
+    if (state.flight_freedom_enabled.load(std::memory_order_acquire)) return 0;
+    return (state.flight_nofly_hook && state.flight_nofly_hook->original())
+        ? state.flight_nofly_hook->original()(a1, a2)
+        : 0;
+}
+
+uint8_t __cdecl above_road_detour(void* a1, void* a2) {
+    if (state.flight_freedom_enabled.load(std::memory_order_acquire)) return 0;
+    return (state.flight_town_hook && state.flight_town_hook->original())
+        ? state.flight_town_hook->original()(a1, a2)
+        : 0;
+}
+
+uint8_t __cdecl stealth_eval_detour(uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4,
+                                    uint64_t a5, uint64_t a6, uint64_t a7, uint64_t a8) {
+    if (state.stealth_enabled.load(std::memory_order_acquire) && a3 != 0) {
+        const auto c_actor = state.client_player_actor.load(std::memory_order_acquire);
+        const auto s_actor = state.server_player_actor.load(std::memory_order_acquire);
+        const auto cand = static_cast<std::uintptr_t>(a3);
+        if ((c_actor && cand == c_actor) || (s_actor && cand == s_actor)) {
+            return 0;
+        }
+        const uint32_t pkey = state.player_actor_key.load(std::memory_order_acquire);
+        if (pkey && state.off_actor_key) {
+            uint32_t ckey = 0;
+            if (seh_copy(&ckey, reinterpret_cast<const void*>(cand + state.off_actor_key), sizeof ckey) &&
+                ckey == pkey) {
+                return 0;
+            }
+        }
+    }
+    return (state.stealth_hook && state.stealth_hook->original())
+        ? state.stealth_hook->original()(a1, a2, a3, a4, a5, a6, a7, a8)
+        : 0;
+}
+
+uint8_t __cdecl wanted_eval_detour(void* a1, uint64_t a2) {
+    if (state.no_wanted_enabled.load(std::memory_order_acquire)) return 7;
+    return (state.wanted_eval_hook && state.wanted_eval_hook->original())
+        ? state.wanted_eval_hook->original()(a1, a2)
+        : 7;
+}
+
+uint8_t __cdecl wanted_crime_detour(void* a1, void* a2, void* a3, void* a4, uint8_t a5, uint64_t a6) {
+    if (state.no_wanted_enabled.load(std::memory_order_acquire)) return 0;
+    return (state.wanted_crime_hook && state.wanted_crime_hook->original())
+        ? state.wanted_crime_hook->original()(a1, a2, a3, a4, a5, a6)
+        : 0;
+}
+
+bool seh_copy_cstr(const char* src, char* dst, size_t cap, size_t& out_len) noexcept {
+    out_len = 0;
+    if (!src || !dst || cap < 2) return false;
+    dst[0] = '\0';
+    __try {
+        size_t i = 0;
+        for (; i + 1 < cap; ++i) {
+            const unsigned char ch = static_cast<unsigned char>(src[i]);
+            if (ch == 0) break;
+            if (ch < 0x20 || ch > 0x7E) {
+                dst[0] = '\0';
+                out_len = 0;
+                return false;
+            }
+            dst[i] = static_cast<char>(ch);
+        }
+        dst[i] = '\0';
+        out_len = i;
+        return i >= 2;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        dst[0] = '\0';
+        out_len = 0;
+        return false;
+    }
+}
+
+bool seh_try_direct_indexed_string(std::uintptr_t table, uint32_t key, char* buf, size_t cap,
+                                   uint16_t& out_len) noexcept {
+    out_len = 0;
+    if (!table || key == 0u || key >= 0x2FFFFu || !buf || cap < 2) return false;
+    buf[0] = '\0';
+    __try {
+        std::uintptr_t direct_arr = 0;
+        if (!seh_copy(&direct_arr, reinterpret_cast<const void*>(table + 0x58), sizeof direct_arr) || !direct_arr) {
+            return false;
+        }
+        const char* sptr = *reinterpret_cast<const char* const*>(
+            direct_arr + static_cast<std::uintptr_t>(key) * 16u);
+        if (reinterpret_cast<std::uintptr_t>(sptr) < 0x10000u) return false;
+        uint16_t len = 0;
+        const uint16_t max_len = static_cast<uint16_t>((cap - 1 < 255) ? (cap - 1) : 255);
+        for (; len < max_len; ++len) {
+            const unsigned char ch = static_cast<unsigned char>(sptr[len]);
+            if (ch == '\0') break;
+            if (ch < 0x20 || ch > 0x7E) {
+                buf[0] = '\0';
+                return false;
+            }
+            buf[len] = static_cast<char>(ch);
+        }
+        if (len == 0) {
+            buf[0] = '\0';
+            return false;
+        }
+        buf[len] = '\0';
+        out_len = len;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        buf[0] = '\0';
+        out_len = 0;
+        return false;
+    }
+}
+
+bool seh_lookup_indexed_string_buf(uint32_t key, char* buf, size_t cap, uint16_t& out_len) noexcept {
+    out_len = 0;
+    if (!state.addr_indexed_str_table || !buf || cap < 2) return false;
+    buf[0] = '\0';
+    std::uintptr_t table = 0;
+    if (!seh_copy(&table, reinterpret_cast<const void*>(state.addr_indexed_str_table), sizeof table) || !table)
+        return false;
+    if (seh_try_direct_indexed_string(table, key, buf, cap, out_len)) return true;
+    __try {
+        uint32_t entry_count = 0;
+        std::uintptr_t entries = 0;
+        if (!seh_copy(&entry_count, reinterpret_cast<const void*>(table + 0x34), sizeof entry_count) || entry_count == 0 ||
+            !seh_copy(&entries, reinterpret_cast<const void*>(table + 0x48), sizeof entries) || !entries)
+            return false;
+        auto try_index = [&](uint32_t idx) noexcept -> bool {
+            const std::uintptr_t entry = entries + static_cast<std::uintptr_t>(idx) * 0x20u;
+            const uint32_t ekey = *reinterpret_cast<const uint32_t*>(entry + 0x18);
+            if (ekey != key) return false;
+            const char* sptr = *reinterpret_cast<const char* const*>(entry + 0x08);
+            const uint16_t slen = *reinterpret_cast<const uint16_t*>(entry + 0x14);
+            if (!sptr || slen == 0 || slen >= cap) return false;
+            for (uint16_t i = 0; i < slen; ++i) {
+                const unsigned char ch = static_cast<unsigned char>(sptr[i]);
+                if (ch < 0x20 || ch > 0x7E) {
+                    buf[0] = '\0';
+                    out_len = 0;
+                    return false;
+                }
+                buf[i] = static_cast<char>(ch);
+            }
+            buf[slen] = '\0';
+            out_len = slen;
+            return true;
+        };
+        if (key < entry_count && try_index(key)) return true;
+        const uint32_t limit = (entry_count < 65536u) ? entry_count : 65536u;
+        for (uint32_t i = 0; i < limit; ++i) {
+            if (try_index(i)) return true;
+        }
+        return false;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        buf[0] = '\0';
+        out_len = 0;
+        return false;
+    }
+}
+
+void seh_compose_camera_apply(void* composed_cam, bool ov_active, bool ov_enabled,
+                              float ov_focus, float ov_focal, float ov_aperture, float ov_bokeh,
+                              float& out_fov, bool& out_dof_valid, uint8_t& out_use_dof,
+                              float& out_focus, float& out_focal, float& out_aperture, float& out_bokeh) noexcept {
+    out_fov = 0.0f;
+    out_dof_valid = false;
+    out_use_dof = 0;
+    out_focus = 0.0f;
+    out_focal = 0.0f;
+    out_aperture = 0.0f;
+    out_bokeh = 0.0f;
+    if (!composed_cam) return;
+    __try {
+        auto* base = reinterpret_cast<uint8_t*>(composed_cam);
+        float fov = 0.0f;
+        std::memcpy(&fov, base + 0x9C, sizeof fov);
+        if (std::isfinite(fov) && fov > 1.0f && fov < 179.0f) {
+            out_fov = fov;
+        }
+        if (ov_active) {
+            const uint8_t flag = ov_enabled ? 1u : 0u;
+            std::memcpy(base + 0xA0, &flag, sizeof flag);
+            std::memcpy(base + 0xA4, &ov_focus, sizeof ov_focus);
+            std::memcpy(base + 0xA8, &ov_focal, sizeof ov_focal);
+            std::memcpy(base + 0xAC, &ov_aperture, sizeof ov_aperture);
+            std::memcpy(base + 0xB0, &ov_bokeh, sizeof ov_bokeh);
+            out_use_dof = flag;
+            out_focus = ov_focus;
+            out_focal = ov_focal;
+            out_aperture = ov_aperture;
+            out_bokeh = ov_bokeh;
+            out_dof_valid = true;
+        } else {
+            uint8_t flag = 0;
+            float focus = 0.0f, focal = 0.0f, aperture = 0.0f, bokeh = 0.0f;
+            std::memcpy(&flag, base + 0xA0, sizeof flag);
+            std::memcpy(&focus, base + 0xA4, sizeof focus);
+            std::memcpy(&focal, base + 0xA8, sizeof focal);
+            std::memcpy(&aperture, base + 0xAC, sizeof aperture);
+            std::memcpy(&bokeh, base + 0xB0, sizeof bokeh);
+            out_use_dof = flag;
+            out_focus = std::isfinite(focus) ? focus : 0.0f;
+            out_focal = std::isfinite(focal) ? focal : 0.0f;
+            out_aperture = std::isfinite(aperture) ? aperture : 0.0f;
+            out_bokeh = std::isfinite(bokeh) ? bokeh : 0.0f;
+            out_dof_valid = true;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        out_dof_valid = false;
+    }
+}
+
+void seh_apply_tick_open_panel(const char* panel_name) noexcept {
+    if (!panel_name || !panel_name[0]) return;
+    const auto mgr = state.last_ui_panel_mgr.load(std::memory_order_acquire);
+    auto* orig = (state.ui_panel_hook && state.ui_panel_hook->original())
+        ? state.ui_panel_hook->original()
+        : nullptr;
+    if (!mgr || !orig) return;
+    std::uintptr_t vt = 0;
+    if (!seh_copy(&vt, reinterpret_cast<const void*>(mgr), sizeof vt) || !vt) return;
+    __try {
+        (void)orig(reinterpret_cast<void*>(mgr), panel_name, nullptr);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+
+void step_free_cam_once(const float fwd[3], const float right[3]) noexcept {
+    LARGE_INTEGER now_qpc{}, freq{};
+    QueryPerformanceCounter(&now_qpc);
+    QueryPerformanceFrequency(&freq);
+    const int64_t prev = state.last_freecam_qpc.exchange(now_qpc.QuadPart, std::memory_order_acq_rel);
+    float dt = 0.016f;
+    if (prev > 0 && freq.QuadPart > 0) {
+        dt = static_cast<float>(now_qpc.QuadPart - prev) / static_cast<float>(freq.QuadPart);
+        if (!std::isfinite(dt) || dt < 0.0005f) dt = 0.0005f;
+        if (dt > 0.05f) dt = 0.05f;
+    }
+    DWORD fg_pid = 0;
+    const HWND fg = GetForegroundWindow();
+    if (fg) GetWindowThreadProcessId(fg, &fg_pid);
+    CURSORINFO ci{};
+    ci.cbSize = sizeof ci;
+    const bool cursor_visible = GetCursorInfo(&ci) && (ci.flags & CURSOR_SHOWING) != 0;
+    if (fg != nullptr && fg_pid == GetCurrentProcessId() && !cursor_visible) {
+        float mx = 0.0f, my = 0.0f, mz = 0.0f;
+        if ((GetAsyncKeyState(VK_UP) & 0x8000) || (GetAsyncKeyState('W') & 0x8000)) { mx += fwd[0]; my += fwd[1]; mz += fwd[2]; }
+        if ((GetAsyncKeyState(VK_DOWN) & 0x8000) || (GetAsyncKeyState('S') & 0x8000)) { mx -= fwd[0]; my -= fwd[1]; mz -= fwd[2]; }
+        if ((GetAsyncKeyState(VK_RIGHT) & 0x8000) || (GetAsyncKeyState('D') & 0x8000)) { mx += right[0]; my += right[1]; mz += right[2]; }
+        if ((GetAsyncKeyState(VK_LEFT) & 0x8000) || (GetAsyncKeyState('A') & 0x8000)) { mx -= right[0]; my -= right[1]; mz -= right[2]; }
+        if ((GetAsyncKeyState(VK_PRIOR) & 0x8000) || (GetAsyncKeyState('E') & 0x8000) || (GetAsyncKeyState(VK_SPACE) & 0x8000)) { my += 1.0f; }
+        if ((GetAsyncKeyState(VK_NEXT) & 0x8000) || (GetAsyncKeyState('Q') & 0x8000) || (GetAsyncKeyState(VK_CONTROL) & 0x8000) || (GetAsyncKeyState('C') & 0x8000)) {
+            my -= 1.0f;
+        }
+        const float mlen = std::sqrt(mx * mx + my * my + mz * mz);
+        if (mlen > 1e-4f && std::isfinite(mlen)) {
+            const bool fast = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+            const bool slow = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
+            const float mult = fast ? 2.5f : (slow ? 0.35f : 1.0f);
+            const float step = (state.free_cam_speed.load(std::memory_order_acquire) * mult * dt) / mlen;
+            state.free_cam_x.store(state.free_cam_x.load(std::memory_order_acquire) + mx * step, std::memory_order_release);
+            state.free_cam_y.store(state.free_cam_y.load(std::memory_order_acquire) + my * step, std::memory_order_release);
+            state.free_cam_z.store(state.free_cam_z.load(std::memory_order_acquire) + mz * step, std::memory_order_release);
+        }
+    }
+}
+
+void __cdecl write_camera_pose_detour(void* vr, float* rot_mat4x4, float* world_pos,
+                                      float* origin_pos, float* pos5, float* rel_pos, float* arg7) {
+    auto* orig = (state.cam_pose_hook && state.cam_pose_hook->original())
+        ? state.cam_pose_hook->original()
+        : nullptr;
+    if (!orig) return;
+    if (state.addr_view_renderer != 0) {
+        std::uintptr_t main_vr = 0;
+        if (seh_copy(&main_vr, reinterpret_cast<const void*>(state.addr_view_renderer), sizeof main_vr) &&
+            main_vr != 0 && reinterpret_cast<std::uintptr_t>(vr) != main_vr) {
+            orig(vr, rot_mat4x4, world_pos, origin_pos, pos5, rel_pos, arg7);
+            return;
+        }
+    }
+    float mat[16]{};
+    float wpos[3]{};
+    int32_t cell[3]{};
+    float clocal[3]{};
+    const bool have_mat = rot_mat4x4 != nullptr && seh_copy(mat, rot_mat4x4, sizeof mat);
+    const bool have_wpos = world_pos != nullptr && seh_copy(wpos, world_pos, sizeof wpos);
+    const bool have_cell = origin_pos != nullptr && seh_copy(cell, origin_pos, sizeof cell);
+    const bool have_clocal = pos5 != nullptr && seh_copy(clocal, pos5, sizeof clocal);
+    if (!have_mat || !have_wpos ||
+        !std::isfinite(wpos[0]) || !std::isfinite(wpos[1]) || !std::isfinite(wpos[2])) {
+        orig(vr, rot_mat4x4, world_pos, origin_pos, pos5, rel_pos, arg7);
+        return;
+    }
+    const float col0[3] = { mat[0], mat[4], mat[8] };
+    const float col1[3] = { mat[1], mat[5], mat[9] };
+    const float col2[3] = { mat[2], mat[6], mat[10] };
+
+    auto normalize3 = [](const float v[3], float out[3], float fx, float fy, float fz) noexcept {
+        const float lsq = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
+        if (std::isfinite(lsq) && lsq > 1e-8f) {
+            const float inv = 1.0f / std::sqrt(lsq);
+            out[0] = v[0] * inv;
+            out[1] = v[1] * inv;
+            out[2] = v[2] * inv;
+        } else {
+            out[0] = fx;
+            out[1] = fy;
+            out[2] = fz;
+        }
+    };
+    float up[3]{};
+    float ax[3]{};
+    normalize3(col1, up, 0.0f, 1.0f, 0.0f);
+    normalize3(col2, ax, 0.0f, 0.0f, 1.0f);
+
+    const bool freecam = state.free_cam_enabled.load(std::memory_order_acquire);
+    if (!freecam && !state.cam_dir_sign_locked.load(std::memory_order_acquire)) {
+        float px = 0.0f, py = 0.0f, pz = 0.0f;
+        if (seh_read_client_player_pos(px, py, pz)) {
+            const float d = (px - wpos[0]) * ax[0] + (py - wpos[1]) * ax[1] + (pz - wpos[2]) * ax[2];
+            if (std::isfinite(d) && std::fabs(d) > 0.2f) {
+                state.cam_dir_sign.store(d >= 0.0f ? 1.0f : -1.0f, std::memory_order_release);
+                state.cam_dir_sign_locked.store(true, std::memory_order_release);
+            }
+        }
+    }
+    const float sign = state.cam_dir_sign.load(std::memory_order_acquire);
+    const float fwd[3] = { ax[0] * sign, ax[1] * sign, ax[2] * sign };
+    const float raw_right[3] = {
+        up[1] * fwd[2] - up[2] * fwd[1],
+        up[2] * fwd[0] - up[0] * fwd[2],
+        up[0] * fwd[1] - up[1] * fwd[0]
+    };
+    float right[3]{};
+    normalize3(raw_right, right, col0[0], col0[1], col0[2]);
+
+    bool update_cell_local = false;
+    if (freecam) {
+        if (!state.free_cam_initialized.exchange(true, std::memory_order_acq_rel)) {
+            state.free_cam_x.store(wpos[0], std::memory_order_release);
+            state.free_cam_y.store(wpos[1], std::memory_order_release);
+            state.free_cam_z.store(wpos[2], std::memory_order_release);
+            state.last_freecam_qpc.store(0, std::memory_order_release);
+            state.freecam_stepped_this_frame.store(false, std::memory_order_release);
+        } else if (!state.compose_cam_hook ||
+                   !state.freecam_stepped_this_frame.load(std::memory_order_acquire)) {
+            step_free_cam_once(fwd, right);
+        }
+        state.freecam_stepped_this_frame.store(false, std::memory_order_release);
+        const float fcx = state.free_cam_x.load(std::memory_order_acquire);
+        const float fcy = state.free_cam_y.load(std::memory_order_acquire);
+        const float fcz = state.free_cam_z.load(std::memory_order_acquire);
+        if (std::isfinite(fcx) && std::isfinite(fcy) && std::isfinite(fcz)) {
+            wpos[0] = fcx;
+            wpos[1] = fcy;
+            wpos[2] = fcz;
+            if (have_cell && have_clocal) {
+                const int32_t sx = static_cast<int32_t>(std::floor((fcx + 500.0f) / 1000.0f));
+                const int32_t sz = static_cast<int32_t>(std::floor((fcz + 500.0f) / 1000.0f));
+                cell[0] = sx;
+                cell[1] = 0;
+                cell[2] = sz;
+                clocal[0] = fcx - static_cast<float>(sx) * 1000.0f;
+                clocal[1] = fcy;
+                clocal[2] = fcz - static_cast<float>(sz) * 1000.0f;
+                update_cell_local = true;
+            }
+        }
+    } else {
+        state.free_cam_initialized.store(false, std::memory_order_release);
+        state.freecam_stepped_this_frame.store(false, std::memory_order_release);
+        state.last_freecam_qpc.store(0, std::memory_order_release);
+    }
+
+    bool roll_applied = false;
+    const float roll_deg = state.camera_roll_deg.load(std::memory_order_acquire);
+    if (std::isfinite(roll_deg) && std::fabs(roll_deg) > 1e-4f) {
+        roll_applied = true;
+        constexpr float kDegToRad = 0.017453292519943295f;
+        const float rad = roll_deg * kDegToRad;
+        const float c = std::cos(rad);
+        const float s = std::sin(rad);
+        mat[0] = col0[0] * c + col1[0] * s;
+        mat[4] = col0[1] * c + col1[1] * s;
+        mat[8] = col0[2] * c + col1[2] * s;
+        mat[1] = col1[0] * c - col0[0] * s;
+        mat[5] = col1[1] * c - col0[1] * s;
+        mat[9] = col1[2] * c - col0[2] * s;
+        const float rolled_col0[3] = { mat[0], mat[4], mat[8] };
+        const float rolled_col1[3] = { mat[1], mat[5], mat[9] };
+        normalize3(rolled_col1, up, up[0], up[1], up[2]);
+        const float rolled_raw_right[3] = {
+            up[1] * fwd[2] - up[2] * fwd[1],
+            up[2] * fwd[0] - up[0] * fwd[2],
+            up[0] * fwd[1] - up[1] * fwd[0]
+        };
+        normalize3(rolled_raw_right, right, rolled_col0[0], rolled_col0[1], rolled_col0[2]);
+    }
+    if (freecam || roll_applied) {
+        mat[12] = -(wpos[0] * mat[0] + wpos[1] * mat[4] + wpos[2] * mat[8]);
+        mat[13] = -(wpos[0] * mat[1] + wpos[1] * mat[5] + wpos[2] * mat[9]);
+        mat[14] = -(wpos[0] * mat[2] + wpos[1] * mat[6] + wpos[2] * mat[10]);
+        mat[15] = 1.0f;
+    }
+
+    const uint64_t seq = state.cam_pose_seq.load(std::memory_order_relaxed);
+    state.cam_pose_seq.store(seq + 1u, std::memory_order_release);
+    state.cam_pose_x.store(wpos[0], std::memory_order_relaxed);
+    state.cam_pose_y.store(wpos[1], std::memory_order_relaxed);
+    state.cam_pose_z.store(wpos[2], std::memory_order_relaxed);
+    state.cam_pose_fwd_x.store(fwd[0], std::memory_order_relaxed);
+    state.cam_pose_fwd_y.store(fwd[1], std::memory_order_relaxed);
+    state.cam_pose_fwd_z.store(fwd[2], std::memory_order_relaxed);
+    state.cam_pose_right_x.store(right[0], std::memory_order_relaxed);
+    state.cam_pose_right_y.store(right[1], std::memory_order_relaxed);
+    state.cam_pose_right_z.store(right[2], std::memory_order_relaxed);
+    state.cam_pose_up_x.store(up[0], std::memory_order_relaxed);
+    state.cam_pose_up_y.store(up[1], std::memory_order_relaxed);
+    state.cam_pose_up_z.store(up[2], std::memory_order_relaxed);
+    state.cam_pose_valid.store(true, std::memory_order_release);
+    state.cam_pose_seq.store(seq + 2u, std::memory_order_release);
+
+    orig(vr, mat, wpos,
+         update_cell_local ? reinterpret_cast<float*>(cell) : origin_pos,
+         update_cell_local ? clocal : pos5,
+         rel_pos, arg7);
+}
+
+bool seh_write_freecam_xform(void* out_xform, float fcx, float fcy, float fcz) noexcept {
+    if (!out_xform || !std::isfinite(fcx) || !std::isfinite(fcy) || !std::isfinite(fcz)) return false;
+    const int32_t sx_i = static_cast<int32_t>(std::floor((fcx + 500.0f) / 1000.0f));
+    const int32_t sz_i = static_cast<int32_t>(std::floor((fcz + 500.0f) / 1000.0f));
+    const int16_t sx = static_cast<int16_t>(sx_i);
+    const int16_t sz = static_cast<int16_t>(sz_i);
+    const float local[3] = {
+        fcx - static_cast<float>(sx) * 1000.0f,
+        fcy,
+        fcz - static_cast<float>(sz) * 1000.0f
+    };
+    __try {
+        auto* bytes = static_cast<uint8_t*>(out_xform);
+        std::memcpy(bytes + 0x1C, local, sizeof local);
+        std::memcpy(bytes + 0x28, &sx, sizeof sx);
+        std::memcpy(bytes + 0x2A, &sz, sizeof sz);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void* __cdecl get_camera_transform_detour(void* cam, void* out_xform) {
+    auto* orig = (state.cam_get_xform_hook && state.cam_get_xform_hook->original())
+        ? state.cam_get_xform_hook->original()
+        : nullptr;
+    void* ret = orig ? orig(cam, out_xform) : out_xform;
+    if (ret && cam &&
+        state.free_cam_enabled.load(std::memory_order_acquire) &&
+        state.free_cam_initialized.load(std::memory_order_acquire)) {
+        const auto main_cam = state.main_camera_ptr.load(std::memory_order_acquire);
+        if (main_cam != 0 && reinterpret_cast<std::uintptr_t>(cam) == main_cam) {
+            const float fcx = state.free_cam_x.load(std::memory_order_acquire);
+            const float fcy = state.free_cam_y.load(std::memory_order_acquire);
+            const float fcz = state.free_cam_z.load(std::memory_order_acquire);
+            (void)seh_write_freecam_xform(ret, fcx, fcy, fcz);
+        }
+    }
+    return ret;
+}
+
+bool seh_recompute_mat_translation(void* mat_ptr, float fcx, float fcy, float fcz) noexcept {
+    if (!mat_ptr || !std::isfinite(fcx) || !std::isfinite(fcy) || !std::isfinite(fcz)) return false;
+    float m[16]{};
+    if (!seh_copy(m, mat_ptr, sizeof m)) return false;
+    m[12] = -(fcx * m[0] + fcy * m[4] + fcz * m[8]);
+    m[13] = -(fcx * m[1] + fcy * m[5] + fcz * m[9]);
+    m[14] = -(fcx * m[2] + fcy * m[6] + fcz * m[10]);
+    m[15] = 1.0f;
+    __try {
+        std::memcpy(static_cast<float*>(mat_ptr) + 12, &m[12], 4 * sizeof(float));
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void __cdecl compose_camera_detour(void* vr, void* mat1, void* mat2, void* composed_cam) {
+    bool is_main_vr = true;
+    if (state.addr_view_renderer != 0) {
+        std::uintptr_t main_vr = 0;
+        if (seh_copy(&main_vr, reinterpret_cast<const void*>(state.addr_view_renderer), sizeof main_vr) &&
+            main_vr != 0 && reinterpret_cast<std::uintptr_t>(vr) != main_vr) {
+            is_main_vr = false;
+        }
+    }
+    if (is_main_vr && composed_cam != nullptr) {
+        state.main_camera_ptr.store(reinterpret_cast<std::uintptr_t>(composed_cam), std::memory_order_release);
+    }
+    if (is_main_vr &&
+        state.free_cam_enabled.load(std::memory_order_acquire) &&
+        state.free_cam_initialized.load(std::memory_order_acquire) &&
+        !state.freecam_stepped_this_frame.exchange(true, std::memory_order_acq_rel)) {
+        float px = 0, py = 0, pz = 0, fx = 0, fy = 0, fz = 1;
+        float rx = 1, ry = 0, rz = 0, ux = 0, uy = 1, uz = 0, fov = 0, roll = 0;
+        if (read_camera_pose_atomics(px, py, pz, fx, fy, fz, rx, ry, rz, ux, uy, uz, fov, roll)) {
+            const float fwd[3] = { fx, fy, fz };
+            const float right[3] = { rx, ry, rz };
+            step_free_cam_once(fwd, right);
+        }
+    }
+    if (state.compose_cam_hook && state.compose_cam_hook->original()) {
+        state.compose_cam_hook->original()(vr, mat1, mat2, composed_cam);
+    }
+    if (is_main_vr && mat1 != nullptr &&
+        state.free_cam_enabled.load(std::memory_order_acquire) &&
+        state.free_cam_initialized.load(std::memory_order_acquire)) {
+        const float fcx = state.free_cam_x.load(std::memory_order_acquire);
+        const float fcy = state.free_cam_y.load(std::memory_order_acquire);
+        const float fcz = state.free_cam_z.load(std::memory_order_acquire);
+        (void)seh_recompute_mat_translation(mat1, fcx, fcy, fcz);
+    }
+    if (!composed_cam) return;
+    float fov = 0.0f, focus = 0.0f, focal = 0.0f, aperture = 0.0f, bokeh = 0.0f;
+    bool dof_valid = false;
+    uint8_t use_dof = 0;
+    seh_compose_camera_apply(
+        composed_cam,
+        state.dof_override_active.load(std::memory_order_acquire),
+        state.dof_enabled.load(std::memory_order_relaxed),
+        state.dof_focus_dist.load(std::memory_order_relaxed),
+        state.dof_focal_len.load(std::memory_order_relaxed),
+        state.dof_aperture.load(std::memory_order_relaxed),
+        state.dof_bokeh_size.load(std::memory_order_relaxed),
+        fov, dof_valid, use_dof, focus, focal, aperture, bokeh);
+    if (fov > 0.0f) state.cam_pose_fov.store(fov, std::memory_order_relaxed);
+    if (mat2) {
+        float m0 = 0.0f, m5 = 0.0f;
+        if (seh_copy(&m0, static_cast<const uint8_t*>(mat2), sizeof m0) &&
+            seh_copy(&m5, static_cast<const uint8_t*>(mat2) + 0x14, sizeof m5) &&
+            std::isfinite(m0) && std::isfinite(m5)) {
+            const float ax = std::fabs(m0);
+            const float ay = std::fabs(m5);
+            if (ax > 0.05f && ax < 50.0f && ay > 0.05f && ay < 50.0f) {
+                state.cam_proj_x.store(ax, std::memory_order_relaxed);
+                state.cam_proj_y.store(ay, std::memory_order_relaxed);
+                state.cam_has_proj.store(true, std::memory_order_release);
+            }
+        }
+    }
+    if (dof_valid) {
+        state.dof_live_enabled.store(use_dof != 0, std::memory_order_relaxed);
+        state.dof_live_focus.store(focus, std::memory_order_relaxed);
+        state.dof_live_focal.store(focal, std::memory_order_relaxed);
+        state.dof_live_aperture.store(aperture, std::memory_order_relaxed);
+        state.dof_live_bokeh.store(bokeh, std::memory_order_relaxed);
+        state.dof_live_valid.store(true, std::memory_order_release);
+    }
+}
+
+void __cdecl world_map_set_zoom_detour(void* map, float zoom) {
+    const float scale = state.map_zoom_scale.load(std::memory_order_acquire);
+    if (std::isfinite(zoom) && zoom > 0.0f) {
+        if (std::isfinite(scale) && std::fabs(scale - 1.0f) > 1e-4f) {
+            zoom *= scale;
+        }
+        state.last_map_zoom.store(zoom, std::memory_order_relaxed);
+        state.map_zoom_valid.store(true, std::memory_order_release);
+    }
+    if (state.map_zoom_hook && state.map_zoom_hook->original()) {
+        state.map_zoom_hook->original()(map, zoom);
+    }
+}
+
+int64_t __cdecl chance_lookup_detour(void* self, uint8_t kind, uint64_t param) {
+    if (kind == 5) {
+        const float cscale = state.craft_cost_scale.load(std::memory_order_acquire);
+        if (std::isfinite(cscale) && cscale < 0.999f) {
+            const double clamped = std::clamp(static_cast<double>(cscale), 0.0, 1.0);
+            return static_cast<int64_t>(std::llround((1.0 - clamped) * 1000000.0));
+        }
+    }
+    return (state.chance_lookup_hook && state.chance_lookup_hook->original())
+        ? state.chance_lookup_hook->original()(self, kind, param)
+        : 0;
+}
+
+float __cdecl part_vis_detour(void* ctx, const uint32_t* part_hash, void* part_in_out, uint8_t in_out) {
+    const float native_res = (state.part_vis_hook && state.part_vis_hook->original())
+        ? state.part_vis_hook->original()(ctx, part_hash, part_in_out, in_out)
+        : -1.0f;
+    const auto pctrl = state.client_player_char_ctrl.load(std::memory_order_acquire);
+    if (!ctx || !part_hash || !pctrl || !state.off_partvis_char_ctrl) return native_res;
+    std::uintptr_t ctx_ctrl = 0;
+    if (!seh_copy(&ctx_ctrl, reinterpret_cast<const uint8_t*>(ctx) + state.off_partvis_char_ctrl, sizeof ctx_ctrl) ||
+        ctx_ctrl != pctrl) {
+        return native_res;
+    }
+    uint32_t key = 0;
+    if (!seh_copy(&key, part_hash, sizeof key) || key == 0) return native_res;
+    int8_t ov = -1;
+    if (TryAcquireSRWLockExclusive(&state.aux_lock)) {
+        bool found = false;
+        for (auto& entry : state.parts) {
+            if (entry.key == key) {
+                entry.last_native = native_res;
+                ov = entry.override_mode;
+                found = true;
+                break;
+            }
+        }
+        if (!found && state.parts.size() < state.parts.capacity()) {
+            State::PartState ps{};
+            ps.key = key;
+            ps.override_mode = -1;
+            ps.last_native = native_res;
+            state.parts.push_back(ps);
+        }
+        ReleaseSRWLockExclusive(&state.aux_lock);
+    }
+    if (ov == 0) return 0.0f;
+    if (ov == 1) return 1.0f;
+    return native_res;
+}
+
+void __cdecl cust_mesh_detour(void* ctrl, uint8_t part, uint8_t val) {
+    if (state.cust_mesh_hook && state.cust_mesh_hook->original()) {
+        state.cust_mesh_hook->original()(ctrl, part, val);
+    }
+    if (TryAcquireSRWLockExclusive(&state.aux_lock)) {
+        state.cust_valid = true;
+        bool updated = false;
+        for (auto& p : state.cust_meshes) {
+            if (p.first == static_cast<uint32_t>(part)) {
+                p.second = val;
+                updated = true;
+                break;
+            }
+        }
+        if (!updated && state.cust_meshes.size() < state.cust_meshes.capacity()) {
+            state.cust_meshes.emplace_back(static_cast<uint32_t>(part), val);
+        }
+        ReleaseSRWLockExclusive(&state.aux_lock);
+    }
+}
+
+void __cdecl cust_deco_detour(void* ctrl, uint32_t idx, uint8_t val, uint8_t flag) {
+    if (state.cust_deco_hook && state.cust_deco_hook->original()) {
+        state.cust_deco_hook->original()(ctrl, idx, val, flag);
+    }
+    if (TryAcquireSRWLockExclusive(&state.aux_lock)) {
+        state.cust_valid = true;
+        bool updated = false;
+        for (auto& p : state.cust_decos) {
+            if (p.first == idx) {
+                p.second = val;
+                updated = true;
+                break;
+            }
+        }
+        if (!updated && state.cust_decos.size() < state.cust_decos.capacity()) {
+            state.cust_decos.emplace_back(idx, val);
+        }
+        ReleaseSRWLockExclusive(&state.aux_lock);
+    }
+}
+
+bool writable_target(std::uintptr_t addr, std::size_t bytes) noexcept;
+
+void seh_scale_item_timing(void* timing_state, int64_t now, float scale) noexcept {
+    if (!timing_state) return;
+    __try {
+        const auto base = reinterpret_cast<std::uintptr_t>(timing_state);
+        int64_t dur = 0;
+        if (!seh_copy(&dur, reinterpret_cast<const void*>(base + 8), sizeof dur) || dur < 0) return;
+        int64_t scaled = dur;
+        if (scale <= 0.0f) {
+            scaled = 0;
+        } else {
+            scaled = clamp_llround_pos(static_cast<double>(dur) * static_cast<double>(scale), 0);
+        }
+        if (!writable_target(base + 8, 16)) return;
+        const int64_t deadline = (scaled > 0 && now > (std::numeric_limits<int64_t>::max)() - scaled)
+            ? (std::numeric_limits<int64_t>::max)()
+            : (now + scaled);
+        *reinterpret_cast<int64_t*>(base + 8) = scaled;
+        *reinterpret_cast<int64_t*>(base + 0x10) = deadline;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+
+void* __cdecl item_timing_detour(void* timing_state, int64_t now, uint16_t item_row) {
+    void* ret = (state.item_cooldown_hook && state.item_cooldown_hook->original())
+        ? state.item_cooldown_hook->original()(timing_state, now, item_row)
+        : timing_state;
+    const float scale = state.item_cooldown_scale.load(std::memory_order_acquire);
+    if (std::isfinite(scale) && std::fabs(scale - 1.0f) > 1e-4f) {
+        seh_scale_item_timing(timing_state, now, scale);
+    }
+    return ret;
+}
+
+void* __cdecl ui_panel_detour(void* mgr, const char* panel_name, const char* event_name) {
+    if (mgr) {
+        state.last_ui_panel_mgr.store(reinterpret_cast<std::uintptr_t>(mgr), std::memory_order_release);
+    }
+    char pbuf[64]{};
+    size_t plen = 0;
+    if (seh_copy_cstr(panel_name, pbuf, sizeof pbuf, plen)) {
+        if (TryAcquireSRWLockExclusive(&state.aux_lock)) {
+            bool exists = false;
+            for (uint32_t i = 0; i < state.observed_ui_panel_count; ++i) {
+                if (state.observed_ui_panels[i].len == plen &&
+                    std::memcmp(state.observed_ui_panels[i].name, pbuf, plen) == 0) {
+                    exists = true;
+                    break;
+                }
+            }
+            if (!exists && state.observed_ui_panel_count < std::size(state.observed_ui_panels) &&
+                plen < sizeof(State::ObservedPanel::name)) {
+                auto& dst = state.observed_ui_panels[state.observed_ui_panel_count++];
+                std::memcpy(dst.name, pbuf, plen);
+                dst.name[plen] = '\0';
+                dst.len = static_cast<uint8_t>(plen);
+            }
+            ReleaseSRWLockExclusive(&state.aux_lock);
+        }
+    }
+    if (state.ui_panel_hook && state.ui_panel_hook->original()) {
+        return state.ui_panel_hook->original()(mgr, panel_name, event_name);
+    }
+    return nullptr;
+}
+
+float __cdecl conquest_gauge_detour(void* gauge, uint64_t arg2) {
+    const float raw = (state.conquest_gauge_hook && state.conquest_gauge_hook->original())
+        ? state.conquest_gauge_hook->original()(gauge, arg2)
+        : 0.0f;
+    const float sc = state.conquest_gauge_scale.load(std::memory_order_acquire);
+    if (!std::isfinite(sc) || std::fabs(sc - 1.0f) <= 1e-4f || !std::isfinite(raw)) return raw;
+    const float scaled = raw * sc;
+    return scaled < 0.0f ? 0.0f : (scaled > 1.0f ? 1.0f : scaled);
+}
+
+uint8_t __cdecl pet_loose_detour(void* cond, void* ctx) {
+    if (state.pet_loose_loot_blocked.load(std::memory_order_acquire)) return 1;
+    return (state.pet_loose_hook && state.pet_loose_hook->original())
+        ? state.pet_loose_hook->original()(cond, ctx)
+        : 0;
+}
+
+uint8_t __cdecl pet_body_detour(void* cond, void* ctx) {
+    if (state.pet_body_loot_blocked.load(std::memory_order_acquire) && cond) {
+        const uint16_t target_row = state.dead_loot_pet_row.load(std::memory_order_acquire);
+        if (target_row != 0xFFFFu) {
+            uint16_t cond_row = 0xFFFFu;
+            if (seh_copy(&cond_row, reinterpret_cast<const unsigned char*>(cond) + 0x18, sizeof cond_row) &&
+                cond_row == target_row) {
+                return 1;
+            }
+        }
+    }
+    return (state.pet_body_hook && state.pet_body_hook->original())
+        ? state.pet_body_hook->original()(cond, ctx)
+        : 0;
+}
+
+uint8_t __cdecl wanted_surcharge_detour(uint8_t wanted_level, int64_t* price) {
+    if (state.ignore_wanted_surcharge.load(std::memory_order_acquire)) return 1;
+    return (state.wanted_surcharge_hook && state.wanted_surcharge_hook->original())
+        ? state.wanted_surcharge_hook->original()(wanted_level, price)
+        : 1;
+}
+
+uint8_t __cdecl wanted_allows_detour(void* store_comp, void* npc_actor, uint16_t store_row) {
+    if (state.ignore_wanted_surcharge.load(std::memory_order_acquire)) return 1;
+    return (state.wanted_allows_hook && state.wanted_allows_hook->original())
+        ? state.wanted_allows_hook->original()(store_comp, npc_actor, store_row)
+        : 1;
+}
+
+uint8_t __cdecl minigame_ban_detour(void* comp, uint32_t key) {
+    if (state.minigame_ban_bypass.load(std::memory_order_acquire)) return 0;
+    return (state.minigame_ban_hook && state.minigame_ban_hook->original())
+        ? state.minigame_ban_hook->original()(comp, key)
+        : 0;
+}
+
+uint64_t __cdecl trails_byte_detour(void* ev_data, uint64_t a2, uint64_t a3, uint64_t a4) {
+    if (!state.trails_enabled.load(std::memory_order_acquire)) return 0;
+    return (state.trails_hook && state.trails_hook->original())
+        ? state.trails_hook->original()(ev_data, a2, a3, a4)
+        : 0;
+}
+
+bool enqueue_server(const Command& cmd, std::string& error);
+
+struct XInputGamepadPod {
+    uint16_t wButtons;
+    uint8_t bLeftTrigger;
+    uint8_t bRightTrigger;
+    int16_t sThumbLX;
+    int16_t sThumbLY;
+    int16_t sThumbRX;
+    int16_t sThumbRY;
+};
+
+struct XInputStatePod {
+    uint32_t dwPacketNumber;
+    XInputGamepadPod Gamepad;
+};
+
+bool poll_xinput_attack_pressed() noexcept {
+    using XInputGetStateFn = uint32_t (WINAPI*)(uint32_t, XInputStatePod*);
+    static XInputGetStateFn fn = nullptr;
+    static uint64_t last_probe_ms = 0;
+    if (!fn) {
+        const uint64_t now_ms = GetTickCount64();
+        if (now_ms - last_probe_ms >= 2000u) {
+            last_probe_ms = now_ms;
+            static constexpr const wchar_t* kMods[] = {L"xinput1_4.dll", L"xinput1_3.dll", L"xinput9_1_0.dll"};
+            for (const wchar_t* name : kMods) {
+                if (const HMODULE mod = GetModuleHandleW(name)) {
+                    fn = reinterpret_cast<XInputGetStateFn>(GetProcAddress(mod, "XInputGetState"));
+                    if (fn) break;
+                }
+            }
+        }
+        if (!fn) return false;
+    }
+    for (uint32_t idx = 0; idx < 4u; ++idx) {
+        XInputStatePod st{};
+        if (fn(idx, &st) == 0u) {
+            if ((st.Gamepad.wButtons & (0x4000u | 0x8000u | 0x0200u)) != 0u || st.Gamepad.bRightTrigger > 48u) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+void __cdecl weather_cloud_sim_detour(void* self, float dt) {
+    if (state.weather_override_active.load(std::memory_order_acquire)) return;
+    if (state.weather_cloud_sim_hook && state.weather_cloud_sim_hook->original())
+        state.weather_cloud_sim_hook->original()(self, dt);
+}
+
+void __cdecl weather_sim_detour(void* self, float dt) {
+    if (state.weather_override_active.load(std::memory_order_acquire)) return;
+    if (state.weather_sim_hook && state.weather_sim_hook->original())
+        state.weather_sim_hook->original()(self, dt);
+}
+
+void __cdecl weather_compose_detour(void* ws, float dt) {
+    if (state.weather_compose_hook && state.weather_compose_hook->original()) {
+        state.weather_compose_hook->original()(ws, dt);
+    }
+    if (!ws || !state.weather_override_active.load(std::memory_order_acquire)) return;
+    seh_apply_composed_weather(reinterpret_cast<std::uintptr_t>(ws));
+}
+
+void __cdecl weather_wind_pack_detour(void** atmos2_slot, void* out_pack) {
+    if (state.weather_wind_pack_hook && state.weather_wind_pack_hook->original()) {
+        state.weather_wind_pack_hook->original()(atmos2_slot, out_pack);
+    }
+    if (!out_pack || !state.weather_override_active.load(std::memory_order_acquire)) return;
+    seh_apply_wind_pack_override(out_pack);
+}
+
+void __cdecl field_time_tick_detour(void* mgr, float delta) {
+    if (state.time_hook && state.time_hook->original())
+        state.time_hook->original()(mgr, delta);
+    thread_local bool in_tick_drain = false;
+    if (in_tick_drain) return;
+    in_tick_drain = true;
+    if (state.tick_queued_count.load(std::memory_order_acquire) != 0) {
+        for (int budget = 0; budget < 4; ++budget) {
+            TickCommand cmd{};
+            bool has = false;
+            {
+                SrwExclusiveGuard guard(state.lock);
+                if (state.tick_count > 0) {
+                    cmd = state.tick_queue[state.tick_head];
+                    state.tick_head = (state.tick_head + 1) % max_queued_commands;
+                    --state.tick_count;
+                    state.tick_queued_count.store(state.tick_count, std::memory_order_release);
+                    has = true;
+                }
+            }
+            if (!has) break;
+            switch (cmd.kind) {
+            case TickKind::SetTime:
+                seh_apply_tick_time(mgr, cmd.hour, cmd.minute, cmd.second, cmd.same_day);
+                break;
+            case TickKind::SetWeather:
+                seh_apply_tick_weather(true, cmd.precip, cmd.humidity, cmd.cloud, cmd.wind_dir, cmd.wind_speed, cmd.rain, cmd.snow, cmd.ex);
+                break;
+            case TickKind::ResetWeather:
+                seh_apply_tick_weather(false, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, WeatherAtmosphereOpts{});
+                break;
+            case TickKind::ClientInvAdd:
+                seh_apply_tick_client_inv(true, cmd.target_key, cmd.row, 0, 0, cmd.delta);
+                break;
+            case TickKind::ClientInvRemove:
+                seh_apply_tick_client_inv(false, cmd.target_key, 0, cmd.bucket, cmd.slot, cmd.delta);
+                break;
+            case TickKind::ClientTeleport:
+                seh_apply_tick_client_teleport(cmd.target_key, cmd.x, cmd.y, cmd.z, cmd.snap_ground);
+                break;
+            case TickKind::ClientEquip:
+                seh_apply_tick_equip(cmd.target_key, cmd.bucket, cmd.equip_index, cmd.equip_slot_tag);
+                break;
+            case TickKind::ClientUnequip:
+                seh_apply_tick_unequip(cmd.target_key, cmd.equip_slot_tag);
+                break;
+            case TickKind::RefreshContainers:
+                seh_refresh_player_containers();
+                break;
+            case TickKind::OpenUiPanel:
+                seh_apply_tick_open_panel(cmd.panel_name);
+                break;
+            case TickKind::ClientApplyImpulse:
+                seh_apply_tick_impulse(cmd.target_key, cmd.x, cmd.y, cmd.z, cmd.scalar, cmd.impulse_type);
+                break;
+            case TickKind::ApplyResolutionScale: {
+                const auto rd = state.render_device_ptr.load(std::memory_order_acquire);
+                if (rd) seh_apply_tick_res_scale(rd, cmd.scalar);
+                break;
+            }
+            case TickKind::ApplyPartVisibility:
+                seh_apply_tick_part_visibility(cmd.target_key, static_cast<int8_t>(cmd.delta));
+                break;
+            }
+        }
+    }
+    const float d_dealt = state.damage_dealt_scale.load(std::memory_order_relaxed);
+    const float d_taken = state.damage_taken_scale.load(std::memory_order_relaxed);
+    const float d_stam = state.stamina_cost_scale.load(std::memory_order_relaxed);
+    const float d_mp = state.mp_cost_scale.load(std::memory_order_relaxed);
+    const float d_move = state.move_speed_scale.load(std::memory_order_relaxed);
+    const float d_jump = state.jump_scale_val.load(std::memory_order_relaxed);
+    const float d_atk_stat = state.attack_speed_scale.load(std::memory_order_relaxed);
+    const float d_mov_stat = state.move_speed_stat_scale.load(std::memory_order_relaxed);
+    const float d_act = state.action_speed_scale.load(std::memory_order_relaxed);
+    const float d_ls = state.life_steal_ratio.load(std::memory_order_relaxed);
+    const float d_hpreg = state.hp_regen_scale.load(std::memory_order_relaxed);
+    const float d_streg = state.stamina_regen_scale.load(std::memory_order_relaxed);
+    const float d_mpreg = state.mp_regen_scale.load(std::memory_order_relaxed);
+    const bool need_nofall = effective_no_fall_damage();
+    const bool need_bonuses = state.has_stat_bonuses.load(std::memory_order_relaxed);
+    const bool bonuses_dirty = state.stat_bonus_dirty.load(std::memory_order_acquire);
+    const bool need_fly = state.free_fly_enabled.load(std::memory_order_relaxed);
+    const bool need_freecam = state.free_cam_enabled.load(std::memory_order_relaxed);
+    const bool need_stealth = state.stealth_enabled.load(std::memory_order_relaxed);
+    const bool need_snap = state.snap_hold_gravity.load(std::memory_order_relaxed);
+    const bool need_partvis = state.active_part_override_count.load(std::memory_order_relaxed) != 0;
+    if (!need_nofall && state.fall_damage_applied_key != 0 && state.initialized) {
+        const uint64_t now_ms = GetTickCount64();
+        if (now_ms - state.last_nofall_clear_ms >= 500) {
+            state.last_nofall_clear_ms = now_ms;
+            Command fc{};
+            fc.kind = CmdKind::SyncFallDamage;
+            std::string ignored;
+            (void)enqueue_server(fc, ignored);
+        }
+    }
+    if (std::fabs(d_dealt - 1.0f) > 1e-4f || std::fabs(d_taken - 1.0f) > 1e-4f ||
+        std::fabs(d_stam - 1.0f) > 1e-4f || std::fabs(d_mp - 1.0f) > 1e-4f ||
+        std::fabs(d_move - 1.0f) > 1e-4f || std::fabs(d_jump - 1.0f) > 1e-4f ||
+        std::fabs(d_atk_stat - 1.0f) > 1e-4f || std::fabs(d_mov_stat - 1.0f) > 1e-4f ||
+        std::fabs(d_act - 1.0f) > 1e-4f || d_ls > 1e-4f ||
+        std::fabs(d_hpreg - 1.0f) > 1e-4f || std::fabs(d_streg - 1.0f) > 1e-4f ||
+        std::fabs(d_mpreg - 1.0f) > 1e-4f || need_nofall || need_bonuses || bonuses_dirty ||
+        need_fly || need_freecam || need_stealth || need_snap || need_partvis) {
+        const uint64_t now_ms = GetTickCount64();
+        if (now_ms - state.last_container_refresh_ms >= 200) {
+            state.last_container_refresh_ms = now_ms;
+            seh_refresh_player_containers();
+            if (need_partvis && state.addr_set_part_vis != 0) {
+                std::uintptr_t cur_mesh = 0;
+                if (seh_read_player_mesh_set(cur_mesh) &&
+                    (cur_mesh != state.last_applied_mesh_set || state.part_vis_resync_needed)) {
+                    seh_resync_all_part_overrides(cur_mesh);
+                    state.last_applied_mesh_set = cur_mesh;
+                    state.part_vis_resync_needed = false;
+                }
+            }
+            if (state.initialized && (bonuses_dirty ||
+                (need_bonuses && state.server_player_actor.load(std::memory_order_acquire) != state.last_stat_bonus_actor))) {
+                Command sc{};
+                sc.kind = CmdKind::SyncStatBonuses;
+                std::string ignored;
+                (void)enqueue_server(sc, ignored);
+            }
+        }
+        if (need_fly) {
+            seh_refresh_camera_forward();
+        }
+    }
+    const uint64_t tick_now_ms = GetTickCount64();
+    if (std::fabs(d_atk_stat - 1.0f) > 1e-4f) {
+        DWORD fg_pid = 0;
+        const HWND fg = GetForegroundWindow();
+        if (fg) GetWindowThreadProcessId(fg, &fg_pid);
+        if (fg != nullptr && fg_pid == GetCurrentProcessId()) {
+            bool pressed = poll_xinput_attack_pressed();
+            if (!pressed) {
+                CURSORINFO ci{};
+                ci.cbSize = sizeof ci;
+                if (GetCursorInfo(&ci) && !(ci.flags & CURSOR_SHOWING)) {
+                    if ((GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0) {
+                        pressed = true;
+                    }
+                }
+            }
+            if (pressed) {
+                state.last_player_attack_ms.store(tick_now_ms, std::memory_order_release);
+            }
+        }
+    }
+    if (state.anim_ease_verified) {
+        const bool act_active = std::isfinite(d_act) && std::fabs(d_act - 1.0f) > 1e-4f;
+        const bool atk_active = std::isfinite(d_atk_stat) && std::fabs(d_atk_stat - 1.0f) > 1e-4f &&
+            (tick_now_ms - state.last_player_attack_ms.load(std::memory_order_acquire) <= 900u);
+        if (need_freecam) {
+            (void)seh_write_player_anim_speed(0.001f, 0.5f);
+            state.freecam_froze_anim = true;
+            state.action_speed_was_active = false;
+        } else if (atk_active) {
+            const float combined = std::clamp((act_active ? d_act : 1.0f) * d_atk_stat, 0.1f, 5.0f);
+            (void)seh_write_player_anim_speed(combined, 0.25f);
+            state.action_speed_was_active = true;
+            state.freecam_froze_anim = false;
+        } else if (act_active) {
+            (void)seh_write_player_anim_speed(d_act, 0.5f);
+            state.action_speed_was_active = true;
+            state.freecam_froze_anim = false;
+        } else if (state.action_speed_was_active || state.freecam_froze_anim) {
+            (void)seh_write_player_anim_speed(1.0f, 0.05f);
+            state.action_speed_was_active = false;
+            state.freecam_froze_anim = false;
+        }
+    }
+    if (state.snap_active) {
+        if (state.snap_cancel.load(std::memory_order_acquire)) {
+            state.snap_active = false;
+            state.snap_hold_gravity.store(false, std::memory_order_release);
+            state.snap_stable_hits = 0;
+        } else {
+            const uint64_t now_ms = GetTickCount64();
+            if (now_ms - state.snap_last_poll_ms >= 100) {
+                state.snap_last_poll_ms = now_ms;
+                const uint64_t elapsed_ms = now_ms - state.snap_start_ms;
+                float gy = 0.0f;
+                if (seh_query_ground_height(state.snap_x, state.snap_z, gy)) {
+                    if (state.snap_stable_hits > 0 && std::fabs(gy - state.snap_last_gy) <= 1.0f) {
+                        ++state.snap_stable_hits;
+                        const bool ready_to_land = state.snap_has_fallback_y
+                            ? (state.snap_stable_hits >= 4 && elapsed_ms >= 900ULL)
+                            : (state.snap_stable_hits >= 2);
+                        if (ready_to_land) {
+                            const float fb_y = state.snap_fallback_y;
+                            const bool has_fb = state.snap_has_fallback_y;
+                            state.snap_active = false;
+                            state.snap_hold_gravity.store(false, std::memory_order_release);
+                            state.snap_stable_hits = 0;
+                            arm_temp_no_fall_damage(3000ULL);
+                            const float land_y = has_fb
+                                ? (std::max)(gy + 1.5f, fb_y + 0.45f)
+                                : (gy + 1.5f);
+                            seh_apply_tick_client_teleport(
+                                state.snap_key, state.snap_x, land_y, state.snap_z, false);
+                        }
+                    } else {
+                        state.snap_last_gy = gy;
+                        state.snap_stable_hits = 1;
+                    }
+                } else {
+                    state.snap_stable_hits = 0;
+                }
+                if (state.snap_active && elapsed_ms >= 7000) {
+                    const float fb_y = state.snap_fallback_y;
+                    const bool has_fb = state.snap_has_fallback_y;
+                    state.snap_active = false;
+                    state.snap_hold_gravity.store(false, std::memory_order_release);
+                    state.snap_stable_hits = 0;
+                    arm_temp_no_fall_damage(3000ULL);
+                    if (has_fb) {
+                        seh_apply_tick_client_teleport(
+                            state.snap_key, state.snap_x, fb_y + 1.5f, state.snap_z, false);
+                    }
+                }
+            }
+        }
+    }
+    seh_refresh_climate_override();
+    in_tick_drain = false;
+}
+
+bool install_server_queue(void*, std::string& error) {
+    if (state.initialized) return true;
+    if (!cdal_build_matched()) { error = "server command queue requires exact game build match"; return false; }
+    const uint32_t req[] = {
+        cdal::ids::WorldSystem::sInstance,
+        cdal::ids::WorldSystem::ActorManager,
+        cdal::ids::ClientActorManager::ControlledActor,
+        cdal::ids::pa::ClientNormalInGameActor::vftable,
+        cdal::ids::pa::ClientChildOnlyInGameActor::vftable,
+        cdal::ids::Actor::Key,
+        cdal::ids::ServerActorManager::CharacterManagerRoot,
+        cdal::ids::ServerActorManager::FindCharacterScope,
+        cdal::ids::ClientActorScope::Release,
+        cdal::ids::pa::ServerNormalInGameActor::vftable,
+        cdal::ids::pa::ServerChildOnlyInGameActor::vftable,
+        cdal::ids::Actor::Components,
+        cdal::ids::ActorComponents::Status,
+        cdal::ids::CommonStatusActorComponent::StatContainer,
+        cdal::ids::GameClock::GetMilliseconds,
+        cdal::ids::StatusComponent::ApplyStatDelta,
+        cdal::ids::ServerRequest::ExecuteQueuedEvent
+    };
+    char missing[1024]{};
+    if (cdal_require(req, static_cast<uint32_t>(std::size(req)), missing, sizeof missing) != CDAL_OK) {
+        error = missing[0] ? missing : cdal_last_error();
+        return false;
+    }
+    for (uint32_t id : req) {
+        if (!cdal_build_supports(id, 0)) {
+            cdal_entry_info info{}; info.struct_size = sizeof info;
+            cdal_lookup(id, &info);
+            error = std::string(info.name ? info.name : "server queue ID") + ": not supported by build database";
+            return false;
+        }
+    }
+    const auto addr_of = [&](uint32_t id, std::uintptr_t& out) -> bool {
+        out = cdal_address(id);
+        return out != 0;
+    };
+    const auto opt_addr = [&](uint32_t id, std::uintptr_t& out) -> bool {
+        out = 0;
+        if (!cdal_build_supports(id, 0)) return false;
+        out = cdal_address(id);
+        return out != 0;
+    };
+    const auto off_of = [&](uint32_t id, std::uintptr_t& out) -> bool {
+        uint64_t v = 0;
+        if (cdal_value(id, &v) != CDAL_OK || v > 0x10000) return false;
+        out = static_cast<std::uintptr_t>(v);
+        return true;
+    };
+    const auto opt_off = [&](uint32_t id, std::uintptr_t& out) -> bool {
+        out = 0;
+        if (!cdal_build_supports(id, 0)) return false;
+        return off_of(id, out);
+    };
+    if (!(addr_of(cdal::ids::WorldSystem::sInstance, state.addr_world_global) &&
+          addr_of(cdal::ids::ServerActorManager::CharacterManagerRoot, state.addr_char_root) &&
+          addr_of(cdal::ids::ServerActorManager::FindCharacterScope, state.addr_find_char_scope) &&
+          addr_of(cdal::ids::ClientActorScope::Release, state.addr_release_scope) &&
+          addr_of(cdal::ids::GameClock::GetMilliseconds, state.addr_get_clock_ms) &&
+          addr_of(cdal::ids::StatusComponent::ApplyStatDelta, state.addr_apply_stat_delta) &&
+          addr_of(cdal::ids::pa::ClientNormalInGameActor::vftable, state.vt_client_normal) &&
+          addr_of(cdal::ids::pa::ClientChildOnlyInGameActor::vftable, state.vt_client_child) &&
+          addr_of(cdal::ids::pa::ServerNormalInGameActor::vftable, state.vt_server_normal) &&
+          addr_of(cdal::ids::pa::ServerChildOnlyInGameActor::vftable, state.vt_server_child) &&
+          off_of(cdal::ids::WorldSystem::ActorManager, state.off_world_actor_mgr) &&
+          off_of(cdal::ids::ClientActorManager::ControlledActor, state.off_mgr_controlled) &&
+          off_of(cdal::ids::Actor::Key, state.off_actor_key) &&
+          off_of(cdal::ids::Actor::Components, state.off_actor_components) &&
+          off_of(cdal::ids::ActorComponents::Status, state.off_comp_status) &&
+          off_of(cdal::ids::CommonStatusActorComponent::StatContainer, state.off_status_container))) {
+        error = "invalid server command queue ID address or offset";
+        return false;
+    }
+
+    (void)opt_addr(cdal::ids::StatusComponent::GetStatEntry, state.addr_get_stat_entry);
+    (void)opt_addr(cdal::ids::StatusComponent::AddMaxFlat, state.addr_add_max_flat);
+    (void)opt_addr(cdal::ids::StatusComponent::AddMaxRate, state.addr_add_max_rate);
+
+    const bool have_item_lookup = load_item_lookup_env(state.item_lookup);
+    state.addr_item_get_by_row = state.item_lookup.addr_get_by_row;
+    state.addr_item_empty_row = state.item_lookup.addr_empty;
+    const bool have_apply =
+        opt_addr(cdal::ids::Inventory::ApplyPlannedItem, state.addr_inv_apply) ||
+        (opt_addr(cdal::ids::Inventory::GetHolderActorPolicyByte, state.addr_inv_policy_byte) &&
+         opt_addr(cdal::ids::InventoryBucket::WriteOrMergeItem, state.addr_inv_write_merge));
+    state.inventory_ready =
+        have_item_lookup &&
+        opt_addr(cdal::ids::TrItemValue::Construct, state.addr_tr_item_construct) &&
+        opt_addr(cdal::ids::UsableItem::Destroy, state.addr_usable_destroy) &&
+        opt_addr(cdal::ids::Inventory::GetHolder, state.addr_inv_get_holder) &&
+        opt_addr(cdal::ids::Inventory::GetItem, state.addr_inv_get_item) &&
+        opt_addr(cdal::ids::Inventory::GetBucketForItemRow, state.addr_inv_get_bucket) &&
+        opt_addr(cdal::ids::Inventory::InsertIntoHolder, state.addr_inv_insert_holder) &&
+        have_apply &&
+        opt_addr(cdal::ids::Inventory::RemoveAtSlot, state.addr_inv_remove_slot) &&
+        opt_addr(cdal::ids::Inventory::FreePlannedItems, state.addr_inv_free_planned) &&
+        opt_off(cdal::ids::InventoryHolder::Buckets, state.off_holder_buckets) &&
+        opt_off(cdal::ids::InventoryHolder::BucketCount, state.off_holder_bucket_count) &&
+        opt_off(cdal::ids::InventoryBucket::Tag, state.off_bucket_tag) &&
+        opt_off(cdal::ids::InventoryItem::Row, state.off_item_row) &&
+        opt_off(cdal::ids::InventoryItem::Amount, state.off_item_amount) &&
+        opt_off(cdal::ids::InventoryPlacement::Stride, state.off_placement_stride) &&
+        opt_off(cdal::ids::InventoryPlacement::Slot, state.off_placement_slot) &&
+        state.off_placement_stride == 0xE0;
+
+    (void)opt_addr(cdal::ids::UsableItem::Construct, state.addr_usable_construct);
+    (void)opt_addr(cdal::ids::UsableItem::Copy, state.addr_usable_copy);
+    (void)opt_addr(cdal::ids::ActorEquipment::RequestEquipItem, state.addr_req_equip);
+    (void)opt_addr(cdal::ids::ClientEquipment::Unequip, state.addr_client_unequip);
+    (void)opt_addr(cdal::ids::pa::ClientEquipSlotActorComponent::vftable, state.vt_client_equip);
+    (void)opt_off(cdal::ids::ActorComponents::Equipment, state.off_comp_equip);
+    (void)opt_addr(cdal::ids::Memory::GetAllocatorInstance, state.addr_mem_alloc_inst);
+    (void)opt_addr(cdal::ids::Memory::FreeClientHeap, state.addr_mem_free_client);
+    (void)opt_addr(cdal::ids::Memory::Free, state.addr_mem_free);
+    (void)opt_off(cdal::ids::ItemInfo::MaxStackCount, state.off_item_max_stack);
+    (void)opt_off(cdal::ids::ItemInfo::MaxDurability, state.off_item_max_dur);
+    (void)opt_off(cdal::ids::ItemInfo::CooldownTripletStorage, state.off_item_cooldown);
+    (void)opt_addr(cdal::ids::ConditionData_GetDifficultyOption::ComparedDword, state.addr_difficulty_dword);
+    (void)opt_addr(cdal::ids::StoreInfo::GetByRow, state.addr_store_get_by_row);
+    (void)opt_addr(cdal::ids::BuffInfo::GetByRow, state.addr_buff_get_by_row);
+    if (!state.addr_item_get_by_row) (void)opt_addr(cdal::ids::ItemInfo::GetByRow, state.addr_item_get_by_row);
+    if (!state.addr_item_empty_row) (void)opt_addr(cdal::ids::ItemInfoManager::sEmptyRow, state.addr_item_empty_row);
+    state.addr_ui_inv_notify = 0;
+    state.off_tls_client_heap_flag = 0;
+    auto extract_tls_heap_flag_offset = [](std::uintptr_t base_addr, std::size_t scan_bytes) -> std::uintptr_t {
+        if (!base_addr || scan_bytes < 16) return 0;
+        std::string why;
+        const auto code = cdal::hooks::read_original(base_addr, scan_bytes, nullptr, &why);
+        static constexpr uint8_t kGsTls[9] = { 0x65, 0x48, 0x8B, 0x04, 0x25, 0x58, 0x00, 0x00, 0x00 };
+        for (std::size_t i = 5; i + sizeof kGsTls <= code.size(); ++i) {
+            if (std::memcmp(code.data() + i, kGsTls, sizeof kGsTls) != 0) continue;
+            const std::size_t win_start = (i > 16) ? (i - 16) : 0;
+            for (std::size_t j = i - 5; ; --j) {
+                const uint8_t op = code[j];
+                if (op >= 0xB8u && op <= 0xBFu) {
+                    uint32_t disp = 0;
+                    std::memcpy(&disp, code.data() + j + 1, sizeof disp);
+                    if (disp >= 0x100u && disp <= 0x1000u) return static_cast<std::uintptr_t>(disp);
+                }
+                if (j <= win_start) break;
+            }
+        }
+        return 0;
+    };
+    if (cdal_build_supports(cdal::ids::UiCommandQueue::EnqueueNamedPanel, 0)) {
+        state.off_tls_client_heap_flag = extract_tls_heap_flag_offset(
+            cdal_address(cdal::ids::UiCommandQueue::EnqueueNamedPanel), 0x200);
+    }
+    if (cdal_build_supports(cdal::ids::TrocTrEquipItemAck::Receive, 0)) {
+        const auto recv_addr = cdal_address(cdal::ids::TrocTrEquipItemAck::Receive);
+        if (recv_addr) {
+            std::string why;
+            const auto call_bytes = cdal::hooks::read_original(recv_addr + 0x592, 5, nullptr, &why);
+            if (call_bytes.size() == 5 && call_bytes[0] == 0xE8) {
+                int32_t rel = 0;
+                std::memcpy(&rel, call_bytes.data() + 1, sizeof rel);
+                const auto apply_fn = static_cast<std::uintptr_t>(
+                    static_cast<intptr_t>(recv_addr + 0x592 + 5) + rel);
+                if (!state.off_tls_client_heap_flag) {
+                    state.off_tls_client_heap_flag = extract_tls_heap_flag_offset(apply_fn + 0x1400, 0x300);
+                }
+                const auto body = cdal::hooks::read_original(apply_fn + 0x1400, 0x300, nullptr, &why);
+                const uint8_t pat[8] = { 0x48, 0x8B, 0x89, 0x40, 0x03, 0x00, 0x00, 0xE8 };
+                for (std::size_t off = 0; off + 12 <= body.size(); ++off) {
+                    if (std::memcmp(body.data() + off, pat, sizeof pat) == 0) {
+                        int32_t disp = 0;
+                        std::memcpy(&disp, body.data() + off + 8, sizeof disp);
+                        const auto target = static_cast<std::uintptr_t>(
+                            static_cast<intptr_t>(apply_fn + 0x1400 + off + 12) + disp);
+                        const auto probe = cdal::hooks::read_original(target, 1, nullptr, &why);
+                        if (!probe.empty()) state.addr_ui_inv_notify = target;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    if (!state.off_tls_client_heap_flag && state.addr_ui_inv_notify) {
+        state.off_tls_client_heap_flag = extract_tls_heap_flag_offset(state.addr_ui_inv_notify, 0x200);
+    }
+    if (!state.off_tls_client_heap_flag) {
+        uint32_t build_num = 0;
+        if (const char* bname = cdal_build_name()) {
+            const char* dot = std::strrchr(bname, '.');
+            build_num = static_cast<uint32_t>(std::strtoul(dot ? (dot + 1) : bname, nullptr, 10));
+        }
+        state.off_tls_client_heap_flag = (build_num >= 3840u) ? 0x20Eu : 0x1FEu;
+    }
+
+    (void)opt_addr(cdal::ids::ClientActorManager::FindActorScope, state.addr_find_client_scope);
+    (void)opt_addr(cdal::ids::Unclassified::ShipRecallSiteA, state.addr_init_teleport_desc);
+    (void)opt_addr(cdal::ids::ServerTransformSyncActorComponent::TeleportWithDescriptor, state.addr_teleport);
+    (void)opt_addr(cdal::ids::StatDefinitions::ClientRoot, state.addr_stat_def_client_root);
+    (void)opt_off(cdal::ids::StatDefinitions::StaminaSelector, state.off_stamina_selector);
+    (void)opt_off(cdal::ids::ActorComponents::CharacterControl, state.off_comp_char_ctrl);
+    (void)opt_addr(cdal::ids::pa::ClientCharacterControlActorComponent::vftable, state.vt_client_char_ctrl);
+    (void)opt_off(cdal::ids::ClientCharacterControlActorComponent::MovementController, state.off_char_ctrl_move);
+    (void)opt_off(cdal::ids::CharacterMovement::PhysicsBody, state.off_move_physics_body);
+    (void)opt_addr(cdal::ids::ViewRenderer::sInstance, state.addr_view_renderer);
+    (void)opt_off(cdal::ids::ViewRenderer::CameraPosition, state.off_vr_cam_pos);
+    (void)opt_off(cdal::ids::ViewRenderer::ActiveCameraReference, state.off_vr_active_cam);
+    (void)opt_off(cdal::ids::CommonTransformSyncActorComponent::TransformSnapshot, state.off_tsync_snapshot);
+    (void)opt_off(cdal::ids::TransformSnapshot::RelativeFrame, state.off_tsync_rel_frame);
+    const bool have_client_teleport =
+        state.addr_find_client_scope != 0 &&
+        opt_addr(cdal::ids::ClientTransformSyncActorComponent::RequestPackedPosition, state.addr_req_packed_pos) &&
+        opt_addr(cdal::ids::pa::ClientTransformSyncActorComponent::vftable, state.vt_client_tsync) &&
+        opt_off(cdal::ids::ActorComponents::TransformSync, state.off_comp_tsync);
+
+    state.addr_ground_root_global = 0;
+    state.addr_ground_height_fn = 0;
+    if (cdal_build_supports(cdal::ids::pa::ClientProjectile_Shot::Slot2_GroundHeightQuery, 0)) {
+        const auto qaddr = cdal_address(cdal::ids::pa::ClientProjectile_Shot::Slot2_GroundHeightQuery);
+        if (qaddr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(qaddr, 42, nullptr, &why);
+            if (orig.size() == 42 &&
+                orig[0] == 0x48 && orig[1] == 0x8B && orig[2] == 0x05 &&
+                orig[7] == 0x48 && orig[8] == 0x8B && orig[9] == 0x48 && orig[10] == 0x30 &&
+                orig[11] == 0x48 && orig[12] == 0x8B && orig[13] == 0x01 &&
+                orig[14] == 0xFF && orig[15] == 0x90 && orig[16] == 0x20 &&
+                orig[17] == 0x02 && orig[18] == 0x00 && orig[19] == 0x00 &&
+                orig[20] == 0x4C && orig[21] == 0x8D &&
+                orig[27] == 0x48 && orig[28] == 0x8D &&
+                orig[34] == 0x48 && orig[35] == 0x8B && orig[36] == 0xC8 && orig[37] == 0xE8) {
+                int32_t root_disp = 0, fn_disp = 0;
+                std::memcpy(&root_disp, orig.data() + 3, sizeof root_disp);
+                std::memcpy(&fn_disp, orig.data() + 38, sizeof fn_disp);
+                state.addr_ground_root_global = static_cast<std::uintptr_t>(
+                    static_cast<intptr_t>(qaddr + 7) + root_disp);
+                state.addr_ground_height_fn = static_cast<std::uintptr_t>(
+                    static_cast<intptr_t>(qaddr + 42) + fn_disp);
+            }
+        }
+    }
+
+    const bool have_tick_fn = cdal_build_supports(cdal::ids::FieldTime::Tick, 0) && cdal_address(cdal::ids::FieldTime::Tick) != 0;
+    const bool have_time_data =
+        opt_addr(cdal::ids::FieldTime::GetTime, state.addr_field_get_time) &&
+        opt_addr(cdal::ids::FieldTime::sServerTime, state.addr_field_server_time) &&
+        opt_addr(cdal::ids::FieldTime::sClientTime, state.addr_field_client_time);
+    const bool have_weather_ov =
+        opt_addr(cdal::ids::WeatherController::SetTriggerOverride, state.addr_set_trigger_override) &&
+        opt_addr(cdal::ids::UiPhaseManager::OwnerRoot, state.addr_ui_owner_root);
+    const bool have_weather_climate =
+        opt_off(cdal::ids::WorldSystem::RenderManager, state.off_world_render_mgr) &&
+        opt_off(cdal::ids::RenderManager::WeatherState, state.off_render_weather_state) &&
+        opt_off(cdal::ids::WeatherState::Resource, state.off_ws_resource) &&
+        opt_off(cdal::ids::WeatherResource::Climate, state.off_wr_climate) &&
+        opt_off(cdal::ids::Climate::RainBase, state.off_climate_rain) &&
+        opt_off(cdal::ids::Climate::SnowBase, state.off_climate_snow);
+
+    if (!state.drain_hook) {
+        state.drain_hook = new State::DrainHook(); // assign before install() so immediate detours see it
+        if (!state.drain_hook->install(cdal::ids::ServerRequest::ExecuteQueuedEvent,
+                &execute_queued_detour, {"BSX.Lua.Server", 0}, &error)) {
+            delete state.drain_hook;
+            state.drain_hook = nullptr;
+            return false;
+        }
+    }
+    if (have_tick_fn && !state.time_hook) {
+        std::string tick_err;
+        state.time_hook = new State::TimeTickHook();
+        if (!state.time_hook->install(cdal::ids::FieldTime::Tick,
+                &field_time_tick_detour, {"BSX.Lua.Server", 0}, &tick_err)) {
+            delete state.time_hook;
+            state.time_hook = nullptr;
+        }
+    }
+    if (have_weather_climate) {
+        if (!state.weather_cloud_sim_hook &&
+            cdal_build_supports(cdal::ids::WeatherCloudSimulatorScriptComponent::Slot7, 0) &&
+            cdal_address(cdal::ids::WeatherCloudSimulatorScriptComponent::Slot7) != 0) {
+            std::string wc_err;
+            (void)publish_and_install(
+                state.weather_cloud_sim_hook,
+                cdal::ids::WeatherCloudSimulatorScriptComponent::Slot7,
+                &weather_cloud_sim_detour,
+                "BSX.Lua.Server",
+                wc_err);
+        }
+        if (!state.weather_sim_hook &&
+            cdal_build_supports(cdal::ids::WeatherSimulatorScriptComponent::Slot7, 0) &&
+            cdal_address(cdal::ids::WeatherSimulatorScriptComponent::Slot7) != 0) {
+            std::string ws_err;
+            (void)publish_and_install(
+                state.weather_sim_hook,
+                cdal::ids::WeatherSimulatorScriptComponent::Slot7,
+                &weather_sim_detour,
+                "BSX.Lua.Server",
+                ws_err);
+        }
+        if (!state.weather_compose_hook &&
+            cdal_build_supports(cdal::ids::Weather::Compose, 0) &&
+            cdal_address(cdal::ids::Weather::Compose) != 0) {
+            std::string comp_err;
+            (void)publish_and_install(
+                state.weather_compose_hook,
+                cdal::ids::Weather::Compose,
+                &weather_compose_detour,
+                "BSX.Lua.Server",
+                comp_err);
+        }
+        if (!state.weather_wind_pack_hook &&
+            cdal_build_supports(cdal::ids::Weather::GetWindPack, 0) &&
+            cdal_address(cdal::ids::Weather::GetWindPack) != 0) {
+            std::string wp_err;
+            (void)publish_and_install(
+                state.weather_wind_pack_hook,
+                cdal::ids::Weather::GetWindPack,
+                &weather_wind_pack_detour,
+                "BSX.Lua.Server",
+                wp_err);
+        }
+    }
+    if (!state.scale_hook && cdal_build_supports(cdal::ids::FrameTimer::PrimaryScaleStore, 0)) {
+        const auto scale_addr = cdal_address(cdal::ids::FrameTimer::PrimaryScaleStore);
+        if (scale_addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(scale_addr, 12, nullptr, &why);
+            if (orig.size() == 12 &&
+                orig[0] == 0xC5 && orig[1] == 0xFA && orig[2] == 0x11 && orig[3] == 0x83 &&
+                orig[5] == 0x0C && orig[6] == 0x00 && orig[7] == 0x00 &&
+                orig[8] == 0xC5 && orig[9] == 0xF8 && orig[10] == 0x28 && orig[11] == 0xD6) {
+                std::string s_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::FrameTimer::PrimaryScaleStore,
+                    [](cdal_context& ctx) {
+                        const int64_t deadline = state.hitstop_deadline_qpc.load(std::memory_order_acquire);
+                        if (deadline > 0) {
+                            LARGE_INTEGER now_qpc{};
+                            QueryPerformanceCounter(&now_qpc);
+                            if (now_qpc.QuadPart < deadline) {
+                                const float hs = state.hitstop_scale.load(std::memory_order_relaxed);
+                                if (std::isfinite(hs) && hs >= 0.01f && hs <= 1.0f) {
+                                    ctx.xmm0.f32[0] = hs;
+                                }
+                                return;
+                            }
+                            state.hitstop_deadline_qpc.store(0, std::memory_order_release);
+                        }
+                        if (state.game_speed_active.load(std::memory_order_acquire)) {
+                            const float speed = state.game_speed_value.load(std::memory_order_relaxed);
+                            if (std::isfinite(speed) && speed >= 0.05f && speed <= 5.0f) {
+                                ctx.xmm0.f32[0] = speed;
+                            }
+                            return;
+                        }
+                        if (!state.time_scale_active.load(std::memory_order_acquire)) return;
+                        const float factor = state.time_scale_value.load(std::memory_order_relaxed);
+                        const float orig_v = ctx.xmm0.f32[0];
+                        if (std::isfinite(orig_v) && orig_v > 0.0001f && std::isfinite(factor)) {
+                            float scaled = orig_v * factor;
+                            if (scaled < 0.05f) scaled = 0.05f;
+                            if (scaled > 10.0f) scaled = 10.0f;
+                            ctx.xmm0.f32[0] = scaled;
+                        }
+                    },
+                    {"BSX.Lua.Server", 0}, &s_err);
+                if (hook) state.scale_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    auto install_interact_hook = [&](uint32_t id, cdal::hooks::MidHook*& slot) {
+        if (slot || !cdal_build_supports(id, 0)) return;
+        const auto addr = cdal_address(id);
+        if (!addr) return;
+        std::string why;
+        const auto orig = cdal::hooks::read_original(addr, 8, nullptr, &why);
+        if (orig.size() == 8 &&
+            orig[0] == 0xC5 && orig[1] == 0xFA && orig[2] == 0x11 &&
+            (orig[3] == 0x83 || orig[3] == 0x87) &&
+            (orig[4] == 0xC8 || orig[4] == 0xD8) &&
+            orig[5] == 0x01 && orig[6] == 0x00 && orig[7] == 0x00) {
+            std::string h_err;
+            auto hook = cdal::hooks::MidHook::create(
+                id,
+                [](cdal_context& ctx) {
+                    if (!state.interact_hold_active.load(std::memory_order_acquire)) return;
+                    const float target = state.interact_hold_seconds.load(std::memory_order_relaxed);
+                    const float orig_v = ctx.xmm0.f32[0];
+                    if (std::isfinite(orig_v) && orig_v > 0.0f && std::isfinite(target)) {
+                        ctx.xmm0.f32[0] = target;
+                    }
+                },
+                {"BSX.Lua.Server", 0}, &h_err);
+            if (hook) slot = new cdal::hooks::MidHook(std::move(hook));
+        }
+    };
+    install_interact_hook(cdal::ids::KeyGuideButton::InteractionHoldStore, state.interact_hook_a);
+    install_interact_hook(cdal::ids::InteractionUi::RefreshHoldStore, state.interact_hook_b);
+    if (!state.durability_hook && cdal_build_supports(cdal::ids::ItemDurability::ApplyDelta_Hook, 0)) {
+        const auto addr = cdal_address(cdal::ids::ItemDurability::ApplyDelta_Hook);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 8, nullptr, &why);
+            if (orig.size() == 8 &&
+                orig[0] == 0x66 && orig[1] == 0x41 && orig[2] == 0x03 &&
+                (orig[3] == 0xC4 || orig[3] == 0xC7) &&
+                orig[4] == 0x66 && orig[5] == 0x89 && orig[6] == 0x46 && orig[7] == 0x40) {
+                state.durability_uses_r15 = (orig[3] == 0xC7);
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::ItemDurability::ApplyDelta_Hook,
+                    [](cdal_context& ctx) {
+                        const float scale = state.durability_wear_scale.load(std::memory_order_acquire);
+                        if (!std::isfinite(scale) || scale >= 1.0f) return;
+                        uint64_t& reg = state.durability_uses_r15 ? ctx.r15 : ctx.r12;
+                        const int16_t delta = static_cast<int16_t>(reg & 0xFFFFu);
+                        if (delta < 0) {
+                            const int32_t adj = scale <= 0.0f
+                                ? 0
+                                : static_cast<int32_t>(std::trunc(static_cast<float>(delta) * scale));
+                            reg = (reg & ~uint64_t{0xFFFFu}) |
+                                static_cast<uint16_t>(static_cast<int16_t>(adj));
+                        }
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.durability_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.gather_hook && state.inventory_ready &&
+        state.addr_inv_insert_holder && state.off_item_max_stack != 0 &&
+        cdal_build_supports(cdal::ids::Inventory::InsertIntoHolder, 0)) {
+        const auto addr = cdal_address(cdal::ids::Inventory::InsertIntoHolder);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 20, nullptr, &why);
+            if (orig.size() == 20 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 && orig[4] == 0x20 &&
+                orig[5] == 0x4C && orig[6] == 0x89 && orig[7] == 0x44 && orig[8] == 0x24 && orig[9] == 0x18 &&
+                orig[10] == 0x48 && orig[11] == 0x89 && orig[12] == 0x54 && orig[13] == 0x24 && orig[14] == 0x10 &&
+                orig[15] == 0x48 && orig[16] == 0x89 && orig[17] == 0x4C && orig[18] == 0x24 && orig[19] == 0x08) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::Inventory::InsertIntoHolder,
+                    [](cdal_context& ctx) {
+                        const int32_t mult = state.gather_mult.load(std::memory_order_acquire);
+                        if (mult <= 1 || g_in_bsx_inv_add) return;
+                        seh_scale_gather_insert(ctx.r8, ctx.r9, mult);
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.gather_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.damage_hook) {
+        std::string ignored_dmg_err;
+        (void)install_damage_hook(ignored_dmg_err);
+    }
+    if (!state.skill_xp_hook &&
+        cdal_build_supports(cdal::ids::CommonSubLevelActorComponent::ApplyExperienceDelta, 0)) {
+        const auto addr = cdal_address(cdal::ids::CommonSubLevelActorComponent::ApplyExperienceDelta);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 5, nullptr, &why);
+            if (orig.size() == 5 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 && orig[4] == 0x08) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::CommonSubLevelActorComponent::ApplyExperienceDelta,
+                    [](cdal_context& ctx) {
+                        const float mult = state.skill_xp_mult.load(std::memory_order_acquire);
+                        if (!std::isfinite(mult) || std::fabs(mult - 1.0f) <= 1e-4f) return;
+                        const uint16_t ord = static_cast<uint16_t>(ctx.r8 & 0xFFFFu);
+                        if (ord < 20 || ord > 22) return;
+                        const int64_t delta = static_cast<int64_t>(ctx.r9);
+                        if (delta <= 0) return;
+                        if (mult <= 0.0f) {
+                            ctx.r9 = 0;
+                        } else {
+                            const double prod = static_cast<double>(delta) * static_cast<double>(mult);
+                            const int64_t scaled = clamp_llround_pos(prod, 0);
+                            ctx.r9 = static_cast<uint64_t>(scaled);
+                        }
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.skill_xp_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.ammo_hook && cdal_build_supports(cdal::ids::AmmoSave::ChanceLookupReturn, 0)) {
+        const auto addr = cdal_address(cdal::ids::AmmoSave::ChanceLookupReturn);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 6, nullptr, &why);
+            const bool is_mov_rbx_rax = orig.size() == 6 &&
+                ((orig[0] == 0x48 && orig[1] == 0x8B && orig[2] == 0xD8) ||
+                 (orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0xC3)) &&
+                orig[3] == 0x48 && orig[4] == 0x85 && orig[5] == 0xC0;
+            if (is_mov_rbx_rax) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::AmmoSave::ChanceLookupReturn,
+                    [](cdal_context& ctx) {
+                        if (state.ammo_saving_enabled.load(std::memory_order_acquire)) {
+                            ctx.rax = 1000000u;
+                        }
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.ammo_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.infinite_items_hook &&
+        cdal_build_supports(cdal::ids::ItemValue::SubtractAmountChecked, 0)) {
+        const auto addr = cdal_address(cdal::ids::ItemValue::SubtractAmountChecked);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 4, nullptr, &why);
+            if (orig.size() == 4 &&
+                orig[0] == 0x4C && orig[1] == 0x29 && orig[2] == 0xCA && orig[3] == 0xEB) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::ItemValue::SubtractAmountChecked,
+                    [](cdal_context& ctx) {
+                        if (g_in_bsx_inv_remove) return;
+                        const int32_t mode = state.infinite_items_mode.load(std::memory_order_acquire);
+                        if (mode <= 0) return;
+                        const int64_t old_amt = static_cast<int64_t>(ctx.rdx);
+                        const int64_t thresh = (mode == 1) ? 1 : 0;
+                        if (old_amt > thresh) {
+                            ctx.r9 = 0;
+                        }
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.infinite_items_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.flight_nofly_hook &&
+        cdal_build_supports(cdal::ids::VehicleRegion::ContainsRelatedKey, 0)) {
+        const auto addr = cdal_address(cdal::ids::VehicleRegion::ContainsRelatedKey);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 10, nullptr, &why);
+            if (orig.size() == 10 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 && orig[4] == 0x08 &&
+                orig[5] == 0x48 && orig[6] == 0x89 && orig[7] == 0x74 && orig[8] == 0x24 && orig[9] == 0x10) {
+                std::string h_err;
+                (void)publish_and_install(state.flight_nofly_hook, cdal::ids::VehicleRegion::ContainsRelatedKey, &veh_region_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    if (!state.flight_town_hook &&
+        cdal_build_supports(cdal::ids::ConditionData_IsAboveRoad::Evaluate, 0)) {
+        const auto addr = cdal_address(cdal::ids::ConditionData_IsAboveRoad::Evaluate);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 11, nullptr, &why);
+            if (orig.size() == 11 &&
+                orig[0] == 0x48 && orig[1] == 0x83 && orig[2] == 0xEC && orig[3] == 0x28 &&
+                orig[4] == 0x48 && orig[5] == 0x8B && orig[6] == 0x82 && orig[7] == 0x28 &&
+                orig[8] == 0x08 && orig[9] == 0x00 && orig[10] == 0x00) {
+                std::string h_err;
+                (void)publish_and_install(state.flight_town_hook, cdal::ids::ConditionData_IsAboveRoad::Evaluate, &above_road_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    auto install_zf_branch = [&](uint32_t id, uint8_t b0, uint8_t b1, cdal::hooks::MidHook*& slot) {
+        if (slot || !cdal_build_supports(id, 0)) return;
+        const auto addr = cdal_address(id);
+        if (!addr) return;
+        std::string why;
+        const auto orig = cdal::hooks::read_original(addr, 2, nullptr, &why);
+        if (orig.size() == 2 && orig[0] == b0 && (b1 == 0 || orig[1] == b1)) {
+            std::string h_err;
+            auto hook = cdal::hooks::MidHook::create(
+                id,
+                [](cdal_context& ctx) {
+                    if (state.flight_freedom_enabled.load(std::memory_order_acquire)) {
+                        ctx.rflags |= std::uintptr_t{0x40};
+                    }
+                },
+                {"BSX.Lua.Server", 0}, &h_err);
+            if (hook) slot = new cdal::hooks::MidHook(std::move(hook));
+        }
+    };
+    install_zf_branch(cdal::ids::FlightFreedom::AbyssSummonBranch, 0x74, 0, state.flight_abyss_hook);
+    install_zf_branch(cdal::ids::FlightFreedom::BlockedSummonBranch, 0x74, 0, state.flight_blocked_hook);
+    if (!state.flight_village_hook && cdal_build_supports(cdal::ids::DragonSummon::VillageRestrict_Branch, 0)) {
+        const auto addr = cdal_address(cdal::ids::DragonSummon::VillageRestrict_Branch);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 2, nullptr, &why);
+            if (orig.size() == 2 && orig[0] == 0x0F && orig[1] == 0x84) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::DragonSummon::VillageRestrict_Branch,
+                    [](cdal_context& ctx) {
+                        if (state.flight_freedom_enabled.load(std::memory_order_acquire) ||
+                            state.dragon_anywhere_enabled.load(std::memory_order_acquire)) {
+                            ctx.rflags |= std::uintptr_t{0x40};
+                        }
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.flight_village_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.timewrap_hook && cdal_build_supports(cdal::ids::TimeWrap::CooldownDecision, 0)) {
+        const auto addr = cdal_address(cdal::ids::TimeWrap::CooldownDecision);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 12, nullptr, &why);
+            if (orig.size() == 12 &&
+                orig[0] == 0x48 && orig[1] == 0x8B && orig[2] == 0x4C && orig[3] == 0x24 &&
+                orig[4] == 0x50 && orig[5] == 0xB2 && orig[6] == 0x01 && orig[7] == 0x48 &&
+                orig[8] == 0x8B && orig[9] == 0x01 && orig[10] == 0x73 && orig[11] == 0x10) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::TimeWrap::CooldownDecision,
+                    [](cdal_context& ctx) {
+                        if (state.no_timewrap_cooldown_enabled.load(std::memory_order_acquire)) {
+                            ctx.rflags &= ~std::uintptr_t{1};
+                        }
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.timewrap_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.parry_hook && cdal_build_supports(cdal::ids::Combat::JustDistanceSquaredCompare, 0)) {
+        const auto addr = cdal_address(cdal::ids::Combat::JustDistanceSquaredCompare);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 4, nullptr, &why);
+            if (orig.size() == 4 &&
+                orig[0] == 0xC5 && orig[1] == 0xF8 && orig[2] == 0x2F && orig[3] == 0xCB) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::Combat::JustDistanceSquaredCompare,
+                    [](cdal_context& ctx) {
+                        const float scale = state.parry_window_scale.load(std::memory_order_acquire);
+                        if (!std::isfinite(scale) || std::fabs(scale - 1.0f) <= 1e-4f) return;
+                        const float cur = ctx.xmm3.f32[0];
+                        if (std::isfinite(cur) && cur > 0.0f) {
+                            ctx.xmm3.f32[0] = cur * scale * scale;
+                        }
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.parry_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    (void)opt_off(cdal::ids::UiControlDescriptor::RequestedTimeScale, state.off_menu_req_scale);
+    if (!state.menu_scale_hook && state.off_menu_req_scale != 0 &&
+        cdal_build_supports(cdal::ids::UiControlManager::MenuTimeScaleResult, 0)) {
+        const auto addr = cdal_address(cdal::ids::UiControlManager::MenuTimeScaleResult);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 10, nullptr, &why);
+            if (orig.size() == 10 &&
+                orig[0] == 0x48 && orig[1] == 0x8B && orig[2] == 0x5C && orig[3] == 0x24 && orig[4] == 0x40 &&
+                orig[5] == 0x48 && orig[6] == 0x8B && orig[7] == 0x6C && orig[8] == 0x24 && orig[9] == 0x48) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::UiControlManager::MenuTimeScaleResult,
+                    [](cdal_context& ctx) {
+                        if (!state.menu_time_scale_active.load(std::memory_order_acquire)) return;
+                        const float orig_v = ctx.xmm0.f32[0];
+                        if (!std::isfinite(orig_v) || orig_v <= 0.001f || orig_v >= 0.99f || ctx.rbp == 0) return;
+                        float desc_v = -1.0f;
+                        if (seh_copy(&desc_v, reinterpret_cast<const void*>(ctx.rbp + state.off_menu_req_scale), sizeof desc_v) &&
+                            std::isfinite(desc_v) && std::fabs(desc_v - orig_v) <= 0.0005f) {
+                            ctx.xmm0.f32[0] = state.menu_time_scale_value.load(std::memory_order_relaxed);
+                        }
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.menu_scale_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.fov_store_hook && cdal_build_supports(cdal::ids::ViewRenderer::ComposeCamera_FovStore, 0)) {
+        const auto addr = cdal_address(cdal::ids::ViewRenderer::ComposeCamera_FovStore);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 6, nullptr, &why);
+            if (orig.size() == 6 &&
+                orig[0] == 0x89 && orig[1] == 0x83 && orig[2] == 0x9C &&
+                orig[3] == 0x00 && orig[4] == 0x00 && orig[5] == 0x00) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::ViewRenderer::ComposeCamera_FovStore,
+                    [](cdal_context& ctx) {
+                        if (!state.camera_fov_active.load(std::memory_order_acquire)) return;
+                        const float deg = state.camera_fov_deg.load(std::memory_order_relaxed);
+                        uint32_t bits = 0;
+                        std::memcpy(&bits, &deg, sizeof bits);
+                        ctx.rax = bits;
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.fov_store_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.fov_blend_hook && cdal_build_supports(cdal::ids::ViewRenderer::ComposeCamera_FovBlendStore, 0)) {
+        const auto addr = cdal_address(cdal::ids::ViewRenderer::ComposeCamera_FovBlendStore);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 12, nullptr, &why);
+            if (orig.size() == 12 &&
+                orig[0] == 0xC5 && orig[1] == 0xEA && orig[2] == 0x58 && orig[3] == 0xDB &&
+                orig[4] == 0xC5 && orig[5] == 0xFA && orig[6] == 0x11 && orig[7] == 0x9B &&
+                orig[8] == 0x9C && orig[9] == 0x00 && orig[10] == 0x00 && orig[11] == 0x00) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::ViewRenderer::ComposeCamera_FovBlendStore,
+                    [](cdal_context& ctx) {
+                        if (!state.camera_fov_active.load(std::memory_order_acquire)) return;
+                        const float deg = state.camera_fov_deg.load(std::memory_order_relaxed);
+                        ctx.xmm2.f32[0] = deg;
+                        ctx.xmm3.f32[0] = 0.0f;
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.fov_blend_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    state.install_diag_summary.clear();
+    auto note_diag = [](std::string msg) {
+        if (!state.install_diag_summary.empty()) state.install_diag_summary += "; ";
+        state.install_diag_summary += msg;
+    };
+    if (!state.stat_rate_hook && cdal_build_supports(cdal::ids::StatEntry::EvaluatedRateCoefficient_Hook, 0)) {
+        const auto addr = cdal_address(cdal::ids::StatEntry::EvaluatedRateCoefficient_Hook);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 5, nullptr, &why);
+            if (orig.size() == 5 && orig[0] == 0x4D && orig[1] == 0x85 && orig[2] == 0xC0 && orig[3] == 0x74) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::StatEntry::EvaluatedRateCoefficient_Hook,
+                    [](cdal_context& ctx) {
+                        const int64_t rate = static_cast<int64_t>(ctx.r11);
+                        if (rate >= 0 || !ctx.rbx) return;
+                        const float stam_s = state.stamina_cost_scale.load(std::memory_order_acquire);
+                        const float mp_s = state.mp_cost_scale.load(std::memory_order_acquire);
+                        const bool stam_active = std::isfinite(stam_s) && std::fabs(stam_s - 1.0f) > 1e-4f;
+                        const bool mp_active = std::isfinite(mp_s) && std::fabs(mp_s - 1.0f) > 1e-4f;
+                        if (!stam_active && !mp_active) return;
+                        const auto entry = static_cast<std::uintptr_t>(ctx.rbx);
+                        const auto cs = state.client_stamina_entry.load(std::memory_order_acquire);
+                        const auto ss = state.server_stamina_entry.load(std::memory_order_acquire);
+                        const auto cm = state.client_mp_entry.load(std::memory_order_acquire);
+                        const auto sm = state.server_mp_entry.load(std::memory_order_acquire);
+                        float scale = 1.0f;
+                        bool matched = false;
+                        if (stam_active && ((cs && entry == cs) || (ss && entry == ss))) {
+                            scale = stam_s;
+                            matched = true;
+                        } else if (mp_active && ((cm && entry == cm) || (sm && entry == sm))) {
+                            scale = mp_s;
+                            matched = true;
+                        } else if ((stam_active && (cs == 0 || ss == 0)) || (mp_active && (cm == 0 || sm == 0))) {
+                            uint16_t sel = 0xFFFFu;
+                            if (seh_copy(&sel, reinterpret_cast<const void*>(entry), sizeof sel)) {
+                                const uint16_t ssel = state.stamina_selector.load(std::memory_order_acquire);
+                                const uint16_t msel = state.mp_selector.load(std::memory_order_acquire);
+                                if (stam_active && (cs == 0 || ss == 0) && ssel != 0xFFFFu && sel == ssel) {
+                                    scale = stam_s;
+                                    matched = true;
+                                } else if (mp_active && (cm == 0 || sm == 0) && msel != 0xFFFFu && sel == msel) {
+                                    scale = mp_s;
+                                    matched = true;
+                                }
+                            }
+                        }
+                        if (!matched) return;
+                        if (scale <= 0.0f) {
+                            ctx.r11 = 0;
+                        } else {
+                            ctx.r11 = static_cast<uint64_t>(clamp_llround_neg(static_cast<double>(rate) * static_cast<double>(scale)));
+                        }
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.stat_rate_hook = new cdal::hooks::MidHook(std::move(hook));
+                else note_diag("stat_rate_hook create failed: " + h_err);
+            } else {
+                note_diag("stat_rate_hook prologue guard mismatch");
+            }
+        }
+    }
+    if (!state.stat_delta_hook && cdal_build_supports(cdal::ids::StatEntry::ImmediateDelta_Hook, 0)) {
+        const auto addr = cdal_address(cdal::ids::StatEntry::ImmediateDelta_Hook);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 9, nullptr, &why);
+            if (orig.size() == 9 &&
+                orig[0] == 0x48 && orig[1] == 0x8B && orig[2] == 0x4C && orig[3] == 0x24 &&
+                orig[5] == 0x4C && orig[6] == 0x8D) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::StatEntry::ImmediateDelta_Hook,
+                    [](cdal_context& ctx) {
+                        const int64_t delta = static_cast<int64_t>(ctx.rbx);
+                        if (delta >= 0 || !ctx.rsi) return;
+                        const float stam_s = state.stamina_cost_scale.load(std::memory_order_acquire);
+                        const float mp_s = state.mp_cost_scale.load(std::memory_order_acquire);
+                        const bool stam_active = std::isfinite(stam_s) && std::fabs(stam_s - 1.0f) > 1e-4f;
+                        const bool mp_active = std::isfinite(mp_s) && std::fabs(mp_s - 1.0f) > 1e-4f;
+                        if (!stam_active && !mp_active) return;
+                        const auto entry = static_cast<std::uintptr_t>(ctx.rsi);
+                        const auto cs = state.client_stamina_entry.load(std::memory_order_acquire);
+                        const auto ss = state.server_stamina_entry.load(std::memory_order_acquire);
+                        const auto cm = state.client_mp_entry.load(std::memory_order_acquire);
+                        const auto sm = state.server_mp_entry.load(std::memory_order_acquire);
+                        float scale = 1.0f;
+                        bool matched = false;
+                        if (stam_active && ((cs && entry == cs) || (ss && entry == ss))) {
+                            scale = stam_s;
+                            matched = true;
+                        } else if (mp_active && ((cm && entry == cm) || (sm && entry == sm))) {
+                            scale = mp_s;
+                            matched = true;
+                        } else if ((stam_active && (cs == 0 || ss == 0)) || (mp_active && (cm == 0 || sm == 0))) {
+                            uint16_t sel = 0xFFFFu;
+                            if (seh_copy(&sel, reinterpret_cast<const void*>(entry), sizeof sel)) {
+                                const uint16_t ssel = state.stamina_selector.load(std::memory_order_acquire);
+                                const uint16_t msel = state.mp_selector.load(std::memory_order_acquire);
+                                if (stam_active && (cs == 0 || ss == 0) && ssel != 0xFFFFu && sel == ssel) {
+                                    scale = stam_s;
+                                    matched = true;
+                                } else if (mp_active && (cm == 0 || sm == 0) && msel != 0xFFFFu && sel == msel) {
+                                    scale = mp_s;
+                                    matched = true;
+                                }
+                            }
+                        }
+                        if (!matched) return;
+                        if (scale <= 0.0f) {
+                            ctx.rbx = 0;
+                        } else {
+                            ctx.rbx = static_cast<uint64_t>(clamp_llround_neg(static_cast<double>(delta) * static_cast<double>(scale)));
+                        }
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.stat_delta_hook = new cdal::hooks::MidHook(std::move(hook));
+                else note_diag("stat_delta_hook create failed: " + h_err);
+            } else {
+                note_diag("stat_delta_hook prologue guard mismatch");
+            }
+        }
+    }
+    if (!state.skill_oneoff_hook && cdal_build_supports(cdal::ids::SkillResource::OneOffAmount_Hook, 0)) {
+        const auto addr = cdal_address(cdal::ids::SkillResource::OneOffAmount_Hook);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 6, nullptr, &why);
+            if (orig.size() == 6 && orig[0] == 0xE8 && orig[5] == 0x90) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::SkillResource::OneOffAmount_Hook,
+                    [](cdal_context& ctx) {
+                        const int64_t raw = static_cast<int64_t>(ctx.r9);
+                        if (raw >= 0 || !ctx.r8) return;
+                        const float stam_s = state.stamina_cost_scale.load(std::memory_order_acquire);
+                        const float mp_s = state.mp_cost_scale.load(std::memory_order_acquire);
+                        const bool stam_active = std::isfinite(stam_s) && std::fabs(stam_s - 1.0f) > 1e-4f;
+                        const bool mp_active = std::isfinite(mp_s) && std::fabs(mp_s - 1.0f) > 1e-4f;
+                        if (!stam_active && !mp_active) return;
+                        uint16_t sel = 0xFFFFu;
+                        if (!seh_copy(&sel, reinterpret_cast<const void*>(ctx.r8), sizeof sel) || sel == 0xFFFFu)
+                            return;
+                        const uint16_t ssel = state.stamina_selector.load(std::memory_order_acquire);
+                        const uint16_t msel = state.mp_selector.load(std::memory_order_acquire);
+                        float scale = 1.0f;
+                        bool matched = false;
+                        if (stam_active && ssel != 0xFFFFu && sel == ssel) {
+                            scale = stam_s;
+                            matched = true;
+                        } else if (mp_active && msel != 0xFFFFu && sel == msel) {
+                            scale = mp_s;
+                            matched = true;
+                        }
+                        if (!matched) return;
+                        if (scale <= 0.0f) {
+                            ctx.r9 = 0;
+                        } else {
+                            ctx.r9 = static_cast<uint64_t>(clamp_llround_neg(static_cast<double>(raw) * static_cast<double>(scale)));
+                        }
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.skill_oneoff_hook = new cdal::hooks::MidHook(std::move(hook));
+                else note_diag("skill_oneoff_hook create failed: " + h_err);
+            } else {
+                note_diag("skill_oneoff_hook prologue guard mismatch");
+            }
+        }
+    }
+    if (!state.adjust_amount_hook && state.inventory_ready &&
+        cdal_build_supports(cdal::ids::ItemValue::AdjustAmount, 0)) {
+        const auto addr = cdal_address(cdal::ids::ItemValue::AdjustAmount);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 16, nullptr, &why);
+            if (orig.size() == 16 &&
+                orig[0] == 0x40 && orig[1] == 0x53 && orig[2] == 0x48 && orig[3] == 0x83 &&
+                orig[4] == 0xEC && orig[5] == 0x50 && orig[6] == 0x48 && orig[7] == 0xB8) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::ItemValue::AdjustAmount,
+                    [](cdal_context& ctx) {
+                        const int32_t mult = state.gather_mult.load(std::memory_order_acquire);
+                        if (mult <= 1 || g_in_bsx_inv_add) return;
+                        seh_scale_adjust_amount(ctx.rcx, ctx.r8, mult);
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.adjust_amount_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.flight_roof_hook && cdal_build_supports(cdal::ids::DragonSummon::RoofRestrict_Test, 0)) {
+        const auto addr = cdal_address(cdal::ids::DragonSummon::RoofRestrict_Test);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 4, nullptr, &why);
+            if (orig.size() == 4 && orig[0] == 0x85 && orig[1] == 0xDB &&
+                ((orig[2] == 0x0F && orig[3] == 0x84) || orig[2] == 0x74)) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::DragonSummon::RoofRestrict_Test,
+                    [](cdal_context& ctx) {
+                        if (state.flight_freedom_enabled.load(std::memory_order_acquire) ||
+                            state.dragon_anywhere_enabled.load(std::memory_order_acquire)) {
+                            ctx.rbx = 0;
+                        }
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.flight_roof_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.movement_hook && cdal_build_supports(cdal::ids::PhysicsBody::IntegratePosition_Delta, 0)) {
+        const auto addr = cdal_address(cdal::ids::PhysicsBody::IntegratePosition_Delta);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 5, nullptr, &why);
+            if (orig.size() == 5 &&
+                orig[0] == 0x41 && orig[1] == 0x0F && orig[2] == 0x58 && orig[3] == 0x45 && orig[4] == 0x00) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::PhysicsBody::IntegratePosition_Delta,
+                    [](cdal_context& ctx) {
+                        const auto pbody = state.player_physics_body.load(std::memory_order_acquire);
+                        if (!pbody || ctx.rbx != pbody) return;
+                        auto zero_lin_vel = [&]() noexcept {
+                            __try {
+                                const float z[4]{};
+                                std::memcpy(reinterpret_cast<void*>(pbody + 0xD0), z, sizeof z);
+                            } __except (EXCEPTION_EXECUTE_HANDLER) {}
+                        };
+                        if (state.snap_hold_gravity.load(std::memory_order_acquire)) {
+                            for (int i = 0; i < 4; ++i) {
+                                ctx.xmm0.f32[i] = 0.0f;
+                                ctx.xmm6.f32[i] = 0.0f;
+                            }
+                            zero_lin_vel();
+                            return;
+                        }
+                        if (state.free_cam_enabled.load(std::memory_order_acquire)) {
+                            for (int i = 0; i < 4; ++i) {
+                                ctx.xmm0.f32[i] = 0.0f;
+                                ctx.xmm6.f32[i] = 0.0f;
+                            }
+                            zero_lin_vel();
+                            return;
+                        }
+                        if (state.free_fly_enabled.load(std::memory_order_acquire)) {
+                            LARGE_INTEGER now_qpc{}, freq{};
+                            QueryPerformanceCounter(&now_qpc);
+                            QueryPerformanceFrequency(&freq);
+                            const int64_t prev = state.last_fly_step_qpc.exchange(
+                                now_qpc.QuadPart, std::memory_order_acq_rel);
+                            float dt = 0.016f;
+                            if (prev > 0 && freq.QuadPart > 0) {
+                                dt = static_cast<float>(now_qpc.QuadPart - prev) /
+                                     static_cast<float>(freq.QuadPart);
+                                if (!std::isfinite(dt) || dt < 0.0005f) dt = 0.0005f;
+                                if (dt > 0.05f) dt = 0.05f;
+                            }
+                            DWORD fg_pid = 0;
+                            const HWND fg = GetForegroundWindow();
+                            if (fg) GetWindowThreadProcessId(fg, &fg_pid);
+                            const bool has_focus = (fg != nullptr && fg_pid == GetCurrentProcessId());
+                            float mx = 0.0f, my = 0.0f, mz = 0.0f;
+                            bool shift = false;
+                            if (has_focus) {
+                                const float fx = state.cam_fwd_x.load(std::memory_order_acquire);
+                                const float fz = state.cam_fwd_z.load(std::memory_order_acquire);
+                                const float rx = fz;
+                                const float rz = -fx;
+                                if (GetAsyncKeyState('W') & 0x8000) { mx += fx; mz += fz; }
+                                if (GetAsyncKeyState('S') & 0x8000) { mx -= fx; mz -= fz; }
+                                if (GetAsyncKeyState('D') & 0x8000) { mx += rx; mz += rz; }
+                                if (GetAsyncKeyState('A') & 0x8000) { mx -= rx; mz -= rz; }
+                                if (GetAsyncKeyState(VK_SPACE) & 0x8000) { my += 1.0f; }
+                                if ((GetAsyncKeyState(VK_CONTROL) & 0x8000) || (GetAsyncKeyState('C') & 0x8000)) {
+                                    my -= 1.0f;
+                                }
+                                shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
+                            }
+                            const float hlen = std::sqrt(mx * mx + mz * mz);
+                            if (hlen > 1e-4f) {
+                                mx /= hlen;
+                                mz /= hlen;
+                            }
+                            const float spd = state.free_fly_speed.load(std::memory_order_acquire) *
+                                (shift ? 2.5f : 1.0f);
+                            auto clamp_step = [](float v) noexcept {
+                                if (v > 12.0f) return 12.0f;
+                                if (v < -12.0f) return -12.0f;
+                                return v;
+                            };
+                            ctx.xmm0.f32[0] = clamp_step(mx * spd * dt);
+                            ctx.xmm0.f32[1] = clamp_step(my * spd * dt);
+                            ctx.xmm0.f32[2] = clamp_step(mz * spd * dt);
+                            ctx.xmm0.f32[3] = 0.0f;
+                            for (int i = 0; i < 4; ++i) ctx.xmm6.f32[i] = 0.0f;
+                            zero_lin_vel();
+                            return;
+                        }
+                        const float ms = state.move_speed_scale.load(std::memory_order_acquire);
+                        if (std::isfinite(ms) && std::fabs(ms - 1.0f) > 1e-4f) {
+                            auto clamp_m = [](float v) noexcept {
+                                if (v > 2.5f) return 2.5f;
+                                if (v < -2.5f) return -2.5f;
+                                return v;
+                            };
+                            if (std::isfinite(ctx.xmm0.f32[0])) ctx.xmm0.f32[0] = clamp_m(ctx.xmm0.f32[0] * ms);
+                            if (std::isfinite(ctx.xmm0.f32[2])) ctx.xmm0.f32[2] = clamp_m(ctx.xmm0.f32[2] * ms);
+                        }
+                        const float js = state.jump_scale_val.load(std::memory_order_acquire);
+                        if (std::isfinite(js) && std::fabs(js - 1.0f) > 1e-4f &&
+                            std::isfinite(ctx.xmm0.f32[1]) && ctx.xmm0.f32[1] > 0.001f) {
+                            float vy = ctx.xmm0.f32[1] * js;
+                            if (vy > 3.0f) vy = 3.0f;
+                            ctx.xmm0.f32[1] = vy;
+                            if (std::isfinite(ctx.xmm6.f32[1]) && ctx.xmm6.f32[1] > 0.001f) {
+                                float v6 = ctx.xmm6.f32[1] * js;
+                                if (v6 > 3.0f) v6 = 3.0f;
+                                ctx.xmm6.f32[1] = v6;
+                            }
+                        }
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.movement_hook = new cdal::hooks::MidHook(std::move(hook));
+                else note_diag("movement_hook create failed: " + h_err);
+            } else {
+                note_diag("movement_hook prologue guard mismatch");
+            }
+        }
+    }
+    if (!state.parry_timing_hook && cdal_build_supports(cdal::ids::Combat::JustTimingCompare, 0)) {
+        const auto addr = cdal_address(cdal::ids::Combat::JustTimingCompare);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 7, nullptr, &why);
+            if (orig.size() == 7 &&
+                orig[0] == 0xC5 &&
+                ((orig[1] == 0xF8 && orig[2] == 0x2F && orig[3] == 0xFA) ||
+                 (orig[1] == 0x78 && orig[2] == 0x2F && orig[3] == 0xC2)) &&
+                orig[4] == 0x0F && orig[5] == 0x97) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::Combat::JustTimingCompare,
+                    [](cdal_context& ctx) {
+                        const float scale = state.parry_window_scale.load(std::memory_order_acquire);
+                        if (!std::isfinite(scale) || std::fabs(scale - 1.0f) <= 1e-4f) return;
+                        const float win = ctx.xmm1.f32[0];
+                        const float thresh = ctx.xmm2.f32[0];
+                        if (std::isfinite(win) && win > 0.0f && std::isfinite(thresh)) {
+                            ctx.xmm2.f32[0] = thresh - win * (scale - 1.0f);
+                        }
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.parry_timing_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.stealth_hook && cdal_build_supports(cdal::ids::Detection::EvaluateTarget, 0)) {
+        const auto addr = cdal_address(cdal::ids::Detection::EvaluateTarget);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 13, nullptr, &why);
+            if (orig.size() == 13 &&
+                orig[0] == 0x48 && orig[1] == 0x8B && orig[2] == 0xC4 && orig[3] == 0x48 &&
+                orig[4] == 0x89 && orig[5] == 0x58 && orig[7] == 0x89 && orig[8] == 0x50 &&
+                orig[10] == 0x48 && orig[11] == 0x89 && orig[12] == 0x48) {
+                std::string h_err;
+                (void)publish_and_install(state.stealth_hook, cdal::ids::Detection::EvaluateTarget, &stealth_eval_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    if (!state.wanted_eval_hook && cdal_build_supports(cdal::ids::Wanted::EvaluateState, 0)) {
+        const auto addr = cdal_address(cdal::ids::Wanted::EvaluateState);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 9, nullptr, &why);
+            if (orig.size() == 9 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 &&
+                orig[5] == 0x48 && orig[6] == 0x8B && orig[7] == 0x41) {
+                std::string h_err;
+                (void)publish_and_install(state.wanted_eval_hook, cdal::ids::Wanted::EvaluateState, &wanted_eval_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    if (!state.wanted_crime_hook && cdal_build_supports(cdal::ids::Wanted::CheckCrimeTarget, 0)) {
+        const auto addr = cdal_address(cdal::ids::Wanted::CheckCrimeTarget);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 15, nullptr, &why);
+            if (orig.size() == 15 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 &&
+                orig[5] == 0x48 && orig[6] == 0x89 && orig[7] == 0x74 && orig[8] == 0x24 &&
+                orig[10] == 0x48 && orig[11] == 0x89 && orig[12] == 0x7C && orig[13] == 0x24) {
+                std::string h_err;
+                (void)publish_and_install(state.wanted_crime_hook, cdal::ids::Wanted::CheckCrimeTarget, &wanted_crime_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    if (!state.shop_price_hook && cdal_build_supports(cdal::ids::CharacterPrice::AdjustedPriceOutput, 0)) {
+        const auto addr = cdal_address(cdal::ids::CharacterPrice::AdjustedPriceOutput);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 5, nullptr, &why);
+            if (orig.size() == 5 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x07 &&
+                orig[3] == 0xB0 && orig[4] == 0x01) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::CharacterPrice::AdjustedPriceOutput,
+                    [](cdal_context& ctx) {
+                        const float scale = state.shop_price_scale.load(std::memory_order_acquire);
+                        if (!std::isfinite(scale) || std::fabs(scale - 1.0f) <= 1e-4f) return;
+                        const int64_t orig_price = static_cast<int64_t>(ctx.rax);
+                        if (orig_price <= 0) return;
+                        if (scale <= 0.0f) {
+                            ctx.rax = 0;
+                        } else {
+                            ctx.rax = static_cast<uint64_t>(clamp_llround_pos(static_cast<double>(orig_price) * static_cast<double>(scale), 0));
+                        }
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.shop_price_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    (void)opt_off(cdal::ids::PartVisibilityContext::CharacterControl, state.off_partvis_char_ctrl);
+    (void)opt_addr(cdal::ids::pa::IndexedStringA::sTable, state.addr_indexed_str_table);
+    if (!state.cam_pose_hook && cdal_build_supports(cdal::ids::ViewRenderer::WriteCameraPose, 0)) {
+        const auto addr = cdal_address(cdal::ids::ViewRenderer::WriteCameraPose);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 7, nullptr, &why);
+            if (orig.size() == 7 &&
+                orig[0] == 0x48 && orig[1] == 0x81 && orig[2] == 0xEC && orig[3] == 0x88 &&
+                orig[4] == 0x00 && orig[5] == 0x00 && orig[6] == 0x00) {
+                std::string h_err;
+                (void)publish_and_install(state.cam_pose_hook, cdal::ids::ViewRenderer::WriteCameraPose, &write_camera_pose_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    if (!state.compose_cam_hook && cdal_build_supports(cdal::ids::ViewRenderer::ComposeCamera, 0)) {
+        const auto addr = cdal_address(cdal::ids::ViewRenderer::ComposeCamera);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 7, nullptr, &why);
+            if (orig.size() == 7 &&
+                orig[0] == 0x48 && orig[1] == 0x8B && orig[2] == 0xC4 && orig[3] == 0x4C &&
+                orig[4] == 0x89 && orig[5] == 0x40 && orig[6] == 0x18) {
+                std::string h_err;
+                (void)publish_and_install(state.compose_cam_hook, cdal::ids::ViewRenderer::ComposeCamera, &compose_camera_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    if (!state.cam_get_xform_hook && cdal_build_supports(cdal::ids::ICamera::GetTransform, 0)) {
+        const auto addr = cdal_address(cdal::ids::ICamera::GetTransform);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 10, nullptr, &why);
+            if (orig.size() == 10 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 && orig[4] == 0x10 &&
+                orig[5] == 0x57 && orig[6] == 0x48 && orig[7] == 0x83 && orig[8] == 0xEC && orig[9] == 0x70) {
+                std::string h_err;
+                (void)publish_and_install(state.cam_get_xform_hook, cdal::ids::ICamera::GetTransform, &get_camera_transform_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    if (!state.map_zoom_hook && cdal_build_supports(cdal::ids::WorldMap::SetZoom, 0)) {
+        const auto addr = cdal_address(cdal::ids::WorldMap::SetZoom);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 7, nullptr, &why);
+            if (orig.size() == 7 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0xE0 && orig[3] == 0x53 &&
+                orig[4] == 0x48 && orig[5] == 0x81 && orig[6] == 0xEC) {
+                std::string h_err;
+                (void)publish_and_install(state.map_zoom_hook, cdal::ids::WorldMap::SetZoom, &world_map_set_zoom_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    if (!state.craft_buff_gate_hook && cdal_build_supports(cdal::ids::Crafting::MaterialReductionBuffGate, 0)) {
+        const auto addr = cdal_address(cdal::ids::Crafting::MaterialReductionBuffGate);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 6, nullptr, &why);
+            if (orig.size() == 6 &&
+                orig[0] == 0x80 && ((orig[1] == 0x78 && orig[2] == 0x0B) || (orig[1] == 0x79 && orig[2] == 0x09)) &&
+                orig[3] == 0x00 && orig[4] == 0x0F && orig[5] == 0x85) {
+                state.craft_gate_uses_rcx = (orig[1] == 0x79);
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::Crafting::MaterialReductionBuffGate,
+                    [](cdal_context& ctx) {
+                        const float cscale = state.craft_cost_scale.load(std::memory_order_acquire);
+                        if (std::isfinite(cscale) && cscale < 0.999f) {
+                            alignas(16) static uint8_t zero_gate_buf[16]{};
+                            if (state.craft_gate_uses_rcx) {
+                                ctx.rcx = reinterpret_cast<uint64_t>(zero_gate_buf);
+                            } else {
+                                ctx.rax = reinterpret_cast<uint64_t>(zero_gate_buf);
+                            }
+                        }
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.craft_buff_gate_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.chance_lookup_hook && cdal_build_supports(cdal::ids::AmmoSave::ChanceLookup, 0)) {
+        const auto addr = cdal_address(cdal::ids::AmmoSave::ChanceLookup);
+        if (addr) {
+            std::string why;
+            const auto head = cdal::hooks::read_original(addr, 5, nullptr, &why);
+            std::uintptr_t target = addr;
+            if (head.size() == 5 && head[0] == 0xE9) {
+                int32_t rel = 0;
+                std::memcpy(&rel, &head[1], sizeof rel);
+                target = static_cast<std::uintptr_t>(static_cast<intptr_t>(addr) + 5 + rel);
+            }
+            const auto orig = cdal::hooks::read_original(target, 10, nullptr, &why);
+            if (orig.size() == 10 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 && orig[4] == 0x10 &&
+                orig[5] == 0x48 && orig[6] == 0x89 && orig[7] == 0x6C && orig[8] == 0x24 && orig[9] == 0x18) {
+                std::string h_err;
+                auto* h = new State::ChanceLookupHook();
+                state.chance_lookup_hook = h;
+                if (!h->install_at(target, &chance_lookup_detour, {"BSX.Lua.Server", 0}, &h_err)) {
+                    state.chance_lookup_hook = nullptr;
+                    delete h;
+                }
+            }
+        }
+    }
+    {
+        SrwExclusiveGuard guard(state.aux_lock);
+        if (state.parts.capacity() < 512) state.parts.reserve(512);
+        if (state.cust_meshes.capacity() < 128) state.cust_meshes.reserve(128);
+        if (state.cust_decos.capacity() < 256) state.cust_decos.reserve(256);
+    }
+    if (!state.part_vis_hook && state.off_partvis_char_ctrl != 0 &&
+        cdal_build_supports(cdal::ids::Appearance::EvaluatePartVisibility, 0)) {
+        const auto addr = cdal_address(cdal::ids::Appearance::EvaluatePartVisibility);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 10, nullptr, &why);
+            if (orig.size() == 10 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 && orig[4] == 0x08 &&
+                orig[5] == 0x45 && orig[6] == 0x0F && orig[7] == 0xB6 && orig[8] == 0x58 && orig[9] == 0x20) {
+                std::string h_err;
+                (void)publish_and_install(state.part_vis_hook, cdal::ids::Appearance::EvaluatePartVisibility, &part_vis_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    if (!state.addr_set_part_vis && cdal_build_supports(cdal::ids::Appearance::SetPartVisibilityForKeys, 0)) {
+        const auto addr = cdal_address(cdal::ids::Appearance::SetPartVisibilityForKeys);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 15, nullptr, &why);
+            if (orig.size() == 15 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 && orig[4] == 0x08 &&
+                orig[5] == 0x44 && orig[6] == 0x88 && orig[7] == 0x4C && orig[8] == 0x24 && orig[9] == 0x20 &&
+                orig[10] == 0x44 && orig[11] == 0x88 && orig[12] == 0x44 && orig[13] == 0x24 && orig[14] == 0x18) {
+                state.addr_set_part_vis = addr;
+            }
+        }
+    }
+    if (!state.addr_clear_part_vis && cdal_build_supports(cdal::ids::Appearance::ClearPartVisibilityPriorityForKeys, 0)) {
+        const auto addr = cdal_address(cdal::ids::Appearance::ClearPartVisibilityPriorityForKeys);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 15, nullptr, &why);
+            if (orig.size() == 15 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 && orig[4] == 0x08 &&
+                orig[5] == 0x44 && orig[6] == 0x88 && orig[7] == 0x4C && orig[8] == 0x24 && orig[9] == 0x20 &&
+                orig[10] == 0x44 && orig[11] == 0x88 && orig[12] == 0x44 && orig[13] == 0x24 && orig[14] == 0x18) {
+                state.addr_clear_part_vis = addr;
+            }
+        }
+    }
+    if (!state.cust_mesh_hook && cdal_build_supports(cdal::ids::CharacterCustomizationController::SetMeshPart, 0)) {
+        const auto addr = cdal_address(cdal::ids::CharacterCustomizationController::SetMeshPart);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 10, nullptr, &why);
+            if (orig.size() == 10 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 && orig[4] == 0x18 &&
+                orig[5] == 0x48 && orig[6] == 0x89 && orig[7] == 0x6C && orig[8] == 0x24 && orig[9] == 0x20) {
+                std::string h_err;
+                (void)publish_and_install(state.cust_mesh_hook, cdal::ids::CharacterCustomizationController::SetMeshPart, &cust_mesh_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    if (!state.cust_deco_hook && cdal_build_supports(cdal::ids::CharacterCustomizationController::SetDecoration, 0)) {
+        const auto addr = cdal_address(cdal::ids::CharacterCustomizationController::SetDecoration);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 10, nullptr, &why);
+            if (orig.size() == 10 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 && orig[4] == 0x10 &&
+                orig[5] == 0x48 && orig[6] == 0x89 && orig[7] == 0x6C && orig[8] == 0x24 && orig[9] == 0x18) {
+                std::string h_err;
+                (void)publish_and_install(state.cust_deco_hook, cdal::ids::CharacterCustomizationController::SetDecoration, &cust_deco_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    if (!state.ui_panel_hook && cdal_build_supports(cdal::ids::UiPanelManager::OpenNamedPanel, 0)) {
+        const auto addr = cdal_address(cdal::ids::UiPanelManager::OpenNamedPanel);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 11, nullptr, &why);
+            if (orig.size() == 11 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 && orig[4] == 0x08 &&
+                orig[5] == 0x48 && orig[6] == 0x89 && orig[7] == 0x54 && orig[8] == 0x24 && orig[9] == 0x10 &&
+                orig[10] == 0x55) {
+                std::string h_err;
+                (void)publish_and_install(state.ui_panel_hook, cdal::ids::UiPanelManager::OpenNamedPanel, &ui_panel_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    if (!state.item_cooldown_hook && cdal_build_supports(cdal::ids::ItemTiming::InitializeFromItem, 0)) {
+        const auto addr = cdal_address(cdal::ids::ItemTiming::InitializeFromItem);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 13, nullptr, &why);
+            if (orig.size() == 13 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 && orig[4] == 0x08 &&
+                orig[5] == 0x48 && orig[6] == 0x89 && orig[7] == 0x6C && orig[8] == 0x24 && orig[9] == 0x10 &&
+                ((orig[10] == 0x66 && orig[11] == 0x44 && orig[12] == 0x89) ||
+                 (orig[10] == 0x48 && orig[11] == 0x89 && orig[12] == 0x74))) {
+                std::string h_err;
+                (void)publish_and_install(state.item_cooldown_hook, cdal::ids::ItemTiming::InitializeFromItem, &item_timing_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    if (!state.loot_drop_hook &&
+        cdal_build_supports(cdal::ids::GimmickEventHandlerData_SetAdditionalCollectDropRate::StoreRate, 0)) {
+        const auto addr = cdal_address(cdal::ids::GimmickEventHandlerData_SetAdditionalCollectDropRate::StoreRate);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 12, nullptr, &why);
+            if (orig.size() == 12 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x83 &&
+                (orig[3] == 0xA0 || orig[3] == 0xA8) &&
+                orig[4] == 0x01 && orig[5] == 0x00 && orig[6] == 0x00 &&
+                orig[7] == 0x48 && orig[8] == 0x8B && orig[9] == 0x5C &&
+                orig[10] == 0x24 && orig[11] == 0x20) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::GimmickEventHandlerData_SetAdditionalCollectDropRate::StoreRate,
+                    [](cdal_context& ctx) {
+                        const float scale = state.loot_drop_scale.load(std::memory_order_acquire);
+                        if (!std::isfinite(scale) || std::fabs(scale - 1.0f) <= 1e-4f) return;
+                        const int64_t raw = static_cast<int64_t>(ctx.rax);
+                        if (raw <= 0) return;
+                        if (scale <= 0.0f) {
+                            ctx.rax = 0;
+                        } else {
+                            const double prod = static_cast<double>(raw) * static_cast<double>(scale);
+                            if (std::isfinite(prod) && prod >= 0.0 && prod <= 8.0e18) {
+                                ctx.rax = static_cast<uint64_t>(std::llround(prod));
+                            }
+                        }
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.loot_drop_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.catch_quantity_hook && cdal_build_supports(cdal::ids::LootCatch::QuantityReady, 0)) {
+        const auto addr = cdal_address(cdal::ids::LootCatch::QuantityReady);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 14, nullptr, &why);
+            if (orig.size() == 14 &&
+                orig[0] == 0x48 && orig[1] == 0x8D && orig[2] == 0x95 && orig[3] == 0xD0 && orig[4] == 0x01 &&
+                orig[7] == 0x48 && orig[8] == 0x8D && orig[9] == 0x8D && orig[10] == 0xB0 && orig[11] == 0x00) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::LootCatch::QuantityReady,
+                    [](cdal_context& ctx) {
+                        uint8_t cls = 0;
+                        if (!ctx.rax || !seh_copy(&cls, reinterpret_cast<const void*>(ctx.rax + 0x5A), sizeof cls))
+                            return;
+                        int32_t mult = state.catch_quantity_scale.load(std::memory_order_acquire);
+                        if (cls == 0x23u || cls == 0x83u) {
+                            mult *= state.fish_catch_multiplier.load(std::memory_order_acquire);
+                        } else if (cls == 0x80u) {
+                            mult *= state.bug_catch_multiplier.load(std::memory_order_acquire);
+                        } else {
+                            return;
+                        }
+                        if (mult <= 1) return;
+                        if (mult > 100) mult = 100;
+                        const uint32_t raw_q = static_cast<uint32_t>(ctx.r8 & 0xFFFFFFFFu);
+                        const uint64_t scaled = static_cast<uint64_t>(raw_q) * static_cast<uint64_t>(mult);
+                        ctx.r8 = (std::min)(scaled, uint64_t{1000});
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.catch_quantity_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.trap_chance_hook &&
+        cdal_build_supports(cdal::ids::ClientGimmickActorComponent::TrapChanceCompare, 0)) {
+        const auto addr = cdal_address(cdal::ids::ClientGimmickActorComponent::TrapChanceCompare);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 4, nullptr, &why);
+            if (orig.size() == 4 &&
+                orig[0] == 0x48 && orig[1] == 0x3B &&
+                (orig[2] == 0xF8 || orig[2] == 0xF0) &&
+                (orig[3] == 0x7C || orig[3] == 0x0F)) {
+                state.trap_cmp_rsi = (orig[2] == 0xF0);
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::ClientGimmickActorComponent::TrapChanceCompare,
+                    [](cdal_context& ctx) {
+                        const float sc = state.trap_chance_scale.load(std::memory_order_acquire);
+                        if (!std::isfinite(sc) || std::fabs(sc - 1.0f) <= 1e-4f) return;
+                        uint64_t& reg = state.trap_cmp_rsi ? ctx.rsi : ctx.rdi;
+                        const int64_t thr = static_cast<int64_t>(reg);
+                        if (thr <= 0) return;
+                        if (sc <= 0.0f) {
+                            reg = 0;
+                            return;
+                        }
+                        const double prod = static_cast<double>(thr) * static_cast<double>(sc);
+                        const int64_t clamped = std::isfinite(prod)
+                            ? (std::max<int64_t>)(0, (std::min<int64_t>)(1000000, static_cast<int64_t>(std::llround(prod))))
+                            : 1000000;
+                        reg = static_cast<uint64_t>(clamped);
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.trap_chance_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.parry_range_hook &&
+        cdal_build_supports(cdal::ids::Combat::EvaluateJustWindow_Site, 0)) {
+        const auto addr = cdal_address(cdal::ids::Combat::EvaluateJustWindow_Site);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 4, nullptr, &why);
+            if (orig.size() == 4 && orig[0] == 0xC5 && orig[1] == 0xE2 && orig[2] == 0x59 && orig[3] == 0xDB) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::Combat::EvaluateJustWindow_Site,
+                    [](cdal_context& ctx) {
+                        const float sc = state.parry_range_scale.load(std::memory_order_acquire);
+                        if (!std::isfinite(sc) || std::fabs(sc - 1.0f) <= 1e-4f) return;
+                        const float r = ctx.xmm3.f32[0];
+                        if (std::isfinite(r) && r > 0.0f) ctx.xmm3.f32[0] = r * sc;
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.parry_range_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.parry_range_hook &&
+        cdal_build_supports(cdal::ids::Combat::JustRangeAllowanceRead, 0)) {
+        const auto addr = cdal_address(cdal::ids::Combat::JustRangeAllowanceRead);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 4, nullptr, &why);
+            if (orig.size() == 4 && orig[0] == 0xC5 && orig[1] == 0xFA && orig[2] == 0x58 && orig[3] == 0x1D) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::Combat::JustRangeAllowanceRead,
+                    [](cdal_context& ctx) {
+                        const float sc = state.parry_range_scale.load(std::memory_order_acquire);
+                        if (!std::isfinite(sc) || std::fabs(sc - 1.0f) <= 1e-4f) return;
+                        const float r = ctx.xmm0.f32[0];
+                        if (std::isfinite(r) && r > 0.0f) ctx.xmm0.f32[0] = r * sc;
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.parry_range_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.wind_hook && cdal_build_supports(cdal::ids::Weather::GetDustIntensity, 0)) {
+        const auto addr = cdal_address(cdal::ids::Weather::GetDustIntensity);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 7, nullptr, &why);
+            if (orig.size() == 7 &&
+                orig[0] == 0x48 && orig[1] == 0x8B && orig[2] == 0x41 && orig[3] == 0x60 &&
+                orig[4] == 0x41 && orig[5] == 0xB8 && (orig[6] == 0x48 || orig[6] == 0x40)) {
+                // Weather::GetDustIntensity is an LTCG leaf getter whose callers keep WeatherState*
+                // live in volatile rcx/r11 across the call (see policy_detours.asm).
+                const cdal::hooks::Options owner{"BSX.Lua.Server", 0};
+                const auto options = owner.c();
+                (void)cdal_hook_function_id(cdal::ids::Weather::GetDustIntensity,
+                    reinterpret_cast<void*>(bsx_lua_dust_detour), &bsx_lua_dust_next,
+                    &options, &state.wind_hook);
+            }
+        }
+    }
+    if (!state.conquest_gauge_hook && cdal_build_supports(cdal::ids::ProgressGauge::ReadRatio, 0)) {
+        const auto addr = cdal_address(cdal::ids::ProgressGauge::ReadRatio);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 10, nullptr, &why);
+            if (orig.size() == 10 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 && orig[4] == 0x08 &&
+                orig[5] == 0x57 && orig[6] == 0x48 && orig[7] == 0x83 && orig[8] == 0xEC && orig[9] == 0x20) {
+                std::string h_err;
+                (void)publish_and_install(state.conquest_gauge_hook, cdal::ids::ProgressGauge::ReadRatio, &conquest_gauge_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    if (!state.boss_rush_limit_hook && cdal_build_supports(cdal::ids::BossRushPlay::RoundLimitCompare, 0)) {
+        const auto addr = cdal_address(cdal::ids::BossRushPlay::RoundLimitCompare);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 3, nullptr, &why);
+            if (orig.size() == 3 && orig[0] == 0x41 && orig[1] == 0x3B && orig[2] == 0xC9) {
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::BossRushPlay::RoundLimitCompare,
+                    [](cdal_context& ctx) {
+                        const float sc = state.boss_rush_limit_scale.load(std::memory_order_acquire);
+                        if (!std::isfinite(sc) || std::fabs(sc - 1.0f) <= 1e-4f) return;
+                        const uint32_t lim = static_cast<uint32_t>(ctx.r9 & 0xFFFFFFFFu);
+                        if (lim == 0) return;
+                        const double prod = static_cast<double>(lim) * static_cast<double>(sc);
+                        const uint32_t scaled = std::isfinite(prod)
+                            ? static_cast<uint32_t>((std::min<int64_t>)(1000, clamp_llround_pos(prod, 1)))
+                            : lim;
+                        ctx.r9 = scaled;
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.boss_rush_limit_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.pet_loose_hook && cdal_build_supports(cdal::ids::ConditionData_IsPetLooting::Evaluate, 0)) {
+        const auto addr = cdal_address(cdal::ids::ConditionData_IsPetLooting::Evaluate);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 15, nullptr, &why);
+            if (orig.size() == 15 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 && orig[4] == 0x08 &&
+                orig[5] == 0x48 && orig[6] == 0x89 && orig[7] == 0x74 && orig[8] == 0x24 && orig[9] == 0x18 &&
+                orig[10] == 0x48 && orig[11] == 0x89 && orig[12] == 0x7C && orig[13] == 0x24 && orig[14] == 0x20) {
+                std::string h_err;
+                (void)publish_and_install(state.pet_loose_hook, cdal::ids::ConditionData_IsPetLooting::Evaluate, &pet_loose_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    if (!state.pet_body_hook && cdal_build_supports(cdal::ids::ConditionData_HasInteraction::Evaluate, 0)) {
+        const auto addr = cdal_address(cdal::ids::ConditionData_HasInteraction::Evaluate);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 9, nullptr, &why);
+            if (orig.size() == 9 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 && orig[4] == 0x08 &&
+                orig[5] == 0x57 && orig[6] == 0x48 && orig[7] == 0x81 && orig[8] == 0xEC) {
+                std::string h_err;
+                (void)publish_and_install(state.pet_body_hook, cdal::ids::ConditionData_HasInteraction::Evaluate, &pet_body_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    if (!state.mount_display_hook && cdal_build_supports(cdal::ids::MountDisplay::CurrentComparison, 0)) {
+        const auto addr = cdal_address(cdal::ids::MountDisplay::CurrentComparison);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 10, nullptr, &why);
+            if (orig.size() == 10 &&
+                orig[0] == 0x4D && orig[1] == 0x8B && orig[2] == 0x96 && orig[3] == 0x30 &&
+                orig[4] == 0x02 && orig[5] == 0x00 && orig[6] == 0x00 &&
+                orig[7] == 0x49 && orig[8] == 0x3B && (orig[9] == 0xD2 || orig[9] == 0xCA)) {
+                state.mount_cmp_rdx.store(orig[9] == 0xD2, std::memory_order_release);
+                std::string h_err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::MountDisplay::CurrentComparison,
+                    [](cdal_context& ctx) {
+                        if (!state.mount_display_stamina_lock.load(std::memory_order_acquire) || !ctx.r14) return;
+                        const std::uintptr_t rec = ctx.r14 + 0x230u;
+                        uint8_t kind = 0, typ = 0;
+                        uint16_t key = 0;
+                        uint64_t cur = 0, mx = 0, f10 = 0, f18 = 0;
+                        if (!seh_copy(&cur, reinterpret_cast<const void*>(rec + 0x00), sizeof cur) ||
+                            !seh_copy(&mx, reinterpret_cast<const void*>(rec + 0x08), sizeof mx) ||
+                            !seh_copy(&f10, reinterpret_cast<const void*>(rec + 0x10), sizeof f10) ||
+                            !seh_copy(&f18, reinterpret_cast<const void*>(rec + 0x18), sizeof f18) ||
+                            !seh_copy(&kind, reinterpret_cast<const void*>(rec + 0x25), sizeof kind) ||
+                            !seh_copy(&typ, reinterpret_cast<const void*>(rec + 0x26), sizeof typ) ||
+                            !seh_copy(&key, reinterpret_cast<const void*>(rec + 0x28), sizeof key)) {
+                            return;
+                        }
+                        if (kind != 3u || typ < 15u || typ > 18u || mx != 5000ull ||
+                            f10 != 0ull || f18 != 1000ull ||
+                            key != static_cast<uint16_t>(typ + 32u) || cur > mx) {
+                            return;
+                        }
+                        if (cur < mx && writable_target(rec, sizeof mx) && seh_write_u64(rec, mx)) {
+                            if (state.mount_cmp_rdx.load(std::memory_order_acquire)) ctx.rdx = mx;
+                            else ctx.rcx = mx;
+                        }
+                    },
+                    {"BSX.Lua.Server", 0}, &h_err);
+                if (hook) state.mount_display_hook = new cdal::hooks::MidHook(std::move(hook));
+            }
+        }
+    }
+    if (!state.wanted_surcharge_hook && cdal_build_supports(cdal::ids::Price::ApplyWantedLevelSurcharge, 0)) {
+        const auto addr = cdal_address(cdal::ids::Price::ApplyWantedLevelSurcharge);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 9, nullptr, &why);
+            if (orig.size() == 9 &&
+                orig[0] == 0x40 && orig[1] == 0x53 && orig[2] == 0x48 && orig[3] == 0x83 && orig[4] == 0xEC &&
+                orig[5] == 0x50 && orig[6] == 0x48 && orig[7] == 0x8B && orig[8] == 0xDA) {
+                std::string h_err;
+                (void)publish_and_install(state.wanted_surcharge_hook, cdal::ids::Price::ApplyWantedLevelSurcharge, &wanted_surcharge_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    if (!state.wanted_allows_hook &&
+        cdal_build_supports(cdal::ids::CommonStoreActorComponent::AllowsWantedPrice, 0)) {
+        const auto addr = cdal_address(cdal::ids::CommonStoreActorComponent::AllowsWantedPrice);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 10, nullptr, &why);
+            const bool match_3576 = orig.size() == 10 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x74 && orig[3] == 0x24 && orig[4] == 0x10 &&
+                orig[5] == 0x57 && orig[6] == 0x48 && orig[7] == 0x83 && orig[8] == 0xEC && orig[9] == 0x20;
+            const bool match_3840 = orig.size() == 10 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 && orig[4] == 0x08 &&
+                orig[5] == 0x48 && orig[6] == 0x89 && orig[7] == 0x74 && orig[8] == 0x24 && orig[9] == 0x10;
+            if (match_3576 || match_3840) {
+                std::string h_err;
+                (void)publish_and_install(state.wanted_allows_hook, cdal::ids::CommonStoreActorComponent::AllowsWantedPrice, &wanted_allows_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    if (!state.minigame_ban_hook &&
+        cdal_build_supports(cdal::ids::CommonContentsMiscActorComponent::IsMiniGameBanned, 0)) {
+        const auto addr = cdal_address(cdal::ids::CommonContentsMiscActorComponent::IsMiniGameBanned);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 11, nullptr, &why);
+            if (orig.size() == 11 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 && orig[4] == 0x10 &&
+                orig[5] == 0x48 && orig[6] == 0x89 && orig[7] == 0x74 && orig[8] == 0x24 && orig[9] == 0x18 &&
+                orig[10] == 0x57) {
+                std::string h_err;
+                (void)publish_and_install(state.minigame_ban_hook, cdal::ids::CommonContentsMiscActorComponent::IsMiniGameBanned, &minigame_ban_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    if (!state.trails_hook &&
+        cdal_build_supports(cdal::ids::GameSplinePathTrailEventData::ApplyTrailByte, 0)) {
+        const auto addr = cdal_address(cdal::ids::GameSplinePathTrailEventData::ApplyTrailByte);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 9, nullptr, &why);
+            if (orig.size() == 9 &&
+                orig[0] == 0x40 && orig[1] == 0x53 && orig[2] == 0x48 && orig[3] == 0x83 && orig[4] == 0xEC &&
+                orig[5] == 0x20 && orig[6] == 0x48 && orig[7] == 0x8B && orig[8] == 0xD9) {
+                std::string h_err;
+                (void)publish_and_install(state.trails_hook, cdal::ids::GameSplinePathTrailEventData::ApplyTrailByte, &trails_byte_detour, "BSX.Lua.Server", h_err);
+            }
+        }
+    }
+    wave16_api::ensure_quest_observer();
+    state.inventory_ready =
+        state.inventory_ready &&
+        state.time_hook != nullptr &&
+        state.addr_find_client_scope != 0;
+    state.equip_ready =
+        state.time_hook != nullptr &&
+        state.addr_find_client_scope != 0 &&
+        state.addr_req_equip != 0 &&
+        state.addr_client_unequip != 0 &&
+        state.addr_usable_construct != 0 &&
+        state.addr_usable_copy != 0 &&
+        state.addr_usable_destroy != 0 &&
+        state.addr_inv_get_holder != 0 &&
+        state.addr_inv_get_item != 0 &&
+        state.addr_inv_get_bucket != 0 &&
+        state.vt_client_equip != 0 &&
+        state.off_comp_equip != 0;
+    state.teleport_ready = state.time_hook != nullptr && have_client_teleport;
+    state.ground_snap_ready =
+        state.time_hook != nullptr &&
+        state.addr_ground_root_global != 0 &&
+        state.addr_ground_height_fn != 0;
+    state.time_ready = state.time_hook != nullptr && have_time_data;
+    state.weather_ctrl_ready = state.time_hook != nullptr && have_weather_ov;
+    state.weather_climate_ready = state.time_hook != nullptr && have_weather_climate;
+    state.weather_ready = state.weather_ctrl_ready || state.weather_climate_ready;
+    state.initialized = true;
+    return true;
+}
+
+bool enqueue_server(const Command& cmd, std::string& error) {
+    bool full = false;
+    AcquireSRWLockExclusive(&state.lock);
+    if (state.count >= max_queued_commands) {
+        full = true;
+    } else {
+        const uint32_t tail = (state.head + state.count) % max_queued_commands;
+        state.queue[tail] = cmd;
+        ++state.count;
+        state.queued_count.store(state.count, std::memory_order_release);
+    }
+    ReleaseSRWLockExclusive(&state.lock);
+    if (full) {
+        error = "server command queue full";
+        return false;
+    }
+    return true;
+}
+
+bool enqueue_tick(const TickCommand& cmd, std::string& error) {
+    bool full = false;
+    AcquireSRWLockExclusive(&state.lock);
+    if (state.tick_count >= max_queued_commands) {
+        full = true;
+    } else {
+        const uint32_t tail = (state.tick_head + state.tick_count) % max_queued_commands;
+        state.tick_queue[tail] = cmd;
+        ++state.tick_count;
+        state.tick_queued_count.store(state.tick_count, std::memory_order_release);
+    }
+    ReleaseSRWLockExclusive(&state.lock);
+    if (full) {
+        error = "tick command queue full";
+        return false;
+    }
+    return true;
+}
+
+void enqueue_tick_best_effort(const TickCommand& cmd) noexcept {
+    try {
+        std::string ignored;
+        (void)enqueue_tick(cmd, ignored);
+    } catch (...) {}
+}
+
+bool read_key_or_error(uint32_t& key, std::string& error) {
+    switch (seh_read_controlled_key(key)) {
+    case 0: return true;
+    case 1: error = "no world yet"; return false;
+    case 2: error = "no controlled actor"; return false;
+    case 3: error = "not a checked controlled client actor"; return false;
+    default: error = "unreadable controlled actor key"; return false;
+    }
+}
+
+bool queue_stat_add(void*, uint32_t stat_id, int64_t delta, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (stat_id >= 65535) { error = "stat_id must be an integer from 0 through 65534"; return false; }
+    if (delta == 0 || delta < -1000000 || delta > 1000000) {
+        error = "delta must be a nonzero integer in -1000000..1000000";
+        return false;
+    }
+    uint32_t key = 0;
+    if (!read_key_or_error(key, error)) return false;
+    Command cmd{};
+    cmd.kind = CmdKind::StatAdd;
+    cmd.target_key = key;
+    cmd.stat_id = stat_id;
+    cmd.delta = delta;
+    return enqueue_server(cmd, error);
+}
+
+bool queue_actor_stat_add(void*, uint32_t actor_key, uint32_t stat_id, int64_t delta, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (actor_key == 0) { error = "actor_key must be a nonzero integer"; return false; }
+    if (stat_id >= 65535) { error = "stat_id must be an integer from 0 through 65534"; return false; }
+    if (delta == 0 || delta < -100000000 || delta > 100000000) {
+        error = "delta must be a nonzero integer in -100000000..100000000";
+        return false;
+    }
+    Command cmd{};
+    cmd.kind = CmdKind::StatAdd;
+    cmd.target_key = actor_key;
+    cmd.stat_id = stat_id;
+    cmd.delta = delta;
+    return enqueue_server(cmd, error);
+}
+
+bool queue_equip(void*, uint16_t bucket, uint16_t index, uint16_t slot_tag, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.equip_ready) { error = "equipment action IDs unavailable on this build"; return false; }
+    if (bucket >= 65535 || index > 32767) {
+        error = "bucket (0..65534) and index (0..32767) required";
+        return false;
+    }
+    uint32_t key = 0;
+    if (!read_key_or_error(key, error)) return false;
+    TickCommand cmd{};
+    cmd.kind = TickKind::ClientEquip;
+    cmd.target_key = key;
+    cmd.bucket = bucket;
+    cmd.equip_index = index;
+    cmd.equip_slot_tag = slot_tag;
+    return enqueue_tick(cmd, error);
+}
+
+bool queue_unequip(void*, uint16_t slot_tag, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.equip_ready) { error = "equipment action IDs unavailable on this build"; return false; }
+    if (slot_tag >= 65535) {
+        error = "slot_tag (0..65534) required";
+        return false;
+    }
+    uint32_t key = 0;
+    if (!read_key_or_error(key, error)) return false;
+    TickCommand cmd{};
+    cmd.kind = TickKind::ClientUnequip;
+    cmd.target_key = key;
+    cmd.equip_slot_tag = slot_tag;
+    return enqueue_tick(cmd, error);
+}
+
+bool queue_inventory_add(void*, uint16_t row, int64_t count, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.inventory_ready) { error = "server inventory IDs unavailable on this build"; return false; }
+    if (row >= 65535 || count <= 0 || count > 10000000) {
+        error = "row (0..65534) and count (1..10000000) required";
+        return false;
+    }
+    uint32_t key = 0;
+    if (!read_key_or_error(key, error)) return false;
+    Command cmd{};
+    cmd.kind = CmdKind::InventoryAdd;
+    cmd.target_key = key;
+    cmd.row = row;
+    cmd.delta = count;
+    return enqueue_server(cmd, error);
+}
+
+bool queue_inventory_remove(void*, uint16_t bucket, int16_t slot, int64_t count, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.inventory_ready) { error = "server inventory IDs unavailable on this build"; return false; }
+    if (slot < 0 || count <= 0 || count > 10000000) {
+        error = "valid bucket, nonnegative slot, and count (1..10000000) required";
+        return false;
+    }
+    uint32_t key = 0;
+    if (!read_key_or_error(key, error)) return false;
+    Command cmd{};
+    cmd.kind = CmdKind::InventoryRemove;
+    cmd.target_key = key;
+    cmd.bucket = bucket;
+    cmd.slot = slot;
+    cmd.delta = count;
+    return enqueue_server(cmd, error);
+}
+
+bool queue_set_time(void*, uint8_t hour, uint8_t minute, uint8_t second, bool same_day, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.time_ready) { error = "field time command IDs unavailable on this build"; return false; }
+    TickCommand cmd{};
+    cmd.kind = TickKind::SetTime;
+    cmd.hour = hour;
+    cmd.minute = minute;
+    cmd.second = second;
+    cmd.same_day = same_day;
+    return enqueue_tick(cmd, error);
+}
+
+bool queue_set_weather_ex(void*, float precip, float humidity, float cloud,
+                          float wind_dir, float wind_speed, float rain, float snow,
+                          const WeatherAtmosphereOpts& ex, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.weather_ready) { error = "weather override command IDs unavailable on this build"; return false; }
+    TickCommand cmd{};
+    cmd.kind = TickKind::SetWeather;
+    cmd.precip = precip;
+    cmd.humidity = humidity;
+    cmd.cloud = cloud;
+    cmd.wind_dir = wind_dir;
+    cmd.wind_speed = wind_speed;
+    cmd.rain = rain;
+    cmd.snow = snow;
+    cmd.ex = ex;
+    return enqueue_tick(cmd, error);
+}
+
+bool queue_set_weather(void* ctx, float precip, float humidity, float cloud,
+                       float wind_dir, float wind_speed, float rain, float snow,
+                       std::string& error) {
+    return queue_set_weather_ex(ctx, precip, humidity, cloud, wind_dir, wind_speed, rain, snow, WeatherAtmosphereOpts{}, error);
+}
+
+bool queue_reset_weather(void*, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.weather_ready) { error = "weather override command IDs unavailable on this build"; return false; }
+    TickCommand cmd{};
+    cmd.kind = TickKind::ResetWeather;
+    return enqueue_tick(cmd, error);
+}
+
+bool queue_teleport(void*, float x, float y, float z, bool has_yaw, float yaw_deg,
+                    bool snap_ground, std::string& error) {
+    (void)has_yaw;
+    (void)yaw_deg;
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.teleport_ready) { error = "teleport IDs unavailable on this build"; return false; }
+    uint32_t key = 0;
+    if (!read_key_or_error(key, error)) return false;
+    TickCommand cmd{};
+    cmd.kind = TickKind::ClientTeleport;
+    cmd.target_key = key;
+    cmd.x = x;
+    cmd.y = y;
+    cmd.z = z;
+    cmd.snap_ground = snap_ground;
+    return enqueue_tick(cmd, error);
+}
+
+bool set_time_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.scale_hook) { error = "time scale ID unavailable on this build"; return false; }
+    if (!std::isfinite(scale) || scale < 0.1f || scale > 3.0f) {
+        error = "scale must be a finite number in 0.1..3.0";
+        return false;
+    }
+    if (std::fabs(scale - 1.0f) < 1e-4f) {
+        state.time_scale_active.store(false, std::memory_order_release);
+        state.time_scale_value.store(1.0f, std::memory_order_relaxed);
+    } else {
+        state.time_scale_value.store(scale, std::memory_order_relaxed);
+        state.time_scale_active.store(true, std::memory_order_release);
+    }
+    return true;
+}
+
+float get_time_scale(void*) {
+    return state.time_scale_active.load(std::memory_order_acquire)
+        ? state.time_scale_value.load(std::memory_order_relaxed) : 1.0f;
+}
+
+bool set_interact_hold(void*, bool active, float seconds, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.interact_hook_a || !state.interact_hook_b) {
+        error = "interaction hold IDs unavailable on this build";
+        return false;
+    }
+    if (!active) {
+        state.interact_hold_active.store(false, std::memory_order_release);
+        state.interact_hold_seconds.store(0.0f, std::memory_order_relaxed);
+        return true;
+    }
+    if (!std::isfinite(seconds) || seconds < 0.0f || seconds > 5.0f) {
+        error = "seconds must be a finite number in 0.0..5.0";
+        return false;
+    }
+    state.interact_hold_seconds.store(seconds, std::memory_order_relaxed);
+    state.interact_hold_active.store(true, std::memory_order_release);
+    return true;
+}
+
+bool get_interact_hold(void*, float& seconds) {
+    if (!state.interact_hold_active.load(std::memory_order_acquire)) return false;
+    seconds = state.interact_hold_seconds.load(std::memory_order_relaxed);
+    return true;
+}
+
+bool set_durability_wear(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.durability_hook) { error = "durability wear ID unavailable on this build"; return false; }
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 1.0f) {
+        error = "scale must be a finite number in 0.0..1.0";
+        return false;
+    }
+    state.durability_wear_scale.store(scale, std::memory_order_release);
+    return true;
+}
+
+float get_durability_wear(void*) {
+    return state.durability_wear_scale.load(std::memory_order_acquire);
+}
+
+bool set_gather_multiplier(void*, int32_t mult, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.gather_hook && !state.adjust_amount_hook) { error = "gather multiplier ID unavailable on this build"; return false; }
+    if (mult < 1 || mult > 10) {
+        error = "multiplier must be an integer in 1..10";
+        return false;
+    }
+    state.gather_mult.store(mult, std::memory_order_release);
+    return true;
+}
+
+int32_t get_gather_multiplier(void*) {
+    return state.gather_mult.load(std::memory_order_acquire);
+}
+
+bool set_damage_dealt(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.damage_hook) { error = "damage multiplier ID unavailable on this build"; return false; }
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 20.0f) {
+        error = "scale must be a finite number in 0.0..20.0";
+        return false;
+    }
+    state.damage_dealt_scale.store(scale, std::memory_order_release);
+    if (std::fabs(scale - 1.0f) > 1e-4f && state.time_hook) {
+        TickCommand cmd{};
+        cmd.kind = TickKind::RefreshContainers;
+        enqueue_tick_best_effort(cmd);
+    }
+    return true;
+}
+
+float get_damage_dealt(void*) {
+    return state.damage_dealt_scale.load(std::memory_order_acquire);
+}
+
+bool set_damage_taken(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.damage_hook) { error = "damage multiplier ID unavailable on this build"; return false; }
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 5.0f) {
+        error = "scale must be a finite number in 0.0..5.0";
+        return false;
+    }
+    state.damage_taken_scale.store(scale, std::memory_order_release);
+    if (std::fabs(scale - 1.0f) > 1e-4f && state.time_hook) {
+        TickCommand cmd{};
+        cmd.kind = TickKind::RefreshContainers;
+        enqueue_tick_best_effort(cmd);
+    }
+    return true;
+}
+
+float get_damage_taken(void*) {
+    return state.damage_taken_scale.load(std::memory_order_acquire);
+}
+
+bool set_skill_xp_multiplier(void*, float mult, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.skill_xp_hook) { error = "skill XP multiplier ID unavailable on this build"; return false; }
+    if (!std::isfinite(mult) || mult < 0.0f || mult > 100.0f) {
+        error = "multiplier must be a finite number in 0.0..100.0";
+        return false;
+    }
+    state.skill_xp_mult.store(mult, std::memory_order_release);
+    return true;
+}
+
+float get_skill_xp_multiplier(void*) {
+    return state.skill_xp_mult.load(std::memory_order_acquire);
+}
+
+bool set_ammo_saving(void*, bool enabled, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.ammo_hook) { error = "ammo saving ID unavailable on this build"; return false; }
+    state.ammo_saving_enabled.store(enabled, std::memory_order_release);
+    return true;
+}
+
+bool get_ammo_saving(void*) {
+    return state.ammo_saving_enabled.load(std::memory_order_acquire);
+}
+
+bool set_infinite_items(void*, int32_t mode, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.infinite_items_hook) { error = "infinite items ID unavailable on this build"; return false; }
+    if (mode < 0 || mode > 2) {
+        error = "mode must be an integer 0 (off), 1 (keep > 1), or 2 (never consume)";
+        return false;
+    }
+    state.infinite_items_mode.store(mode, std::memory_order_release);
+    return true;
+}
+
+int32_t get_infinite_items(void*) {
+    return state.infinite_items_mode.load(std::memory_order_acquire);
+}
+
+bool set_stamina_cost_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.damage_hook && !state.stat_rate_hook && !state.stat_delta_hook) {
+        error = "status delta ID unavailable on this build";
+        return false;
+    }
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 5.0f) {
+        error = "scale must be a finite number in 0.0..5.0";
+        return false;
+    }
+    state.stamina_cost_scale.store(scale, std::memory_order_release);
+    if (std::fabs(scale - 1.0f) > 1e-4f && state.time_hook) {
+        TickCommand cmd{};
+        cmd.kind = TickKind::RefreshContainers;
+        enqueue_tick_best_effort(cmd);
+    }
+    return true;
+}
+
+float get_stamina_cost_scale(void*) {
+    return state.stamina_cost_scale.load(std::memory_order_acquire);
+}
+
+bool set_mp_cost_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.damage_hook && !state.stat_rate_hook && !state.stat_delta_hook) {
+        error = "status delta ID unavailable on this build";
+        return false;
+    }
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 5.0f) {
+        error = "scale must be a finite number in 0.0..5.0";
+        return false;
+    }
+    state.mp_cost_scale.store(scale, std::memory_order_release);
+    if (std::fabs(scale - 1.0f) > 1e-4f && state.time_hook) {
+        TickCommand cmd{};
+        cmd.kind = TickKind::RefreshContainers;
+        enqueue_tick_best_effort(cmd);
+    }
+    return true;
+}
+
+float get_mp_cost_scale(void*) {
+    return state.mp_cost_scale.load(std::memory_order_acquire);
+}
+
+bool set_flight_freedom(void*, bool enabled, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.flight_nofly_hook && !state.flight_town_hook &&
+        !state.flight_abyss_hook && !state.flight_blocked_hook &&
+        !state.flight_village_hook && !state.flight_roof_hook) {
+        error = "flight freedom IDs unavailable on this build";
+        return false;
+    }
+    state.flight_freedom_enabled.store(enabled, std::memory_order_release);
+    return true;
+}
+
+bool get_flight_freedom(void*) {
+    return state.flight_freedom_enabled.load(std::memory_order_acquire);
+}
+
+bool set_no_timewrap_cooldown(void*, bool enabled, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.timewrap_hook) { error = "time-wrap cooldown ID unavailable on this build"; return false; }
+    state.no_timewrap_cooldown_enabled.store(enabled, std::memory_order_release);
+    return true;
+}
+
+bool get_no_timewrap_cooldown(void*) {
+    return state.no_timewrap_cooldown_enabled.load(std::memory_order_acquire);
+}
+
+bool set_parry_window_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.parry_hook && !state.parry_timing_hook) { error = "parry window ID unavailable on this build"; return false; }
+    if (!std::isfinite(scale) || scale < 0.5f || scale > 5.0f) {
+        error = "scale must be a finite number in 0.5..5.0";
+        return false;
+    }
+    state.parry_window_scale.store(scale, std::memory_order_release);
+    return true;
+}
+
+float get_parry_window_scale(void*) {
+    return state.parry_window_scale.load(std::memory_order_acquire);
+}
+
+bool set_menu_time_scale(void*, bool active, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.menu_scale_hook) { error = "menu time scale ID unavailable on this build"; return false; }
+    if (!active) {
+        state.menu_time_scale_active.store(false, std::memory_order_release);
+        state.menu_time_scale_value.store(0.3f, std::memory_order_relaxed);
+        return true;
+    }
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 1.0f) {
+        error = "scale must be a finite number in 0.0..1.0";
+        return false;
+    }
+    state.menu_time_scale_value.store(scale, std::memory_order_relaxed);
+    state.menu_time_scale_active.store(true, std::memory_order_release);
+    return true;
+}
+
+bool get_menu_time_scale(void*, float& scale) {
+    if (!state.menu_time_scale_active.load(std::memory_order_acquire)) return false;
+    scale = state.menu_time_scale_value.load(std::memory_order_relaxed);
+    return true;
+}
+
+bool set_camera_fov(void*, bool active, float deg, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.fov_store_hook && !state.fov_blend_hook) {
+        error = "camera FOV IDs unavailable on this build";
+        return false;
+    }
+    if (!active) {
+        state.camera_fov_active.store(false, std::memory_order_release);
+        state.camera_fov_deg.store(70.0f, std::memory_order_relaxed);
+        return true;
+    }
+    if (!std::isfinite(deg) || deg < 30.0f || deg > 140.0f) {
+        error = "fov must be a finite angle in 30.0..140.0 degrees";
+        return false;
+    }
+    state.camera_fov_deg.store(deg, std::memory_order_relaxed);
+    state.camera_fov_active.store(true, std::memory_order_release);
+    return true;
+}
+
+bool get_camera_fov(void*, float& deg) {
+    if (!state.camera_fov_active.load(std::memory_order_acquire)) return false;
+    deg = state.camera_fov_deg.load(std::memory_order_relaxed);
+    return true;
+}
+
+bool movement_hook_ready() noexcept {
+    return state.movement_hook != nullptr && state.off_comp_char_ctrl != 0 &&
+           state.vt_client_char_ctrl != 0 && state.off_char_ctrl_move != 0 &&
+           state.off_move_physics_body != 0;
+}
+
+bool set_free_fly(void*, bool enabled, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!movement_hook_ready()) { error = "movement physics IDs unavailable on this build"; return false; }
+    state.last_fly_step_qpc.store(0, std::memory_order_release);
+    state.free_fly_enabled.store(enabled, std::memory_order_release);
+    if (enabled && state.time_hook) {
+        TickCommand cmd{};
+        cmd.kind = TickKind::RefreshContainers;
+        enqueue_tick_best_effort(cmd);
+    }
+    return true;
+}
+
+bool get_free_fly(void*) {
+    return state.free_fly_enabled.load(std::memory_order_acquire);
+}
+
+bool set_fly_speed(void*, float speed, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!movement_hook_ready()) { error = "movement physics IDs unavailable on this build"; return false; }
+    if (!std::isfinite(speed) || speed < 5.0f || speed > 200.0f) {
+        error = "speed must be a finite number in 5.0..200.0";
+        return false;
+    }
+    state.free_fly_speed.store(speed, std::memory_order_release);
+    return true;
+}
+
+float get_fly_speed(void*) {
+    return state.free_fly_speed.load(std::memory_order_acquire);
+}
+
+bool set_move_speed(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!movement_hook_ready()) { error = "movement physics IDs unavailable on this build"; return false; }
+    if (!std::isfinite(scale) || scale < 0.1f || scale > 10.0f) {
+        error = "scale must be a finite number in 0.1..10.0";
+        return false;
+    }
+    state.move_speed_scale.store(scale, std::memory_order_release);
+    if (std::fabs(scale - 1.0f) > 1e-4f && state.time_hook) {
+        TickCommand cmd{};
+        cmd.kind = TickKind::RefreshContainers;
+        enqueue_tick_best_effort(cmd);
+    }
+    return true;
+}
+
+float get_move_speed(void*) {
+    return state.move_speed_scale.load(std::memory_order_acquire);
+}
+
+bool set_jump_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!movement_hook_ready()) { error = "movement physics IDs unavailable on this build"; return false; }
+    if (!std::isfinite(scale) || scale < 0.1f || scale > 5.0f) {
+        error = "scale must be a finite number in 0.1..5.0";
+        return false;
+    }
+    state.jump_scale_val.store(scale, std::memory_order_release);
+    if (std::fabs(scale - 1.0f) > 1e-4f && state.time_hook) {
+        TickCommand cmd{};
+        cmd.kind = TickKind::RefreshContainers;
+        enqueue_tick_best_effort(cmd);
+    }
+    return true;
+}
+
+float get_jump_scale(void*) {
+    return state.jump_scale_val.load(std::memory_order_acquire);
+}
+
+bool set_game_speed(void*, bool active, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.scale_hook) { error = "game speed ID unavailable on this build"; return false; }
+    if (!active) {
+        state.game_speed_active.store(false, std::memory_order_release);
+        state.game_speed_value.store(1.0f, std::memory_order_relaxed);
+        return true;
+    }
+    if (!std::isfinite(scale) || scale < 0.05f || scale > 5.0f) {
+        error = "scale must be a finite number in 0.05..5.0";
+        return false;
+    }
+    state.game_speed_value.store(scale, std::memory_order_relaxed);
+    state.game_speed_active.store(true, std::memory_order_release);
+    return true;
+}
+
+bool get_game_speed(void*, float& scale) {
+    if (!state.game_speed_active.load(std::memory_order_acquire)) return false;
+    scale = state.game_speed_value.load(std::memory_order_relaxed);
+    return true;
+}
+
+bool set_stealth(void*, bool enabled, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.stealth_hook) { error = "stealth ID unavailable on this build"; return false; }
+    state.stealth_enabled.store(enabled, std::memory_order_release);
+    if (enabled && state.time_hook) {
+        TickCommand cmd{};
+        cmd.kind = TickKind::RefreshContainers;
+        enqueue_tick_best_effort(cmd);
+    }
+    return true;
+}
+
+bool get_stealth(void*) {
+    return state.stealth_enabled.load(std::memory_order_acquire);
+}
+
+bool set_no_wanted(void*, bool enabled, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.wanted_eval_hook && !state.wanted_crime_hook) {
+        error = "wanted IDs unavailable on this build";
+        return false;
+    }
+    state.no_wanted_enabled.store(enabled, std::memory_order_release);
+    return true;
+}
+
+bool get_no_wanted(void*) {
+    return state.no_wanted_enabled.load(std::memory_order_acquire);
+}
+
+bool set_shop_price_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.shop_price_hook) { error = "shop price ID unavailable on this build"; return false; }
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 5.0f) {
+        error = "scale must be a finite number in 0.0..5.0";
+        return false;
+    }
+    state.shop_price_scale.store(scale, std::memory_order_release);
+    return true;
+}
+
+float get_shop_price_scale(void*) {
+    return state.shop_price_scale.load(std::memory_order_acquire);
+}
+
+bool get_camera_pose(void*, CameraPoseSnapshot& out, std::string& error) {
+    out = CameraPoseSnapshot{};
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.cam_pose_hook) { error = "camera pose ID unavailable on this build"; return false; }
+    if (!read_camera_pose_atomics(out.x, out.y, out.z,
+                                  out.fwd_x, out.fwd_y, out.fwd_z,
+                                  out.right_x, out.right_y, out.right_z,
+                                  out.up_x, out.up_y, out.up_z,
+                                  out.fov, out.roll_deg)) {
+        error = "camera pose not yet observed";
+        return false;
+    }
+    out.valid = true;
+    if (state.cam_has_proj.load(std::memory_order_acquire)) {
+        out.has_proj = true;
+        out.proj_x = state.cam_proj_x.load(std::memory_order_relaxed);
+        out.proj_y = state.cam_proj_y.load(std::memory_order_relaxed);
+    }
+    return true;
+}
+
+bool set_camera_roll(void*, float deg, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.cam_pose_hook) { error = "camera pose ID unavailable on this build"; return false; }
+    if (!std::isfinite(deg) || deg < -180.0f || deg > 180.0f) {
+        error = "roll must be a finite angle in -180.0..180.0 degrees";
+        return false;
+    }
+    state.camera_roll_deg.store(deg, std::memory_order_release);
+    return true;
+}
+
+float get_camera_roll(void*) {
+    return state.camera_roll_deg.load(std::memory_order_acquire);
+}
+
+bool set_free_cam(void*, bool enabled, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.cam_pose_hook) { error = "camera pose ID unavailable on this build"; return false; }
+    state.last_freecam_qpc.store(0, std::memory_order_release);
+    state.freecam_stepped_this_frame.store(false, std::memory_order_release);
+    if (!enabled) {
+        state.free_cam_initialized.store(false, std::memory_order_release);
+    } else {
+        std::string ignored;
+        (void)ensure_anim_ease_verified(ignored);
+    }
+    state.free_cam_enabled.store(enabled, std::memory_order_release);
+    input_dye_api::set_freecam_block(enabled);
+    if (enabled && state.time_hook) {
+        TickCommand cmd{};
+        cmd.kind = TickKind::RefreshContainers;
+        enqueue_tick_best_effort(cmd);
+    }
+    return true;
+}
+
+bool get_free_cam(void*) {
+    return state.free_cam_enabled.load(std::memory_order_acquire);
+}
+
+bool set_free_cam_speed(void*, float speed, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.cam_pose_hook) { error = "camera pose ID unavailable on this build"; return false; }
+    if (!std::isfinite(speed) || speed < 1.0f || speed > 200.0f) {
+        error = "speed must be a finite number in 1.0..200.0";
+        return false;
+    }
+    state.free_cam_speed.store(speed, std::memory_order_release);
+    return true;
+}
+
+float get_free_cam_speed(void*) {
+    return state.free_cam_speed.load(std::memory_order_acquire);
+}
+
+bool set_free_cam_pos(void*, float x, float y, float z, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.cam_pose_hook) { error = "camera pose ID unavailable on this build"; return false; }
+    if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z)) {
+        error = "free cam position must contain finite numbers";
+        return false;
+    }
+    state.free_cam_x.store(x, std::memory_order_release);
+    state.free_cam_y.store(y, std::memory_order_release);
+    state.free_cam_z.store(z, std::memory_order_release);
+    state.free_cam_initialized.store(true, std::memory_order_release);
+    return true;
+}
+
+bool set_camera_dof(void*, bool override_active, bool enabled, float focus_distance,
+                    float focal_length, float aperture, float bokeh_size, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.compose_cam_hook) { error = "compose camera ID unavailable on this build"; return false; }
+    if (!override_active) {
+        state.dof_override_active.store(false, std::memory_order_release);
+        return true;
+    }
+    if (!std::isfinite(focus_distance) || focus_distance < 0.1f || focus_distance > 5000.0f) {
+        error = "focus_distance must be a finite number in 0.1..5000.0";
+        return false;
+    }
+    if (!std::isfinite(focal_length) || focal_length < 1.0f || focal_length > 500.0f) {
+        error = "focal_length must be a finite number in 1.0..500.0";
+        return false;
+    }
+    if (!std::isfinite(aperture) || aperture < 0.5f || aperture > 64.0f) {
+        error = "aperture must be a finite number in 0.5..64.0";
+        return false;
+    }
+    if (!std::isfinite(bokeh_size) || bokeh_size < 0.0f || bokeh_size > 32.0f) {
+        error = "bokeh_size must be a finite number in 0.0..32.0";
+        return false;
+    }
+    state.dof_enabled.store(enabled, std::memory_order_relaxed);
+    state.dof_focus_dist.store(focus_distance, std::memory_order_relaxed);
+    state.dof_focal_len.store(focal_length, std::memory_order_relaxed);
+    state.dof_aperture.store(aperture, std::memory_order_relaxed);
+    state.dof_bokeh_size.store(bokeh_size, std::memory_order_relaxed);
+    state.dof_override_active.store(true, std::memory_order_release);
+    return true;
+}
+
+bool get_camera_dof(void*, CameraDofConfig& out) {
+    out = CameraDofConfig{};
+    if (!state.initialized || !state.compose_cam_hook) return false;
+    out.override_active = state.dof_override_active.load(std::memory_order_acquire);
+    out.enabled = state.dof_enabled.load(std::memory_order_relaxed);
+    out.focus_distance = state.dof_focus_dist.load(std::memory_order_relaxed);
+    out.focal_length = state.dof_focal_len.load(std::memory_order_relaxed);
+    out.aperture = state.dof_aperture.load(std::memory_order_relaxed);
+    out.bokeh_size = state.dof_bokeh_size.load(std::memory_order_relaxed);
+    out.live_valid = state.dof_live_valid.load(std::memory_order_acquire);
+    out.live_enabled = state.dof_live_enabled.load(std::memory_order_relaxed);
+    out.live_focus_distance = state.dof_live_focus.load(std::memory_order_relaxed);
+    out.live_focal_length = state.dof_live_focal.load(std::memory_order_relaxed);
+    out.live_aperture = state.dof_live_aperture.load(std::memory_order_relaxed);
+    out.live_bokeh_size = state.dof_live_bokeh.load(std::memory_order_relaxed);
+    return true;
+}
+
+bool query_ground_height(void*, float x, float z, float& out_y, std::string& error) {
+    out_y = 0.0f;
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.ground_snap_ready) { error = "ground height IDs unavailable on this build"; return false; }
+    if (!std::isfinite(x) || !std::isfinite(z)) {
+        error = "coordinates must be finite numbers";
+        return false;
+    }
+    if (!seh_query_ground_height(x, z, out_y)) {
+        error = "ground height unavailable at coordinates";
+        return false;
+    }
+    return true;
+}
+
+} // namespace server_queue
+
+namespace raycast_3d {
+bool query_raycast_segment(void*, float x1, float y1, float z1,
+                           float x2, float y2, float z2,
+                           uint32_t layer_mask,
+                           RaycastSegmentResult& out,
+                           std::string& error);
+} // namespace raycast_3d
+
+namespace server_queue {
+bool query_raycast(void*, float max_dist, RaycastHit& out, std::string& error) {
+    out = RaycastHit{};
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    float ox = 0.0f, oy = 0.0f, oz = 0.0f;
+    float fx = 0.0f, fy = 0.0f, fz = 0.0f;
+    float rx = 0.0f, ry = 0.0f, rz = 0.0f;
+    float ux = 0.0f, uy = 0.0f, uz = 0.0f;
+    float fov = 0.0f, roll = 0.0f;
+    if (!state.cam_pose_hook || !read_camera_pose_atomics(ox, oy, oz, fx, fy, fz, rx, ry, rz, ux, uy, uz, fov, roll)) {
+        error = "camera pose not yet observed";
+        return false;
+    }
+    if (!std::isfinite(max_dist) || max_dist < 2.0f || max_dist > 1000.0f) {
+        error = "max_distance must be a finite number in 2.0..1000.0";
+        return false;
+    }
+    const float flen = std::sqrt(fx * fx + fy * fy + fz * fz);
+    if (!std::isfinite(flen) || flen < 1e-4f) {
+        error = "camera forward direction unavailable";
+        return false;
+    }
+    fx /= flen;
+    fy /= flen;
+    fz /= flen;
+
+    if (vfx_runtime::frame_thread_id() == static_cast<uint32_t>(::GetCurrentThreadId())) {
+        RaycastSegmentResult seg{};
+        std::string seg_err;
+        if (raycast_3d::query_raycast_segment(
+                nullptr, ox, oy, oz, ox + fx * max_dist, oy + fy * max_dist, oz + fz * max_dist,
+                0u, seg, seg_err) && seg.hit) {
+            out.hit = true;
+            out.x = seg.x;
+            out.y = seg.y;
+            out.z = seg.z;
+            out.distance = seg.distance;
+            return true;
+        }
+    }
+    if (!state.ground_snap_ready) { error = "ground height IDs unavailable on this build"; return false; }
+
+    float prev_t = 0.5f;
+    bool prev_above = false;
+    {
+        float gy0 = 0.0f;
+        if (seh_query_ground_height(ox + fx * prev_t, oz + fz * prev_t, gy0)) {
+            prev_above = (oy + fy * prev_t) > gy0;
+        }
+    }
+    float t = 1.5f;
+    while (t <= max_dist) {
+        const float px = ox + fx * t;
+        const float py = oy + fy * t;
+        const float pz = oz + fz * t;
+        float gy = 0.0f;
+        if (seh_query_ground_height(px, pz, gy)) {
+            if (prev_above && py <= gy) {
+                float lo = prev_t;
+                float hi = t;
+                float hit_gy = gy;
+                for (int it = 0; it < 8; ++it) {
+                    const float mid = 0.5f * (lo + hi);
+                    float mgy = 0.0f;
+                    if (seh_query_ground_height(ox + fx * mid, oz + fz * mid, mgy)) {
+                        if ((oy + fy * mid) <= mgy) {
+                            hi = mid;
+                            hit_gy = mgy;
+                        } else {
+                            lo = mid;
+                        }
+                    } else {
+                        lo = mid;
+                    }
+                }
+                out.hit = true;
+                out.distance = hi;
+                out.x = ox + fx * hi;
+                out.z = oz + fz * hi;
+                out.y = hit_gy;
+                return true;
+            }
+            prev_above = (py > gy);
+            prev_t = t;
+        }
+        const float step = std::clamp(t * 0.015f, 0.5f, 3.0f);
+        t += step;
+    }
+    return true;
+}
+
+bool get_map_zoom(void*, float& out_zoom, std::string& error) {
+    out_zoom = 1.0f;
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.map_zoom_hook) { error = "world map zoom ID unavailable on this build"; return false; }
+    if (!state.map_zoom_valid.load(std::memory_order_acquire)) {
+        error = "world map zoom not yet observed (open world map once)";
+        return false;
+    }
+    out_zoom = state.last_map_zoom.load(std::memory_order_relaxed);
+    return true;
+}
+
+bool set_map_zoom_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.map_zoom_hook) { error = "world map zoom ID unavailable on this build"; return false; }
+    if (!std::isfinite(scale) || scale < 0.2f || scale > 4.0f) {
+        error = "scale must be a finite number in 0.2..4.0";
+        return false;
+    }
+    state.map_zoom_scale.store(scale, std::memory_order_release);
+    return true;
+}
+
+float get_map_zoom_scale(void*) {
+    return state.map_zoom_scale.load(std::memory_order_acquire);
+}
+
+bool set_craft_cost_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.craft_buff_gate_hook || !state.chance_lookup_hook) {
+        error = "craft cost IDs unavailable on this build";
+        return false;
+    }
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 1.0f) {
+        error = "scale must be a finite number in 0.0..1.0";
+        return false;
+    }
+    state.craft_cost_scale.store(scale, std::memory_order_release);
+    return true;
+}
+
+float get_craft_cost_scale(void*) {
+    return state.craft_cost_scale.load(std::memory_order_acquire);
+}
+
+bool set_item_cooldown_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.item_cooldown_hook) {
+        error = "ItemTiming::InitializeFromItem ID unavailable on this build";
+        return false;
+    }
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 10.0f) {
+        error = "scale must be a finite number in 0.0..10.0";
+        return false;
+    }
+    state.item_cooldown_scale.store(scale, std::memory_order_release);
+    return true;
+}
+
+float get_item_cooldown_scale(void*) {
+    return state.item_cooldown_scale.load(std::memory_order_acquire);
+}
+
+bool set_loot_drop_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.loot_drop_hook) {
+        error = "AdditionalCollectDropRate::StoreRate ID unavailable on this build";
+        return false;
+    }
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 20.0f) {
+        error = "scale must be a finite number in 0.0..20.0";
+        return false;
+    }
+    state.loot_drop_scale.store(scale, std::memory_order_release);
+    return true;
+}
+
+float get_loot_drop_scale(void*) {
+    return state.loot_drop_scale.load(std::memory_order_acquire);
+}
+
+bool set_catch_quantity_scale(void*, int32_t mult, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.catch_quantity_hook) { error = "LootCatch::QuantityReady ID unavailable on this build"; return false; }
+    if (mult < 1 || mult > 100) { error = "multiplier must be an integer in 1..100"; return false; }
+    state.catch_quantity_scale.store(mult, std::memory_order_release);
+    return true;
+}
+
+int32_t get_catch_quantity_scale(void*) { return state.catch_quantity_scale.load(std::memory_order_acquire); }
+
+bool set_fish_catch_multiplier(void*, int32_t mult, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.catch_quantity_hook) { error = "LootCatch::QuantityReady ID unavailable on this build"; return false; }
+    if (mult < 1 || mult > 100) { error = "multiplier must be an integer in 1..100"; return false; }
+    state.fish_catch_multiplier.store(mult, std::memory_order_release);
+    return true;
+}
+
+int32_t get_fish_catch_multiplier(void*) { return state.fish_catch_multiplier.load(std::memory_order_acquire); }
+
+bool set_bug_catch_multiplier(void*, int32_t mult, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.catch_quantity_hook) { error = "LootCatch::QuantityReady ID unavailable on this build"; return false; }
+    if (mult < 1 || mult > 100) { error = "multiplier must be an integer in 1..100"; return false; }
+    state.bug_catch_multiplier.store(mult, std::memory_order_release);
+    return true;
+}
+
+int32_t get_bug_catch_multiplier(void*) { return state.bug_catch_multiplier.load(std::memory_order_acquire); }
+
+bool set_trap_chance_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.trap_chance_hook) { error = "ClientGimmickActorComponent::TrapChanceCompare ID unavailable on this build"; return false; }
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 10.0f) { error = "scale must be a finite number in 0.0..10.0"; return false; }
+    state.trap_chance_scale.store(scale, std::memory_order_release);
+    return true;
+}
+
+float get_trap_chance_scale(void*) { return state.trap_chance_scale.load(std::memory_order_acquire); }
+
+bool set_parry_range_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.parry_range_hook) { error = "Combat parry range ID unavailable on this build"; return false; }
+    if (!std::isfinite(scale) || scale < 0.25f || scale > 5.0f) { error = "scale must be a finite number in 0.25..5.0"; return false; }
+    state.parry_range_scale.store(scale, std::memory_order_release);
+    return true;
+}
+
+float get_parry_range_scale(void*) { return state.parry_range_scale.load(std::memory_order_acquire); }
+
+bool set_wind_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.wind_hook) { error = "Weather::GetDustIntensity ID unavailable on this build"; return false; }
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 5.0f) { error = "scale must be a finite number in 0.0..5.0"; return false; }
+    bsx::lua::wind_dust_scale.store(scale, std::memory_order_release);
+    return true;
+}
+
+float get_wind_scale(void*) { return bsx::lua::wind_dust_scale.load(std::memory_order_acquire); }
+
+bool set_conquest_gauge_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.conquest_gauge_hook) { error = "ProgressGauge::ReadRatio ID unavailable on this build"; return false; }
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 5.0f) { error = "scale must be a finite number in 0.0..5.0"; return false; }
+    state.conquest_gauge_scale.store(scale, std::memory_order_release);
+    return true;
+}
+
+float get_conquest_gauge_scale(void*) { return state.conquest_gauge_scale.load(std::memory_order_acquire); }
+
+bool set_boss_rush_limit_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.boss_rush_limit_hook) { error = "BossRushPlay::RoundLimitCompare ID unavailable on this build"; return false; }
+    if (!std::isfinite(scale) || scale < 0.25f || scale > 10.0f) { error = "scale must be a finite number in 0.25..10.0"; return false; }
+    state.boss_rush_limit_scale.store(scale, std::memory_order_release);
+    return true;
+}
+
+float get_boss_rush_limit_scale(void*) { return state.boss_rush_limit_scale.load(std::memory_order_acquire); }
+
+bool set_pet_loose_loot_blocked(void*, bool blocked, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.pet_loose_hook) { error = "ConditionData_IsPetLooting::Evaluate ID unavailable on this build"; return false; }
+    state.pet_loose_loot_blocked.store(blocked, std::memory_order_release);
+    return true;
+}
+
+bool get_pet_loose_loot_blocked(void*) { return state.pet_loose_loot_blocked.load(std::memory_order_acquire); }
+
+int seh_read_cstr_bounded(std::uintptr_t addr, char* out, std::size_t cap) noexcept;
+
+int seh_find_named_interaction_row(std::uintptr_t table_global, std::uintptr_t expected_vt,
+                                   const DefTableShape* shape,
+                                   const char* target, uint16_t& out_row) noexcept {
+    __try {
+        out_row = 0xFFFFu;
+        if (!shape || !shape->stride) return 2;
+        std::uintptr_t table = 0;
+        if (!seh_copy(&table, reinterpret_cast<const void*>(table_global), sizeof table) || !table) return 1;
+        if (expected_vt) {
+            std::uintptr_t vt = 0;
+            if (!seh_copy(&vt, reinterpret_cast<const void*>(table), sizeof vt) || vt != expected_vt) return 2;
+        }
+        uint32_t cap = 0;
+        std::uintptr_t rows = 0;
+        if (!seh_copy(&cap, reinterpret_cast<const void*>(table + shape->off_capacity), sizeof cap) || cap == 0 || cap > 65535u)
+            return 2;
+        if (!seh_copy(&rows, reinterpret_cast<const void*>(table + shape->off_dir), sizeof rows) || !rows) return 1;
+        char buf[64]{};
+        const uint32_t lim = cap < 65535u ? cap : 65535u;
+        for (uint32_t idx = 0; idx < lim; ++idx) {
+            const std::uintptr_t entry = rows + static_cast<std::uintptr_t>(idx) * shape->stride;
+            std::uintptr_t rp = 0;
+            if (!seh_copy(&rp, reinterpret_cast<const void*>(entry + shape->off_entry_row), sizeof rp) || !rp)
+                continue;
+            const std::uintptr_t name_addr = (shape->name_in_entry ? entry : rp) + shape->off_name;
+            std::uintptr_t holder = 0, chars = 0;
+            if (!seh_copy(&holder, reinterpret_cast<const void*>(name_addr), sizeof holder) || !holder ||
+                !seh_copy(&chars, reinterpret_cast<const void*>(holder), sizeof chars) || !chars)
+                continue;
+            if (seh_read_cstr_bounded(chars, buf, sizeof buf) && std::strcmp(buf, target) == 0) {
+                out_row = static_cast<uint16_t>(idx);
+                return 0;
+            }
+        }
+        return 3;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+bool set_pet_body_loot_blocked(void*, bool blocked, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.pet_body_hook) { error = "ConditionData_HasInteraction::Evaluate ID unavailable on this build"; return false; }
+    if (blocked && state.dead_loot_pet_row.load(std::memory_order_acquire) == 0xFFFFu) {
+        if (!cdal_build_supports(cdal::ids::InteractionInfoManager::sInstance, 0)) {
+            error = "InteractionInfoManager IDs unavailable on this build";
+            return false;
+        }
+        const auto tbl_g = cdal_address(cdal::ids::InteractionInfoManager::sInstance);
+        const auto exp_vt = cdal_build_supports(cdal::ids::pa::InteractionInfoManager::vftable, 0)
+            ? cdal_address(cdal::ids::pa::InteractionInfoManager::vftable) : 0;
+        DefTableShape shape{};
+        if (!tbl_g || !load_def_table_shape(shape, true, error)) {
+            if (error.empty()) error = "InteractionInfoManager layout IDs unavailable";
+            return false;
+        }
+        uint16_t found = 0xFFFFu;
+        const int rc = seh_find_named_interaction_row(tbl_g, exp_vt, &shape, "Dead_Loot_Pet", found);
+        if (rc == 0 && found != 0xFFFFu) {
+            state.dead_loot_pet_row.store(found, std::memory_order_release);
+        } else if (rc == 1 || rc == 3) {
+            error = "Dead_Loot_Pet interaction row not yet cached by game";
+            return false;
+        } else {
+            error = "failed inspecting InteractionInfoManager";
+            return false;
+        }
+    }
+    state.pet_body_loot_blocked.store(blocked, std::memory_order_release);
+    return true;
+}
+
+bool get_pet_body_loot_blocked(void*) { return state.pet_body_loot_blocked.load(std::memory_order_acquire); }
+
+bool set_dragon_anywhere(void*, bool enabled, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.flight_village_hook && !state.flight_roof_hook) {
+        error = "DragonSummon restriction IDs unavailable on this build";
+        return false;
+    }
+    state.dragon_anywhere_enabled.store(enabled, std::memory_order_release);
+    return true;
+}
+
+bool get_dragon_anywhere(void*) { return state.dragon_anywhere_enabled.load(std::memory_order_acquire); }
+
+bool set_mount_display_stamina_lock(void*, bool enabled, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.mount_display_hook) { error = "MountDisplay::CurrentComparison ID unavailable on this build"; return false; }
+    state.mount_display_stamina_lock.store(enabled, std::memory_order_release);
+    return true;
+}
+
+bool get_mount_display_stamina_lock(void*) { return state.mount_display_stamina_lock.load(std::memory_order_acquire); }
+
+int seh_rw_sublevel_max(std::uintptr_t mgr_global, std::uintptr_t off_cap, std::uintptr_t off_dir,
+                        std::uintptr_t stride, std::uintptr_t off_er, std::uintptr_t off_max,
+                        uint16_t ordinal, bool write, int32_t& val) noexcept {
+    __try {
+        std::uintptr_t mgr = 0;
+        if (!seh_copy(&mgr, reinterpret_cast<const void*>(mgr_global), sizeof mgr) || !mgr) return 1;
+        uint32_t cap = 0;
+        std::uintptr_t rows = 0;
+        if (!seh_copy(&cap, reinterpret_cast<const void*>(mgr + off_cap), sizeof cap) || cap == 0 || cap > 65535u)
+            return 2;
+        if (static_cast<uint32_t>(ordinal) >= cap) return 1;
+        if (!seh_copy(&rows, reinterpret_cast<const void*>(mgr + off_dir), sizeof rows) || !rows) return 1;
+        std::uintptr_t rp = 0;
+        if (!seh_copy(&rp, reinterpret_cast<const void*>(rows + static_cast<std::uintptr_t>(ordinal) * stride + off_er), sizeof rp) || !rp)
+            return 1;
+        const auto addr = rp + off_max;
+        if (write) {
+            if (!writable_target(addr, sizeof(int32_t))) return 3;
+            *reinterpret_cast<int32_t*>(addr) = val;
+        } else {
+            if (!seh_copy(&val, reinterpret_cast<const void*>(addr), sizeof val)) return 2;
+        }
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+bool sublevel_max_layout(std::uintptr_t& mgr_g, std::uintptr_t& off_cap, std::uintptr_t& off_dir,
+                         std::uintptr_t& stride, std::uintptr_t& off_er, std::uintptr_t& off_max,
+                         std::string& error) {
+    if (!cdal_build_supports(cdal::ids::SubLevelDefinitionManager::sInstance, 0) ||
+        !cdal_build_supports(cdal::ids::SubLevelDefinition::MaximumLevel, 0)) {
+        error = "SubLevelDefinition IDs unavailable on this build";
+        return false;
+    }
+    mgr_g = cdal_address(cdal::ids::SubLevelDefinitionManager::sInstance);
+    uint64_t v_max = 0;
+    if (!mgr_g ||
+        cdal_value(cdal::ids::SubLevelDefinition::MaximumLevel, &v_max) != CDAL_OK || v_max > 0x1000) {
+        error = "SubLevelDefinition offsets unavailable";
+        return false;
+    }
+    DefTableShape shape{};
+    if (!load_def_table_shape(shape, false, error)) return false;
+    off_cap = shape.off_capacity;
+    off_dir = shape.off_dir;
+    stride = shape.stride;
+    off_er = shape.off_entry_row;
+    off_max = static_cast<std::uintptr_t>(v_max);
+    return true;
+}
+
+bool read_sublevel_max_level(void*, uint16_t ordinal, int32_t& out_cap, std::string& error) {
+    out_cap = 0;
+    std::uintptr_t mgr_g = 0, off_cap = 0, off_dir = 0, stride = 0, off_er = 0, off_max = 0;
+    if (!sublevel_max_layout(mgr_g, off_cap, off_dir, stride, off_er, off_max, error)) return false;
+    const int rc = seh_rw_sublevel_max(mgr_g, off_cap, off_dir, stride, off_er, off_max, ordinal, false, out_cap);
+    if (rc == 1) { error = "sublevel ordinal out of range or not yet cached"; return false; }
+    if (rc != 0) { error = "failed reading SubLevelDefinition::MaximumLevel"; return false; }
+    return true;
+}
+
+bool write_sublevel_max_level(void*, uint16_t ordinal, int32_t cap, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (cap < 1 || cap > 9999) { error = "max_level must be an integer in 1..9999"; return false; }
+    std::uintptr_t mgr_g = 0, off_cap = 0, off_dir = 0, stride = 0, off_er = 0, off_max = 0;
+    if (!sublevel_max_layout(mgr_g, off_cap, off_dir, stride, off_er, off_max, error)) return false;
+    const int rc = seh_rw_sublevel_max(mgr_g, off_cap, off_dir, stride, off_er, off_max, ordinal, true, cap);
+    if (rc == 1) { error = "sublevel ordinal out of range or not yet cached"; return false; }
+    if (rc == 3) { error = "SubLevelDefinition memory is not writable"; return false; }
+    if (rc != 0) { error = "failed writing SubLevelDefinition::MaximumLevel"; return false; }
+    return true;
+}
+
+bool set_ignore_wanted_surcharge(void*, bool enabled, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.wanted_surcharge_hook && !state.wanted_allows_hook) {
+        error = "wanted surcharge IDs unavailable on this build";
+        return false;
+    }
+    state.ignore_wanted_surcharge.store(enabled, std::memory_order_release);
+    return true;
+}
+
+bool get_ignore_wanted_surcharge(void*) { return state.ignore_wanted_surcharge.load(std::memory_order_acquire); }
+
+bool set_minigame_ban_bypass(void*, bool enabled, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.minigame_ban_hook) { error = "CommonContentsMiscActorComponent::IsMiniGameBanned ID unavailable on this build"; return false; }
+    state.minigame_ban_bypass.store(enabled, std::memory_order_release);
+    return true;
+}
+
+bool get_minigame_ban_bypass(void*) { return state.minigame_ban_bypass.load(std::memory_order_acquire); }
+
+int seh_rw_u32_cell(std::uintptr_t addr, bool write, uint32_t& val) noexcept {
+    __try {
+        if (write) {
+            if (!writable_target(addr, sizeof(uint32_t))) return 3;
+            *reinterpret_cast<uint32_t*>(addr) = val;
+        } else {
+            if (!seh_copy(&val, reinterpret_cast<const void*>(addr), sizeof val)) return 2;
+        }
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+bool read_minigame_ban_days(void*, uint32_t& out_days, std::string& error) {
+    out_days = 0;
+    if (!cdal_build_supports(cdal::ids::MiniGameBan::DurationDays, 0)) {
+        error = "MiniGameBan::DurationDays ID unavailable on this build";
+        return false;
+    }
+    const auto addr = cdal_address(cdal::ids::MiniGameBan::DurationDays);
+    if (!addr) { error = "MiniGameBan::DurationDays address unavailable"; return false; }
+    if (seh_rw_u32_cell(addr, false, out_days) != 0) {
+        error = "failed reading MiniGameBan::DurationDays";
+        return false;
+    }
+    return true;
+}
+
+bool write_minigame_ban_days(void*, uint32_t days, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (days > 36500u) { error = "days must be an integer in 0..36500"; return false; }
+    if (!cdal_build_supports(cdal::ids::MiniGameBan::DurationDays, 0)) {
+        error = "MiniGameBan::DurationDays ID unavailable on this build";
+        return false;
+    }
+    const auto addr = cdal_address(cdal::ids::MiniGameBan::DurationDays);
+    if (!addr) { error = "MiniGameBan::DurationDays address unavailable"; return false; }
+    const int rc = seh_rw_u32_cell(addr, true, days);
+    if (rc == 3) { error = "MiniGameBan::DurationDays cell is not writable"; return false; }
+    if (rc != 0) { error = "failed writing MiniGameBan::DurationDays"; return false; }
+    return true;
+}
+
+bool set_trails_enabled(void*, bool enabled, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.trails_hook) { error = "GameSplinePathTrailEventData::ApplyTrailByte ID unavailable on this build"; return false; }
+    state.trails_enabled.store(enabled, std::memory_order_release);
+    return true;
+}
+
+bool get_trails_enabled(void*) { return state.trails_enabled.load(std::memory_order_acquire); }
+
+int seh_check_actor_aggro_pod(std::uintptr_t world_g, std::uintptr_t fn_find_scope, std::uintptr_t fn_release_scope,
+                              std::uintptr_t off_world_am, std::uintptr_t off_mgr_ctrl, std::uintptr_t off_actor_key,
+                              std::uintptr_t off_actor_comp, std::uintptr_t off_comp_target_state,
+                              uint32_t actor_key, uint32_t target_key, bool& out_aggro) noexcept {
+    out_aggro = false;
+    using find_scope_fn = void* (*)(void* mgr, uint64_t* scope, uint32_t key);
+    using release_scope_fn = void (*)(uint64_t* scope);
+    using try_lock_fn = uint8_t (*)(void* lock, uint8_t shared);
+    using unlock_fn = void (*)(void* lock, uint8_t shared);
+    uint64_t scope[4]{0, 0, 0, 0};
+    bool acquired = false;
+    std::uintptr_t lock = 0, unlock_addr = 0;
+    bool lock_held = false;
+    int status = 0;
+    __try {
+        std::uintptr_t world = 0, mgr = 0, controlled = 0;
+        if (!seh_copy(&world, reinterpret_cast<const void*>(world_g), sizeof world) || !world ||
+            !seh_copy(&mgr, reinterpret_cast<const void*>(world + off_world_am), sizeof mgr) || !mgr) {
+            return 1;
+        }
+        uint32_t eff_target = target_key;
+        if (eff_target == 0) {
+            if (!seh_copy(&controlled, reinterpret_cast<const void*>(mgr + off_mgr_ctrl), sizeof controlled) || !controlled)
+                return 2;
+            uint32_t ckey = 0;
+            if (!seh_copy(&ckey, reinterpret_cast<const void*>(controlled + off_actor_key), sizeof ckey) || !ckey)
+                return 2;
+            eff_target = ckey;
+        }
+        reinterpret_cast<find_scope_fn>(fn_find_scope)(reinterpret_cast<void*>(mgr), scope, actor_key);
+        acquired = true;
+        const uint8_t valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        const auto actor = static_cast<std::uintptr_t>(scope[1]);
+        if (!valid || !actor) {
+            status = 3;
+        } else {
+            std::uintptr_t comp = 0, tstate = 0;
+            if (!seh_copy(&comp, reinterpret_cast<const void*>(actor + off_actor_comp), sizeof comp) || !comp ||
+                !seh_copy(&tstate, reinterpret_cast<const void*>(comp + off_comp_target_state), sizeof tstate) || !tstate) {
+                status = 4;
+            } else {
+                std::uintptr_t owner = 0, lvt = 0;
+                (void)seh_copy(&owner, reinterpret_cast<const void*>(tstate + 8), sizeof owner);
+                if (owner && seh_copy(&lock, reinterpret_cast<const void*>(owner + 8), sizeof lock) && lock &&
+                    seh_copy(&lvt, reinterpret_cast<const void*>(lock), sizeof lvt) && lvt &&
+                    seh_copy(&unlock_addr, reinterpret_cast<const void*>(lvt + 0x20), sizeof unlock_addr) && unlock_addr) {
+                    uint32_t lflags = 0;
+                    (void)seh_copy(&lflags, reinterpret_cast<const void*>(lock + 0x0C), sizeof lflags);
+                    if (!(lflags & 0x40000000u)) {
+                        std::uintptr_t try_addr = 0;
+                        if (seh_copy(&try_addr, reinterpret_cast<const void*>(lvt + 0x28), sizeof try_addr) && try_addr) {
+                            if (reinterpret_cast<try_lock_fn>(try_addr)(reinterpret_cast<void*>(lock), 1)) {
+                                lock_held = true;
+                            } else {
+                                status = 5;
+                            }
+                        }
+                    }
+                }
+                if (status == 0) {
+                    bool matched = false;
+                    // Check ActorTargetState::ContainsAggroKey descriptors at +0x120 / +0x130 (stride 0x14, key +0)
+                    for (std::uintptr_t boff : {std::uintptr_t{0x120}, std::uintptr_t{0x130}}) {
+                        std::uintptr_t arr = 0;
+                        uint32_t cnt = 0;
+                        if (seh_copy(&arr, reinterpret_cast<const void*>(tstate + boff), sizeof arr) &&
+                            seh_copy(&cnt, reinterpret_cast<const void*>(tstate + boff + 8), sizeof cnt) &&
+                            arr && cnt > 0) {
+                            if (cnt > 1024u) cnt = 1024u;
+                            for (uint32_t i = 0; i < cnt; ++i) {
+                                uint32_t k = 0;
+                                if (seh_copy(&k, reinterpret_cast<const void*>(arr + static_cast<std::uintptr_t>(i) * 0x14u), sizeof k) &&
+                                    k == eff_target) {
+                                    matched = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (matched) break;
+                    }
+                    // Check Actor::HasAggroToTarget primary table at +0x108 (count +0x110, flag +0x118 == -1, stride 0x0C, key +8)
+                    if (!matched) {
+                        int64_t active_flag = 0;
+                        std::uintptr_t arr = 0;
+                        uint32_t cnt = 0;
+                        if (seh_copy(&active_flag, reinterpret_cast<const void*>(tstate + 0x118), sizeof active_flag) &&
+                            active_flag == -1 &&
+                            seh_copy(&arr, reinterpret_cast<const void*>(tstate + 0x108), sizeof arr) &&
+                            seh_copy(&cnt, reinterpret_cast<const void*>(tstate + 0x110), sizeof cnt) &&
+                            arr && cnt > 0) {
+                            if (cnt > 1024u) cnt = 1024u;
+                            for (uint32_t i = 0; i < cnt; ++i) {
+                                uint32_t k = 0;
+                                if (seh_copy(&k, reinterpret_cast<const void*>(arr + static_cast<std::uintptr_t>(i) * 0x0Cu + 8u), sizeof k) &&
+                                    k == eff_target) {
+                                    matched = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    out_aggro = matched;
+                }
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        status = 6;
+    }
+    if (lock_held && lock && unlock_addr) {
+        __try { reinterpret_cast<unlock_fn>(unlock_addr)(reinterpret_cast<void*>(lock), 1); }
+        __except (EXCEPTION_EXECUTE_HANDLER) {}
+    }
+    if (acquired) {
+        __try { reinterpret_cast<release_scope_fn>(fn_release_scope)(scope); }
+        __except (EXCEPTION_EXECUTE_HANDLER) {}
+    }
+    return status;
+}
+
+bool check_actor_has_aggro(void*, uint32_t actor_key, uint32_t target_key, bool& out_has_aggro, std::string& error) {
+    out_has_aggro = false;
+    if (actor_key == 0) { error = "actor_key must be non-zero"; return false; }
+    if (!cdal_build_supports(cdal::ids::WorldSystem::sInstance, 0) ||
+        !cdal_build_supports(cdal::ids::WorldSystem::ActorManager, 0) ||
+        !cdal_build_supports(cdal::ids::ClientActorManager::ControlledActor, 0) ||
+        !cdal_build_supports(cdal::ids::ClientActorManager::FindActorScope, 0) ||
+        !cdal_build_supports(cdal::ids::ClientActorScope::Release, 0) ||
+        !cdal_build_supports(cdal::ids::Actor::Components, 0) ||
+        !cdal_build_supports(cdal::ids::Actor::Key, 0) ||
+        !cdal_build_supports(cdal::ids::Actor::HasAggroToTarget, 0)) {
+        error = "actor aggro IDs unavailable on this build";
+        return false;
+    }
+    const auto world_g = cdal_address(cdal::ids::WorldSystem::sInstance);
+    const auto fn_find = cdal_address(cdal::ids::ClientActorManager::FindActorScope);
+    const auto fn_rel = cdal_address(cdal::ids::ClientActorScope::Release);
+    const auto fn_aggro = cdal_address(cdal::ids::Actor::HasAggroToTarget);
+    uint64_t off_am = 0, off_ctrl = 0, off_ak = 0, off_comp = 0;
+    if (!world_g || !fn_find || !fn_rel || !fn_aggro ||
+        cdal_value(cdal::ids::WorldSystem::ActorManager, &off_am) != CDAL_OK ||
+        cdal_value(cdal::ids::ClientActorManager::ControlledActor, &off_ctrl) != CDAL_OK ||
+        cdal_value(cdal::ids::Actor::Key, &off_ak) != CDAL_OK ||
+        cdal_value(cdal::ids::Actor::Components, &off_comp) != CDAL_OK) {
+        error = "actor aggro addresses/offsets unavailable";
+        return false;
+    }
+    std::uintptr_t off_tstate = 0;
+    std::string why;
+    const auto bytes = cdal::hooks::read_original(fn_aggro, 40, nullptr, &why);
+    for (std::size_t i = 0; i + 11 <= bytes.size(); ++i) {
+        if (bytes[i] == 0x48 && bytes[i + 1] == 0x8B && bytes[i + 2] == 0x41 &&
+            bytes[i + 3] == static_cast<uint8_t>(off_comp & 0xFFu) &&
+            bytes[i + 4] == 0x48 && bytes[i + 5] == 0x8B && bytes[i + 6] == 0xB8) {
+            uint32_t disp = 0;
+            std::memcpy(&disp, bytes.data() + i + 7, sizeof disp);
+            if (disp > 0 && disp < 0x1000) { off_tstate = disp; break; }
+        }
+    }
+    if (!off_tstate) { error = "failed deriving ActorTargetState offset from Actor::HasAggroToTarget"; return false; }
+    const int rc = seh_check_actor_aggro_pod(
+        world_g, fn_find, fn_rel, static_cast<std::uintptr_t>(off_am),
+        static_cast<std::uintptr_t>(off_ctrl), static_cast<std::uintptr_t>(off_ak),
+        static_cast<std::uintptr_t>(off_comp), off_tstate, actor_key, target_key, out_has_aggro);
+    if (rc == 1) { error = "world or actor manager not initialized"; return false; }
+    if (rc == 2) { error = "controlled player actor unavailable"; return false; }
+    if (rc == 3) { error = "actor not found or inactive"; return false; }
+    if (rc == 4) { error = "actor target-state component unavailable"; return false; }
+    if (rc == 5) { error = "actor aggro lock busy"; return false; }
+    if (rc != 0) { error = "failed reading actor aggro table"; return false; }
+    return true;
+}
+
+int seh_enqueue_named_ui_panel(std::uintptr_t q_global, std::uintptr_t fn_enq, const char* panel_name, uint8_t open_flag) noexcept {
+    __try {
+        std::uintptr_t block = 0, queue = 0;
+        uint8_t busy = 1;
+        if (!seh_copy(&block, reinterpret_cast<const void*>(q_global), sizeof block) || !is_canonical_ptr(block)) {
+            return 1;
+        }
+        if (!seh_copy(&queue, reinterpret_cast<const void*>(block + 0x98u), sizeof queue) || !is_canonical_ptr(queue)) {
+            return 1;
+        }
+        if (!seh_copy(&busy, reinterpret_cast<const void*>(queue + 0x60u), sizeof busy) || busy != 0) {
+            return 3;
+        }
+        using enqueue_panel_fn = void (*)(void* queue, const char* panel, const char* arg, uint8_t open_flag);
+        reinterpret_cast<enqueue_panel_fn>(fn_enq)(reinterpret_cast<void*>(queue), panel_name, "", open_flag);
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+bool enqueue_named_ui_panel_via_queue(std::string_view panel_name, bool open, std::string& error) {
+    if (panel_name.size() >= 64) {
+        error = "panel_name must be fewer than 64 characters";
+        return false;
+    }
+    if (!cdal_build_supports(cdal::ids::Unclassified::SystemPointerBlock_E8, 0) ||
+        !cdal_build_supports(cdal::ids::UiCommandQueue::EnqueueNamedPanel, 0)) {
+        error = "UiCommandQueue IDs unavailable on this build";
+        return false;
+    }
+    const auto q_global = cdal_address(cdal::ids::Unclassified::SystemPointerBlock_E8);
+    const auto fn_enq = cdal_address(cdal::ids::UiCommandQueue::EnqueueNamedPanel);
+    if (!q_global || !fn_enq) {
+        error = "UiCommandQueue addresses unresolved";
+        return false;
+    }
+    std::string why;
+    const auto orig = cdal::hooks::read_original(fn_enq, 10, nullptr, &why);
+    if (orig.size() != 10 ||
+        orig[0] != 0x48 || orig[1] != 0x89 || orig[2] != 0x5C || orig[3] != 0x24 || orig[4] != 0x10 ||
+        orig[5] != 0x48 || orig[6] != 0x89 || orig[7] != 0x6C || orig[8] != 0x24 || orig[9] != 0x18) {
+        error = why.empty() ? "UiCommandQueue::EnqueueNamedPanel prologue guard mismatch" : why;
+        return false;
+    }
+    char name_buf[64]{};
+    if (!panel_name.empty()) {
+        std::memcpy(name_buf, panel_name.data(), panel_name.size());
+    }
+    name_buf[panel_name.size()] = '\0';
+    const int rc = seh_enqueue_named_ui_panel(q_global, fn_enq, name_buf, open ? 1u : 0u);
+    if (rc == 1) { error = "UiCommandQueue instance not initialized yet"; return false; }
+    if (rc == 3) { error = "UiCommandQueue is unavailable in current UI state"; return false; }
+    if (rc != 0) {
+        error = open ? "failed enqueueing UI panel open command" : "failed enqueueing UI panel close command";
+        return false;
+    }
+    return true;
+}
+
+bool queue_close_ui_panel(void*, std::string_view panel_name, std::string& error) {
+    return enqueue_named_ui_panel_via_queue(panel_name, false, error);
+}
+
+int seh_rw_char_scale(std::uintptr_t mgr_g, std::uintptr_t off_cap, std::uintptr_t off_dir,
+                      std::uintptr_t stride, std::uintptr_t off_er, std::uintptr_t off_scale,
+                      uint16_t row, bool write, float& val) noexcept {
+    __try {
+        std::uintptr_t mgr = 0;
+        if (!seh_copy(&mgr, reinterpret_cast<const void*>(mgr_g), sizeof mgr) || !mgr) return 1;
+        uint32_t cap = 0;
+        std::uintptr_t rows = 0;
+        if (!seh_copy(&cap, reinterpret_cast<const void*>(mgr + off_cap), sizeof cap) || cap == 0 || cap > 65535u)
+            return 2;
+        if (static_cast<uint32_t>(row) >= cap) return 1;
+        if (!seh_copy(&rows, reinterpret_cast<const void*>(mgr + off_dir), sizeof rows) || !rows) return 1;
+        std::uintptr_t rp = 0;
+        if (!seh_copy(&rp, reinterpret_cast<const void*>(rows + static_cast<std::uintptr_t>(row) * stride + off_er), sizeof rp) || !rp)
+            return 1;
+        const auto addr = rp + off_scale;
+        if (write) {
+            if (!writable_target(addr, sizeof(float))) return 3;
+            *reinterpret_cast<float*>(addr) = val;
+        } else {
+            if (!seh_copy(&val, reinterpret_cast<const void*>(addr), sizeof val)) return 2;
+        }
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+bool char_scale_layout(std::uintptr_t& mgr_g, std::uintptr_t& off_cap, std::uintptr_t& off_dir,
+                       std::uintptr_t& stride, std::uintptr_t& off_er, std::uintptr_t& off_scale,
+                       std::string& error) {
+    if (!cdal_build_supports(cdal::ids::CharacterAppearanceIndexInfoManager::sInstance, 0) ||
+        !cdal_build_supports(cdal::ids::CharacterAppearanceIndexInfo::CharacterScale, 0)) {
+        error = "CharacterAppearanceIndexInfo IDs unavailable on this build";
+        return false;
+    }
+    mgr_g = cdal_address(cdal::ids::CharacterAppearanceIndexInfoManager::sInstance);
+    uint64_t v_sc = 0;
+    if (!mgr_g ||
+        cdal_value(cdal::ids::CharacterAppearanceIndexInfo::CharacterScale, &v_sc) != CDAL_OK || v_sc > 0x1000) {
+        error = "CharacterAppearanceIndexInfo offsets unavailable";
+        return false;
+    }
+    DefTableShape shape{};
+    if (!load_def_table_shape(shape, false, error)) return false;
+    off_cap = shape.off_capacity;
+    off_dir = shape.off_dir;
+    stride = shape.stride;
+    off_er = shape.off_entry_row;
+    off_scale = static_cast<std::uintptr_t>(v_sc);
+    return true;
+}
+
+bool read_character_scale(void*, uint16_t row, float& out_scale, std::string& error) {
+    out_scale = 1.0f;
+    std::uintptr_t mgr_g = 0, off_cap = 0, off_dir = 0, stride = 0, off_er = 0, off_sc = 0;
+    if (!char_scale_layout(mgr_g, off_cap, off_dir, stride, off_er, off_sc, error)) return false;
+    const int rc = seh_rw_char_scale(mgr_g, off_cap, off_dir, stride, off_er, off_sc, row, false, out_scale);
+    if (rc == 1) { error = "appearance row out of range or not yet cached"; return false; }
+    if (rc != 0 || !std::isfinite(out_scale)) { error = "failed reading CharacterScale"; return false; }
+    return true;
+}
+
+bool write_character_scale(void*, uint16_t row, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!std::isfinite(scale) || scale < 0.25f || scale > 4.0f) {
+        error = "character_scale must be finite 0.25..4.0";
+        return false;
+    }
+    std::uintptr_t mgr_g = 0, off_cap = 0, off_dir = 0, stride = 0, off_er = 0, off_sc = 0;
+    if (!char_scale_layout(mgr_g, off_cap, off_dir, stride, off_er, off_sc, error)) return false;
+    const int rc = seh_rw_char_scale(mgr_g, off_cap, off_dir, stride, off_er, off_sc, row, true, scale);
+    if (rc == 1) { error = "appearance row out of range or not yet cached"; return false; }
+    if (rc == 3) { error = "CharacterAppearanceIndexInfo memory is not writable"; return false; }
+    if (rc != 0) { error = "failed writing CharacterScale"; return false; }
+    return true;
+}
+
+struct DyePalettePod {
+    uint32_t row = 0;
+    uint32_t key = 0;
+    char name[128]{};
+    bool is_blocked = false;
+    uint32_t aux = 0;
+    uint32_t vec_count = 0;
+};
+
+int seh_read_dye_group_pods(std::uintptr_t mgr_g, const DefTableShape* shape, bool is_palette,
+                            DyePalettePod* out_buf, uint32_t max_out, uint32_t& out_count) noexcept {
+    out_count = 0;
+    __try {
+        if (!shape || !shape->stride) return 2;
+        std::uintptr_t mgr = 0;
+        if (!seh_copy(&mgr, reinterpret_cast<const void*>(mgr_g), sizeof mgr) || !mgr) return 1;
+        uint32_t cap = 0;
+        std::uintptr_t rows = 0;
+        if (!seh_copy(&cap, reinterpret_cast<const void*>(mgr + shape->off_capacity), sizeof cap) || cap == 0 || cap > 65535u)
+            return 2;
+        if (!seh_copy(&rows, reinterpret_cast<const void*>(mgr + shape->off_dir), sizeof rows) || !rows) return 1;
+        const std::uintptr_t key_off = shape->name_in_entry ? 0u : 8u;
+        for (uint32_t i = 0; i < cap && out_count < max_out; ++i) {
+            const std::uintptr_t entry = rows + static_cast<std::uintptr_t>(i) * shape->stride;
+            std::uintptr_t rp = 0;
+            if (!seh_copy(&rp, reinterpret_cast<const void*>(entry + shape->off_entry_row), sizeof rp) || !rp)
+                continue;
+            DyePalettePod pod{};
+            pod.row = i;
+            const std::uintptr_t name_addr = shape->name_in_entry ? (entry + shape->off_name) : rp;
+            std::uintptr_t holder = 0, chars = 0;
+            if (seh_copy(&holder, reinterpret_cast<const void*>(name_addr), sizeof holder) && holder &&
+                seh_copy(&chars, reinterpret_cast<const void*>(holder), sizeof chars) && chars) {
+                (void)seh_read_cstr_bounded(chars, pod.name, sizeof pod.name);
+            }
+            if (is_palette) {
+                uint16_t k16 = 0;
+                uint8_t blk = 0;
+                uint32_t tsi = 0, vcnt = 0;
+                if (!seh_copy(&k16, reinterpret_cast<const void*>(rp + key_off), sizeof k16)) continue;
+                (void)seh_copy(&blk, reinterpret_cast<const void*>(rp + (shape->name_in_entry ? 0x08u : 0x0Au)), sizeof blk);
+                (void)seh_copy(&tsi, reinterpret_cast<const void*>(rp + 0x0C), sizeof tsi);
+                (void)seh_copy(&vcnt, reinterpret_cast<const void*>(rp + 0x18), sizeof vcnt);
+                pod.key = k16;
+                pod.is_blocked = blk != 0;
+                pod.aux = tsi;
+                pod.vec_count = vcnt;
+            } else {
+                uint32_t k32 = 0, vcnt = 0;
+                uint8_t blk = 0;
+                if (!seh_copy(&k32, reinterpret_cast<const void*>(rp + key_off), sizeof k32)) continue;
+                (void)seh_copy(&blk, reinterpret_cast<const void*>(rp + (shape->name_in_entry ? 0x08u : 0x0Cu)), sizeof blk);
+                (void)seh_copy(&vcnt, reinterpret_cast<const void*>(rp + 0x18), sizeof vcnt);
+                pod.key = k32;
+                pod.is_blocked = blk != 0;
+                pod.vec_count = vcnt;
+            }
+            out_buf[out_count++] = pod;
+        }
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+bool read_dye_palettes(void*, std::size_t limit, std::vector<DyeColorGroupEntry>& groups,
+                       std::vector<DyeTexturePaletteEntry>& palettes, std::string& error) {
+    groups.clear();
+    palettes.clear();
+    if (limit == 0) limit = 64;
+    if (limit > 256) limit = 256;
+    if (!cdal_build_supports(cdal::ids::DyeColorGroupInfoManager::sInstance, 0) &&
+        !cdal_build_supports(cdal::ids::PartPrefabDyeTexturePalleteInfoManager::sInstance, 0)) {
+        error = "Dye palette manager IDs unavailable on this build";
+        return false;
+    }
+    DefTableShape shape{};
+    if (!load_def_table_shape(shape, false, error)) return false;
+    std::vector<DyePalettePod> buf(limit);
+    bool any_ok = false;
+    if (cdal_build_supports(cdal::ids::DyeColorGroupInfoManager::sInstance, 0)) {
+        const auto mg = cdal_address(cdal::ids::DyeColorGroupInfoManager::sInstance);
+        uint32_t cnt = 0;
+        if (mg && seh_read_dye_group_pods(mg, &shape, false, buf.data(), static_cast<uint32_t>(limit), cnt) == 0) {
+            any_ok = true;
+            groups.reserve(cnt);
+            for (uint32_t i = 0; i < cnt; ++i) {
+                groups.push_back({buf[i].row, buf[i].key, buf[i].name, buf[i].is_blocked, buf[i].vec_count});
+            }
+        }
+    }
+    if (cdal_build_supports(cdal::ids::PartPrefabDyeTexturePalleteInfoManager::sInstance, 0)) {
+        const auto mp = cdal_address(cdal::ids::PartPrefabDyeTexturePalleteInfoManager::sInstance);
+        uint32_t cnt = 0;
+        if (mp && seh_read_dye_group_pods(mp, &shape, true, buf.data(), static_cast<uint32_t>(limit), cnt) == 0) {
+            any_ok = true;
+            palettes.reserve(cnt);
+            for (uint32_t i = 0; i < cnt; ++i) {
+                palettes.push_back({buf[i].row, static_cast<uint16_t>(buf[i].key), buf[i].name,
+                                    buf[i].is_blocked, buf[i].aux, buf[i].vec_count});
+            }
+        }
+    }
+    if (!any_ok) {
+        error = "dye palette managers not yet loaded";
+        return false;
+    }
+    return true;
+}
+
+bool get_appearance_parts(void*, std::vector<AppearancePartEntry>& out, std::string& error) {
+    out.clear();
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.part_vis_hook && !(state.addr_set_part_vis && state.addr_clear_part_vis)) {
+        error = "appearance part visibility ID unavailable on this build";
+        return false;
+    }
+    std::uintptr_t cur_mesh = 0;
+    uint32_t live_keys[512]{};
+    float live_vis[512]{};
+    uint32_t live_cnt = 0;
+    if (seh_read_player_mesh_set(cur_mesh) && cur_mesh) {
+        (void)seh_enumerate_mesh_set_parts(cur_mesh, live_keys, live_vis, 512u, live_cnt);
+    }
+    if (live_cnt > 0) {
+        SrwExclusiveGuard guard(state.aux_lock);
+        for (uint32_t i = 0; i < live_cnt; ++i) {
+            const uint32_t lk = live_keys[i];
+            if (lk == 0) continue;
+            bool found = false;
+            for (auto& ps : state.parts) {
+                if (ps.key == lk) {
+                    if (live_vis[i] >= 0.0f) ps.last_native = live_vis[i];
+                    found = true;
+                    break;
+                }
+            }
+            if (!found && state.parts.size() < 512) {
+                State::PartState ps{};
+                ps.key = lk;
+                ps.override_mode = -1;
+                ps.last_native = live_vis[i];
+                state.parts.push_back(std::move(ps));
+            }
+        }
+    }
+    std::vector<State::PartState> snap;
+    {
+        SrwSharedGuard guard(state.aux_lock);
+        snap = state.parts;
+    }
+
+    std::vector<std::pair<uint32_t, std::string>> resolved;
+    for (auto& ps : snap) {
+        if (!ps.name_checked && state.addr_indexed_str_table) {
+            char nbuf[256]{};
+            uint16_t nlen = 0;
+            if (seh_lookup_indexed_string_buf(ps.key, nbuf, sizeof nbuf, nlen)) {
+                ps.cached_name.assign(nbuf, nlen);
+            }
+            ps.name_checked = true;
+            resolved.emplace_back(ps.key, ps.cached_name);
+        }
+        AppearancePartEntry e{};
+        e.key = ps.key;
+        e.name = ps.cached_name;
+        e.override_mode = ps.override_mode;
+        e.last_native = ps.last_native;
+        out.push_back(std::move(e));
+    }
+    if (!resolved.empty()) {
+        SrwExclusiveGuard guard(state.aux_lock);
+        for (const auto& r : resolved) {
+            for (auto& ps : state.parts) {
+                if (ps.key == r.first) {
+                    ps.cached_name = r.second;
+                    ps.name_checked = true;
+                    break;
+                }
+            }
+        }
+    }
+    std::sort(out.begin(), out.end(), [](const AppearancePartEntry& a, const AppearancePartEntry& b) {
+        if (a.name != b.name) return a.name < b.name;
+        return a.key < b.key;
+    });
+    return true;
+}
+
+bool set_part_visibility(void*, uint32_t key, int8_t mode, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.part_vis_hook && !(state.addr_set_part_vis && state.addr_clear_part_vis)) {
+        error = "appearance part visibility ID unavailable on this build";
+        return false;
+    }
+    if (key == 0) { error = "part key must be a nonzero integer"; return false; }
+    if (mode < -1 || mode > 1) {
+        error = "mode must be -1 (native), 0 (hide), or 1 (show)";
+        return false;
+    }
+    bool updated = false;
+    uint32_t active_cnt = 0;
+    {
+        SrwExclusiveGuard guard(state.aux_lock);
+        for (auto& ps : state.parts) {
+            if (ps.key == key) {
+                ps.override_mode = mode;
+                updated = true;
+                break;
+            }
+        }
+        if (!updated && state.parts.size() < 512) {
+            State::PartState ps{};
+            ps.key = key;
+            ps.override_mode = mode;
+            state.parts.push_back(std::move(ps));
+            updated = true;
+        }
+        for (const auto& ps : state.parts) {
+            if (ps.override_mode == 0 || ps.override_mode == 1) ++active_cnt;
+        }
+    }
+    if (!updated) {
+        error = "appearance part cache full";
+        return false;
+    }
+    state.active_part_override_count.store(active_cnt, std::memory_order_release);
+    state.part_vis_resync_needed = true;
+    if (state.addr_set_part_vis && state.addr_clear_part_vis && state.time_hook) {
+        TickCommand cmd{};
+        cmd.kind = TickKind::ApplyPartVisibility;
+        cmd.target_key = key;
+        cmd.delta = mode;
+        enqueue_tick_best_effort(cmd);
+    }
+    return true;
+}
+
+bool clear_part_overrides(void*, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.part_vis_hook && !(state.addr_set_part_vis && state.addr_clear_part_vis)) {
+        error = "appearance part visibility ID unavailable on this build";
+        return false;
+    }
+    {
+        SrwExclusiveGuard guard(state.aux_lock);
+        for (auto& ps : state.parts) {
+            ps.override_mode = -1;
+        }
+    }
+    state.active_part_override_count.store(0, std::memory_order_release);
+    state.part_vis_resync_needed = false;
+    if (state.addr_clear_part_vis && state.time_hook) {
+        TickCommand cmd{};
+        cmd.kind = TickKind::ApplyPartVisibility;
+        cmd.target_key = 0;
+        cmd.delta = -1;
+        enqueue_tick_best_effort(cmd);
+    }
+    return true;
+}
+
+bool get_customization_state(void*, CustomizationRecord& out, std::string& error) {
+    out = CustomizationRecord{};
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.cust_mesh_hook && !state.cust_deco_hook) {
+        error = "customization observer IDs unavailable on this build";
+        return false;
+    }
+    SrwSharedGuard guard(state.aux_lock);
+    out.valid = state.cust_valid;
+    out.mesh_parts = state.cust_meshes;
+    out.decorations = state.cust_decos;
+    return true;
+}
+
+bool is_safe_ui_panel_name(std::string_view name) {
+    static constexpr std::string_view kKnownSafePanels[] = {
+        "InventoryEquipmentPanel",
+        "QuestMenuPanel",
+        "QuestMenuPanel2",
+        "SkillTreePanel",
+        "KnowledgePanel2",
+        "LogoutView",
+        "WorldMapView",
+        "ChallengeMenuPanel2",
+        "FactionQuestMenuPanel",
+        "PlayGuideView",
+        "AlertHistoryView",
+        "PetView",
+    };
+    for (const auto& k : kKnownSafePanels) {
+        if (name == k) return true;
+    }
+    AcquireSRWLockShared(&state.aux_lock);
+    bool observed = false;
+    for (uint32_t i = 0; i < state.observed_ui_panel_count; ++i) {
+        if (name.size() == state.observed_ui_panels[i].len &&
+            std::memcmp(state.observed_ui_panels[i].name, name.data(), name.size()) == 0) {
+            observed = true;
+            break;
+        }
+    }
+    ReleaseSRWLockShared(&state.aux_lock);
+    return observed;
+}
+
+bool queue_open_ui_panel(void*, std::string_view panel_name, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (panel_name.empty() || panel_name.size() >= sizeof(TickCommand::panel_name)) {
+        error = "panel_name must be 1..63 characters";
+        return false;
+    }
+    for (char ch : panel_name) {
+        const unsigned char u = static_cast<unsigned char>(ch);
+        if (!((u >= 'A' && u <= 'Z') || (u >= 'a' && u <= 'z') || (u >= '0' && u <= '9') || u == '_')) {
+            error = "panel_name contains invalid characters";
+            return false;
+        }
+    }
+    if (!is_safe_ui_panel_name(panel_name)) {
+        error = "panel_name is not in the known-safe panel allowlist or observed session panels";
+        return false;
+    }
+    if (state.ui_panel_hook && state.time_hook && state.last_ui_panel_mgr.load(std::memory_order_acquire) != 0) {
+        TickCommand cmd{};
+        cmd.kind = TickKind::OpenUiPanel;
+        std::memcpy(cmd.panel_name, panel_name.data(), panel_name.size());
+        cmd.panel_name[panel_name.size()] = '\0';
+        return enqueue_tick(cmd, error);
+    }
+    std::string q_err;
+    if (enqueue_named_ui_panel_via_queue(panel_name, true, q_err)) {
+        return true;
+    }
+    if (!state.ui_panel_hook || !state.time_hook) {
+        error = q_err.empty() ? "UI panel manager ID unavailable on this build" : q_err;
+    } else if (q_err == "UiCommandQueue is unavailable in current UI state") {
+        error = q_err;
+    } else {
+        error = "UI panel manager not yet observed (open any in-game menu once)";
+    }
+    return false;
+}
+
+bool get_observed_ui_panels(void*, std::vector<std::string>& out) {
+    out.clear();
+    if (!state.initialized || !state.ui_panel_hook) return false;
+    SrwSharedGuard guard(state.aux_lock);
+    out.reserve(state.observed_ui_panel_count);
+    for (uint32_t i = 0; i < state.observed_ui_panel_count; ++i) {
+        out.emplace_back(state.observed_ui_panels[i].name, state.observed_ui_panels[i].len);
+    }
+    return true;
+}
+
+void reset_server_queue(void*) {
+    if (state.freecam_froze_anim || state.action_speed_was_active) {
+        (void)seh_write_player_anim_speed(1.0f, 0.05f);
+        state.freecam_froze_anim = false;
+        state.action_speed_was_active = false;
+    }
+    state.time_scale_active.store(false, std::memory_order_release);
+    state.time_scale_value.store(1.0f, std::memory_order_relaxed);
+    state.game_speed_active.store(false, std::memory_order_release);
+    state.game_speed_value.store(1.0f, std::memory_order_relaxed);
+    state.interact_hold_active.store(false, std::memory_order_release);
+    state.interact_hold_seconds.store(0.0f, std::memory_order_relaxed);
+    state.durability_wear_scale.store(1.0f, std::memory_order_release);
+    state.gather_mult.store(1, std::memory_order_release);
+    state.last_gather_insert_ms.store(0, std::memory_order_release);
+    state.last_server_scaled_ms.store(0, std::memory_order_release);
+    state.last_server_scaled_row.store(0xFFFFu, std::memory_order_relaxed);
+    state.last_server_scaled_amt.store(0, std::memory_order_relaxed);
+    state.damage_dealt_scale.store(1.0f, std::memory_order_release);
+    state.damage_taken_scale.store(1.0f, std::memory_order_release);
+    state.stamina_cost_scale.store(1.0f, std::memory_order_release);
+    state.mp_cost_scale.store(1.0f, std::memory_order_release);
+    state.skill_xp_mult.store(1.0f, std::memory_order_release);
+    state.ammo_saving_enabled.store(false, std::memory_order_release);
+    state.infinite_items_mode.store(0, std::memory_order_release);
+    state.flight_freedom_enabled.store(false, std::memory_order_release);
+    state.free_fly_enabled.store(false, std::memory_order_release);
+    state.free_fly_speed.store(25.0f, std::memory_order_relaxed);
+    state.move_speed_scale.store(1.0f, std::memory_order_release);
+    state.jump_scale_val.store(1.0f, std::memory_order_release);
+    state.last_fly_step_qpc.store(0, std::memory_order_release);
+    state.no_timewrap_cooldown_enabled.store(false, std::memory_order_release);
+    state.parry_window_scale.store(1.0f, std::memory_order_release);
+    state.menu_time_scale_active.store(false, std::memory_order_release);
+    state.menu_time_scale_value.store(0.3f, std::memory_order_relaxed);
+    state.camera_fov_active.store(false, std::memory_order_release);
+    state.camera_fov_deg.store(70.0f, std::memory_order_relaxed);
+    state.stealth_enabled.store(false, std::memory_order_release);
+    state.no_wanted_enabled.store(false, std::memory_order_release);
+    state.shop_price_scale.store(1.0f, std::memory_order_release);
+    state.camera_roll_deg.store(0.0f, std::memory_order_release);
+    state.free_cam_enabled.store(false, std::memory_order_release);
+    input_dye_api::set_freecam_block(false);
+    state.main_camera_ptr.store(0, std::memory_order_release);
+    state.free_cam_initialized.store(false, std::memory_order_release);
+    state.freecam_stepped_this_frame.store(false, std::memory_order_release);
+    state.free_cam_speed.store(20.0f, std::memory_order_relaxed);
+    state.last_freecam_qpc.store(0, std::memory_order_release);
+    {
+        const uint64_t seq = state.cam_pose_seq.load(std::memory_order_relaxed);
+        state.cam_pose_seq.store(seq + 1u, std::memory_order_release);
+        state.cam_pose_valid.store(false, std::memory_order_release);
+        state.cam_pose_seq.store(seq + 2u, std::memory_order_release);
+    }
+    state.cam_dir_sign.store(1.0f, std::memory_order_release);
+    state.cam_dir_sign_locked.store(false, std::memory_order_release);
+    state.cam_has_proj.store(false, std::memory_order_release);
+    state.cam_proj_x.store(0.0f, std::memory_order_relaxed);
+    state.cam_proj_y.store(0.0f, std::memory_order_relaxed);
+    vfx_runtime::reset();
+    state.dof_override_active.store(false, std::memory_order_release);
+    state.dof_enabled.store(false, std::memory_order_relaxed);
+    state.dof_focus_dist.store(5.0f, std::memory_order_relaxed);
+    state.dof_focal_len.store(35.0f, std::memory_order_relaxed);
+    state.dof_aperture.store(2.8f, std::memory_order_relaxed);
+    state.dof_bokeh_size.store(4.0f, std::memory_order_relaxed);
+    state.dof_live_valid.store(false, std::memory_order_release);
+    state.map_zoom_valid.store(false, std::memory_order_release);
+    state.map_zoom_scale.store(1.0f, std::memory_order_release);
+    state.craft_cost_scale.store(1.0f, std::memory_order_release);
+    state.item_cooldown_scale.store(1.0f, std::memory_order_release);
+    state.loot_drop_scale.store(1.0f, std::memory_order_release);
+    state.catch_quantity_scale.store(1, std::memory_order_release);
+    state.fish_catch_multiplier.store(1, std::memory_order_release);
+    state.bug_catch_multiplier.store(1, std::memory_order_release);
+    state.trap_chance_scale.store(1.0f, std::memory_order_release);
+    state.parry_range_scale.store(1.0f, std::memory_order_release);
+    bsx::lua::wind_dust_scale.store(1.0f, std::memory_order_release);
+    state.conquest_gauge_scale.store(1.0f, std::memory_order_release);
+    state.boss_rush_limit_scale.store(1.0f, std::memory_order_release);
+    state.pet_loose_loot_blocked.store(false, std::memory_order_release);
+    state.pet_body_loot_blocked.store(false, std::memory_order_release);
+    state.dragon_anywhere_enabled.store(false, std::memory_order_release);
+    state.mount_display_stamina_lock.store(false, std::memory_order_release);
+    state.ignore_wanted_surcharge.store(false, std::memory_order_release);
+    state.minigame_ban_bypass.store(false, std::memory_order_release);
+    state.trails_enabled.store(true, std::memory_order_release);
+    state.last_ui_panel_mgr.store(0, std::memory_order_release);
+    const uint32_t old_pkey = state.player_actor_key.load(std::memory_order_acquire);
+    const std::uintptr_t old_server_actor = state.server_player_actor.load(std::memory_order_acquire);
+    state.client_player_container.store(0, std::memory_order_release);
+    state.server_player_container.store(0, std::memory_order_release);
+    state.client_player_actor.store(0, std::memory_order_release);
+    state.server_player_actor.store(0, std::memory_order_release);
+    state.client_player_char_ctrl.store(0, std::memory_order_release);
+    state.player_actor_key.store(0, std::memory_order_release);
+    state.player_physics_body.store(0, std::memory_order_release);
+    ui_state_observer::reset();
+    audio_api::reset();
+    {
+        SrwExclusiveGuard guard(state.aux_lock);
+        for (auto& ps : state.parts) {
+            ps.override_mode = -1;
+        }
+        state.cust_valid = false;
+        state.cust_meshes.clear();
+        state.cust_decos.clear();
+        state.observed_ui_panel_count = 0;
+    }
+    state.active_part_override_count.store(0, std::memory_order_release);
+    state.last_applied_mesh_set = 0;
+    state.part_vis_resync_needed = false;
+    state.cam_fwd_x.store(0.0f, std::memory_order_relaxed);
+    state.cam_fwd_z.store(1.0f, std::memory_order_relaxed);
+    state.stamina_selector.store(0xFFFFu, std::memory_order_release);
+    state.mp_selector.store(0xFFFFu, std::memory_order_release);
+    state.client_stamina_entry.store(0, std::memory_order_release);
+    state.server_stamina_entry.store(0, std::memory_order_release);
+    state.client_mp_entry.store(0, std::memory_order_release);
+    state.server_mp_entry.store(0, std::memory_order_release);
+    state.last_container_refresh_ms = 0;
+    state.snap_cancel.store(true, std::memory_order_release);
+    state.snap_hold_gravity.store(false, std::memory_order_release);
+    state.snap_active = false;
+    state.snap_has_fallback_y = false;
+    state.snap_fallback_y = 0.0f;
+    state.snap_stable_hits = 0;
+    state.snap_nofall_until_ms.store(0, std::memory_order_release);
+    state.last_nofall_clear_ms = 0;
+
+    state.attack_speed_scale.store(1.0f, std::memory_order_release);
+    state.move_speed_stat_scale.store(1.0f, std::memory_order_release);
+    state.action_speed_scale.store(1.0f, std::memory_order_release);
+    state.last_player_attack_ms.store(0, std::memory_order_release);
+    state.hitstop_deadline_qpc.store(0, std::memory_order_release);
+    state.hitstop_scale.store(0.05f, std::memory_order_relaxed);
+    state.knockback_scale.store(1.0f, std::memory_order_release);
+    state.life_steal_ratio.store(0.0f, std::memory_order_release);
+    state.pending_lifesteal_hp.store(0, std::memory_order_release);
+    state.groggy_scale.store(1.0f, std::memory_order_release);
+    state.hp_regen_scale.store(1.0f, std::memory_order_release);
+    state.stamina_regen_scale.store(1.0f, std::memory_order_release);
+    state.mp_regen_scale.store(1.0f, std::memory_order_release);
+    state.no_fall_damage_desired.store(false, std::memory_order_release);
+    state.day_speed_scale.store(1.0f, std::memory_order_release);
+    state.day_speed_accum = 0.0;
+    state.fast_travel_anywhere_enabled.store(false, std::memory_order_release);
+    state.resolution_scale_active.store(false, std::memory_order_release);
+    state.resolution_scale_value.store(1.0f, std::memory_order_release);
+    state.has_stat_bonuses.store(false, std::memory_order_release);
+    state.stat_bonus_dirty.store(false, std::memory_order_release);
+    bool need_sync_bonuses = false;
+    {
+        SrwExclusiveGuard guard(state.aux_lock);
+        need_sync_bonuses = !state.stat_bonus_desired.empty() || !state.stat_bonus_applied.empty() ||
+                            !state.stat_rate_desired.empty() || !state.stat_rate_applied.empty();
+        state.stat_bonus_desired.clear();
+        state.stat_rate_desired.clear();
+    }
+
+    SrwExclusiveGuard guard(state.lock);
+    state.head = 0;
+    state.count = 0;
+    if (need_sync_bonuses && state.initialized && old_pkey != 0 && old_server_actor != 0) {
+        Command sc{};
+        sc.kind = CmdKind::SyncStatBonuses;
+        state.queue[state.count++] = sc;
+    }
+    if (state.fall_damage_applied_key != 0 && state.initialized) {
+        Command fc{};
+        fc.kind = CmdKind::SyncFallDamage;
+        state.queue[state.count++] = fc;
+    }
+    state.queued_count.store(state.count, std::memory_order_release);
+    state.tick_head = 0;
+    state.tick_count = 0;
+    if (state.weather_ready && state.weather_override_active.load(std::memory_order_acquire)) {
+        state.tick_queue[state.tick_count++] = {TickKind::ResetWeather};
+    }
+    if (state.res_orig_captured.load(std::memory_order_acquire) &&
+        state.render_device_ptr.load(std::memory_order_acquire) != 0) {
+        TickCommand rc{};
+        rc.kind = TickKind::ApplyResolutionScale;
+        rc.scalar = state.resolution_scale_orig.load(std::memory_order_acquire);
+        state.tick_queue[state.tick_count++] = rc;
+    }
+    state.tick_queued_count.store(state.tick_count, std::memory_order_release);
+}
+
+bool writable_target(std::uintptr_t addr, std::size_t bytes) noexcept {
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (!addr || VirtualQuery(reinterpret_cast<const void*>(addr), &mbi, sizeof mbi) != sizeof mbi) return false;
+    if (mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS))) return false;
+    const DWORD rw = mbi.Protect & 0xFFu;
+    if (rw != PAGE_READWRITE && rw != PAGE_WRITECOPY && rw != PAGE_EXECUTE_READWRITE && rw != PAGE_EXECUTE_WRITECOPY)
+        return false;
+    const auto region_end = reinterpret_cast<std::uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+    return addr + bytes <= region_end;
+}
+
+int seh_item_tweak_op(uint16_t row, bool write, bool set_stack, int64_t& max_stack,
+                      bool set_dur, uint16_t& max_dur) noexcept {
+    std::uintptr_t base = 0;
+    const int rc = seh_resolve_item_info_row(&state.item_lookup, row, base);
+    if (rc != 0) return rc;
+    __try {
+        if (state.off_item_max_stack) {
+            const auto saddr = base + state.off_item_max_stack;
+            int64_t cur = 0;
+            if (!seh_copy(&cur, reinterpret_cast<const void*>(saddr), sizeof cur)) return 2;
+            if (write && set_stack) {
+                if (!writable_target(saddr, sizeof(int64_t))) return 3;
+                *reinterpret_cast<int64_t*>(saddr) = max_stack;
+            } else if (!write) {
+                max_stack = cur;
+            }
+        }
+        if (state.off_item_max_dur) {
+            const auto daddr = base + state.off_item_max_dur;
+            uint16_t cur = 0;
+            if (!seh_copy(&cur, reinterpret_cast<const void*>(daddr), sizeof cur)) return 2;
+            if (write && set_dur) {
+                if (!writable_target(daddr, sizeof(uint16_t))) return 3;
+                *reinterpret_cast<uint16_t*>(daddr) = max_dur;
+            } else if (!write) {
+                max_dur = cur;
+            }
+        }
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+bool read_item_tweak(void*, uint16_t row, int64_t& max_stack, uint16_t& max_durability, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.item_lookup.ready()) { error = "ItemInfoManager lookup IDs unavailable on this build"; return false; }
+    if (!state.off_item_max_stack && !state.off_item_max_dur) { error = "ItemInfo tweak offsets unavailable on this build"; return false; }
+    max_stack = 0; max_durability = 0;
+    const int rc = seh_item_tweak_op(row, false, false, max_stack, false, max_durability);
+    if (rc == 1) { error = "item row not loaded in ItemInfoManager"; return false; }
+    if (rc != 0) { error = "failed reading ItemInfo fields"; return false; }
+    return true;
+}
+
+bool write_item_tweak(void*, uint16_t row, bool set_stack, int64_t max_stack,
+                      bool set_durability, uint16_t max_durability, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.item_lookup.ready()) { error = "ItemInfoManager lookup IDs unavailable on this build"; return false; }
+    if (set_stack && !state.off_item_max_stack) { error = "ItemInfo::MaxStackCount ID unavailable on this build"; return false; }
+    if (set_durability && !state.off_item_max_dur) { error = "ItemInfo::MaxDurability ID unavailable on this build"; return false; }
+    if (set_stack && (max_stack < 1 || max_stack > 1000000000LL)) { error = "max_stack must be 1..1000000000"; return false; }
+    int64_t s = max_stack;
+    uint16_t d = max_durability;
+    const int rc = seh_item_tweak_op(row, true, set_stack, s, set_durability, d);
+    if (rc == 1) { error = "item row not loaded in ItemInfoManager"; return false; }
+    if (rc == 3) { error = "ItemInfo definition row memory is not writable"; return false; }
+    if (rc != 0) { error = "failed writing ItemInfo fields"; return false; }
+    return true;
+}
+
+int seh_item_cooldown_op(const ItemLookupEnv* env, std::uintptr_t off_cool, std::uintptr_t addr_diff_dword,
+                           uint16_t row, bool write, int64_t triplet[3], int64_t& active_ms) noexcept {
+    std::uintptr_t base = 0;
+    const int rc = seh_resolve_item_info_row(env, row, base);
+    if (rc != 0) return rc;
+    __try {
+        uint32_t diff_idx = 0;
+        if (addr_diff_dword) {
+            uint32_t dv = 0;
+            if (seh_copy(&dv, reinterpret_cast<const void*>(addr_diff_dword), sizeof dv) && dv <= 2) {
+                diff_idx = dv;
+            }
+        }
+        std::uintptr_t storage = 0;
+        if (off_cool == 0x2C8) {
+            storage = base + off_cool;
+        } else {
+            std::uintptr_t ptr = 0;
+            if (!seh_copy(&ptr, reinterpret_cast<const void*>(base + off_cool), sizeof ptr)) return 2;
+            if (!ptr) return 4; // uses shared fallback storage when null
+            storage = ptr;
+        }
+        if (!write) {
+            if (!seh_copy(triplet, reinterpret_cast<const void*>(storage), 3 * sizeof(int64_t))) return 2;
+            active_ms = triplet[diff_idx];
+        } else {
+            if (!writable_target(storage, 3 * sizeof(int64_t))) return 3;
+            for (std::size_t k = 0; k < 3; ++k) {
+                *reinterpret_cast<int64_t*>(storage + k * sizeof(int64_t)) = triplet[k];
+            }
+        }
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+bool read_item_cooldown(void*, uint16_t row, int64_t out_triplet[3], int64_t& out_active_ms, std::string& error) {
+    out_triplet[0] = out_triplet[1] = out_triplet[2] = 0;
+    out_active_ms = 0;
+    ItemLookupEnv env = state.item_lookup;
+    if (!env.ready()) (void)load_item_lookup_env(env);
+    std::uintptr_t off_cool = state.off_item_cooldown;
+    std::uintptr_t addr_diff = state.addr_difficulty_dword;
+    if (!off_cool && cdal_build_supports(cdal::ids::ItemInfo::CooldownTripletStorage, 0)) {
+        uint64_t v = 0;
+        if (cdal_value(cdal::ids::ItemInfo::CooldownTripletStorage, &v) == CDAL_OK && v <= 0x10000)
+            off_cool = static_cast<std::uintptr_t>(v);
+    }
+    if (!addr_diff && cdal_build_supports(cdal::ids::ConditionData_GetDifficultyOption::ComparedDword, 0))
+        addr_diff = cdal_address(cdal::ids::ConditionData_GetDifficultyOption::ComparedDword);
+    if (!env.ready()) { error = "ItemInfoManager lookup IDs unavailable on this build"; return false; }
+    if (!off_cool) { error = "ItemInfo::CooldownTripletStorage ID unavailable on this build"; return false; }
+    const int rc = seh_item_cooldown_op(&env, off_cool, addr_diff, row, false, out_triplet, out_active_ms);
+    if (rc == 1) { error = "item row not loaded in ItemInfoManager"; return false; }
+    if (rc == 4) { error = "item has no per-item cooldown storage (uses shared fallback)"; return false; }
+    if (rc != 0) { error = "failed reading ItemInfo cooldown"; return false; }
+    return true;
+}
+
+bool write_item_cooldown(void*, uint16_t row, const int64_t triplet[3], std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.item_lookup.ready()) { error = "ItemInfoManager lookup IDs unavailable on this build"; return false; }
+    if (!state.off_item_cooldown) { error = "ItemInfo::CooldownTripletStorage ID unavailable on this build"; return false; }
+    int64_t buf[3]{triplet[0], triplet[1], triplet[2]};
+    int64_t unused = 0;
+    const int rc = seh_item_cooldown_op(
+        &state.item_lookup, state.off_item_cooldown, state.addr_difficulty_dword, row, true, buf, unused);
+    if (rc == 1) { error = "item row not loaded in ItemInfoManager"; return false; }
+    if (rc == 3) { error = "ItemInfo cooldown storage memory is not writable"; return false; }
+    if (rc == 4) { error = "item has no per-item cooldown storage (uses shared fallback)"; return false; }
+    if (rc != 0) { error = "failed writing ItemInfo cooldown"; return false; }
+    return true;
+}
+std::string server_diagnostics(void*) {
+    if (!state.initialized) return {};
+    std::string out = state.install_diag_summary;
+    const auto stam_sel = state.stamina_selector.load(std::memory_order_acquire);
+    const auto pbody = state.player_physics_body.load(std::memory_order_acquire);
+    char buf[160];
+    std::snprintf(buf, sizeof buf, "hooks(stam_rate=%d stam_delta=%d oneoff=%d move=%d stam_sel=%u pbody=%d)",
+                  state.stat_rate_hook ? 1 : 0, state.stat_delta_hook ? 1 : 0,
+                  state.skill_oneoff_hook ? 1 : 0, state.movement_hook ? 1 : 0,
+                  static_cast<unsigned>(stam_sel), pbody ? 1 : 0);
+    if (!out.empty()) out += "; ";
+    out += buf;
+    return out;
+}
+
+struct ItemSearchLayoutPod {
+    std::uintptr_t table_global = 0;
+    std::uintptr_t expected_vtable = 0;
+    std::uintptr_t empty_row_global = 0;
+    std::uintptr_t text_pool_global = 0;
+    std::uintptr_t off_capacity = 0;
+    std::uintptr_t off_dir = 0;
+    std::uintptr_t stride = 0;
+    std::uintptr_t off_entry_row = 0;
+    std::uintptr_t off_key = 0;
+    std::uintptr_t off_internal = 0;
+    bool name_in_entry = false;
+    std::uintptr_t off_display = 0;
+    std::uintptr_t off_max_stack = 0;
+    std::uintptr_t off_max_dur = 0;
+    std::uintptr_t off_dyeable = 0;
+    std::uintptr_t off_cooldown = 0;
+    std::uintptr_t addr_difficulty = 0;
+};
+
+struct ItemSlotPod {
+    uint32_t key = 0;
+    int64_t max_stack = 0;
+    uint16_t max_durability = 0;
+    bool dyeable = false;
+    bool has_cooldown = false;
+    int64_t cooldown_ms = 0;
+    char internal_name[257]{};
+    char display_name[257]{};
+};
+
+int seh_read_item_table_header(const ItemSearchLayoutPod* lay, uint32_t& out_capacity,
+                               std::uintptr_t& out_rows, std::uintptr_t& out_empty,
+                               std::uintptr_t& out_pool, uint32_t& out_pool_size) noexcept {
+    __try {
+        out_capacity = 0;
+        out_rows = 0;
+        out_empty = 0;
+        out_pool = 0;
+        out_pool_size = 0;
+        std::uintptr_t table = 0, vt = 0;
+        if (!seh_copy(&table, reinterpret_cast<const void*>(lay->table_global), sizeof table) || !table) return 1;
+        if (!seh_copy(&vt, reinterpret_cast<const void*>(table), sizeof vt) || vt != lay->expected_vtable) return 2;
+        if (!seh_copy(&out_empty, reinterpret_cast<const void*>(lay->empty_row_global), sizeof out_empty)) return 2;
+        if (!seh_copy(&out_capacity, reinterpret_cast<const void*>(table + lay->off_capacity), sizeof out_capacity)) return 2;
+        if (!seh_copy(&out_rows, reinterpret_cast<const void*>(table + lay->off_dir), sizeof out_rows) || !out_rows) return 1;
+        if (lay->text_pool_global) {
+            std::uintptr_t mgr = 0;
+            if (seh_copy(&mgr, reinterpret_cast<const void*>(lay->text_pool_global), sizeof mgr) && mgr) {
+                (void)seh_copy(&out_pool, reinterpret_cast<const void*>(mgr + 0x58), sizeof out_pool);
+                (void)seh_copy(&out_pool_size, reinterpret_cast<const void*>(mgr + 0x60), sizeof out_pool_size);
+            }
+        }
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+int seh_read_cstr_bounded(std::uintptr_t addr, char* out, std::size_t cap) noexcept {
+    __try {
+        if (!addr || cap < 2) return 0;
+        for (std::size_t i = 0; i < cap - 1; ++i) {
+            char ch = 0;
+            if (!seh_copy(&ch, reinterpret_cast<const void*>(addr + i), 1)) return 0;
+            out[i] = ch;
+            if (ch == 0) return 1;
+        }
+        out[cap - 1] = 0;
+        return 1;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
+int seh_read_item_slot(const ItemSearchLayoutPod* lay, std::uintptr_t rows, std::uintptr_t empty_row,
+                       std::uintptr_t pool, uint32_t pool_size, uint32_t index, ItemSlotPod* out) noexcept {
+    __try {
+        *out = {};
+        std::uintptr_t row_ptr = 0;
+        const std::uintptr_t entry_addr = rows + static_cast<std::uintptr_t>(index) * lay->stride;
+        if (!seh_copy(&row_ptr, reinterpret_cast<const void*>(entry_addr + lay->off_entry_row), sizeof row_ptr)) return 2;
+        if (!row_ptr || row_ptr == empty_row) return 1;
+        if (!seh_copy(&out->key, reinterpret_cast<const void*>(row_ptr + lay->off_key), sizeof out->key)) return 2;
+        const std::uintptr_t name_addr = (lay->name_in_entry ? entry_addr : row_ptr) + lay->off_internal;
+        std::uintptr_t holder = 0, chars = 0;
+        if (seh_copy(&holder, reinterpret_cast<const void*>(name_addr), sizeof holder) && holder &&
+            seh_copy(&chars, reinterpret_cast<const void*>(holder), sizeof chars) && chars) {
+            if (!seh_read_cstr_bounded(chars, out->internal_name, sizeof out->internal_name)) {
+                out->internal_name[0] = 0;
+            }
+        }
+        if (lay->off_display && pool && pool_size > 0) {
+            std::uintptr_t provider = 0;
+            uint32_t str_off = 0;
+            if (seh_copy(&provider, reinterpret_cast<const void*>(row_ptr + lay->off_display), sizeof provider) && provider &&
+                seh_copy(&str_off, reinterpret_cast<const void*>(provider + 0x18), sizeof str_off) && str_off < pool_size) {
+                const std::size_t avail = static_cast<std::size_t>(pool_size - str_off);
+                const std::size_t cap = avail < sizeof(out->display_name) ? avail : sizeof(out->display_name);
+                if (!seh_read_cstr_bounded(pool + str_off, out->display_name, cap)) {
+                    out->display_name[0] = 0;
+                }
+            }
+        }
+        if (lay->off_max_stack) {
+            int64_t ms = 0;
+            if (seh_copy(&ms, reinterpret_cast<const void*>(row_ptr + lay->off_max_stack), sizeof ms)) out->max_stack = ms;
+        }
+        if (lay->off_max_dur) {
+            uint16_t md = 0;
+            if (seh_copy(&md, reinterpret_cast<const void*>(row_ptr + lay->off_max_dur), sizeof md)) out->max_durability = md;
+        }
+        if (lay->off_dyeable) {
+            uint8_t dy = 0;
+            if (seh_copy(&dy, reinterpret_cast<const void*>(row_ptr + lay->off_dyeable), sizeof dy)) out->dyeable = dy != 0;
+        }
+        if (lay->off_cooldown) {
+            uint32_t diff = 0;
+            if (lay->addr_difficulty) {
+                uint32_t dv = 0;
+                if (seh_copy(&dv, reinterpret_cast<const void*>(lay->addr_difficulty), sizeof dv) && dv <= 2) diff = dv;
+            }
+            std::uintptr_t storage = 0;
+            if (lay->off_cooldown == 0x2C8) {
+                storage = row_ptr + lay->off_cooldown;
+            } else {
+                std::uintptr_t ptr = 0;
+                if (seh_copy(&ptr, reinterpret_cast<const void*>(row_ptr + lay->off_cooldown), sizeof ptr) && ptr) {
+                    storage = ptr;
+                }
+            }
+            if (storage) {
+                int64_t ms = 0;
+                if (seh_copy(&ms, reinterpret_cast<const void*>(
+                                      storage + static_cast<std::uintptr_t>(diff) * sizeof(int64_t)), sizeof ms)) {
+                    out->has_cooldown = true;
+                    out->cooldown_ms = ms;
+                }
+            }
+        }
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+bool ascii_icontains(std::string_view haystack, std::string_view needle) noexcept {
+    if (needle.empty()) return true;
+    auto lower = [](unsigned char c) noexcept -> unsigned char {
+        return (c >= 'A' && c <= 'Z') ? static_cast<unsigned char>(c + ('a' - 'A')) : c;
+    };
+    return std::search(haystack.begin(), haystack.end(), needle.begin(), needle.end(),
+                       [&](char a, char b) noexcept {
+                           return lower(static_cast<unsigned char>(a)) == lower(static_cast<unsigned char>(b));
+                       }) != haystack.end();
+}
+
+bool search_items(void*, std::string_view query, std::size_t limit,
+                  std::vector<ItemSearchHit>& out, std::string& error) {
+    out.clear();
+    if (limit == 0) limit = 50;
+    if (limit > 100) limit = 100;
+
+    auto req_addr = [&](uint32_t id, std::uintptr_t& dst) -> bool {
+        if (!cdal_build_supports(id, 0)) return false;
+        dst = cdal_address(id);
+        return dst != 0;
+    };
+    auto req_val = [&](uint32_t id, std::uintptr_t& dst) -> bool {
+        uint64_t v = 0;
+        if (!cdal_build_supports(id, 0) || cdal_value(id, &v) != CDAL_OK || v > 0x10000) return false;
+        dst = static_cast<std::uintptr_t>(v);
+        return true;
+    };
+
+    ItemSearchLayoutPod lay{};
+    DefTableShape shape{};
+    if (!req_addr(cdal::ids::ItemInfoManager::sInstance, lay.table_global) ||
+        !req_addr(cdal::ids::pa::ItemInfoManager::vftable, lay.expected_vtable) ||
+        !req_addr(cdal::ids::ItemInfoManager::sEmptyRow, lay.empty_row_global) ||
+        !req_val(cdal::ids::DefinitionRow::Key, lay.off_key) ||
+        !load_def_table_shape(shape, true, error)) {
+        if (error.empty()) error = "ItemInfoManager definition table IDs unavailable on this build";
+        return false;
+    }
+    lay.off_capacity = shape.off_capacity;
+    lay.off_dir = shape.off_dir;
+    lay.stride = shape.stride;
+    lay.off_entry_row = shape.off_entry_row;
+    lay.off_internal = shape.off_name;
+    lay.name_in_entry = shape.name_in_entry;
+
+    (void)req_addr(cdal::ids::Localization::sTextPoolManager, lay.text_pool_global);
+    (void)req_val(cdal::ids::ItemInfo::DisplayName, lay.off_display);
+    (void)req_val(cdal::ids::ItemInfo::MaxStackCount, lay.off_max_stack);
+    (void)req_val(cdal::ids::ItemInfo::MaxDurability, lay.off_max_dur);
+    (void)req_val(cdal::ids::ItemInfo::IsDyeable, lay.off_dyeable);
+    (void)req_val(cdal::ids::ItemInfo::CooldownTripletStorage, lay.off_cooldown);
+    (void)req_addr(cdal::ids::ConditionData_GetDifficultyOption::ComparedDword, lay.addr_difficulty);
+
+    uint32_t capacity = 0, pool_size = 0;
+    std::uintptr_t rows = 0, empty_row = 0, pool = 0;
+    const int hrc = seh_read_item_table_header(&lay, capacity, rows, empty_row, pool, pool_size);
+    if (hrc != 0 || capacity == 0 || capacity > 65535) {
+        error = hrc == 1 ? "ItemInfoManager table not loaded yet" : "failed reading ItemInfoManager header";
+        return false;
+    }
+
+    while (!query.empty() && (query.front() == ' ' || query.front() == '\t')) query.remove_prefix(1);
+    while (!query.empty() && (query.back() == ' ' || query.back() == '\t')) query.remove_suffix(1);
+    bool has_num = !query.empty();
+    uint64_t q_num = 0;
+    for (char c : query) {
+        if (c < '0' || c > '9') { has_num = false; break; }
+        q_num = q_num * 10 + static_cast<uint64_t>(c - '0');
+        if (q_num > 4294967295ULL) { has_num = false; break; }
+    }
+
+    const ULONGLONG t_start = GetTickCount64();
+    ItemSlotPod pod{};
+    std::size_t pushed = 0;
+    auto consider_slot = [&](uint32_t idx) -> bool {
+        if (seh_read_item_slot(&lay, rows, empty_row, pool, pool_size, idx, &pod) != 0) return false;
+        const bool match = query.empty() ||
+            (has_num && (idx == q_num || pod.key == q_num)) ||
+            ascii_icontains(pod.internal_name, query) ||
+            ascii_icontains(pod.display_name, query);
+        if (!match) return false;
+        for (const auto& existing : out) {
+            if (existing.row == static_cast<uint16_t>(idx)) return false;
+        }
+        ItemSearchHit hit;
+        hit.row = static_cast<uint16_t>(idx);
+        hit.key = pod.key;
+        hit.internal_name = pod.internal_name;
+        hit.display_name = pod.display_name;
+        hit.max_stack = pod.max_stack;
+        hit.max_durability = pod.max_durability;
+        hit.dyeable = pod.dyeable;
+        hit.has_cooldown = pod.has_cooldown;
+        hit.cooldown_ms = pod.cooldown_ms;
+        out.push_back(std::move(hit));
+        ++pushed;
+        return pushed >= limit;
+    };
+
+    if (has_num && q_num < capacity) {
+        if (consider_slot(static_cast<uint32_t>(q_num))) return true;
+    }
+    for (uint32_t i = 0; i < capacity; ++i) {
+        if ((i & 255u) == 0 && (GetTickCount64() - t_start) > 25ULL) break;
+        if (consider_slot(i)) break;
+    }
+    return true;
+}
+
+struct GenericTableLayoutPod {
+    uint8_t kind = 0;
+    uint8_t key_size = 4;
+    std::uintptr_t table_global = 0;
+    std::uintptr_t expected_vtable = 0;
+    std::uintptr_t empty_row_global = 0;
+    std::uintptr_t text_pool_global = 0;
+    std::uintptr_t off_capacity = 0;
+    std::uintptr_t off_dir = 0;
+    std::uintptr_t stride = 0;
+    std::uintptr_t off_entry_row = 0;
+    std::uintptr_t off_key = 0;
+    std::uintptr_t off_internal = 0;
+    bool name_in_entry = false;
+    std::uintptr_t off_display = 0;
+    std::uintptr_t off_char_is_farm_animal = 0;
+    std::uintptr_t off_char_status_group = 0;
+    std::uintptr_t off_skill_apply_type = 0;
+    std::uintptr_t off_buff_use_global_timer = 0;
+    std::uintptr_t off_buff_min_level = 0;
+    std::uintptr_t off_buff_max_level = 0;
+    std::uintptr_t off_store_is_blocked = 0;
+    std::uintptr_t off_store_fixed_price = 0;
+    std::uintptr_t off_store_type = 0;
+    std::uintptr_t off_store_reduce_looted = 0;
+    std::uintptr_t off_store_reset_day = 0;
+    std::uintptr_t off_store_reset_hour = 0;
+    std::uintptr_t off_store_sellable_stock = 0;
+    std::uintptr_t off_store_buyable_stock = 0;
+    std::uintptr_t off_store_sell_percents = 0;
+    std::uintptr_t off_craft_is_blocked = 0;
+    std::uintptr_t off_craft_group_row = 0;
+    std::uintptr_t off_craft_fail_item = 0;
+    std::uintptr_t off_recipe_craft_tool = 0;
+    std::uintptr_t off_recipe_knowledge = 0;
+    std::uintptr_t off_recipe_consume_type = 0;
+    std::uintptr_t off_recipe_apply_enchant = 0;
+    std::uintptr_t off_recipe_fixed_mats = 0;
+    std::uintptr_t off_fixed_mat_count = 0;
+    std::uintptr_t off_item_category_row = 0;
+    std::uintptr_t off_item_type = 0;
+    std::uintptr_t off_item_max_stack = 0;
+    std::uintptr_t off_item_max_durability = 0;
+    std::uintptr_t off_item_dyeable = 0;
+};
+
+struct GenericSlotPod {
+    uint32_t row = 0;
+    uint32_t key = 0;
+    char internal_name[257]{};
+    char display_name[257]{};
+    bool has_is_farm_animal = false;
+    bool is_farm_animal = false;
+    bool has_status_group_row = false;
+    uint16_t status_group_row = 0;
+    bool has_apply_type = false;
+    uint8_t apply_type = 0;
+    bool has_use_global_timer = false;
+    bool use_global_timer = false;
+    bool has_min_level = false;
+    int32_t min_level = 0;
+    bool has_max_level = false;
+    int32_t max_level = 0;
+    bool has_is_blocked = false;
+    bool is_blocked = false;
+    bool has_fixed_price = false;
+    bool fixed_price = false;
+    bool has_store_type = false;
+    uint8_t store_type = 0;
+    bool has_reduce_price_by_looted_dead_body = false;
+    bool reduce_price_by_looted_dead_body = false;
+    bool has_reset_day = false;
+    int32_t reset_day = 0;
+    bool has_reset_hour = false;
+    int32_t reset_hour = 0;
+    bool has_sellable_stock_count = false;
+    int32_t sellable_stock_count = 0;
+    bool has_buyable_stock_count = false;
+    int32_t buyable_stock_count = 0;
+    bool has_sell_percents = false;
+    int64_t sell_percents = 0;
+    bool has_craft_tool_group_row = false;
+    uint16_t craft_tool_group_row = 0;
+    bool has_fail_item_row = false;
+    uint16_t fail_item_row = 0;
+    bool has_craft_tool_row = false;
+    uint16_t craft_tool_row = 0;
+    bool has_required_knowledge_row = false;
+    uint16_t required_knowledge_row = 0;
+    bool has_item_consume_type = false;
+    uint8_t item_consume_type = 0;
+    bool has_apply_enchant_level = false;
+    bool apply_enchant_level = false;
+    bool has_fixed_material_count = false;
+    uint32_t fixed_material_count = 0;
+    bool has_category_row = false;
+    uint16_t category_row = 0;
+    bool has_item_type = false;
+    uint8_t item_type = 0;
+    bool has_max_stack = false;
+    int64_t max_stack = 0;
+    bool has_max_durability = false;
+    uint16_t max_durability = 0;
+    bool has_dyeable = false;
+    bool dyeable = false;
+};
+
+int seh_read_generic_table_header(const GenericTableLayoutPod* lay, uint32_t& out_capacity,
+                                   std::uintptr_t& out_rows, std::uintptr_t& out_empty,
+                                   std::uintptr_t& out_pool, uint32_t& out_pool_size) noexcept {
+    __try {
+        out_capacity = 0;
+        out_rows = 0;
+        out_empty = 0;
+        out_pool = 0;
+        out_pool_size = 0;
+        std::uintptr_t table = 0;
+        if (!seh_copy(&table, reinterpret_cast<const void*>(lay->table_global), sizeof table) || !table) return 1;
+        if (lay->expected_vtable) {
+            std::uintptr_t vt = 0;
+            if (!seh_copy(&vt, reinterpret_cast<const void*>(table), sizeof vt) || vt != lay->expected_vtable) return 2;
+        }
+        if (lay->empty_row_global) {
+            (void)seh_copy(&out_empty, reinterpret_cast<const void*>(lay->empty_row_global), sizeof out_empty);
+        }
+        if (!seh_copy(&out_capacity, reinterpret_cast<const void*>(table + lay->off_capacity), sizeof out_capacity)) return 2;
+        if (!seh_copy(&out_rows, reinterpret_cast<const void*>(table + lay->off_dir), sizeof out_rows) || !out_rows) return 1;
+        if (lay->text_pool_global) {
+            std::uintptr_t mgr = 0;
+            if (seh_copy(&mgr, reinterpret_cast<const void*>(lay->text_pool_global), sizeof mgr) && mgr) {
+                (void)seh_copy(&out_pool, reinterpret_cast<const void*>(mgr + 0x58), sizeof out_pool);
+                (void)seh_copy(&out_pool_size, reinterpret_cast<const void*>(mgr + 0x60), sizeof out_pool_size);
+            }
+        }
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+int seh_read_generic_slot(const GenericTableLayoutPod* lay, std::uintptr_t rows, std::uintptr_t empty_row,
+                          std::uintptr_t pool, uint32_t pool_size, uint32_t index, GenericSlotPod* out) noexcept {
+    __try {
+        *out = {};
+        out->row = index;
+        std::uintptr_t row_ptr = 0;
+        const std::uintptr_t entry_addr = rows + static_cast<std::uintptr_t>(index) * lay->stride;
+        if (!seh_copy(&row_ptr, reinterpret_cast<const void*>(entry_addr + lay->off_entry_row), sizeof row_ptr)) return 2;
+        if (!row_ptr || (empty_row && row_ptr == empty_row)) return 1;
+        if (lay->key_size == 2) {
+            uint16_t k16 = 0;
+            if (!seh_copy(&k16, reinterpret_cast<const void*>(row_ptr + lay->off_key), sizeof k16)) return 2;
+            out->key = k16;
+        } else {
+            uint32_t k32 = 0;
+            if (!seh_copy(&k32, reinterpret_cast<const void*>(row_ptr + lay->off_key), sizeof k32)) return 2;
+            out->key = k32;
+        }
+        const std::uintptr_t name_addr = (lay->name_in_entry ? entry_addr : row_ptr) + lay->off_internal;
+        std::uintptr_t holder = 0, chars = 0;
+        if (seh_copy(&holder, reinterpret_cast<const void*>(name_addr), sizeof holder) && holder &&
+            seh_copy(&chars, reinterpret_cast<const void*>(holder), sizeof chars) && chars) {
+            if (!seh_read_cstr_bounded(chars, out->internal_name, sizeof out->internal_name)) {
+                out->internal_name[0] = 0;
+            }
+        }
+        if (lay->off_display && pool && pool_size > 0) {
+            std::uintptr_t provider = 0;
+            uint32_t str_off = 0;
+            if (seh_copy(&provider, reinterpret_cast<const void*>(row_ptr + lay->off_display), sizeof provider) && provider &&
+                seh_copy(&str_off, reinterpret_cast<const void*>(provider + 0x18), sizeof str_off) && str_off < pool_size) {
+                const std::size_t avail = static_cast<std::size_t>(pool_size - str_off);
+                const std::size_t cap = avail < sizeof(out->display_name) ? avail : sizeof(out->display_name);
+                if (!seh_read_cstr_bounded(pool + str_off, out->display_name, cap)) {
+                    out->display_name[0] = 0;
+                }
+            }
+        }
+        if (lay->off_char_is_farm_animal) {
+            uint8_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_char_is_farm_animal), sizeof v)) {
+                out->has_is_farm_animal = true;
+                out->is_farm_animal = v != 0;
+            }
+        }
+        if (lay->off_char_status_group) {
+            uint16_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_char_status_group), sizeof v)) {
+                out->has_status_group_row = true;
+                out->status_group_row = v;
+            }
+        }
+        if (lay->off_skill_apply_type) {
+            uint8_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_skill_apply_type), sizeof v)) {
+                out->has_apply_type = true;
+                out->apply_type = v;
+            }
+        }
+        if (lay->off_buff_use_global_timer) {
+            uint8_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_buff_use_global_timer), sizeof v)) {
+                out->has_use_global_timer = true;
+                out->use_global_timer = v != 0;
+            }
+        }
+        if (lay->off_buff_min_level) {
+            int32_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_buff_min_level), sizeof v)) {
+                out->has_min_level = true;
+                out->min_level = v;
+            }
+        }
+        if (lay->off_buff_max_level) {
+            int32_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_buff_max_level), sizeof v)) {
+                out->has_max_level = true;
+                out->max_level = v;
+            }
+        }
+        if (lay->off_store_is_blocked) {
+            uint8_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_store_is_blocked), sizeof v)) {
+                out->has_is_blocked = true;
+                out->is_blocked = v != 0;
+            }
+        }
+        if (lay->off_store_fixed_price) {
+            uint8_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_store_fixed_price), sizeof v)) {
+                out->has_fixed_price = true;
+                out->fixed_price = v != 0;
+            }
+        }
+        if (lay->off_store_type) {
+            uint8_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_store_type), sizeof v)) {
+                out->has_store_type = true;
+                out->store_type = v;
+            }
+        }
+        if (lay->off_store_reduce_looted) {
+            uint8_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_store_reduce_looted), sizeof v)) {
+                out->has_reduce_price_by_looted_dead_body = true;
+                out->reduce_price_by_looted_dead_body = v != 0;
+            }
+        }
+        if (lay->off_store_reset_day) {
+            int32_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_store_reset_day), sizeof v)) {
+                out->has_reset_day = true;
+                out->reset_day = v;
+            }
+        }
+        if (lay->off_store_reset_hour) {
+            int32_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_store_reset_hour), sizeof v)) {
+                out->has_reset_hour = true;
+                out->reset_hour = v;
+            }
+        }
+        if (lay->off_store_sellable_stock) {
+            int32_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_store_sellable_stock), sizeof v)) {
+                out->has_sellable_stock_count = true;
+                out->sellable_stock_count = v;
+            }
+        }
+        if (lay->off_store_buyable_stock) {
+            int32_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_store_buyable_stock), sizeof v)) {
+                out->has_buyable_stock_count = true;
+                out->buyable_stock_count = v;
+            }
+        }
+        if (lay->off_store_sell_percents) {
+            int64_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_store_sell_percents), sizeof v)) {
+                out->has_sell_percents = true;
+                out->sell_percents = v;
+            }
+        }
+        if (lay->off_craft_is_blocked) {
+            uint8_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_craft_is_blocked), sizeof v)) {
+                out->has_is_blocked = true;
+                out->is_blocked = v != 0;
+            }
+        }
+        if (lay->off_craft_group_row) {
+            uint16_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_craft_group_row), sizeof v)) {
+                out->has_craft_tool_group_row = true;
+                out->craft_tool_group_row = v;
+            }
+        }
+        if (lay->off_craft_fail_item) {
+            uint16_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_craft_fail_item), sizeof v)) {
+                out->has_fail_item_row = true;
+                out->fail_item_row = v;
+            }
+        }
+        if (lay->off_recipe_craft_tool) {
+            uint16_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_recipe_craft_tool), sizeof v)) {
+                out->has_craft_tool_row = true;
+                out->craft_tool_row = v;
+            }
+        }
+        if (lay->off_recipe_knowledge) {
+            uint16_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_recipe_knowledge), sizeof v)) {
+                out->has_required_knowledge_row = true;
+                out->required_knowledge_row = v;
+            }
+        }
+        if (lay->off_recipe_consume_type) {
+            uint8_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_recipe_consume_type), sizeof v)) {
+                out->has_item_consume_type = true;
+                out->item_consume_type = v;
+            }
+        }
+        if (lay->off_recipe_apply_enchant) {
+            uint8_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_recipe_apply_enchant), sizeof v)) {
+                out->has_apply_enchant_level = true;
+                out->apply_enchant_level = v != 0;
+            }
+        }
+        if (lay->off_recipe_fixed_mats) {
+            uint32_t cnt = 0;
+            if (seh_copy(&cnt, reinterpret_cast<const void*>(row_ptr + lay->off_recipe_fixed_mats + 8), sizeof cnt)) {
+                out->has_fixed_material_count = true;
+                out->fixed_material_count = cnt;
+            }
+        }
+        if (lay->off_item_category_row) {
+            uint16_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_item_category_row), sizeof v) && v != 0xFFFFu) {
+                out->has_category_row = true;
+                out->category_row = v;
+            }
+        }
+        if (lay->off_item_type) {
+            uint8_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_item_type), sizeof v)) {
+                out->has_item_type = true;
+                out->item_type = v;
+            }
+        }
+        if (lay->off_item_max_stack) {
+            int64_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_item_max_stack), sizeof v)) {
+                out->has_max_stack = true;
+                out->max_stack = v;
+            }
+        }
+        if (lay->off_item_max_durability) {
+            uint16_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_item_max_durability), sizeof v)) {
+                out->has_max_durability = true;
+                out->max_durability = v;
+            }
+        }
+        if (lay->off_item_dyeable) {
+            uint8_t v = 0;
+            if (seh_copy(&v, reinterpret_cast<const void*>(row_ptr + lay->off_item_dyeable), sizeof v)) {
+                out->has_dyeable = true;
+                out->dyeable = v != 0;
+            }
+        }
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+bool load_generic_table_layout(DataTableKind kind, GenericTableLayoutPod& lay, std::string& error) {
+    lay = {};
+    lay.kind = static_cast<uint8_t>(kind);
+    auto req_addr = [&](uint32_t id, std::uintptr_t& dst) -> bool {
+        if (!cdal_build_supports(id, 0)) return false;
+        dst = cdal_address(id);
+        return dst != 0;
+    };
+    auto req_val = [&](uint32_t id, std::uintptr_t& dst) -> bool {
+        uint64_t v = 0;
+        if (!cdal_build_supports(id, 0) || cdal_value(id, &v) != CDAL_OK || v > 0x10000) return false;
+        dst = static_cast<std::uintptr_t>(v);
+        return true;
+    };
+    DefTableShape shape{};
+    if (!req_val(cdal::ids::DefinitionRow::Key, lay.off_key) ||
+        !load_def_table_shape(shape, true, error)) {
+        if (error.empty()) error = "DefinitionTable shared IDs unavailable on this build";
+        return false;
+    }
+    lay.off_capacity = shape.off_capacity;
+    lay.off_dir = shape.off_dir;
+    lay.stride = shape.stride;
+    lay.off_entry_row = shape.off_entry_row;
+    lay.off_internal = shape.off_name;
+    lay.name_in_entry = shape.name_in_entry;
+
+    switch (kind) {
+    case DataTableKind::Characters:
+        lay.key_size = 4;
+        if (!req_addr(cdal::ids::CharacterInfoManager::sInstance, lay.table_global) ||
+            !req_addr(cdal::ids::pa::CharacterInfoManager::vftable, lay.expected_vtable) ||
+            !req_addr(cdal::ids::CharacterInfoManager::sEmptyRow, lay.empty_row_global)) {
+            error = "CharacterInfoManager IDs unavailable on this build";
+            return false;
+        }
+        (void)req_addr(cdal::ids::Localization::sTextPoolManager, lay.text_pool_global);
+        (void)snapshot_provider::derive_character_display_offset(lay.off_display);
+        (void)req_val(cdal::ids::CharacterInfo::IsFarmAnimal, lay.off_char_is_farm_animal);
+        (void)req_val(cdal::ids::CharacterInfo::StatusGroupInfo, lay.off_char_status_group);
+        break;
+    case DataTableKind::Skills:
+        lay.key_size = 2;
+        if (!req_addr(cdal::ids::SkillInfo::sTable, lay.table_global) ||
+            !req_addr(cdal::ids::pa::SkillInfoManager::vftable, lay.expected_vtable)) {
+            error = "SkillInfo table IDs unavailable on this build";
+            return false;
+        }
+        (void)req_val(cdal::ids::SkillInfo::ApplyType, lay.off_skill_apply_type);
+        break;
+    case DataTableKind::Buffs:
+        lay.key_size = 4;
+        if (!req_addr(cdal::ids::BuffInfoManager::sInstance, lay.table_global)) {
+            error = "BuffInfoManager IDs unavailable on this build";
+            return false;
+        }
+        (void)req_val(cdal::ids::BuffInfo::UseCountingByGlobalTimer, lay.off_buff_use_global_timer);
+        (void)req_val(cdal::ids::BuffInfo::MinLevel, lay.off_buff_min_level);
+        (void)req_val(cdal::ids::BuffInfo::MaxLevel, lay.off_buff_max_level);
+        break;
+    case DataTableKind::Quests:
+        lay.key_size = 4;
+        if (!req_addr(cdal::ids::QuestInfoManager::PublishedPointerSlot, lay.table_global)) {
+            error = "QuestInfoManager IDs unavailable on this build";
+            return false;
+        }
+        break;
+    case DataTableKind::Stores:
+        lay.key_size = 2;
+        if (!req_addr(cdal::ids::StoreInfoManager::sInstance, lay.table_global)) {
+            error = "StoreInfoManager IDs unavailable on this build";
+            return false;
+        }
+        (void)req_val(cdal::ids::StoreInfo::IsBlocked, lay.off_store_is_blocked);
+        (void)req_val(cdal::ids::StoreInfo::FixedPrice, lay.off_store_fixed_price);
+        (void)req_val(cdal::ids::StoreInfo::StoreType, lay.off_store_type);
+        (void)req_val(cdal::ids::StoreInfo::ReducePriceByLootedDeadBody, lay.off_store_reduce_looted);
+        (void)req_val(cdal::ids::StoreInfo::ResetDay, lay.off_store_reset_day);
+        (void)req_val(cdal::ids::StoreInfo::ResetHour, lay.off_store_reset_hour);
+        (void)req_val(cdal::ids::StoreInfo::SellableStockCount, lay.off_store_sellable_stock);
+        (void)req_val(cdal::ids::StoreInfo::BuyableStockCount, lay.off_store_buyable_stock);
+        (void)req_val(cdal::ids::StoreInfo::SellPercents, lay.off_store_sell_percents);
+        break;
+    case DataTableKind::CraftTools:
+        lay.key_size = 2;
+        if (!req_addr(cdal::ids::CraftToolInfoManager::sInstance, lay.table_global)) {
+            error = "CraftToolInfoManager IDs unavailable on this build";
+            return false;
+        }
+        (void)req_val(cdal::ids::CraftToolInfo::IsBlocked, lay.off_craft_is_blocked);
+        (void)req_val(cdal::ids::CraftToolInfo::CraftToolGroupRow, lay.off_craft_group_row);
+        (void)req_val(cdal::ids::CraftToolInfo::FailItemRow, lay.off_craft_fail_item);
+        break;
+    case DataTableKind::Recipes:
+        lay.key_size = 4;
+        if (shape.name_in_entry) {
+            // MultiChangeInfo on 2.06 keeps vftable at +0x00 and u32 _key at +0x08; _internalName moved to the entry.
+            lay.off_key = 0x8;
+        } else {
+            // MultiChangeInfo has a vftable at +0x00, placing _internalName at +0x08 and u32 _key at +0x10.
+            lay.off_internal = 0x8;
+            lay.off_key = 0x10;
+        }
+        if (!req_addr(cdal::ids::MultiChangeInfoManager::sInstance, lay.table_global)) {
+            error = "MultiChangeInfoManager IDs unavailable on this build";
+            return false;
+        }
+        (void)req_val(cdal::ids::MultiChangeInfo::CraftToolRow, lay.off_recipe_craft_tool);
+        (void)req_val(cdal::ids::MultiChangeInfo::RequiredKnowledgeRow, lay.off_recipe_knowledge);
+        (void)req_val(cdal::ids::MultiChangeInfo::ItemConsumeType, lay.off_recipe_consume_type);
+        (void)req_val(cdal::ids::MultiChangeInfo::ApplyEnchantLevel, lay.off_recipe_apply_enchant);
+        (void)req_val(cdal::ids::MultiChangeInfo::FixedMaterials, lay.off_recipe_fixed_mats);
+        (void)req_val(cdal::ids::FixedMaterialData::Count, lay.off_fixed_mat_count);
+        break;
+    case DataTableKind::Items:
+        lay.key_size = 4;
+        if (!req_addr(cdal::ids::ItemInfoManager::sInstance, lay.table_global) ||
+            !req_addr(cdal::ids::pa::ItemInfoManager::vftable, lay.expected_vtable) ||
+            !req_addr(cdal::ids::ItemInfoManager::sEmptyRow, lay.empty_row_global)) {
+            error = "ItemInfoManager IDs unavailable on this build";
+            return false;
+        }
+        (void)req_addr(cdal::ids::Localization::sTextPoolManager, lay.text_pool_global);
+        (void)req_val(cdal::ids::ItemInfo::DisplayName, lay.off_display);
+        (void)req_val(cdal::ids::ItemInfo::CategoryRow, lay.off_item_category_row);
+        (void)req_val(cdal::ids::ItemInfo::ItemType, lay.off_item_type);
+        (void)req_val(cdal::ids::ItemInfo::MaxStackCount, lay.off_item_max_stack);
+        (void)req_val(cdal::ids::ItemInfo::MaxDurability, lay.off_item_max_durability);
+        (void)req_val(cdal::ids::ItemInfo::IsDyeable, lay.off_item_dyeable);
+        break;
+    case DataTableKind::Categories:
+        lay.key_size = 2;
+        if (!req_addr(cdal::ids::CategoryInfoManager::sInstance, lay.table_global)) {
+            error = "CategoryInfoManager IDs unavailable on this build";
+            return false;
+        }
+        break;
+    default:
+        error = "unknown table kind";
+        return false;
+    }
+    return true;
+}
+
+TableRowHit pod_to_hit(const GenericSlotPod& p) {
+    TableRowHit h;
+    h.row = p.row;
+    h.key = p.key;
+    h.internal_name = p.internal_name;
+    h.display_name = p.display_name;
+    h.has_is_farm_animal = p.has_is_farm_animal;
+    h.is_farm_animal = p.is_farm_animal;
+    h.has_status_group_row = p.has_status_group_row;
+    h.status_group_row = p.status_group_row;
+    h.has_apply_type = p.has_apply_type;
+    h.apply_type = p.apply_type;
+    h.has_use_global_timer = p.has_use_global_timer;
+    h.use_global_timer = p.use_global_timer;
+    h.has_min_level = p.has_min_level;
+    h.min_level = p.min_level;
+    h.has_max_level = p.has_max_level;
+    h.max_level = p.max_level;
+    h.has_is_blocked = p.has_is_blocked;
+    h.is_blocked = p.is_blocked;
+    h.has_fixed_price = p.has_fixed_price;
+    h.fixed_price = p.fixed_price;
+    h.has_store_type = p.has_store_type;
+    h.store_type = p.store_type;
+    h.has_reduce_price_by_looted_dead_body = p.has_reduce_price_by_looted_dead_body;
+    h.reduce_price_by_looted_dead_body = p.reduce_price_by_looted_dead_body;
+    h.has_reset_day = p.has_reset_day;
+    h.reset_day = p.reset_day;
+    h.has_reset_hour = p.has_reset_hour;
+    h.reset_hour = p.reset_hour;
+    h.has_sellable_stock_count = p.has_sellable_stock_count;
+    h.sellable_stock_count = p.sellable_stock_count;
+    h.has_buyable_stock_count = p.has_buyable_stock_count;
+    h.buyable_stock_count = p.buyable_stock_count;
+    h.has_sell_percents = p.has_sell_percents;
+    h.sell_percents = p.sell_percents;
+    h.has_craft_tool_group_row = p.has_craft_tool_group_row;
+    h.craft_tool_group_row = p.craft_tool_group_row;
+    h.has_fail_item_row = p.has_fail_item_row;
+    h.fail_item_row = p.fail_item_row;
+    h.has_craft_tool_row = p.has_craft_tool_row;
+    h.craft_tool_row = p.craft_tool_row;
+    h.has_required_knowledge_row = p.has_required_knowledge_row;
+    h.required_knowledge_row = p.required_knowledge_row;
+    h.has_item_consume_type = p.has_item_consume_type;
+    h.item_consume_type = p.item_consume_type;
+    h.has_apply_enchant_level = p.has_apply_enchant_level;
+    h.apply_enchant_level = p.apply_enchant_level;
+    h.has_fixed_material_count = p.has_fixed_material_count;
+    h.fixed_material_count = p.fixed_material_count;
+    h.has_category_row = p.has_category_row;
+    h.category_row = p.category_row;
+    h.has_item_type = p.has_item_type;
+    h.item_type = p.item_type;
+    h.has_max_stack = p.has_max_stack;
+    h.max_stack = p.max_stack;
+    h.has_max_durability = p.has_max_durability;
+    h.max_durability = p.max_durability;
+    h.has_dyeable = p.has_dyeable;
+    h.dyeable = p.dyeable;
+    return h;
+}
+
+bool search_table(void*, DataTableKind kind, std::string_view query, std::size_t limit,
+                  uint32_t cursor, std::vector<TableRowHit>& out, uint32_t& next_cursor,
+                  std::string& error) {
+    out.clear();
+    next_cursor = 0;
+    if (limit == 0) limit = 50;
+    if (limit > 100) limit = 100;
+    GenericTableLayoutPod lay{};
+    if (!load_generic_table_layout(kind, lay, error)) return false;
+
+    uint32_t capacity = 0, pool_size = 0;
+    std::uintptr_t rows = 0, empty_row = 0, pool = 0;
+    const int hrc = seh_read_generic_table_header(&lay, capacity, rows, empty_row, pool, pool_size);
+    if (hrc != 0 || capacity == 0 || capacity > 65535) {
+        error = hrc == 1 ? "definition table not loaded yet" : "failed reading definition table header";
+        return false;
+    }
+    if (cursor >= capacity) return true;
+
+    while (!query.empty() && (query.front() == ' ' || query.front() == '\t')) query.remove_prefix(1);
+    while (!query.empty() && (query.back() == ' ' || query.back() == '\t')) query.remove_suffix(1);
+    bool has_num = !query.empty();
+    uint64_t q_num = 0;
+    for (char c : query) {
+        if (c < '0' || c > '9') { has_num = false; break; }
+        q_num = q_num * 10 + static_cast<uint64_t>(c - '0');
+        if (q_num > 4294967295ULL) { has_num = false; break; }
+    }
+
+    const ULONGLONG t_start = GetTickCount64();
+    GenericSlotPod pod{};
+    std::size_t pushed = 0;
+    auto consider_slot = [&](uint32_t idx) -> bool {
+        if (seh_read_generic_slot(&lay, rows, empty_row, pool, pool_size, idx, &pod) != 0) return false;
+        const bool match = query.empty() ||
+            (has_num && (idx == q_num || pod.key == q_num)) ||
+            ascii_icontains(pod.internal_name, query) ||
+            ascii_icontains(pod.display_name, query);
+        if (!match) return false;
+        for (const auto& existing : out) {
+            if (existing.row == idx) return false;
+        }
+        out.push_back(pod_to_hit(pod));
+        ++pushed;
+        return pushed >= limit;
+    };
+
+    if (cursor == 0 && has_num && q_num < capacity && (limit > 1 || q_num == 0)) {
+        if (consider_slot(static_cast<uint32_t>(q_num))) {
+            next_cursor = 1 < capacity ? 1u : 0u;
+            return true;
+        }
+    }
+    uint32_t i = cursor;
+    for (; i < capacity; ++i) {
+        if (((i - cursor) & 255u) == 0 && (GetTickCount64() - t_start) > 25ULL && i > cursor) break;
+        if (consider_slot(i)) { ++i; break; }
+    }
+    if (i < capacity) next_cursor = i;
+    return true;
+}
+
+bool read_table_row(void*, DataTableKind kind, uint32_t row, TableRowHit& out, std::string& error) {
+    out = {};
+    GenericTableLayoutPod lay{};
+    if (!load_generic_table_layout(kind, lay, error)) return false;
+
+    uint32_t capacity = 0, pool_size = 0;
+    std::uintptr_t rows = 0, empty_row = 0, pool = 0;
+    const int hrc = seh_read_generic_table_header(&lay, capacity, rows, empty_row, pool, pool_size);
+    if (hrc != 0 || capacity == 0 || capacity > 65535) {
+        error = hrc == 1 ? "definition table not loaded yet" : "failed reading definition table header";
+        return false;
+    }
+    if (row >= capacity) {
+        error = "row outside definition table capacity";
+        return false;
+    }
+    GenericSlotPod pod{};
+    const int rc = seh_read_generic_slot(&lay, rows, empty_row, pool, pool_size, row, &pod);
+    if (rc == 1) { error = "row not loaded in definition table"; return false; }
+    if (rc != 0) { error = "failed reading definition table row"; return false; }
+    out = pod_to_hit(pod);
+    return true;
+}
+
+int seh_resolve_tweak_row(const GenericTableLayoutPod* lay, std::uintptr_t fn_get_by_row,
+                          uint16_t row, std::uintptr_t& out_row) noexcept {
+    __try {
+        out_row = 0;
+        std::uintptr_t table = 0;
+        if (!seh_copy(&table, reinterpret_cast<const void*>(lay->table_global), sizeof table) || !table) return 1;
+        uint32_t cap = 0;
+        if (!seh_copy(&cap, reinterpret_cast<const void*>(table + lay->off_capacity), sizeof cap) || cap == 0 || cap > 65535)
+            return 2;
+        if (static_cast<uint32_t>(row) >= cap) return 1;
+        std::uintptr_t rows = 0;
+        if (!seh_copy(&rows, reinterpret_cast<const void*>(table + lay->off_dir), sizeof rows) || !rows) return 1;
+        std::uintptr_t empty = 0;
+        if (lay->empty_row_global) {
+            (void)seh_copy(&empty, reinterpret_cast<const void*>(lay->empty_row_global), sizeof empty);
+        }
+        std::uintptr_t rp = 0;
+        const std::uintptr_t slot_addr = rows + static_cast<std::uintptr_t>(row) * lay->stride + lay->off_entry_row;
+        if (!seh_copy(&rp, reinterpret_cast<const void*>(slot_addr), sizeof rp)) return 2;
+        if (rp && (!empty || rp != empty)) {
+            out_row = rp;
+            return 0;
+        }
+        if (fn_get_by_row) {
+            using get_fn = const void* (*)(const uint16_t*);
+            std::uintptr_t empty_sentinel = empty;
+            if (!empty_sentinel && cap < 0xFFFFu) {
+                uint16_t sent = 0xFFFFu;
+                empty_sentinel = reinterpret_cast<std::uintptr_t>(reinterpret_cast<get_fn>(fn_get_by_row)(&sent));
+            }
+            uint16_t r_arg = row;
+            const auto loaded = reinterpret_cast<std::uintptr_t>(reinterpret_cast<get_fn>(fn_get_by_row)(&r_arg));
+            if (loaded && (!empty_sentinel || loaded != empty_sentinel)) {
+                out_row = loaded;
+                return 0;
+            }
+        }
+        return 1;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+int seh_store_tweak_op(const GenericTableLayoutPod* lay, std::uintptr_t fn_get, uint16_t row,
+                       bool write, StoreTweakFields* f) noexcept {
+    __try {
+        std::uintptr_t base = 0;
+        const int rrc = seh_resolve_tweak_row(lay, fn_get, row, base);
+        if (rrc != 0) return rrc;
+        auto rw_i64 = [&](std::uintptr_t off, bool do_set, bool& has_flag, int64_t& val) noexcept -> int {
+            if (!off) return do_set ? 4 : 0;
+            const auto addr = base + off;
+            if (do_set) {
+                if (!writable_target(addr, sizeof(int64_t))) return 3;
+                *reinterpret_cast<int64_t*>(addr) = val;
+            } else {
+                if (!seh_copy(&val, reinterpret_cast<const void*>(addr), sizeof(int64_t))) return 2;
+                has_flag = true;
+            }
+            return 0;
+        };
+        auto rw_i32 = [&](std::uintptr_t off, bool do_set, bool& has_flag, int32_t& val) noexcept -> int {
+            if (!off) return do_set ? 4 : 0;
+            const auto addr = base + off;
+            if (do_set) {
+                if (!writable_target(addr, sizeof(int32_t))) return 3;
+                *reinterpret_cast<int32_t*>(addr) = val;
+            } else {
+                if (!seh_copy(&val, reinterpret_cast<const void*>(addr), sizeof(int32_t))) return 2;
+                has_flag = true;
+            }
+            return 0;
+        };
+        auto rw_u8b = [&](std::uintptr_t off, bool do_set, bool& has_flag, bool& val) noexcept -> int {
+            if (!off) return do_set ? 4 : 0;
+            const auto addr = base + off;
+            if (do_set) {
+                if (!writable_target(addr, sizeof(uint8_t))) return 3;
+                *reinterpret_cast<uint8_t*>(addr) = val ? 1u : 0u;
+            } else {
+                uint8_t b = 0;
+                if (!seh_copy(&b, reinterpret_cast<const void*>(addr), sizeof(uint8_t))) return 2;
+                val = b != 0;
+                has_flag = true;
+            }
+            return 0;
+        };
+        int rc = 0;
+        if (!write || f->set_sell_percents)
+            if ((rc = rw_i64(lay->off_store_sell_percents, write, f->set_sell_percents, f->sell_percents)) != 0) return rc;
+        if (!write || f->set_sellable_stock_count)
+            if ((rc = rw_i32(lay->off_store_sellable_stock, write, f->set_sellable_stock_count, f->sellable_stock_count)) != 0) return rc;
+        if (!write || f->set_buyable_stock_count)
+            if ((rc = rw_i32(lay->off_store_buyable_stock, write, f->set_buyable_stock_count, f->buyable_stock_count)) != 0) return rc;
+        if (!write || f->set_is_blocked)
+            if ((rc = rw_u8b(lay->off_store_is_blocked, write, f->set_is_blocked, f->is_blocked)) != 0) return rc;
+        if (!write || f->set_fixed_price)
+            if ((rc = rw_u8b(lay->off_store_fixed_price, write, f->set_fixed_price, f->fixed_price)) != 0) return rc;
+        if (!write || f->set_reset_day)
+            if ((rc = rw_i32(lay->off_store_reset_day, write, f->set_reset_day, f->reset_day)) != 0) return rc;
+        if (!write || f->set_reset_hour)
+            if ((rc = rw_i32(lay->off_store_reset_hour, write, f->set_reset_hour, f->reset_hour)) != 0) return rc;
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+int seh_buff_tweak_op(const GenericTableLayoutPod* lay, std::uintptr_t fn_get, uint16_t row,
+                      bool write, BuffTweakFields* f) noexcept {
+    __try {
+        std::uintptr_t base = 0;
+        const int rrc = seh_resolve_tweak_row(lay, fn_get, row, base);
+        if (rrc != 0) return rrc;
+        auto rw_i32 = [&](std::uintptr_t off, bool do_set, bool& has_flag, int32_t& val) noexcept -> int {
+            if (!off) return do_set ? 4 : 0;
+            const auto addr = base + off;
+            if (do_set) {
+                if (!writable_target(addr, sizeof(int32_t))) return 3;
+                *reinterpret_cast<int32_t*>(addr) = val;
+            } else {
+                if (!seh_copy(&val, reinterpret_cast<const void*>(addr), sizeof(int32_t))) return 2;
+                has_flag = true;
+            }
+            return 0;
+        };
+        auto rw_u8b = [&](std::uintptr_t off, bool do_set, bool& has_flag, bool& val) noexcept -> int {
+            if (!off) return do_set ? 4 : 0;
+            const auto addr = base + off;
+            if (do_set) {
+                if (!writable_target(addr, sizeof(uint8_t))) return 3;
+                *reinterpret_cast<uint8_t*>(addr) = val ? 1u : 0u;
+            } else {
+                uint8_t b = 0;
+                if (!seh_copy(&b, reinterpret_cast<const void*>(addr), sizeof(uint8_t))) return 2;
+                val = b != 0;
+                has_flag = true;
+            }
+            return 0;
+        };
+        int rc = 0;
+        if (!write || f->set_min_level)
+            if ((rc = rw_i32(lay->off_buff_min_level, write, f->set_min_level, f->min_level)) != 0) return rc;
+        if (!write || f->set_max_level)
+            if ((rc = rw_i32(lay->off_buff_max_level, write, f->set_max_level, f->max_level)) != 0) return rc;
+        if (!write || f->set_use_global_timer)
+            if ((rc = rw_u8b(lay->off_buff_use_global_timer, write, f->set_use_global_timer, f->use_global_timer)) != 0) return rc;
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+int seh_craft_tool_tweak_op(const GenericTableLayoutPod* lay, uint16_t row,
+                            bool write, CraftToolTweakFields* f) noexcept {
+    __try {
+        std::uintptr_t base = 0;
+        const int rrc = seh_resolve_tweak_row(lay, 0, row, base);
+        if (rrc != 0) return rrc;
+        if (!write || f->set_is_blocked) {
+            if (!lay->off_craft_is_blocked) { if (write) return 4; }
+            else {
+                const auto addr = base + lay->off_craft_is_blocked;
+                if (write) {
+                    if (!writable_target(addr, sizeof(uint8_t))) return 3;
+                    *reinterpret_cast<uint8_t*>(addr) = f->is_blocked ? 1u : 0u;
+                } else {
+                    uint8_t b = 0;
+                    if (!seh_copy(&b, reinterpret_cast<const void*>(addr), sizeof(uint8_t))) return 2;
+                    f->is_blocked = b != 0;
+                    f->set_is_blocked = true;
+                }
+            }
+        }
+        if (!write || f->set_fail_item_row) {
+            if (!lay->off_craft_fail_item) { if (write) return 4; }
+            else {
+                const auto addr = base + lay->off_craft_fail_item;
+                if (write) {
+                    if (!writable_target(addr, sizeof(uint16_t))) return 3;
+                    *reinterpret_cast<uint16_t*>(addr) = f->fail_item_row;
+                } else {
+                    if (!seh_copy(&f->fail_item_row, reinterpret_cast<const void*>(addr), sizeof(uint16_t))) return 2;
+                    f->set_fail_item_row = true;
+                }
+            }
+        }
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+bool read_store_tweak(void*, uint16_t row, StoreTweakFields& out, std::string& error) {
+    out = {};
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    GenericTableLayoutPod lay{};
+    if (!load_generic_table_layout(DataTableKind::Stores, lay, error)) return false;
+    const int rc = seh_store_tweak_op(&lay, state.addr_store_get_by_row, row, false, &out);
+    if (rc == 1) { error = "store row not loaded in StoreInfoManager"; return false; }
+    if (rc != 0) { error = "failed reading StoreInfo fields"; return false; }
+    return true;
+}
+
+bool write_store_tweak(void*, uint16_t row, const StoreTweakFields& in, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    GenericTableLayoutPod lay{};
+    if (!load_generic_table_layout(DataTableKind::Stores, lay, error)) return false;
+    StoreTweakFields buf = in;
+    const int rc = seh_store_tweak_op(&lay, state.addr_store_get_by_row, row, true, &buf);
+    if (rc == 1) { error = "store row not loaded in StoreInfoManager"; return false; }
+    if (rc == 3) { error = "StoreInfo definition row memory is not writable"; return false; }
+    if (rc == 4) { error = "requested StoreInfo offset unavailable on this build"; return false; }
+    if (rc != 0) { error = "failed writing StoreInfo fields"; return false; }
+    return true;
+}
+
+bool read_buff_tweak(void*, uint16_t row, BuffTweakFields& out, std::string& error) {
+    out = {};
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    GenericTableLayoutPod lay{};
+    if (!load_generic_table_layout(DataTableKind::Buffs, lay, error)) return false;
+    const int rc = seh_buff_tweak_op(&lay, state.addr_buff_get_by_row, row, false, &out);
+    if (rc == 1) { error = "buff row not loaded in BuffInfoManager"; return false; }
+    if (rc != 0) { error = "failed reading BuffInfo fields"; return false; }
+    return true;
+}
+
+bool write_buff_tweak(void*, uint16_t row, const BuffTweakFields& in, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    GenericTableLayoutPod lay{};
+    if (!load_generic_table_layout(DataTableKind::Buffs, lay, error)) return false;
+    BuffTweakFields buf = in;
+    const int rc = seh_buff_tweak_op(&lay, state.addr_buff_get_by_row, row, true, &buf);
+    if (rc == 1) { error = "buff row not loaded in BuffInfoManager"; return false; }
+    if (rc == 3) { error = "BuffInfo definition row memory is not writable"; return false; }
+    if (rc == 4) { error = "requested BuffInfo offset unavailable on this build"; return false; }
+    if (rc != 0) { error = "failed writing BuffInfo fields"; return false; }
+    return true;
+}
+
+bool read_craft_tool_tweak(void*, uint16_t row, CraftToolTweakFields& out, std::string& error) {
+    out = {};
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    GenericTableLayoutPod lay{};
+    if (!load_generic_table_layout(DataTableKind::CraftTools, lay, error)) return false;
+    const int rc = seh_craft_tool_tweak_op(&lay, row, false, &out);
+    if (rc == 1) { error = "craft tool row not loaded in CraftToolInfoManager"; return false; }
+    if (rc != 0) { error = "failed reading CraftToolInfo fields"; return false; }
+    return true;
+}
+
+bool write_craft_tool_tweak(void*, uint16_t row, const CraftToolTweakFields& in, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    GenericTableLayoutPod lay{};
+    if (!load_generic_table_layout(DataTableKind::CraftTools, lay, error)) return false;
+    CraftToolTweakFields buf = in;
+    const int rc = seh_craft_tool_tweak_op(&lay, row, true, &buf);
+    if (rc == 1) { error = "craft tool row not loaded in CraftToolInfoManager"; return false; }
+    if (rc == 3) { error = "CraftToolInfo definition row memory is not writable"; return false; }
+    if (rc == 4) { error = "requested CraftToolInfo offset unavailable on this build"; return false; }
+    if (rc != 0) { error = "failed writing CraftToolInfo fields"; return false; }
+    return true;
+}
+
+struct RecipeTweakPod {
+    bool set_craft_tool_row = false;
+    uint16_t craft_tool_row = 0;
+    bool set_required_knowledge_row = false;
+    uint16_t required_knowledge_row = 0;
+    bool set_apply_enchant_level = false;
+    bool apply_enchant_level = false;
+    bool set_material_count_scale = false;
+    float material_count_scale = 1.0f;
+    uint32_t mat_count = 0;
+    int64_t mat_orig[32]{};
+};
+
+int seh_recipe_tweak_op(const GenericTableLayoutPod* lay, uint16_t row,
+                        bool write, RecipeTweakPod* f) noexcept {
+    __try {
+        std::uintptr_t base = 0;
+        const int rrc = seh_resolve_tweak_row(lay, 0, row, base);
+        if (rrc != 0) return rrc;
+        if (!write || f->set_craft_tool_row) {
+            if (!lay->off_recipe_craft_tool) { if (write) return 4; }
+            else {
+                const auto addr = base + lay->off_recipe_craft_tool;
+                if (write) {
+                    if (!writable_target(addr, sizeof(uint16_t))) return 3;
+                    *reinterpret_cast<uint16_t*>(addr) = f->craft_tool_row;
+                } else {
+                    if (!seh_copy(&f->craft_tool_row, reinterpret_cast<const void*>(addr), sizeof(uint16_t))) return 2;
+                    f->set_craft_tool_row = true;
+                }
+            }
+        }
+        if (!write || f->set_required_knowledge_row) {
+            if (!lay->off_recipe_knowledge) { if (write) return 4; }
+            else {
+                const auto addr = base + lay->off_recipe_knowledge;
+                if (write) {
+                    if (!writable_target(addr, sizeof(uint16_t))) return 3;
+                    *reinterpret_cast<uint16_t*>(addr) = f->required_knowledge_row;
+                } else {
+                    if (!seh_copy(&f->required_knowledge_row, reinterpret_cast<const void*>(addr), sizeof(uint16_t))) return 2;
+                    f->set_required_knowledge_row = true;
+                }
+            }
+        }
+        if (!write || f->set_apply_enchant_level) {
+            if (!lay->off_recipe_apply_enchant) { if (write) return 4; }
+            else {
+                const auto addr = base + lay->off_recipe_apply_enchant;
+                if (write) {
+                    if (!writable_target(addr, sizeof(uint8_t))) return 3;
+                    *reinterpret_cast<uint8_t*>(addr) = f->apply_enchant_level ? 1u : 0u;
+                } else {
+                    uint8_t b = 0;
+                    if (!seh_copy(&b, reinterpret_cast<const void*>(addr), sizeof(uint8_t))) return 2;
+                    f->apply_enchant_level = b != 0;
+                    f->set_apply_enchant_level = true;
+                }
+            }
+        }
+        if (!write || f->set_material_count_scale) {
+            if (!lay->off_recipe_fixed_mats) {
+                if (write) return 4;
+            } else {
+                std::uintptr_t arr = 0;
+                uint32_t cnt = 0;
+                if (seh_copy(&arr, reinterpret_cast<const void*>(base + lay->off_recipe_fixed_mats), sizeof arr) &&
+                    seh_copy(&cnt, reinterpret_cast<const void*>(base + lay->off_recipe_fixed_mats + 8), sizeof cnt) &&
+                    arr && cnt > 0) {
+                    const uint32_t capped = cnt < 32u ? cnt : 32u;
+                    if (!write) {
+                        f->mat_count = capped;
+                        for (uint32_t i = 0; i < capped; ++i) {
+                            const auto c_addr = arr + static_cast<std::uintptr_t>(i) * 0x20u + lay->off_fixed_mat_count;
+                            (void)seh_copy(&f->mat_orig[i], reinterpret_cast<const void*>(c_addr), sizeof(int64_t));
+                        }
+                    } else {
+                        const uint32_t lim = f->mat_count < capped ? f->mat_count : capped;
+                        const float sc = f->material_count_scale;
+                        for (uint32_t i = 0; i < lim; ++i) {
+                            const auto c_addr = arr + static_cast<std::uintptr_t>(i) * 0x20u + lay->off_fixed_mat_count;
+                            if (!writable_target(c_addr, sizeof(int64_t))) return 3;
+                            const int64_t orig_c = f->mat_orig[i];
+                            int64_t next_c = orig_c;
+                            if (orig_c > 0) {
+                                if (sc <= 0.0f) {
+                                    next_c = 0;
+                                } else {
+                                    next_c = clamp_llround_pos(static_cast<double>(orig_c) * static_cast<double>(sc), 0);
+                                }
+                            }
+                            *reinterpret_cast<int64_t*>(c_addr) = next_c;
+                        }
+                    }
+                }
+            }
+        }
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+bool read_recipe_tweak(void*, uint16_t row, RecipeTweakFields& out, std::string& error) {
+    out = {};
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    GenericTableLayoutPod lay{};
+    if (!load_generic_table_layout(DataTableKind::Recipes, lay, error)) return false;
+    RecipeTweakPod pod{};
+    const int rc = seh_recipe_tweak_op(&lay, row, false, &pod);
+    if (rc == 1) { error = "recipe row not loaded in MultiChangeInfoManager"; return false; }
+    if (rc != 0) { error = "failed reading MultiChangeInfo fields"; return false; }
+    out.set_craft_tool_row = pod.set_craft_tool_row;
+    out.craft_tool_row = pod.craft_tool_row;
+    out.set_required_knowledge_row = pod.set_required_knowledge_row;
+    out.required_knowledge_row = pod.required_knowledge_row;
+    out.set_apply_enchant_level = pod.set_apply_enchant_level;
+    out.apply_enchant_level = pod.apply_enchant_level;
+    out.material_counts.assign(pod.mat_orig, pod.mat_orig + pod.mat_count);
+    return true;
+}
+
+bool write_recipe_tweak(void*, uint16_t row, const RecipeTweakFields& in,
+                        const std::vector<int64_t>* orig_counts, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    GenericTableLayoutPod lay{};
+    if (!load_generic_table_layout(DataTableKind::Recipes, lay, error)) return false;
+    RecipeTweakPod pod{};
+    pod.set_craft_tool_row = in.set_craft_tool_row;
+    pod.craft_tool_row = in.craft_tool_row;
+    pod.set_required_knowledge_row = in.set_required_knowledge_row;
+    pod.required_knowledge_row = in.required_knowledge_row;
+    pod.set_apply_enchant_level = in.set_apply_enchant_level;
+    pod.apply_enchant_level = in.apply_enchant_level;
+    pod.set_material_count_scale = in.set_material_count_scale;
+    pod.material_count_scale = in.material_count_scale;
+    if (orig_counts) {
+        const uint32_t n = static_cast<uint32_t>((std::min<std::size_t>)(orig_counts->size(), 32u));
+        pod.mat_count = n;
+        for (uint32_t i = 0; i < n; ++i) pod.mat_orig[i] = (*orig_counts)[i];
+    }
+    const int rc = seh_recipe_tweak_op(&lay, row, true, &pod);
+    if (rc == 1) { error = "recipe row not loaded in MultiChangeInfoManager"; return false; }
+    if (rc == 3) { error = "MultiChangeInfo definition row memory is not writable"; return false; }
+    if (rc == 4) { error = "requested MultiChangeInfo offset unavailable on this build"; return false; }
+    if (rc != 0) { error = "failed writing MultiChangeInfo fields"; return false; }
+    return true;
+}
+
+bool seh_read_stat_entry_current(std::uintptr_t addr_get_stat_entry, std::uintptr_t container,
+                                 uint16_t stat_id, int64_t& out_cur) noexcept {
+    out_cur = 0;
+    if (!addr_get_stat_entry || !container) return false;
+    using get_stat_entry_fn = void* (*)(void*, uint16_t);
+    __try {
+        void* entry = reinterpret_cast<get_stat_entry_fn>(addr_get_stat_entry)(
+            reinterpret_cast<void*>(container), stat_id);
+        return entry && seh_copy(&out_cur, reinterpret_cast<const char*>(entry) + 8, sizeof out_cur);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool install_damage_hook(std::string& error) {
+    if (state.damage_hook) return true;
+    if (!state.addr_apply_stat_delta && cdal_build_supports(cdal::ids::StatusComponent::ApplyStatDelta, 0)) {
+        state.addr_apply_stat_delta = cdal_address(cdal::ids::StatusComponent::ApplyStatDelta);
+    }
+    if (!state.addr_apply_stat_delta || !cdal_build_supports(cdal::ids::StatusComponent::ApplyStatDelta, 0)) {
+        error = "StatusComponent::ApplyStatDelta unavailable on this build";
+        return false;
+    }
+    if (!state.addr_world_global && cdal_build_supports(cdal::ids::WorldSystem::sInstance, 0))
+        state.addr_world_global = cdal_address(cdal::ids::WorldSystem::sInstance);
+    if (!state.vt_client_normal && cdal_build_supports(cdal::ids::pa::ClientNormalInGameActor::vftable, 0))
+        state.vt_client_normal = cdal_address(cdal::ids::pa::ClientNormalInGameActor::vftable);
+    if (!state.vt_client_child && cdal_build_supports(cdal::ids::pa::ClientChildOnlyInGameActor::vftable, 0))
+        state.vt_client_child = cdal_address(cdal::ids::pa::ClientChildOnlyInGameActor::vftable);
+    if (!state.vt_server_normal && cdal_build_supports(cdal::ids::pa::ServerNormalInGameActor::vftable, 0))
+        state.vt_server_normal = cdal_address(cdal::ids::pa::ServerNormalInGameActor::vftable);
+    if (!state.vt_server_child && cdal_build_supports(cdal::ids::pa::ServerChildOnlyInGameActor::vftable, 0))
+        state.vt_server_child = cdal_address(cdal::ids::pa::ServerChildOnlyInGameActor::vftable);
+    const auto load_opt_off = [](uint32_t id, std::uintptr_t& out) {
+        if (out || !cdal_build_supports(id, 0)) return;
+        uint64_t v = 0;
+        if (cdal_value(id, &v) == CDAL_OK && v <= 0x10000) out = static_cast<std::uintptr_t>(v);
+    };
+    load_opt_off(cdal::ids::WorldSystem::ActorManager, state.off_world_actor_mgr);
+    load_opt_off(cdal::ids::ClientActorManager::ControlledActor, state.off_mgr_controlled);
+    load_opt_off(cdal::ids::Actor::Key, state.off_actor_key);
+
+    std::string why;
+    const auto orig = cdal::hooks::read_original(state.addr_apply_stat_delta, 16, nullptr, &why);
+    if (orig.size() != 16 ||
+        orig[0] != 0x48 || orig[1] != 0x89 || orig[2] != 0x5C || orig[3] != 0x24 ||
+        orig[5] != 0x48 || orig[6] != 0x89 || orig[10] != 0x48 || orig[11] != 0x89) {
+        error = why.empty() ? "ApplyStatDelta prologue guard mismatch" : why;
+        return false;
+    }
+    auto hook = cdal::hooks::MidHook::create(
+        cdal::ids::StatusComponent::ApplyStatDelta,
+        [](cdal_context& ctx) {
+            const uint16_t stat_id = static_cast<uint16_t>(ctx.rdx & 0xFFFFu);
+            if ((stat_id != 0 && stat_id != 25 && stat_id != 26) || g_in_bsx_stat_add) return;
+            const int64_t delta = static_cast<int64_t>(ctx.r9);
+            if (delta == 0) return;
+            const auto container = static_cast<std::uintptr_t>(ctx.rcx);
+            const auto s_c = state.server_player_container.load(std::memory_order_acquire);
+            const auto c_c = state.client_player_container.load(std::memory_order_acquire);
+            const bool known_player_cont = (s_c != 0 || c_c != 0);
+            const bool is_player_cont = known_player_cont && container != 0 && (container == s_c || container == c_c);
+            int64_t final_delta = delta;
+            if (delta > 0 && known_player_cont && is_player_cont) {
+                float rscale = 1.0f;
+                if (stat_id == 0) rscale = state.hp_regen_scale.load(std::memory_order_acquire);
+                else if (stat_id == 25) rscale = state.stamina_regen_scale.load(std::memory_order_acquire);
+                else rscale = state.mp_regen_scale.load(std::memory_order_acquire);
+                if (std::isfinite(rscale) && std::fabs(rscale - 1.0f) > 1e-4f) {
+                    if (rscale <= 0.0f) {
+                        final_delta = 0;
+                        ctx.r9 = 0;
+                    } else {
+                        const int64_t scaled = clamp_llround_pos(static_cast<double>(delta) * static_cast<double>(rscale), 1);
+                        final_delta = scaled;
+                        ctx.r9 = static_cast<uint64_t>(scaled);
+                    }
+                }
+            } else if (delta < 0 && known_player_cont) {
+                float scale = 1.0f;
+                if (stat_id == 0) {
+                    scale = is_player_cont
+                        ? state.damage_taken_scale.load(std::memory_order_acquire)
+                        : state.damage_dealt_scale.load(std::memory_order_acquire);
+                } else if (stat_id == 25) {
+                    if (is_player_cont) scale = state.stamina_cost_scale.load(std::memory_order_acquire);
+                } else {
+                    if (is_player_cont) scale = state.mp_cost_scale.load(std::memory_order_acquire);
+                }
+                if (std::isfinite(scale) && std::fabs(scale - 1.0f) > 1e-4f) {
+                    if (scale <= 0.0f) {
+                        final_delta = 0;
+                        ctx.r9 = 0;
+                    } else {
+                        const int64_t scaled = clamp_llround_neg(static_cast<double>(delta) * static_cast<double>(scale));
+                        final_delta = scaled;
+                        ctx.r9 = static_cast<uint64_t>(scaled);
+                    }
+                }
+            }
+            const bool want_dmg = state.combat_damage_obs.load(std::memory_order_acquire);
+            const bool want_hit = state.attack_hit_obs.load(std::memory_order_acquire);
+            const bool want_kill = state.kill_obs.load(std::memory_order_acquire);
+            const float ls_ratio = state.life_steal_ratio.load(std::memory_order_acquire);
+            const bool want_lifesteal = (stat_id == 0 && final_delta < 0 && !is_player_cont &&
+                                         std::isfinite(ls_ratio) && ls_ratio > 1e-4f);
+            if (stat_id == 0 && final_delta != 0 && final_delta != (std::numeric_limits<int64_t>::min)() &&
+                (want_dmg || want_hit || want_kill || want_lifesteal)) {
+                const int64_t abs_delta = final_delta < 0 ? -final_delta : final_delta;
+                if (abs_delta >= 500 || want_kill) {
+                    const int32_t amount = static_cast<int32_t>(
+                        (std::min<int64_t>)((abs_delta + 500) / 1000, (std::numeric_limits<int32_t>::max)()));
+                    std::uintptr_t status = 0, target_actor = 0, tvt = 0;
+                    uint32_t target_key = 0, source_key = 0;
+                    bool is_server = false, is_client = false;
+                    if (container && seh_copy(&status, reinterpret_cast<const void*>(container), sizeof status) && status &&
+                        seh_copy(&target_actor, reinterpret_cast<const void*>(status + 8), sizeof target_actor) && target_actor) {
+                        if (seh_copy(&tvt, reinterpret_cast<const void*>(target_actor), sizeof tvt)) {
+                            is_server = (state.vt_server_normal && tvt == state.vt_server_normal) ||
+                                        (state.vt_server_child && tvt == state.vt_server_child);
+                            is_client = (state.vt_client_normal && tvt == state.vt_client_normal) ||
+                                        (state.vt_client_child && tvt == state.vt_client_child);
+                        }
+                        if (state.off_actor_key) {
+                            (void)seh_copy(&target_key, reinterpret_cast<const void*>(target_actor + state.off_actor_key), sizeof target_key);
+                        }
+                    }
+                    std::uintptr_t src_actor = 0;
+                    if (ctx.rsp && seh_copy(&src_actor, reinterpret_cast<const void*>(ctx.rsp + 0x28), sizeof src_actor) && src_actor) {
+                        std::uintptr_t svt = 0;
+                        if (seh_copy(&svt, reinterpret_cast<const void*>(src_actor), sizeof svt) &&
+                            ((state.vt_server_normal && svt == state.vt_server_normal) ||
+                             (state.vt_server_child && svt == state.vt_server_child) ||
+                             (state.vt_client_normal && svt == state.vt_client_normal) ||
+                             (state.vt_client_child && svt == state.vt_client_child)) &&
+                            state.off_actor_key) {
+                            (void)seh_copy(&source_key, reinterpret_cast<const void*>(src_actor + state.off_actor_key), sizeof source_key);
+                        }
+                    }
+                    uint8_t native_flag = 0;
+                    if (ctx.rsp) {
+                        (void)seh_copy(&native_flag, reinterpret_cast<const void*>(ctx.rsp + 0x40), sizeof native_flag);
+                    }
+                    uint32_t pkey = state.player_actor_key.load(std::memory_order_acquire);
+                    if (pkey == 0 && state.addr_world_global && state.off_actor_key) {
+                        (void)seh_read_controlled_key(pkey);
+                    }
+                    const bool is_player_target = is_player_cont || (pkey != 0 && target_key == pkey);
+                    const bool is_player_attacker = (pkey != 0 && source_key == pkey);
+                    const uint32_t flags =
+                        (is_player_target ? 1u : 0u) |
+                        (is_player_attacker ? 2u : 0u) |
+                        (final_delta > 0 ? 4u : 0u) |
+                        (is_server ? 8u : 0u) |
+                        (is_client ? 16u : 0u);
+                    if (want_dmg && abs_delta >= 500) {
+                        wave21_api::push_combat_damage(target_key, source_key, final_delta, amount, flags, native_flag);
+                    }
+                    if (is_server && final_delta < 0) {
+                        if (is_player_attacker && !is_player_target) {
+                            state.last_player_attack_ms.store(GetTickCount64(), std::memory_order_release);
+                        }
+                        if (want_hit && abs_delta >= 500) {
+                            wave21_api::push_attack_hit(target_key, source_key, final_delta, amount, flags, native_flag);
+                        }
+                        if (want_lifesteal && !is_player_target && is_player_attacker && abs_delta > 0) {
+                            const int64_t heal = clamp_llround_pos(static_cast<double>(abs_delta) * static_cast<double>(ls_ratio), 0);
+                            if (heal > 0 && heal < 1000000000LL) {
+                                state.pending_lifesteal_hp.fetch_add(heal, std::memory_order_acq_rel);
+                            }
+                        }
+                        if (want_kill && target_key != 0 && container && state.addr_get_stat_entry) {
+                            int64_t pre_hp = 0;
+                            if (seh_read_stat_entry_current(state.addr_get_stat_entry, container, 0u, pre_hp) &&
+                                pre_hp > 0 && pre_hp + final_delta <= 0) {
+                                const int64_t overkill = -(pre_hp + final_delta);
+                                wave21_api::push_kill(target_key, source_key, flags, overkill);
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        {"BSX.Lua.Server", 0}, &error);
+    if (!hook) return false;
+    state.damage_hook = new cdal::hooks::MidHook(std::move(hook));
+    return true;
+}
+
+bool enable_combat_damage_observer(std::string& error) {
+    state.combat_damage_obs.store(true, std::memory_order_release);
+    return install_damage_hook(error);
+}
+
+bool enable_attack_hit_observer(std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    state.attack_hit_obs.store(true, std::memory_order_release);
+    return install_damage_hook(error);
+}
+
+bool enable_kill_observer(std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    state.kill_obs.store(true, std::memory_order_release);
+    return install_damage_hook(error);
+}
+
+bool enable_groggy_changed_observer(std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    state.groggy_changed_obs.store(true, std::memory_order_release);
+    return ensure_groggy_hook(error);
+}
+
+int seh_scan_status_info_name(std::uintptr_t table_g, const DefTableShape* shape,
+                              const char* query, bool& matched_exact,
+                              uint32_t& out_row, char (&out_name)[128]) noexcept {
+    matched_exact = false;
+    out_row = 0;
+    out_name[0] = '\0';
+    if (!table_g || !shape || !query || !query[0]) return 2;
+    __try {
+        std::uintptr_t table = 0, rows = 0;
+        uint32_t capacity = 0;
+        if (!seh_copy(&table, reinterpret_cast<const void*>(table_g), sizeof table) || !is_canonical_ptr(table)) return 1;
+        if (!seh_copy(&capacity, reinterpret_cast<const void*>(table + shape->off_capacity), sizeof capacity) ||
+            capacity == 0 || capacity > 65535u) {
+            return 2;
+        }
+        if (!seh_copy(&rows, reinterpret_cast<const void*>(table + shape->off_dir), sizeof rows) || !is_canonical_ptr(rows)) {
+            return 1;
+        }
+        bool have_sub = false;
+        uint32_t sub_row = 0;
+        char sub_name[128]{};
+        const std::string_view qsv(query);
+        for (uint32_t i = 0; i < capacity; ++i) {
+            const std::uintptr_t entry_addr = rows + static_cast<std::uintptr_t>(i) * shape->stride;
+            std::uintptr_t row_ptr = 0;
+            if (!seh_copy(&row_ptr, reinterpret_cast<const void*>(entry_addr + shape->off_entry_row), sizeof row_ptr) ||
+                !is_canonical_ptr(row_ptr)) {
+                continue;
+            }
+            const std::uintptr_t name_addr = (shape->name_in_entry ? entry_addr : row_ptr) + shape->off_name;
+            std::uintptr_t holder = 0, chars = 0;
+            char buf[128]{};
+            if (!seh_copy(&holder, reinterpret_cast<const void*>(name_addr), sizeof holder) || !is_canonical_ptr(holder) ||
+                !seh_copy(&chars, reinterpret_cast<const void*>(holder), sizeof chars) || !is_canonical_ptr(chars) ||
+                !seh_read_cstr_bounded(chars, buf, sizeof buf) || !buf[0]) {
+                continue;
+            }
+            const std::string_view bsv(buf);
+            if (bsv.size() == qsv.size() && ascii_icontains(bsv, qsv)) {
+                matched_exact = true;
+                out_row = i;
+                std::memcpy(out_name, buf, sizeof buf);
+                return 0;
+            }
+            if (!have_sub && ascii_icontains(bsv, qsv)) {
+                have_sub = true;
+                sub_row = i;
+                std::memcpy(sub_name, buf, sizeof sub_name);
+            }
+        }
+        if (have_sub) {
+            out_row = sub_row;
+            std::memcpy(out_name, sub_name, sizeof out_name);
+            return 0;
+        }
+        return 3;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+bool seh_read_status_info_name_by_id(std::uintptr_t table_g, const DefTableShape* shape,
+                                     uint32_t stat_id, char (&out_name)[128]) noexcept {
+    out_name[0] = '\0';
+    if (!table_g || !shape) return false;
+    __try {
+        std::uintptr_t table = 0, rows = 0, row_ptr = 0;
+        uint32_t capacity = 0;
+        if (!seh_copy(&table, reinterpret_cast<const void*>(table_g), sizeof table) || !is_canonical_ptr(table) ||
+            !seh_copy(&capacity, reinterpret_cast<const void*>(table + shape->off_capacity), sizeof capacity) ||
+            stat_id >= capacity ||
+            !seh_copy(&rows, reinterpret_cast<const void*>(table + shape->off_dir), sizeof rows) || !is_canonical_ptr(rows)) {
+            return false;
+        }
+        const std::uintptr_t entry_addr = rows + static_cast<std::uintptr_t>(stat_id) * shape->stride;
+        if (!seh_copy(&row_ptr, reinterpret_cast<const void*>(entry_addr + shape->off_entry_row), sizeof row_ptr) ||
+            !is_canonical_ptr(row_ptr)) {
+            return false;
+        }
+        const std::uintptr_t name_addr = (shape->name_in_entry ? entry_addr : row_ptr) + shape->off_name;
+        std::uintptr_t holder = 0, chars = 0;
+        return seh_copy(&holder, reinterpret_cast<const void*>(name_addr), sizeof holder) && is_canonical_ptr(holder) &&
+               seh_copy(&chars, reinterpret_cast<const void*>(holder), sizeof chars) && is_canonical_ptr(chars) &&
+               seh_read_cstr_bounded(chars, out_name, sizeof out_name) && out_name[0] != '\0';
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        out_name[0] = '\0';
+        return false;
+    }
+}
+
+bool find_stat_by_name(void*, std::string_view name, uint32_t& out_id, std::string& out_name, std::string& error) {
+    out_id = 0;
+    out_name.clear();
+    while (!name.empty() && (name.front() == ' ' || name.front() == '\t')) name.remove_prefix(1);
+    while (!name.empty() && (name.back() == ' ' || name.back() == '\t')) name.remove_suffix(1);
+    if (name.empty() || name.size() >= 120) {
+        error = "stat name must be 1..119 characters";
+        return false;
+    }
+    if (!cdal_build_supports(cdal::ids::StatusInfo::sTable, 0)) {
+        error = "StatusInfo::sTable unavailable on this build";
+        return false;
+    }
+    const auto table_g = cdal_address(cdal::ids::StatusInfo::sTable);
+    DefTableShape shape{};
+    if (!table_g || !load_def_table_shape(shape, true, error)) {
+        if (error.empty()) error = "StatusInfo definition layout unavailable";
+        return false;
+    }
+    char qbuf[128]{};
+    std::memcpy(qbuf, name.data(), name.size());
+    qbuf[name.size()] = '\0';
+    bool exact = false;
+    uint32_t row = 0;
+    char found[128]{};
+    const int rc = seh_scan_status_info_name(table_g, &shape, qbuf, exact, row, found);
+    if (rc == 1) { error = "StatusInfo table not loaded yet"; return false; }
+    if (rc == 3) { error = "stat definition not found: " + std::string(qbuf); return false; }
+    if (rc != 0) { error = "failed reading StatusInfo definition table"; return false; }
+    out_id = row;
+    out_name = found;
+    return true;
+}
+
+bool apply_stat_bonus_value(uint32_t stat_id, int64_t delta, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    bool any = false;
+    bool has_any_desired = false;
+    bool capacity_ok = true;
+    {
+        SrwExclusiveGuard guard(state.aux_lock);
+        if (delta == 0) state.stat_bonus_desired.erase(stat_id);
+        else capacity_ok = state.stat_bonus_desired.set(stat_id, delta);
+        any = !state.stat_bonus_desired.empty() || !state.stat_bonus_applied.empty() ||
+              !state.stat_rate_desired.empty() || !state.stat_rate_applied.empty();
+        has_any_desired = !state.stat_bonus_desired.empty() || !state.stat_rate_desired.empty();
+    }
+    if (!capacity_ok) { error = "stat bonus table full (max 128 entries)"; return false; }
+    state.has_stat_bonuses.store(has_any_desired, std::memory_order_release);
+    state.stat_bonus_dirty.store(any, std::memory_order_release);
+    if (!any) return true;
+    Command cmd{};
+    cmd.kind = CmdKind::SyncStatBonuses;
+    return enqueue_server(cmd, error);
+}
+
+bool apply_stat_rate_value(uint32_t stat_id, int64_t rate_delta, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    bool any = false;
+    bool has_any_desired = false;
+    bool capacity_ok = true;
+    {
+        SrwExclusiveGuard guard(state.aux_lock);
+        if (rate_delta == 0) state.stat_rate_desired.erase(stat_id);
+        else capacity_ok = state.stat_rate_desired.set(stat_id, rate_delta);
+        any = !state.stat_bonus_desired.empty() || !state.stat_bonus_applied.empty() ||
+              !state.stat_rate_desired.empty() || !state.stat_rate_applied.empty();
+        has_any_desired = !state.stat_bonus_desired.empty() || !state.stat_rate_desired.empty();
+    }
+    if (!capacity_ok) { error = "stat bonus table full (max 128 entries)"; return false; }
+    state.has_stat_bonuses.store(has_any_desired, std::memory_order_release);
+    state.stat_bonus_dirty.store(any, std::memory_order_release);
+    if (!any) return true;
+    Command cmd{};
+    cmd.kind = CmdKind::SyncStatBonuses;
+    return enqueue_server(cmd, error);
+}
+
+bool set_attack_speed_scale(void* u, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!std::isfinite(scale) || scale < 0.1f || scale > 5.0f) {
+        error = "scale must be a finite number in 0.1..5.0";
+        return false;
+    }
+    if (state.cached_atk_spd_stat_id == 0xFFFFFFFFu) {
+        uint32_t sid = 0;
+        std::string sname;
+        if (!find_stat_by_name(u, "AttackSpeedRate", sid, sname, error)) return false;
+        state.cached_atk_spd_stat_id = sid;
+    }
+    std::string ignored;
+    (void)ensure_anim_ease_verified(ignored);
+    (void)install_damage_hook(ignored);
+    const int64_t delta = static_cast<int64_t>(std::llround((static_cast<double>(scale) - 1.0) * 1000000.0));
+    state.attack_speed_scale.store(scale, std::memory_order_release);
+    if (std::fabs(scale - 1.0f) <= 1e-4f) {
+        state.last_player_attack_ms.store(0, std::memory_order_release);
+        if (state.anim_ease_verified &&
+            std::fabs(state.action_speed_scale.load(std::memory_order_acquire) - 1.0f) <= 1e-4f) {
+            (void)seh_write_player_anim_speed(1.0f, 0.05f);
+            state.action_speed_was_active = false;
+        }
+    }
+    return apply_stat_rate_value(state.cached_atk_spd_stat_id, delta, error);
+}
+
+float get_attack_speed_scale(void*) { return state.attack_speed_scale.load(std::memory_order_acquire); }
+
+bool set_move_speed_stat_scale(void* u, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!std::isfinite(scale) || scale < 0.1f || scale > 5.0f) {
+        error = "scale must be a finite number in 0.1..5.0";
+        return false;
+    }
+    if (state.cached_mov_spd_stat_id == 0xFFFFFFFFu) {
+        uint32_t sid = 0;
+        std::string sname;
+        if (!find_stat_by_name(u, "MoveSpeedRate", sid, sname, error)) return false;
+        state.cached_mov_spd_stat_id = sid;
+    }
+    const int64_t delta = static_cast<int64_t>(std::llround((static_cast<double>(scale) - 1.0) * 1000000.0));
+    state.move_speed_stat_scale.store(scale, std::memory_order_release);
+    return apply_stat_rate_value(state.cached_mov_spd_stat_id, delta, error);
+}
+
+float get_move_speed_stat_scale(void*) { return state.move_speed_stat_scale.load(std::memory_order_acquire); }
+
+bool set_action_speed_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!std::isfinite(scale) || scale < 0.1f || scale > 5.0f) {
+        error = "scale must be a finite number in 0.1..5.0";
+        return false;
+    }
+    if (!ensure_anim_ease_verified(error)) return false;
+    state.action_speed_scale.store(scale, std::memory_order_release);
+    if (std::fabs(scale - 1.0f) <= 1e-4f &&
+        std::fabs(state.attack_speed_scale.load(std::memory_order_relaxed) - 1.0f) <= 1e-4f) {
+        (void)seh_write_player_anim_speed(1.0f, 0.05f);
+        state.action_speed_was_active = false;
+    }
+    return true;
+}
+
+float get_action_speed_scale(void*) { return state.action_speed_scale.load(std::memory_order_acquire); }
+
+bool trigger_hitstop(void*, uint32_t duration_ms, float time_scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.scale_hook) { error = "FrameTimer::PrimaryScaleStore ID unavailable on this build"; return false; }
+    if (duration_ms < 10u || duration_ms > 2000u) {
+        error = "duration_ms must be in 10..2000";
+        return false;
+    }
+    if (!std::isfinite(time_scale) || time_scale < 0.01f || time_scale > 1.0f) {
+        error = "time_scale must be a finite number in 0.01..1.0";
+        return false;
+    }
+    LARGE_INTEGER now{}, freq{};
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&freq);
+    if (freq.QuadPart <= 0) { error = "QPC frequency unavailable"; return false; }
+    const int64_t add_ticks = (static_cast<int64_t>(duration_ms) * freq.QuadPart) / 1000LL;
+    state.hitstop_scale.store(time_scale, std::memory_order_release);
+    state.hitstop_deadline_qpc.store(now.QuadPart + add_ticks, std::memory_order_release);
+    return true;
+}
+
+bool set_knockback_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 5.0f) {
+        error = "scale must be a finite number in 0.0..5.0";
+        return false;
+    }
+    if (!ensure_impulse_hook(error)) return false;
+    state.knockback_scale.store(scale, std::memory_order_release);
+    return true;
+}
+
+float get_knockback_scale(void*) { return state.knockback_scale.load(std::memory_order_acquire); }
+
+bool set_life_steal(void*, float ratio, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!std::isfinite(ratio) || ratio < 0.0f || ratio > 1.0f) {
+        error = "ratio must be a finite number in 0.0..1.0";
+        return false;
+    }
+    if (!install_damage_hook(error)) return false;
+    state.life_steal_ratio.store(ratio, std::memory_order_release);
+    return true;
+}
+
+float get_life_steal(void*) { return state.life_steal_ratio.load(std::memory_order_acquire); }
+
+bool set_groggy_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 10.0f) {
+        error = "scale must be a finite number in 0.0..10.0";
+        return false;
+    }
+    if (!ensure_groggy_hook(error)) return false;
+    state.groggy_scale.store(scale, std::memory_order_release);
+    return true;
+}
+
+float get_groggy_scale(void*) { return state.groggy_scale.load(std::memory_order_acquire); }
+
+bool set_stat_bonus(void*, uint32_t stat_id, int64_t delta, std::string& error) {
+    if (stat_id > 0xFFFFu) { error = "stat_id must fit in 0..65535"; return false; }
+    return apply_stat_bonus_value(stat_id, delta, error);
+}
+
+bool clear_stat_bonuses(void*, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    bool any = false;
+    bool has_any_desired = false;
+    {
+        SrwExclusiveGuard guard(state.aux_lock);
+        any = !state.stat_bonus_desired.empty() || !state.stat_bonus_applied.empty();
+        state.stat_bonus_desired.clear();
+        has_any_desired = !state.stat_rate_desired.empty();
+    }
+    state.has_stat_bonuses.store(has_any_desired, std::memory_order_release);
+    if (any) state.stat_bonus_dirty.store(true, std::memory_order_release);
+    if (!any) return true;
+    Command cmd{};
+    cmd.kind = CmdKind::SyncStatBonuses;
+    return enqueue_server(cmd, error);
+}
+
+bool get_stat_bonuses(void*, std::vector<StatBonusEntry>& out) {
+    out.clear();
+    State::StatBonusTable snap{};
+    {
+        SrwSharedGuard guard(state.aux_lock);
+        snap = state.stat_bonus_desired;
+    }
+    std::uintptr_t table_g = 0;
+    DefTableShape shape{};
+    bool have_names = false;
+    if (cdal_build_supports(cdal::ids::StatusInfo::sTable, 0)) {
+        table_g = cdal_address(cdal::ids::StatusInfo::sTable);
+        std::string ignored;
+        have_names = (table_g != 0 && load_def_table_shape(shape, true, ignored));
+    }
+    for (uint32_t i = 0; i < snap.count; ++i) {
+        const auto& kv = snap.entries[i];
+        StatBonusEntry e{};
+        e.stat_id = kv.id;
+        e.delta = kv.val;
+        if (have_names) {
+            char nb[128]{};
+            if (seh_read_status_info_name_by_id(table_g, &shape, kv.id, nb)) {
+                e.name = nb;
+            }
+        }
+        out.push_back(std::move(e));
+    }
+    std::sort(out.begin(), out.end(), [](const StatBonusEntry& a, const StatBonusEntry& b) {
+        return a.stat_id < b.stat_id;
+    });
+    return true;
+}
+
+bool queue_apply_buff(void*, uint32_t actor_key, uint16_t buff_row, uint32_t duration_ms,
+                      uint16_t skill_row, uint32_t skill_level, uint32_t buff_index, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (buff_row == 0xFFFFu && skill_row == 0xFFFFu) {
+        error = "buff_row or skill_row must be specified";
+        return false;
+    }
+    if (!cdal_build_supports(cdal::ids::pa::ServerSkillActorComponent::Slot47, 0) ||
+        !cdal_build_supports(cdal::ids::BuffRecord::Construct, 0) ||
+        !cdal_build_supports(cdal::ids::pa::ServerSkillActorComponent::vftable, 0)) {
+        error = "ServerSkillActorComponent buff application IDs unavailable on this build";
+        return false;
+    }
+    if (actor_key == 0 && !read_key_or_error(actor_key, error)) return false;
+    Command cmd{};
+    cmd.kind = CmdKind::ApplyBuff;
+    cmd.target_key = actor_key;
+    cmd.row = buff_row;
+    cmd.buff_duration_ms = duration_ms;
+    cmd.skill_row = skill_row;
+    cmd.skill_level = skill_level;
+    cmd.buff_index = buff_index;
+    return enqueue_server(cmd, error);
+}
+
+bool queue_remove_buff(void*, uint32_t actor_key, uint32_t uid, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (uid == 0) { error = "buff uid must be non-zero"; return false; }
+    if (!cdal_build_supports(cdal::ids::ServerSkillActorComponent::RemoveBuff, 0) ||
+        !cdal_build_supports(cdal::ids::pa::ServerSkillActorComponent::vftable, 0)) {
+        error = "ServerSkillActorComponent::RemoveBuff ID unavailable on this build";
+        return false;
+    }
+    if (actor_key == 0 && !read_key_or_error(actor_key, error)) return false;
+    Command cmd{};
+    cmd.kind = CmdKind::RemoveBuff;
+    cmd.target_key = actor_key;
+    cmd.buff_uid = uid;
+    return enqueue_server(cmd, error);
+}
+
+bool queue_clear_buffs(void*, uint32_t actor_key, uint32_t& out_count, std::string& error) {
+    out_count = 0;
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!cdal_build_supports(cdal::ids::ServerSkillActorComponent::RemoveBuff, 0) ||
+        !cdal_build_supports(cdal::ids::pa::ServerSkillActorComponent::vftable, 0)) {
+        error = "ServerSkillActorComponent::RemoveBuff ID unavailable on this build";
+        return false;
+    }
+    if (actor_key == 0 && !read_key_or_error(actor_key, error)) return false;
+    Command cmd{};
+    cmd.kind = CmdKind::ClearBuffs;
+    cmd.target_key = actor_key;
+    return enqueue_server(cmd, error);
+}
+
+int seh_actor_is_groggy_pod(std::uintptr_t fn_test, std::uintptr_t world_g, std::uintptr_t fn_find_client,
+                            std::uintptr_t fn_release, std::uintptr_t off_am, std::uintptr_t off_ctrl,
+                            std::uintptr_t vt_cn, std::uintptr_t vt_cc, uint32_t actor_key,
+                            bool& out_groggy) noexcept {
+    out_groggy = false;
+    using test_fn = uint8_t (*)(void* actor);
+    using find_client_fn = void* (*)(void*, void*, uint32_t);
+    using release_scope_fn = void (*)(void*);
+    uint64_t scope[8]{};
+    bool scope_acquired = false;
+    int rc = 2;
+    __try {
+        std::uintptr_t world = 0, mgr = 0, actor = 0;
+        if (!seh_copy(&world, reinterpret_cast<const void*>(world_g), sizeof world) || !is_canonical_ptr(world) ||
+            !seh_copy(&mgr, reinterpret_cast<const void*>(world + off_am), sizeof mgr) || !is_canonical_ptr(mgr)) {
+            return 1;
+        }
+        if (actor_key == 0) {
+            if (!seh_copy(&actor, reinterpret_cast<const void*>(mgr + off_ctrl), sizeof actor) || !is_canonical_ptr(actor)) {
+                return 2;
+            }
+            std::uintptr_t vt = 0;
+            if (!seh_copy(&vt, reinterpret_cast<const void*>(actor), sizeof vt) || (vt != vt_cn && vt != vt_cc)) {
+                return 3;
+            }
+            out_groggy = reinterpret_cast<test_fn>(fn_test)(reinterpret_cast<void*>(actor)) != 0;
+            return 0;
+        }
+        reinterpret_cast<find_client_fn>(fn_find_client)(reinterpret_cast<void*>(mgr), scope, actor_key);
+        scope_acquired = true;
+        const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        actor = static_cast<std::uintptr_t>(scope[1]);
+        std::uintptr_t vt = 0;
+        if (valid && is_canonical_ptr(actor) &&
+            seh_copy(&vt, reinterpret_cast<const void*>(actor), sizeof vt) && (vt == vt_cn || vt == vt_cc)) {
+            out_groggy = reinterpret_cast<test_fn>(fn_test)(reinterpret_cast<void*>(actor)) != 0;
+            rc = 0;
+        } else {
+            rc = 3;
+        }
+        reinterpret_cast<release_scope_fn>(fn_release)(scope);
+        scope_acquired = false;
+        return rc;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (scope_acquired) {
+            __try { reinterpret_cast<release_scope_fn>(fn_release)(scope); }
+            __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+        return 4;
+    }
+}
+
+bool actor_is_groggy(void*, uint32_t actor_key, bool& out_groggy, std::string& error) {
+    out_groggy = false;
+    if (!cdal_build_supports(cdal::ids::Actor::TestGroggy, 0) ||
+        !cdal_build_supports(cdal::ids::WorldSystem::sInstance, 0) ||
+        !cdal_build_supports(cdal::ids::WorldSystem::ActorManager, 0) ||
+        !cdal_build_supports(cdal::ids::ClientActorManager::ControlledActor, 0) ||
+        !cdal_build_supports(cdal::ids::ClientActorManager::FindActorScope, 0) ||
+        !cdal_build_supports(cdal::ids::ClientActorScope::Release, 0) ||
+        !cdal_build_supports(cdal::ids::pa::ClientNormalInGameActor::vftable, 0) ||
+        !cdal_build_supports(cdal::ids::pa::ClientChildOnlyInGameActor::vftable, 0)) {
+        error = "Actor::TestGroggy IDs unavailable on this build";
+        return false;
+    }
+    const auto fn_test = cdal_address(cdal::ids::Actor::TestGroggy);
+    const auto world_g = cdal_address(cdal::ids::WorldSystem::sInstance);
+    const auto fn_find = cdal_address(cdal::ids::ClientActorManager::FindActorScope);
+    const auto fn_rel = cdal_address(cdal::ids::ClientActorScope::Release);
+    const auto vt_cn = cdal_address(cdal::ids::pa::ClientNormalInGameActor::vftable);
+    const auto vt_cc = cdal_address(cdal::ids::pa::ClientChildOnlyInGameActor::vftable);
+    uint64_t off_am = 0, off_ctrl = 0;
+    if (!fn_test || !world_g || !fn_find || !fn_rel || !vt_cn || !vt_cc ||
+        cdal_value(cdal::ids::WorldSystem::ActorManager, &off_am) != CDAL_OK ||
+        cdal_value(cdal::ids::ClientActorManager::ControlledActor, &off_ctrl) != CDAL_OK) {
+        error = "Actor::TestGroggy addresses unavailable";
+        return false;
+    }
+    std::string why;
+    const auto orig = cdal::hooks::read_original(fn_test, 14, nullptr, &why);
+    static constexpr uint8_t kExpected[14] = {
+        0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x41, 0x68, 0x48, 0x8B, 0x58, 0x20
+    };
+    if (orig.size() != sizeof kExpected || std::memcmp(orig.data(), kExpected, sizeof kExpected) != 0) {
+        error = why.empty() ? "Actor::TestGroggy prologue mismatch" : why;
+        return false;
+    }
+    const int rc = seh_actor_is_groggy_pod(fn_test, world_g, fn_find, fn_rel,
+                                           static_cast<std::uintptr_t>(off_am),
+                                           static_cast<std::uintptr_t>(off_ctrl),
+                                           vt_cn, vt_cc, actor_key, out_groggy);
+    if (rc == 1) { error = "world not initialized yet"; return false; }
+    if (rc == 2) { error = "controlled player actor unavailable"; return false; }
+    if (rc == 3) { error = "target actor not found or inactive"; return false; }
+    if (rc != 0) { error = "failed evaluating Actor::TestGroggy"; return false; }
+    return true;
+}
+
+bool queue_add_groggy(void*, uint32_t actor_key, int32_t amount, uint16_t selector, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (amount == 0) return true;
+    if (!ensure_groggy_hook(error)) return false;
+    if (actor_key == 0 && !read_key_or_error(actor_key, error)) return false;
+    Command cmd{};
+    cmd.kind = CmdKind::AddGroggy;
+    cmd.target_key = actor_key;
+    cmd.groggy_amount = amount;
+    cmd.groggy_selector = selector;
+    return enqueue_server(cmd, error);
+}
+
+bool queue_apply_impulse(void*, uint32_t actor_key, float dx, float dy, float dz,
+                         float scalar, uint32_t type, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!state.time_hook || !cdal_build_supports(cdal::ids::ClientPhysicsActorComponent::EnqueueImpulse, 0)) {
+        error = "ClientPhysicsActorComponent::EnqueueImpulse unavailable on this build";
+        return false;
+    }
+    if (!std::isfinite(dx) || !std::isfinite(dy) || !std::isfinite(dz) ||
+        !std::isfinite(scalar) || scalar < 0.0f || scalar > 100.0f) {
+        error = "impulse vector/scalar must be finite and scalar in 0..100";
+        return false;
+    }
+    if (actor_key == 0 && !read_key_or_error(actor_key, error)) return false;
+    TickCommand cmd{};
+    cmd.kind = TickKind::ClientApplyImpulse;
+    cmd.target_key = actor_key;
+    cmd.x = dx;
+    cmd.y = dy;
+    cmd.z = dz;
+    cmd.scalar = scalar;
+    cmd.impulse_type = type;
+    return enqueue_tick(cmd, error);
+}
+
+bool set_hp_regen_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 10.0f) {
+        error = "scale must be a finite number in 0.0..10.0";
+        return false;
+    }
+    if (!install_damage_hook(error)) return false;
+    state.hp_regen_scale.store(scale, std::memory_order_release);
+    return true;
+}
+
+float get_hp_regen_scale(void*) { return state.hp_regen_scale.load(std::memory_order_acquire); }
+
+bool set_stamina_regen_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 10.0f) {
+        error = "scale must be a finite number in 0.0..10.0";
+        return false;
+    }
+    if (!install_damage_hook(error)) return false;
+    state.stamina_regen_scale.store(scale, std::memory_order_release);
+    return true;
+}
+
+float get_stamina_regen_scale(void*) { return state.stamina_regen_scale.load(std::memory_order_acquire); }
+
+bool set_mp_regen_scale(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 10.0f) {
+        error = "scale must be a finite number in 0.0..10.0";
+        return false;
+    }
+    if (!install_damage_hook(error)) return false;
+    state.mp_regen_scale.store(scale, std::memory_order_release);
+    return true;
+}
+
+float get_mp_regen_scale(void*) { return state.mp_regen_scale.load(std::memory_order_acquire); }
+
+bool set_no_fall_damage(void*, bool enabled, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!cdal_build_supports(cdal::ids::FallDamageIgnoreState::AddTargetKey, 0) ||
+        !cdal_build_supports(cdal::ids::FallDamageIgnoreState::RemoveTargetKey, 0)) {
+        error = "FallDamageIgnoreState IDs unavailable on this build";
+        return false;
+    }
+    state.no_fall_damage_desired.store(enabled, std::memory_order_release);
+    Command cmd{};
+    cmd.kind = CmdKind::SyncFallDamage;
+    return enqueue_server(cmd, error);
+}
+
+bool get_no_fall_damage(void*) { return state.no_fall_damage_desired.load(std::memory_order_acquire); }
+
+bool set_day_speed(void*, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!std::isfinite(scale) || scale < 0.0f || scale > 20.0f) {
+        error = "scale must be a finite number in 0.0..20.0";
+        return false;
+    }
+    if (!ensure_day_speed_hook(error)) return false;
+    state.day_speed_accum = 0.0;
+    state.day_speed_scale.store(scale, std::memory_order_release);
+    return true;
+}
+
+float get_day_speed(void*) { return state.day_speed_scale.load(std::memory_order_acquire); }
+
+bool set_fast_travel_anywhere(void*, bool enabled, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!ensure_fast_travel_hook(error)) return false;
+    state.fast_travel_anywhere_enabled.store(enabled, std::memory_order_release);
+    return true;
+}
+
+bool get_fast_travel_anywhere(void*) { return state.fast_travel_anywhere_enabled.load(std::memory_order_acquire); }
+
+bool set_resolution_scale(void*, bool active, float scale, std::string& error) {
+    if (!state.initialized) { error = "server command queue not installed"; return false; }
+    if (!ensure_res_scale_hook(error)) return false;
+    if (active && (!std::isfinite(scale) || scale < 0.25f || scale > 2.0f)) {
+        error = "scale must be a finite number in 0.25..2.0";
+        return false;
+    }
+    if (!active) {
+        state.resolution_scale_active.store(false, std::memory_order_release);
+        const float orig = state.res_orig_captured.load(std::memory_order_acquire)
+            ? state.resolution_scale_orig.load(std::memory_order_acquire) : 1.0f;
+        state.resolution_scale_value.store(orig, std::memory_order_release);
+        if (state.render_device_ptr.load(std::memory_order_acquire) != 0 && state.time_hook) {
+            TickCommand cmd{};
+            cmd.kind = TickKind::ApplyResolutionScale;
+            cmd.scalar = orig;
+            enqueue_tick_best_effort(cmd);
+        }
+        return true;
+    }
+    state.resolution_scale_value.store(scale, std::memory_order_release);
+    state.resolution_scale_active.store(true, std::memory_order_release);
+    if (state.render_device_ptr.load(std::memory_order_acquire) != 0 && state.time_hook) {
+        TickCommand cmd{};
+        cmd.kind = TickKind::ApplyResolutionScale;
+        cmd.scalar = scale;
+        return enqueue_tick(cmd, error);
+    }
+    return true;
+}
+
+bool get_resolution_scale(void*, float& scale) {
+    if (state.resolution_scale_active.load(std::memory_order_acquire)) {
+        scale = state.resolution_scale_value.load(std::memory_order_acquire);
+        return true;
+    }
+    const auto rd = state.render_device_ptr.load(std::memory_order_acquire);
+    if (server_queue::is_canonical_ptr(rd)) {
+        float live = 1.0f;
+        if (seh_copy(&live, reinterpret_cast<const void*>(rd + 0x38), sizeof live) &&
+            std::isfinite(live) && live >= 0.25f && live <= 2.0f) {
+            scale = live;
+            return true;
+        }
+    }
+    scale = 1.0f;
+    return false;
+}
+} // namespace server_queue
+
+namespace wave16_api {
+bool seh_copy(void* dst, const void* src, std::size_t size) noexcept {
+    if (!dst || !src || !size) return false;
+    __try {
+        std::memcpy(dst, src, size);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+struct QuestObserver {
+    SRWLOCK lock = SRWLOCK_INIT;
+    bool attempted = false;
+    std::atomic<std::uintptr_t> mgr{0};
+    cdal::hooks::MidHook* started_hook = nullptr;
+    cdal::hooks::MidHook* complete_hook = nullptr;
+    cdal::hooks::MidHook* sec_hook = nullptr;
+} g_quest_obs;
+
+void ensure_quest_observer() {
+    {
+        SrwExclusiveGuard guard(g_quest_obs.lock);
+        if (g_quest_obs.attempted) return;
+        g_quest_obs.attempted = true;
+    }
+    auto make_mgr_hook = [](uint32_t id) -> cdal::hooks::MidHook* {
+        if (!cdal_build_supports(id, 0)) return nullptr;
+        const auto addr = cdal_address(id);
+        if (!addr) return nullptr;
+        std::string why;
+        const auto orig = cdal::hooks::read_original(addr, 5, nullptr, &why);
+        if (orig.size() != 5 || orig[0] == 0xCC || orig[0] == 0x00 || orig[0] == 0xE9) return nullptr;
+        std::string herr;
+        auto h = cdal::hooks::MidHook::create(
+            id,
+            [](cdal_context& ctx) {
+                if (ctx.rcx) g_quest_obs.mgr.store(static_cast<std::uintptr_t>(ctx.rcx), std::memory_order_release);
+            },
+            {"BSX.Lua.Quests", 0}, &herr);
+        return h ? new cdal::hooks::MidHook(std::move(h)) : nullptr;
+    };
+    auto* started = make_mgr_hook(cdal::ids::CommonQuestManager::HasStartedQuest);
+    auto* complete = make_mgr_hook(cdal::ids::CommonQuestManager::IsQuestComplete);
+    auto* sec = make_mgr_hook(cdal::ids::CommonQuestManager::GetQuestCompletionSeconds);
+    SrwExclusiveGuard guard(g_quest_obs.lock);
+    if (!g_quest_obs.started_hook) g_quest_obs.started_hook = started;
+    else delete started;
+    if (!g_quest_obs.complete_hook) g_quest_obs.complete_hook = complete;
+    else delete complete;
+    if (!g_quest_obs.sec_hook) g_quest_obs.sec_hook = sec;
+    else delete sec;
+}
+
+struct ActorBasePod {
+    std::uintptr_t world_global = 0;
+    std::uintptr_t vt_normal = 0;
+    std::uintptr_t vt_child = 0;
+    std::uintptr_t off_world_actor_mgr = 0;
+    std::uintptr_t off_mgr_controlled = 0;
+    std::uintptr_t off_actor_components = 0;
+};
+
+bool load_actor_base(ActorBasePod& out, std::string& error) {
+    auto addr_of = [](uint32_t id, std::uintptr_t& dst) -> bool {
+        cdal_entry_info info{};
+        info.struct_size = sizeof info;
+        if (!cdal_build_supports(id, 0) || cdal_lookup(id, &info) != CDAL_OK || !info.ok || !info.address)
+            return false;
+        dst = info.address;
+        return true;
+    };
+    auto off_of = [](uint32_t id, std::uintptr_t& dst) -> bool {
+        cdal_entry_info info{};
+        info.struct_size = sizeof info;
+        if (!cdal_build_supports(id, 0) || cdal_lookup(id, &info) != CDAL_OK ||
+            info.kind != CDAL_KIND_OFFSET || !info.ok || info.value > 0x10000)
+            return false;
+        dst = static_cast<std::uintptr_t>(info.value);
+        return true;
+    };
+    if (!addr_of(cdal::ids::WorldSystem::sInstance, out.world_global) ||
+        !addr_of(cdal::ids::pa::ClientNormalInGameActor::vftable, out.vt_normal) ||
+        !addr_of(cdal::ids::pa::ClientChildOnlyInGameActor::vftable, out.vt_child) ||
+        !off_of(cdal::ids::WorldSystem::ActorManager, out.off_world_actor_mgr) ||
+        !off_of(cdal::ids::ClientActorManager::ControlledActor, out.off_mgr_controlled) ||
+        !off_of(cdal::ids::Actor::Components, out.off_actor_components)) {
+        error = "controlled actor CDAL IDs unavailable on this build";
+        return false;
+    }
+    return true;
+}
+
+int seh_resolve_controlled(const ActorBasePod* b, std::uintptr_t& out_actor, std::uintptr_t& out_comp) noexcept {
+    out_actor = 0;
+    out_comp = 0;
+    __try {
+        std::uintptr_t world = 0, mgr = 0, actor = 0, vtable = 0, comp = 0;
+        if (!seh_copy(&world, reinterpret_cast<const void*>(b->world_global), sizeof world) || !world) return 1;
+        if (!seh_copy(&mgr, reinterpret_cast<const void*>(world + b->off_world_actor_mgr), sizeof mgr) || !mgr) return 1;
+        if (!seh_copy(&actor, reinterpret_cast<const void*>(mgr + b->off_mgr_controlled), sizeof actor) || !actor) return 2;
+        if (!seh_copy(&vtable, reinterpret_cast<const void*>(actor), sizeof vtable)) return 3;
+        if (vtable != b->vt_normal && vtable != b->vt_child) return 3;
+        if (!seh_copy(&comp, reinterpret_cast<const void*>(actor + b->off_actor_components), sizeof comp) || !comp) return 4;
+        out_actor = actor;
+        out_comp = comp;
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+bool seh_acquire_actor_read_lock(std::uintptr_t actor, std::uintptr_t& out_lock,
+                                 std::uintptr_t& out_unlock_fn, bool& out_held) noexcept {
+    out_lock = 0;
+    out_unlock_fn = 0;
+    out_held = false;
+    using try_lock_fn = uint8_t (*)(void*, uint32_t);
+    __try {
+        std::uintptr_t lock = 0, vt = 0, rel = 0;
+        if (!seh_copy(&lock, reinterpret_cast<const void*>(actor + 8), sizeof lock) || !lock) return true;
+        if (!seh_copy(&vt, reinterpret_cast<const void*>(lock), sizeof vt) || !vt) return true;
+        if (!seh_copy(&rel, reinterpret_cast<const void*>(vt + 0x20), sizeof rel) || !rel) return true;
+        uint32_t flags = 0;
+        (void)seh_copy(&flags, reinterpret_cast<const void*>(lock + 0x0C), sizeof flags);
+        if (flags & 0x40000000u) return true;
+        std::uintptr_t try_addr = 0;
+        if (seh_copy(&try_addr, reinterpret_cast<const void*>(vt + 0x28), sizeof try_addr) && try_addr) {
+            if (reinterpret_cast<try_lock_fn>(try_addr)(reinterpret_cast<void*>(lock), 1)) {
+                out_lock = lock;
+                out_unlock_fn = rel;
+                out_held = true;
+                return true;
+            }
+            return false;
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void seh_release_actor_read_lock(std::uintptr_t lock, std::uintptr_t unlock_fn, bool held) noexcept {
+    if (!held || !lock || !unlock_fn) return;
+    using unlock_fn_t = void (*)(void*, uint32_t);
+    __try {
+        reinterpret_cast<unlock_fn_t>(unlock_fn)(reinterpret_cast<void*>(lock), 1);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+}
+
+const char* controlled_err_msg(int rc) noexcept {
+    switch (rc) {
+    case 1: return "world or actor manager not initialized";
+    case 2: return "controlled player actor unavailable";
+    case 3: return "controlled actor vtable mismatch";
+    default: return "controlled actor component table unavailable";
+    }
+}
+
+struct BuffOffsetsPod {
+    std::uintptr_t off_comp_buff = 0;
+    std::uintptr_t off_records = 0;
+    std::uintptr_t off_record_count = 0;
+    std::uintptr_t rec_stride = 0;
+    std::uintptr_t off_buff_row = 0;
+    std::uintptr_t off_skill_row = 0;
+    std::uintptr_t off_sub_idx = 0;
+    std::uintptr_t off_level = 0;
+};
+
+struct ActiveBuffPod {
+    uint16_t buff_row = 0xFFFFu;
+    uint16_t skill_row = 0xFFFFu;
+    uint32_t sub_index = 0;
+    int32_t level = 0;
+    bool is_skill = false;
+    uint32_t uid = 0;
+};
+
+bool derive_buff_offsets(std::uintptr_t off_actor_comp, BuffOffsetsPod& out, std::string& error) {
+    if (!cdal_build_supports(cdal::ids::ConditionData_CheckBuffTag::Evaluate, 0) ||
+        !cdal_build_supports(cdal::ids::BuffRecord::ResolveDataEntry, 0) ||
+        !cdal_build_supports(cdal::ids::BuffState::Records, 0) ||
+        !cdal_build_supports(cdal::ids::BuffState::RecordCount, 0) ||
+        !cdal_build_supports(cdal::ids::BuffRecord::Stride, 0)) {
+        error = "buff inspection CDAL IDs unavailable on this build";
+        return false;
+    }
+    uint64_t v_recs = 0, v_cnt = 0, v_stride = 0;
+    if (cdal_value(cdal::ids::BuffState::Records, &v_recs) != CDAL_OK ||
+        cdal_value(cdal::ids::BuffState::RecordCount, &v_cnt) != CDAL_OK ||
+        cdal_value(cdal::ids::BuffRecord::Stride, &v_stride) != CDAL_OK ||
+        v_recs > 0x1000 || v_cnt > 0x1000 || v_stride < 0x100 || v_stride > 0x1000) {
+        error = "invalid BuffState / BuffRecord ID values";
+        return false;
+    }
+    out.off_records = static_cast<std::uintptr_t>(v_recs);
+    out.off_record_count = static_cast<std::uintptr_t>(v_cnt);
+    out.rec_stride = static_cast<std::uintptr_t>(v_stride);
+
+    const auto a_eval = cdal_address(cdal::ids::ConditionData_CheckBuffTag::Evaluate);
+    const auto a_res = cdal_address(cdal::ids::BuffRecord::ResolveDataEntry);
+    if (!a_eval || !a_res) { error = "buff helper addresses unavailable"; return false; }
+    std::string why;
+    const auto ev_bytes = cdal::hooks::read_original(a_eval, 48, nullptr, &why);
+    for (std::size_t i = 0; i + 11 <= ev_bytes.size(); ++i) {
+        if (ev_bytes[i] == 0x49 && ev_bytes[i + 1] == 0x8B && ev_bytes[i + 2] == 0x40 &&
+            ev_bytes[i + 3] == static_cast<uint8_t>(off_actor_comp & 0xFFu) &&
+            ev_bytes[i + 4] == 0x48 && ev_bytes[i + 5] == 0x8B && ev_bytes[i + 6] == 0xB8) {
+            uint32_t disp = 0;
+            std::memcpy(&disp, ev_bytes.data() + i + 7, sizeof disp);
+            if (disp > 0 && disp < 0x1000) {
+                out.off_comp_buff = static_cast<std::uintptr_t>(disp);
+                break;
+            }
+        }
+    }
+    if (!out.off_comp_buff) {
+        error = "failed deriving BuffState component offset from ConditionData_CheckBuffTag::Evaluate";
+        return false;
+    }
+    const auto rb = cdal::hooks::read_original(a_res, 192, nullptr, &why);
+    for (std::size_t i = 0; i < rb.size(); ++i) {
+        if (i + 12 <= rb.size() &&
+            rb[i] == 0xB8 && rb[i + 1] == 0xFF && rb[i + 2] == 0xFF && rb[i + 3] == 0x00 && rb[i + 4] == 0x00 &&
+            rb[i + 5] == 0x48 && rb[i + 6] == 0x81 && rb[i + 7] == 0xC1) {
+            uint32_t disp = 0;
+            std::memcpy(&disp, rb.data() + i + 8, sizeof disp);
+            if (disp < out.rec_stride) out.off_buff_row = disp;
+        } else if (i + 7 <= rb.size() &&
+                   rb[i] == 0x0F && rb[i + 1] == 0xB7 && rb[i + 2] == 0x91) {
+            uint32_t disp = 0;
+            std::memcpy(&disp, rb.data() + i + 3, sizeof disp);
+            if (disp < out.rec_stride) {
+                if (!out.off_buff_row) out.off_buff_row = disp;
+                else if (!out.off_skill_row) out.off_skill_row = disp;
+            }
+        } else if (i + 7 <= rb.size() &&
+                   rb[i] == 0x48 && rb[i + 1] == 0x8D && rb[i + 2] == 0x8B) {
+            uint32_t disp = 0;
+            std::memcpy(&disp, rb.data() + i + 3, sizeof disp);
+            if (disp < out.rec_stride) out.off_skill_row = disp;
+        } else if (i + 6 <= rb.size() && rb[i] == 0x8B && rb[i + 1] == 0x8B && !out.off_sub_idx) {
+            uint32_t disp = 0;
+            std::memcpy(&disp, rb.data() + i + 2, sizeof disp);
+            if (disp < out.rec_stride) out.off_sub_idx = disp;
+        } else if (i + 6 <= rb.size() && rb[i] == 0x8B && rb[i + 1] == 0x83) {
+            uint32_t disp = 0;
+            std::memcpy(&disp, rb.data() + i + 2, sizeof disp);
+            if (disp < out.rec_stride) out.off_level = disp;
+        }
+    }
+    if (!out.off_buff_row || !out.off_skill_row || !out.off_sub_idx || !out.off_level) {
+        error = "failed deriving BuffRecord field offsets from BuffRecord::ResolveDataEntry";
+        return false;
+    }
+    return true;
+}
+
+int seh_copy_buff_records(std::uintptr_t comp, const BuffOffsetsPod* off,
+                          ActiveBuffPod* out_buf, uint32_t max_out, uint32_t& out_count) noexcept {
+    int status = 0;
+    __try {
+        std::uintptr_t bstate = 0;
+        if (!seh_copy(&bstate, reinterpret_cast<const void*>(comp + off->off_comp_buff), sizeof bstate)) {
+            status = 6;
+        } else if (bstate) {
+            std::uintptr_t recs = 0;
+            uint32_t cnt = 0;
+            if (!seh_copy(&recs, reinterpret_cast<const void*>(bstate + off->off_records), sizeof recs) ||
+                !seh_copy(&cnt, reinterpret_cast<const void*>(bstate + off->off_record_count), sizeof cnt)) {
+                status = 6;
+            } else if (recs && cnt > 0) {
+                if (cnt > 256u) cnt = 256u;
+                for (uint32_t i = 0; i < cnt && out_count < max_out; ++i) {
+                    const auto raddr = recs + static_cast<std::uintptr_t>(i) * off->rec_stride;
+                    uint16_t brow = 0xFFFFu, srow = 0xFFFFu;
+                    uint32_t subi = 0;
+                    int32_t lvl = 0;
+                    if (!seh_copy(&brow, reinterpret_cast<const void*>(raddr + off->off_buff_row), sizeof brow) ||
+                        !seh_copy(&srow, reinterpret_cast<const void*>(raddr + off->off_skill_row), sizeof srow) ||
+                        !seh_copy(&subi, reinterpret_cast<const void*>(raddr + off->off_sub_idx), sizeof subi) ||
+                        !seh_copy(&lvl, reinterpret_cast<const void*>(raddr + off->off_level), sizeof lvl)) {
+                        status = 6;
+                        break;
+                    }
+                    if (brow == 0xFFFFu && srow == 0xFFFFu) continue;
+                    ActiveBuffPod p{};
+                    p.buff_row = brow;
+                    p.skill_row = srow;
+                    p.sub_index = subi;
+                    p.level = lvl;
+                    p.is_skill = (brow == 0xFFFFu);
+                    if (0x130u + sizeof(uint32_t) <= off->rec_stride) {
+                        uint32_t uid_v = 0;
+                        if (seh_copy(&uid_v, reinterpret_cast<const void*>(raddr + 0x130u), sizeof uid_v)) {
+                            p.uid = uid_v;
+                        }
+                    }
+                    out_buf[out_count++] = p;
+                }
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        status = 6;
+    }
+    return status;
+}
+
+int seh_read_active_buffs(const ActorBasePod* base, std::uintptr_t find_scope, std::uintptr_t release_scope,
+                          uint32_t actor_key, const BuffOffsetsPod* off,
+                          ActiveBuffPod* out_buf, uint32_t max_out, uint32_t& out_count) noexcept {
+    out_count = 0;
+    if (actor_key == 0) {
+        std::uintptr_t actor = 0, comp = 0;
+        const int rc = seh_resolve_controlled(base, actor, comp);
+        if (rc != 0) return rc;
+        std::uintptr_t lock = 0, unlock_fn = 0;
+        bool held = false;
+        if (!seh_acquire_actor_read_lock(actor, lock, unlock_fn, held)) return 5;
+        const int status = seh_copy_buff_records(comp, off, out_buf, max_out, out_count);
+        seh_release_actor_read_lock(lock, unlock_fn, held);
+        return status;
+    }
+    using find_scope_fn = void* (*)(void* mgr, uint64_t* scope, uint32_t key);
+    using release_scope_fn = void (*)(uint64_t* scope);
+    uint64_t scope[4]{0, 0, 0, 0};
+    bool scope_acquired = false;
+    std::uintptr_t lock = 0, unlock_fn = 0;
+    bool held = false;
+    int status = 2;
+    __try {
+        std::uintptr_t world = 0, mgr = 0;
+        if (!seh_copy(&world, reinterpret_cast<const void*>(base->world_global), sizeof world) || !world ||
+            !seh_copy(&mgr, reinterpret_cast<const void*>(world + base->off_world_actor_mgr), sizeof mgr) || !mgr) {
+            return 1;
+        }
+        reinterpret_cast<find_scope_fn>(find_scope)(reinterpret_cast<void*>(mgr), scope, actor_key);
+        scope_acquired = true;
+        const auto valid = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const unsigned char*>(scope) + 0x10);
+        const auto actor = static_cast<std::uintptr_t>(scope[1]);
+        if (valid && actor) {
+            std::uintptr_t vtable = 0, comp = 0;
+            if (!seh_copy(&vtable, reinterpret_cast<const void*>(actor), sizeof vtable) ||
+                (vtable != base->vt_normal && vtable != base->vt_child)) {
+                status = 3;
+            } else if (!seh_copy(&comp, reinterpret_cast<const void*>(actor + base->off_actor_components), sizeof comp) || !comp) {
+                status = 4;
+            } else if (!seh_acquire_actor_read_lock(actor, lock, unlock_fn, held)) {
+                status = 5;
+            } else {
+                status = seh_copy_buff_records(comp, off, out_buf, max_out, out_count);
+                seh_release_actor_read_lock(lock, unlock_fn, held);
+                held = false;
+            }
+        }
+        reinterpret_cast<release_scope_fn>(release_scope)(scope);
+        scope_acquired = false;
+        return status;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (held) seh_release_actor_read_lock(lock, unlock_fn, held);
+        if (scope_acquired) {
+            __try { reinterpret_cast<release_scope_fn>(release_scope)(scope); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+        return 6;
+    }
+}
+
+bool read_active_buffs(void*, uint32_t actor_key, std::vector<ActiveBuffEntry>& out, std::string& error) {
+    out.clear();
+    ActorBasePod base{};
+    if (!load_actor_base(base, error)) return false;
+    std::uintptr_t find_scope = 0, release_scope = 0;
+    if (actor_key != 0) {
+        cdal_entry_info fi{}, ri{};
+        fi.struct_size = sizeof fi;
+        ri.struct_size = sizeof ri;
+        if (!cdal_build_supports(cdal::ids::ClientActorManager::FindActorScope, 0) ||
+            !cdal_build_supports(cdal::ids::ClientActorScope::Release, 0) ||
+            cdal_lookup(cdal::ids::ClientActorManager::FindActorScope, &fi) != CDAL_OK || !fi.ok || !fi.address ||
+            cdal_lookup(cdal::ids::ClientActorScope::Release, &ri) != CDAL_OK || !ri.ok || !ri.address) {
+            error = "actor scope CDAL IDs unavailable on this build";
+            return false;
+        }
+        find_scope = fi.address;
+        release_scope = ri.address;
+    }
+    BuffOffsetsPod off{};
+    if (!derive_buff_offsets(base.off_actor_components, off, error)) return false;
+    ActiveBuffPod pods[256]{};
+    uint32_t count = 0;
+    const int rc = seh_read_active_buffs(&base, find_scope, release_scope, actor_key, &off, pods, 256u, count);
+    if (rc == 2 && actor_key != 0) { error = "target actor not found in actor scope"; return false; }
+    if (rc >= 1 && rc <= 4) { error = controlled_err_msg(rc); return false; }
+    if (rc == 5) { error = "actor lock busy"; return false; }
+    if (rc != 0) { error = "failed reading BuffState active records"; return false; }
+    out.reserve(count);
+    for (uint32_t i = 0; i < count; ++i) {
+        ActiveBuffEntry e{};
+        e.buff_row = pods[i].buff_row;
+        e.skill_row = pods[i].skill_row;
+        e.sub_index = pods[i].sub_index;
+        e.level = pods[i].level;
+        e.is_skill = pods[i].is_skill;
+        e.uid = pods[i].uid;
+        TableRowHit hit{};
+        std::string ignored;
+        if (!e.is_skill && e.buff_row != 0xFFFFu &&
+            server_queue::read_table_row(nullptr, DataTableKind::Buffs, e.buff_row, hit, ignored)) {
+            e.name = hit.internal_name;
+        } else if (e.is_skill && e.skill_row != 0xFFFFu &&
+                   server_queue::read_table_row(nullptr, DataTableKind::Skills, e.skill_row, hit, ignored)) {
+            e.name = hit.internal_name;
+        }
+        out.push_back(std::move(e));
+    }
+    return true;
+}
+
+struct QuestPod {
+    uint32_t key = 0;
+    uint64_t completion_seconds = 0;
+    uint8_t state = 0;
+};
+
+int seh_quest_map_lookup(std::uintptr_t mgr, uint32_t key, bool& found, QuestPod& out) noexcept {
+    found = false;
+    out = {};
+    if (!mgr) return 1;
+    __try {
+        uint32_t cap = 0, count = 0;
+        std::uintptr_t buckets = 0, nodes = 0;
+        if (!seh_copy(&cap, reinterpret_cast<const void*>(mgr + 0x28), sizeof cap) ||
+            !seh_copy(&count, reinterpret_cast<const void*>(mgr + 0x2C), sizeof count) ||
+            !seh_copy(&buckets, reinterpret_cast<const void*>(mgr + 0x38), sizeof buckets) ||
+            !seh_copy(&nodes, reinterpret_cast<const void*>(mgr + 0x40), sizeof nodes)) {
+            return 2;
+        }
+        if (count == 0 || cap == 0 || !buckets || !nodes) return 0;
+        if (cap > 65536u) return 2;
+        const uint32_t b_idx = key % cap;
+        const std::uintptr_t b_ptr = buckets + static_cast<std::uintptr_t>(b_idx) * 0x100u;
+        uint32_t slot_count = 0;
+        if (!seh_copy(&slot_count, reinterpret_cast<const void*>(b_ptr), sizeof slot_count)) return 2;
+        if (slot_count > 31u) slot_count = 31u;
+        for (uint32_t j = 0; j < slot_count; ++j) {
+            uint32_t skey = 0, nidx = 0;
+            if (!seh_copy(&skey, reinterpret_cast<const void*>(b_ptr + 8u + static_cast<std::uintptr_t>(j) * 8u), sizeof skey) ||
+                !seh_copy(&nidx, reinterpret_cast<const void*>(b_ptr + 0xCu + static_cast<std::uintptr_t>(j) * 8u), sizeof nidx)) {
+                return 2;
+            }
+            if (skey != key) continue;
+            std::uintptr_t node = 0;
+            if (!seh_copy(&node, reinterpret_cast<const void*>(nodes + static_cast<std::uintptr_t>(nidx) * sizeof(std::uintptr_t)), sizeof node) || !node)
+                return 2;
+            uint32_t nkey = 0;
+            uint64_t secs = 0;
+            uint8_t st = 0;
+            if (!seh_copy(&nkey, reinterpret_cast<const void*>(node + 4), sizeof nkey) ||
+                !seh_copy(&secs, reinterpret_cast<const void*>(node + 0x48), sizeof secs) ||
+                !seh_copy(&st, reinterpret_cast<const void*>(node + 0x50), sizeof st)) {
+                return 2;
+            }
+            if (nkey == key) {
+                found = true;
+                out.key = nkey;
+                out.completion_seconds = secs;
+                out.state = st;
+                return 0;
+            }
+        }
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+int seh_quest_map_dump(std::uintptr_t mgr, QuestPod* out_buf, uint32_t max_out, uint32_t& out_count) noexcept {
+    out_count = 0;
+    if (!mgr) return 1;
+    __try {
+        uint32_t cap = 0, count = 0;
+        std::uintptr_t buckets = 0, nodes = 0;
+        if (!seh_copy(&cap, reinterpret_cast<const void*>(mgr + 0x28), sizeof cap) ||
+            !seh_copy(&count, reinterpret_cast<const void*>(mgr + 0x2C), sizeof count) ||
+            !seh_copy(&buckets, reinterpret_cast<const void*>(mgr + 0x38), sizeof buckets) ||
+            !seh_copy(&nodes, reinterpret_cast<const void*>(mgr + 0x40), sizeof nodes)) {
+            return 2;
+        }
+        if (count == 0 || cap == 0 || !buckets || !nodes) return 0;
+        if (cap > 65536u) cap = 65536u;
+        for (uint32_t b = 0; b < cap && out_count < max_out; ++b) {
+            const std::uintptr_t b_ptr = buckets + static_cast<std::uintptr_t>(b) * 0x100u;
+            uint32_t slot_count = 0;
+            if (!seh_copy(&slot_count, reinterpret_cast<const void*>(b_ptr), sizeof slot_count)) return 2;
+            if (slot_count > 31u) slot_count = 31u;
+            for (uint32_t j = 0; j < slot_count && out_count < max_out; ++j) {
+                uint32_t skey = 0, nidx = 0;
+                if (!seh_copy(&skey, reinterpret_cast<const void*>(b_ptr + 8u + static_cast<std::uintptr_t>(j) * 8u), sizeof skey) ||
+                    !seh_copy(&nidx, reinterpret_cast<const void*>(b_ptr + 0xCu + static_cast<std::uintptr_t>(j) * 8u), sizeof nidx)) {
+                    return 2;
+                }
+                std::uintptr_t node = 0;
+                if (!seh_copy(&node, reinterpret_cast<const void*>(nodes + static_cast<std::uintptr_t>(nidx) * sizeof(std::uintptr_t)), sizeof node) || !node)
+                    continue;
+                uint32_t nkey = 0;
+                uint64_t secs = 0;
+                uint8_t st = 0;
+                if (!seh_copy(&nkey, reinterpret_cast<const void*>(node + 4), sizeof nkey) ||
+                    !seh_copy(&secs, reinterpret_cast<const void*>(node + 0x48), sizeof secs) ||
+                    !seh_copy(&st, reinterpret_cast<const void*>(node + 0x50), sizeof st)) {
+                    continue;
+                }
+                if (nkey != skey) continue;
+                if (st == 0u) continue;
+                bool dup = false;
+                for (uint32_t d = 0; d < out_count; ++d) {
+                    if (out_buf[d].key == nkey) { dup = true; break; }
+                }
+                if (!dup) {
+                    out_buf[out_count++] = QuestPod{nkey, secs, st};
+                }
+            }
+        }
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 2;
+    }
+}
+
+void enrich_quest_entries(std::vector<QuestStatusEntry>& entries) {
+    if (entries.empty()) return;
+    server_queue::GenericTableLayoutPod lay{};
+    std::string ignored;
+    if (!server_queue::load_generic_table_layout(DataTableKind::Quests, lay, ignored)) return;
+    uint32_t cap = 0, pool_sz = 0;
+    std::uintptr_t rows = 0, empty_row = 0, pool = 0;
+    if (server_queue::seh_read_generic_table_header(&lay, cap, rows, empty_row, pool, pool_sz) != 0 ||
+        cap == 0 || cap > 65535u) {
+        return;
+    }
+    std::unordered_map<uint32_t, std::size_t> by_key;
+    by_key.reserve(entries.size() * 2);
+    for (std::size_t i = 0; i < entries.size(); ++i) {
+        by_key.emplace(entries[i].key, i);
+    }
+    std::size_t matched = 0;
+    server_queue::GenericSlotPod pod{};
+    for (uint32_t r = 0; r < cap && matched < entries.size(); ++r) {
+        if (server_queue::seh_read_generic_slot(&lay, rows, empty_row, pool, pool_sz, r, &pod) != 0) continue;
+        const auto it = by_key.find(pod.key);
+        if (it != by_key.end()) {
+            auto& dst = entries[it->second];
+            if (!dst.has_row) {
+                dst.has_row = true;
+                dst.row = r;
+                dst.name = pod.internal_name;
+                dst.display_name = pod.display_name;
+                ++matched;
+            }
+        }
+    }
+}
+
+bool read_quest_status(void*, uint32_t id_or_key, QuestStatusEntry& out, std::string& error) {
+    out = {};
+    ensure_quest_observer();
+    const auto mgr = g_quest_obs.mgr.load(std::memory_order_acquire);
+    if (!mgr) {
+        error = "quest manager not yet observed (open quest journal or trigger a quest check)";
+        return false;
+    }
+    bool found = false;
+    QuestPod pod{};
+    const int rc = seh_quest_map_lookup(mgr, id_or_key, found, pod);
+    if (rc != 0) {
+        error = "failed reading CommonQuestManager state";
+        return false;
+    }
+    if (!found && id_or_key < 65535u) {
+        TableRowHit hit{};
+        std::string ignored;
+        if (server_queue::read_table_row(nullptr, DataTableKind::Quests, id_or_key, hit, ignored) && hit.key != 0) {
+            out.has_row = true;
+            out.row = hit.row;
+            out.key = hit.key;
+            out.name = hit.internal_name;
+            out.display_name = hit.display_name;
+            if (hit.key != id_or_key) {
+                (void)seh_quest_map_lookup(mgr, hit.key, found, pod);
+            }
+        }
+    }
+    if (found) {
+        out.key = pod.key;
+        out.state = pod.state;
+        out.started = (pod.state == 2u || pod.state == 5u);
+        out.completed = (pod.state == 5u);
+        out.completion_seconds = pod.completion_seconds;
+        if (!out.has_row) {
+            std::vector<QuestStatusEntry> tmp{out};
+            enrich_quest_entries(tmp);
+            out = std::move(tmp[0]);
+        }
+    } else if (!out.has_row) {
+        out.key = id_or_key;
+    }
+    return true;
+}
+
+bool read_active_quests(void*, std::vector<QuestStatusEntry>& out, std::string& error) {
+    out.clear();
+    ensure_quest_observer();
+    const auto mgr = g_quest_obs.mgr.load(std::memory_order_acquire);
+    if (!mgr) {
+        error = "quest manager not yet observed (open quest journal or trigger a quest check)";
+        return false;
+    }
+    std::vector<QuestPod> pods(2048);
+    uint32_t count = 0;
+    const int rc = seh_quest_map_dump(mgr, pods.data(), static_cast<uint32_t>(pods.size()), count);
+    if (rc != 0) {
+        error = "failed reading CommonQuestManager hash map";
+        return false;
+    }
+    out.reserve(count);
+    for (uint32_t i = 0; i < count; ++i) {
+        QuestStatusEntry e{};
+        e.key = pods[i].key;
+        e.state = pods[i].state;
+        e.started = (pods[i].state == 2u || pods[i].state == 5u);
+        e.completed = (pods[i].state == 5u);
+        e.completion_seconds = pods[i].completion_seconds;
+        out.push_back(std::move(e));
+    }
+    enrich_quest_entries(out);
+    std::sort(out.begin(), out.end(), [](const QuestStatusEntry& a, const QuestStatusEntry& b) {
+        return a.key < b.key;
+    });
+    return true;
+}
+
+bool derive_faction_offsets(std::uintptr_t off_actor_comp, std::uintptr_t& off_comp_faction,
+                            std::uintptr_t& off_faction_mgr, std::string& error) {
+    off_comp_faction = 0;
+    off_faction_mgr = 0;
+    if (!cdal_build_supports(cdal::ids::ConditionData_CheckFactionRelation::Evaluate, 0)) {
+        error = "ConditionData_CheckFactionRelation::Evaluate ID unavailable on this build";
+        return false;
+    }
+    const auto addr = cdal_address(cdal::ids::ConditionData_CheckFactionRelation::Evaluate);
+    if (!addr) { error = "faction evaluate address unavailable"; return false; }
+    std::string why;
+    const auto bytes = cdal::hooks::read_original(addr, 128, nullptr, &why);
+    for (std::size_t i = 0; i + 18 <= bytes.size(); ++i) {
+        if (bytes[i] == 0x48 && bytes[i + 1] == 0x8B && bytes[i + 2] == 0x48 &&
+            bytes[i + 3] == static_cast<uint8_t>(off_actor_comp & 0xFFu) &&
+            bytes[i + 4] == 0x48 && bytes[i + 5] == 0x8B && bytes[i + 6] == 0x89) {
+            uint32_t disp = 0;
+            std::memcpy(&disp, bytes.data() + i + 7, sizeof disp);
+            if (disp > 0 && disp < 0x1000) {
+                off_comp_faction = static_cast<std::uintptr_t>(disp);
+                for (std::size_t j = i + 11; j + 4 <= (std::min)(bytes.size(), i + 28); ++j) {
+                    if (bytes[j] == 0x48 && bytes[j + 1] == 0x8B && bytes[j + 2] == 0x49) {
+                        off_faction_mgr = static_cast<std::uintptr_t>(bytes[j + 3]);
+                        break;
+                    }
+                }
+                if (off_faction_mgr) break;
+            }
+        }
+    }
+    if (!off_comp_faction || !off_faction_mgr) {
+        error = "failed deriving faction manager offsets from ConditionData_CheckFactionRelation::Evaluate";
+        return false;
+    }
+    return true;
+}
+
+bool seh_lookup_faction_pair(std::uintptr_t entries, uint16_t src, uint16_t target,
+                             uint8_t& ag_out, bool& found_out) noexcept {
+    ag_out = 4;
+    found_out = false;
+    __try {
+        const std::uintptr_t ent = entries + static_cast<std::uintptr_t>(src) * 0xE0u;
+        std::uintptr_t pairs = 0;
+        uint32_t pcnt = 0;
+        if (!seh_copy(&pairs, reinterpret_cast<const void*>(ent + 0x40), sizeof pairs) ||
+            !seh_copy(&pcnt, reinterpret_cast<const void*>(ent + 0x48), sizeof pcnt)) {
+            return false;
+        }
+        if (!pairs || pcnt == 0) return true;
+        if (pcnt > 1024u) pcnt = 1024u;
+        for (uint32_t i = 0; i < pcnt; ++i) {
+            const std::uintptr_t paddr = pairs + static_cast<std::uintptr_t>(i) * 8u;
+            uint16_t other = 0xFFFFu;
+            uint8_t ag = 4;
+            if (!seh_copy(&other, reinterpret_cast<const void*>(paddr), sizeof other) ||
+                !seh_copy(&ag, reinterpret_cast<const void*>(paddr + 2), sizeof ag)) {
+                return false;
+            }
+            if (other == target) {
+                ag_out = ag;
+                found_out = true;
+                return true;
+            }
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+int seh_read_faction_agreement(const ActorBasePod* base, std::uintptr_t off_comp_faction,
+                               std::uintptr_t off_faction_mgr, uint16_t a, uint16_t b,
+                               uint8_t& out_ag) noexcept {
+    out_ag = 4;
+    if (a == 0xFFFFu || b == 0xFFFFu) { out_ag = 5; return 0; }
+    if (a == b) { out_ag = 3; return 0; }
+    std::uintptr_t actor = 0, comp = 0;
+    const int rc = seh_resolve_controlled(base, actor, comp);
+    if (rc != 0) return rc;
+    std::uintptr_t lock = 0, unlock_fn = 0;
+    bool held = false;
+    if (!seh_acquire_actor_read_lock(actor, lock, unlock_fn, held)) return 5;
+    int status = 0;
+    std::uintptr_t entries = 0;
+    uint32_t count = 0;
+    uint16_t g1 = 0xFFFFu, g2 = 0xFFFFu;
+    __try {
+        std::uintptr_t cf = 0, mgr = 0;
+        if (!seh_copy(&cf, reinterpret_cast<const void*>(comp + off_comp_faction), sizeof cf) || !cf ||
+            !seh_copy(&mgr, reinterpret_cast<const void*>(cf + off_faction_mgr), sizeof mgr) || !mgr ||
+            !seh_copy(&entries, reinterpret_cast<const void*>(mgr + 0x30), sizeof entries) || !entries ||
+            !seh_copy(&count, reinterpret_cast<const void*>(mgr + 0x38), sizeof count)) {
+            status = 6;
+        } else if (a >= count || b >= count) {
+            status = 7;
+        } else {
+            const std::uintptr_t e1 = entries + static_cast<std::uintptr_t>(a) * 0xE0u;
+            const std::uintptr_t e2 = entries + static_cast<std::uintptr_t>(b) * 0xE0u;
+            if (!seh_copy(&g1, reinterpret_cast<const void*>(e1 + 0x50), sizeof g1) ||
+                !seh_copy(&g2, reinterpret_cast<const void*>(e2 + 0x50), sizeof g2)) {
+                status = 6;
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        status = 6;
+    }
+    if (status == 0) {
+        uint8_t ag = 4;
+        bool found = false;
+        if (!seh_lookup_faction_pair(entries, a, b, ag, found)) {
+            status = 6;
+        } else if (found && ag != 4u) {
+            out_ag = ag;
+        } else if (g1 != 0xFFFFu && g1 == g2) {
+            out_ag = 3;
+        } else {
+            found = false;
+            if (!seh_lookup_faction_pair(entries, b, a, ag, found)) status = 6;
+            else out_ag = found ? ag : 4u;
+        }
+    }
+    seh_release_actor_read_lock(lock, unlock_fn, held);
+    return status;
+}
+
+bool read_faction_agreement(void*, uint16_t faction_a, uint16_t faction_b,
+                            uint8_t& out_agreement, std::string& error) {
+    out_agreement = 4;
+    if (faction_a == 0xFFFFu || faction_b == 0xFFFFu) { out_agreement = 5; return true; }
+    if (faction_a == faction_b) { out_agreement = 3; return true; }
+    ActorBasePod base{};
+    if (!load_actor_base(base, error)) return false;
+    std::uintptr_t off_cf = 0, off_mgr = 0;
+    if (!derive_faction_offsets(base.off_actor_components, off_cf, off_mgr, error)) return false;
+    const int rc = seh_read_faction_agreement(&base, off_cf, off_mgr, faction_a, faction_b, out_agreement);
+    if (rc >= 1 && rc <= 4) { error = controlled_err_msg(rc); return false; }
+    if (rc == 5) { error = "player actor lock busy"; return false; }
+    if (rc == 7) { error = "faction id out of range"; return false; }
+    if (rc != 0) { error = "failed reading CommonFactionManager agreement"; return false; }
+    return true;
+}
+
+struct SubLevelPod {
+    uint32_t key = 0;
+    int32_t level = 0;
+};
+
+bool derive_sublevel_offset(std::uintptr_t off_actor_comp, std::uintptr_t& off_comp_sublevel,
+                            std::uintptr_t& vt_sublevel, std::string& error) {
+    off_comp_sublevel = 0;
+    vt_sublevel = 0;
+    if (!cdal_build_supports(cdal::ids::Actor::GetCurrentSubLevel, 0) ||
+        !cdal_build_supports(cdal::ids::pa::ClientSubLevelActorComponent::vftable, 0)) {
+        error = "SubLevel CDAL IDs unavailable on this build";
+        return false;
+    }
+    const auto addr = cdal_address(cdal::ids::Actor::GetCurrentSubLevel);
+    vt_sublevel = cdal_address(cdal::ids::pa::ClientSubLevelActorComponent::vftable);
+    if (!addr || !vt_sublevel) { error = "SubLevel helper address unavailable"; return false; }
+    std::string why;
+    const auto bytes = cdal::hooks::read_original(addr, 64, nullptr, &why);
+    for (std::size_t i = 0; i + 8 <= bytes.size(); ++i) {
+        if (bytes[i] == 0x48 && bytes[i + 1] == 0x8B && bytes[i + 2] == 0x41 &&
+            bytes[i + 3] == static_cast<uint8_t>(off_actor_comp & 0xFFu) &&
+            bytes[i + 4] == 0x4C && bytes[i + 5] == 0x8B && bytes[i + 6] == 0x50) {
+            off_comp_sublevel = static_cast<std::uintptr_t>(bytes[i + 7]);
+            break;
+        }
+    }
+    if (!off_comp_sublevel) {
+        error = "failed deriving SubLevel component offset from Actor::GetCurrentSubLevel";
+        return false;
+    }
+    return true;
+}
+
+int seh_read_sublevels(const ActorBasePod* base, std::uintptr_t off_comp_sub, std::uintptr_t vt_sub,
+                       SubLevelPod* out_buf, uint32_t max_out, uint32_t& out_count) noexcept {
+    out_count = 0;
+    std::uintptr_t actor = 0, comp = 0;
+    const int rc = seh_resolve_controlled(base, actor, comp);
+    if (rc != 0) return rc;
+    std::uintptr_t lock = 0, unlock_fn = 0;
+    bool held = false;
+    if (!seh_acquire_actor_read_lock(actor, lock, unlock_fn, held)) return 5;
+    int status = 0;
+    __try {
+        std::uintptr_t sub = 0, vt = 0, owner = 0;
+        if (!seh_copy(&sub, reinterpret_cast<const void*>(comp + off_comp_sub), sizeof sub) || !sub ||
+            !seh_copy(&vt, reinterpret_cast<const void*>(sub), sizeof vt) || vt != vt_sub ||
+            !seh_copy(&owner, reinterpret_cast<const void*>(sub + 8), sizeof owner) || owner != actor) {
+            status = 6;
+        } else {
+            uint32_t cap = 0, cnt = 0;
+            std::uintptr_t buckets = 0, nodes = 0;
+            if (!seh_copy(&cap, reinterpret_cast<const void*>(sub + 0x18), sizeof cap) ||
+                !seh_copy(&cnt, reinterpret_cast<const void*>(sub + 0x1C), sizeof cnt) ||
+                !seh_copy(&buckets, reinterpret_cast<const void*>(sub + 0x28), sizeof buckets) ||
+                !seh_copy(&nodes, reinterpret_cast<const void*>(sub + 0x30), sizeof nodes)) {
+                status = 6;
+            } else if (cnt > 0 && cap > 0 && buckets && nodes) {
+                if (cap > 4096u) cap = 4096u;
+                for (uint32_t b = 0; b < cap && out_count < max_out; ++b) {
+                    const std::uintptr_t b_ptr = buckets + static_cast<std::uintptr_t>(b) * 0x100u;
+                    uint32_t slot_count = 0;
+                    if (!seh_copy(&slot_count, reinterpret_cast<const void*>(b_ptr), sizeof slot_count)) {
+                        status = 6; break;
+                    }
+                    if (slot_count > 31u) slot_count = 31u;
+                    for (uint32_t j = 0; j < slot_count && out_count < max_out; ++j) {
+                        uint32_t skey = 0, nidx = 0;
+                        if (!seh_copy(&skey, reinterpret_cast<const void*>(b_ptr + 8u + static_cast<std::uintptr_t>(j) * 8u), sizeof skey) ||
+                            !seh_copy(&nidx, reinterpret_cast<const void*>(b_ptr + 0xCu + static_cast<std::uintptr_t>(j) * 8u), sizeof nidx)) {
+                            status = 6; break;
+                        }
+                        std::uintptr_t node = 0;
+                        if (!seh_copy(&node, reinterpret_cast<const void*>(nodes + static_cast<std::uintptr_t>(nidx) * sizeof(std::uintptr_t)), sizeof node) || !node)
+                            continue;
+                        uint32_t nkey = 0;
+                        int32_t lvl = 0;
+                        if (!seh_copy(&nkey, reinterpret_cast<const void*>(node + 4), sizeof nkey) ||
+                            !seh_copy(&lvl, reinterpret_cast<const void*>(node + 0x10), sizeof lvl)) {
+                            continue;
+                        }
+                        if (nkey != skey) continue;
+                        bool dup = false;
+                        for (uint32_t d = 0; d < out_count; ++d) {
+                            if (out_buf[d].key == nkey) { dup = true; break; }
+                        }
+                        if (!dup) out_buf[out_count++] = SubLevelPod{nkey, lvl};
+                    }
+                    if (status != 0) break;
+                }
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        status = 6;
+    }
+    seh_release_actor_read_lock(lock, unlock_fn, held);
+    return status;
+}
+
+bool seh_read_sublevel_table_header(std::uintptr_t tbl_g, std::uintptr_t o_cap, std::uintptr_t o_dir,
+                                    uint32_t& cap_out, std::uintptr_t& rows_out) noexcept {
+    cap_out = 0;
+    rows_out = 0;
+    __try {
+        std::uintptr_t tbl = 0;
+        if (!seh_copy(&tbl, reinterpret_cast<const void*>(tbl_g), sizeof tbl) || !tbl) return false;
+        if (!seh_copy(&cap_out, reinterpret_cast<const void*>(tbl + o_cap), sizeof cap_out) ||
+            cap_out == 0 || cap_out > 65535u) return false;
+        return seh_copy(&rows_out, reinterpret_cast<const void*>(tbl + o_dir), sizeof rows_out) && rows_out != 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool seh_read_sublevel_row(std::uintptr_t rows, uint32_t row_idx, std::uintptr_t stride,
+                           std::uintptr_t o_erow, std::uintptr_t o_key, std::uintptr_t o_min,
+                           std::uintptr_t o_max, uint32_t& out_k, int32_t& out_min, int32_t& out_max) noexcept {
+    out_k = 0;
+    out_min = 0;
+    out_max = 0;
+    __try {
+        std::uintptr_t rp = 0;
+        if (!seh_copy(&rp, reinterpret_cast<const void*>(rows + static_cast<std::uintptr_t>(row_idx) * stride + o_erow), sizeof rp) || !rp)
+            return false;
+        return seh_copy(&out_k, reinterpret_cast<const void*>(rp + o_key), sizeof out_k) &&
+               seh_copy(&out_min, reinterpret_cast<const void*>(rp + o_min), sizeof out_min) &&
+               seh_copy(&out_max, reinterpret_cast<const void*>(rp + o_max), sizeof out_max);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void enrich_sublevel_bounds(std::vector<SubLevelEntry>& entries) {
+    if (entries.empty()) return;
+    if (!cdal_build_supports(cdal::ids::SubLevelDefinitionManager::sInstance, 0) ||
+        !cdal_build_supports(cdal::ids::SubLevelDefinition::MinimumLevel, 0) ||
+        !cdal_build_supports(cdal::ids::SubLevelDefinition::MaximumLevel, 0) ||
+        !cdal_build_supports(cdal::ids::DefinitionRow::Key, 0)) {
+        return;
+    }
+    const auto tbl_g = cdal_address(cdal::ids::SubLevelDefinitionManager::sInstance);
+    uint64_t o_key = 0, o_min = 0, o_max = 0;
+    DefTableShape shape{};
+    std::string ignored;
+    if (!tbl_g || !load_def_table_shape(shape, false, ignored) ||
+        cdal_value(cdal::ids::DefinitionRow::Key, &o_key) != CDAL_OK ||
+        cdal_value(cdal::ids::SubLevelDefinition::MinimumLevel, &o_min) != CDAL_OK ||
+        cdal_value(cdal::ids::SubLevelDefinition::MaximumLevel, &o_max) != CDAL_OK) {
+        return;
+    }
+    uint32_t cap = 0;
+    std::uintptr_t rows = 0;
+    if (!seh_read_sublevel_table_header(tbl_g, shape.off_capacity, shape.off_dir, cap, rows)) {
+        return;
+    }
+    std::unordered_map<uint32_t, std::size_t> by_key;
+    for (std::size_t i = 0; i < entries.size(); ++i) by_key.emplace(entries[i].key, i);
+
+    std::size_t left = entries.size();
+    for (uint32_t r = 0; r < cap && left > 0; ++r) {
+        uint32_t k = 0;
+        int32_t mn = 0, mx = 0;
+        if (!seh_read_sublevel_row(rows, r, shape.stride, shape.off_entry_row,
+                                   static_cast<std::uintptr_t>(o_key),
+                                   static_cast<std::uintptr_t>(o_min),
+                                   static_cast<std::uintptr_t>(o_max), k, mn, mx)) {
+            continue;
+        }
+        const auto it = by_key.find(k);
+        if (it != by_key.end() && !entries[it->second].has_bounds) {
+            entries[it->second].has_bounds = true;
+            entries[it->second].min_level = mn;
+            entries[it->second].max_level = mx;
+            --left;
+        }
+    }
+}
+
+bool read_sublevels(void*, std::vector<SubLevelEntry>& out, std::string& error) {
+    out.clear();
+    ActorBasePod base{};
+    if (!load_actor_base(base, error)) return false;
+    std::uintptr_t off_sub = 0, vt_sub = 0;
+    if (!derive_sublevel_offset(base.off_actor_components, off_sub, vt_sub, error)) return false;
+    std::vector<SubLevelPod> pods(512);
+    uint32_t count = 0;
+    const int rc = seh_read_sublevels(&base, off_sub, vt_sub, pods.data(), static_cast<uint32_t>(pods.size()), count);
+    if (rc >= 1 && rc <= 4) { error = controlled_err_msg(rc); return false; }
+    if (rc == 5) { error = "player actor lock busy"; return false; }
+    if (rc != 0) { error = "failed reading ClientSubLevelActorComponent state"; return false; }
+    out.reserve(count);
+    for (uint32_t i = 0; i < count; ++i) {
+        SubLevelEntry e{};
+        e.key = pods[i].key;
+        e.level = pods[i].level;
+        out.push_back(e);
+    }
+    std::sort(out.begin(), out.end(), [](const SubLevelEntry& a, const SubLevelEntry& b) {
+        return a.key < b.key;
+    });
+    enrich_sublevel_bounds(out);
+    return true;
+}
+
+struct EquipOffsetsPod {
+    std::uintptr_t off_comp_equip = 0;
+    std::uintptr_t vt_equip = 0;
+    std::uintptr_t off_storage = 0;
+    std::uintptr_t off_dye_vec = 0;
+    std::uintptr_t off_visual_vec = 0;
+};
+
+bool load_equip_offsets(EquipOffsetsPod& out, bool need_dye, bool need_visual, std::string& error) {
+    if (!cdal_build_supports(cdal::ids::ActorComponents::Equipment, 0) ||
+        !cdal_build_supports(cdal::ids::pa::ClientEquipSlotActorComponent::vftable, 0)) {
+        error = "Equipment component CDAL IDs unavailable on this build";
+        return false;
+    }
+    uint64_t v_comp = 0;
+    if (cdal_value(cdal::ids::ActorComponents::Equipment, &v_comp) != CDAL_OK || v_comp > 0x2000) {
+        error = "ActorComponents::Equipment invalid";
+        return false;
+    }
+    out.off_comp_equip = static_cast<std::uintptr_t>(v_comp);
+    out.vt_equip = cdal_address(cdal::ids::pa::ClientEquipSlotActorComponent::vftable);
+    if (!out.vt_equip) { error = "ClientEquipSlotActorComponent::vftable unavailable"; return false; }
+
+    if (need_dye) {
+        uint64_t v_stor = 0;
+        if (!cdal_build_supports(cdal::ids::CommonEquipSlotActorComponent::StorageOffset, 0) ||
+            !cdal_build_supports(cdal::ids::TrItemValue::UpsertDye, 0) ||
+            cdal_value(cdal::ids::CommonEquipSlotActorComponent::StorageOffset, &v_stor) != CDAL_OK ||
+            v_stor > 0x1000) {
+            error = "Equipped dye CDAL IDs unavailable on this build";
+            return false;
+        }
+        out.off_storage = static_cast<std::uintptr_t>(v_stor);
+        const auto a_dye = cdal_address(cdal::ids::TrItemValue::UpsertDye);
+        if (!a_dye) { error = "TrItemValue::UpsertDye unavailable"; return false; }
+        std::string why;
+        const auto bytes = cdal::hooks::read_original(a_dye, 20, nullptr, &why);
+        if (bytes.size() >= 19 &&
+            bytes[0] == 0x48 && bytes[1] == 0x8B && bytes[2] == 0x41 &&
+            bytes[4] == 0x4C && bytes[5] == 0x8D && bytes[6] == 0x49 &&
+            bytes[3] == bytes[7] && bytes[8] == 0x45 && bytes[9] == 0x8B && bytes[10] == 0x51 && bytes[11] == 0x08) {
+            out.off_dye_vec = static_cast<std::uintptr_t>(bytes[3]);
+        } else {
+            error = "failed deriving dye vector offset from TrItemValue::UpsertDye";
+            return false;
+        }
+    }
+    if (need_visual) {
+        if (!cdal_build_supports(cdal::ids::Appearance::VisualEquipSlotSearch, 0)) {
+            error = "Appearance::VisualEquipSlotSearch ID unavailable on this build";
+            return false;
+        }
+        const auto a_vis = cdal_address(cdal::ids::Appearance::VisualEquipSlotSearch);
+        if (!a_vis) { error = "VisualEquipSlotSearch address unavailable"; return false; }
+        std::string why;
+        const auto bytes = cdal::hooks::read_original(a_vis, 16, nullptr, &why);
+        if (bytes.size() >= 7 && bytes[0] == 0x49 && bytes[1] == 0x8D && bytes[2] == 0xB5) {
+            uint32_t disp = 0;
+            std::memcpy(&disp, bytes.data() + 3, sizeof disp);
+            if (disp > 0 && disp < 0x1000) out.off_visual_vec = static_cast<std::uintptr_t>(disp);
+        }
+        if (!out.off_visual_vec) {
+            error = "failed deriving visual equip vector offset from Appearance::VisualEquipSlotSearch";
+            return false;
+        }
+    }
+    return true;
+}
+
+struct EquipDyeSlotPod {
+    uint16_t slot_tag = 0;
+    uint16_t item_row = 0xFFFFu;
+    uint32_t dye_count = 0;
+    EquippedDyeRecord dyes[12]{};
+};
+
+int seh_read_equipped_dyes(const ActorBasePod* base, const EquipOffsetsPod* off,
+                           EquipDyeSlotPod* out_buf, uint32_t max_out, uint32_t& out_count) noexcept {
+    out_count = 0;
+    std::uintptr_t actor = 0, comp = 0;
+    const int rc = seh_resolve_controlled(base, actor, comp);
+    if (rc != 0) return rc;
+    std::uintptr_t lock = 0, unlock_fn = 0;
+    bool held = false;
+    if (!seh_acquire_actor_read_lock(actor, lock, unlock_fn, held)) return 5;
+    int status = 0;
+    __try {
+        std::uintptr_t equip = 0, vt = 0, owner = 0, storage = 0, slots = 0;
+        uint32_t cnt = 0;
+        if (!seh_copy(&equip, reinterpret_cast<const void*>(comp + off->off_comp_equip), sizeof equip) || !equip ||
+            !seh_copy(&vt, reinterpret_cast<const void*>(equip), sizeof vt) || vt != off->vt_equip ||
+            !seh_copy(&owner, reinterpret_cast<const void*>(equip + 8), sizeof owner) || owner != actor ||
+            !seh_copy(&storage, reinterpret_cast<const void*>(equip + off->off_storage), sizeof storage) || !storage ||
+            !seh_copy(&slots, reinterpret_cast<const void*>(storage + 8), sizeof slots) ||
+            !seh_copy(&cnt, reinterpret_cast<const void*>(storage + 0x10), sizeof cnt)) {
+            status = 6;
+        } else if (slots && cnt > 0) {
+            if (cnt > 64u) cnt = 64u;
+            for (uint32_t i = 0; i < cnt && out_count < max_out; ++i) {
+                const auto saddr = slots + static_cast<std::uintptr_t>(i) * 0xD0u;
+                uint16_t item_row = 0xFFFFu, slot_tag = 0;
+                int64_t amount = 0;
+                if (!seh_copy(&item_row, reinterpret_cast<const void*>(saddr + 8), sizeof item_row) ||
+                    !seh_copy(&amount, reinterpret_cast<const void*>(saddr + 0x10), sizeof amount) ||
+                    !seh_copy(&slot_tag, reinterpret_cast<const void*>(saddr + 0xC8), sizeof slot_tag)) {
+                    status = 6; break;
+                }
+                if (item_row == 0xFFFFu || amount <= 0) continue;
+                std::uintptr_t dye_ptr = 0;
+                uint32_t dcnt = 0;
+                if (!seh_copy(&dye_ptr, reinterpret_cast<const void*>(saddr + off->off_dye_vec), sizeof dye_ptr) ||
+                    !seh_copy(&dcnt, reinterpret_cast<const void*>(saddr + off->off_dye_vec + 8), sizeof dcnt)) {
+                    status = 6; break;
+                }
+                EquipDyeSlotPod slot_pod{};
+                slot_pod.slot_tag = slot_tag;
+                slot_pod.item_row = item_row;
+                if (dye_ptr && dcnt > 0) {
+                    if (dcnt > 12u) dcnt = 12u;
+                    for (uint32_t d = 0; d < dcnt; ++d) {
+                        const auto daddr = dye_ptr + static_cast<std::uintptr_t>(d) * 16u;
+                        EquippedDyeRecord rec{};
+                        if (!seh_copy(&rec.color_id, reinterpret_cast<const void*>(daddr), sizeof rec.color_id) ||
+                            !seh_copy(&rec.sub_index, reinterpret_cast<const void*>(daddr + 4), sizeof rec.sub_index) ||
+                            !seh_copy(&rec.channel, reinterpret_cast<const void*>(daddr + 6), sizeof rec.channel) ||
+                            !seh_copy(rec.params, reinterpret_cast<const void*>(daddr + 7), sizeof rec.params)) {
+                            break;
+                        }
+                        slot_pod.dyes[slot_pod.dye_count++] = rec;
+                    }
+                }
+                out_buf[out_count++] = slot_pod;
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        status = 6;
+    }
+    seh_release_actor_read_lock(lock, unlock_fn, held);
+    return status;
+}
+
+bool read_equipped_dyes(void*, std::vector<EquippedItemDyes>& out, std::string& error) {
+    out.clear();
+    ActorBasePod base{};
+    if (!load_actor_base(base, error)) return false;
+    EquipOffsetsPod off{};
+    if (!load_equip_offsets(off, true, false, error)) return false;
+    std::vector<EquipDyeSlotPod> pods(64);
+    uint32_t count = 0;
+    const int rc = seh_read_equipped_dyes(&base, &off, pods.data(), static_cast<uint32_t>(pods.size()), count);
+    if (rc >= 1 && rc <= 4) { error = controlled_err_msg(rc); return false; }
+    if (rc == 5) { error = "player actor lock busy"; return false; }
+    if (rc != 0) { error = "failed reading equipped slot dye records"; return false; }
+    out.reserve(count);
+    for (uint32_t i = 0; i < count; ++i) {
+        EquippedItemDyes item{};
+        item.slot_tag = pods[i].slot_tag;
+        item.item_row = pods[i].item_row;
+        item.dyes.assign(pods[i].dyes, pods[i].dyes + pods[i].dye_count);
+        out.push_back(std::move(item));
+    }
+    return true;
+}
+
+struct VisualSlotPod {
+    uint16_t slot_tag = 0;
+    uint32_t rec_count = 0;
+    VisualEquipItemRecord recs[32]{};
+};
+
+int seh_read_visual_equip_items(const ActorBasePod* base, const EquipOffsetsPod* off,
+                                VisualSlotPod* out_buf, uint32_t max_out, uint32_t& out_count) noexcept {
+    out_count = 0;
+    std::uintptr_t actor = 0, comp = 0;
+    const int rc = seh_resolve_controlled(base, actor, comp);
+    if (rc != 0) return rc;
+    std::uintptr_t lock = 0, unlock_fn = 0;
+    bool held = false;
+    if (!seh_acquire_actor_read_lock(actor, lock, unlock_fn, held)) return 5;
+    int status = 0;
+    __try {
+        std::uintptr_t equip = 0, vt = 0, owner = 0, vec_ptr = 0;
+        uint32_t vec_cnt = 0;
+        if (!seh_copy(&equip, reinterpret_cast<const void*>(comp + off->off_comp_equip), sizeof equip) || !equip ||
+            !seh_copy(&vt, reinterpret_cast<const void*>(equip), sizeof vt) || vt != off->vt_equip ||
+            !seh_copy(&owner, reinterpret_cast<const void*>(equip + 8), sizeof owner) || owner != actor ||
+            !seh_copy(&vec_ptr, reinterpret_cast<const void*>(equip + off->off_visual_vec), sizeof vec_ptr) ||
+            !seh_copy(&vec_cnt, reinterpret_cast<const void*>(equip + off->off_visual_vec + 8), sizeof vec_cnt)) {
+            status = 6;
+        } else if (vec_ptr && vec_cnt > 0) {
+            if (vec_cnt > 64u) vec_cnt = 64u;
+            for (uint32_t i = 0; i < vec_cnt && out_count < max_out; ++i) {
+                const auto gaddr = vec_ptr + static_cast<std::uintptr_t>(i) * 0x18u;
+                uint16_t tag = 0;
+                std::uintptr_t recs = 0;
+                uint32_t rcnt = 0;
+                if (!seh_copy(&tag, reinterpret_cast<const void*>(gaddr), sizeof tag) ||
+                    !seh_copy(&recs, reinterpret_cast<const void*>(gaddr + 8), sizeof recs) ||
+                    !seh_copy(&rcnt, reinterpret_cast<const void*>(gaddr + 0x10), sizeof rcnt)) {
+                    status = 6; break;
+                }
+                VisualSlotPod sp{};
+                sp.slot_tag = tag;
+                if (recs && rcnt > 0) {
+                    if (rcnt > 32u) rcnt = 32u;
+                    for (uint32_t j = 0; j < rcnt; ++j) {
+                        const auto raddr = recs + static_cast<std::uintptr_t>(j) * 16u;
+                        VisualEquipItemRecord vr{};
+                        if (!seh_copy(&vr.item_row, reinterpret_cast<const void*>(raddr), sizeof vr.item_row) ||
+                            !seh_copy(&vr.sub_slot, reinterpret_cast<const void*>(raddr + 0xC), sizeof vr.sub_slot)) {
+                            break;
+                        }
+                        sp.recs[sp.rec_count++] = vr;
+                    }
+                }
+                out_buf[out_count++] = sp;
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        status = 6;
+    }
+    seh_release_actor_read_lock(lock, unlock_fn, held);
+    return status;
+}
+
+bool read_visual_equip_items(void*, std::vector<VisualEquipSlotEntry>& out, std::string& error) {
+    out.clear();
+    ActorBasePod base{};
+    if (!load_actor_base(base, error)) return false;
+    EquipOffsetsPod off{};
+    if (!load_equip_offsets(off, false, true, error)) return false;
+    std::vector<VisualSlotPod> pods(64);
+    uint32_t count = 0;
+    const int rc = seh_read_visual_equip_items(&base, &off, pods.data(), static_cast<uint32_t>(pods.size()), count);
+    if (rc >= 1 && rc <= 4) { error = controlled_err_msg(rc); return false; }
+    if (rc == 5) { error = "player actor lock busy"; return false; }
+    if (rc != 0) { error = "failed reading visual equipment slots"; return false; }
+    out.reserve(count);
+    for (uint32_t i = 0; i < count; ++i) {
+        VisualEquipSlotEntry entry{};
+        entry.slot_tag = pods[i].slot_tag;
+        entry.items.assign(pods[i].recs, pods[i].recs + pods[i].rec_count);
+        out.push_back(std::move(entry));
+    }
+    return true;
+}
+} // namespace wave16_api
+
+namespace wave21_api {
+bool seh_copy(void* dst, const void* src, std::size_t size) noexcept {
+    if (!dst || !src || !size) return false;
+    __try {
+        std::memcpy(dst, src, size);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool seh_read_cstr_64(std::uintptr_t addr, char (&out)[64]) noexcept {
+    out[0] = 0;
+    if (!addr) return false;
+    __try {
+        const char* s = reinterpret_cast<const char*>(addr);
+        std::size_t i = 0;
+        for (; i + 1 < sizeof out; ++i) {
+            const char ch = s[i];
+            if (!ch) break;
+            out[i] = ch;
+        }
+        out[i] = 0;
+        return i > 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        out[0] = 0;
+        return false;
+    }
+}
+
+void copy_tag(char (&dst)[64], const char* src) noexcept {
+    if (!src) { dst[0] = 0; return; }
+    std::size_t i = 0;
+    while (i + 1 < sizeof dst && src[i]) { dst[i] = src[i]; ++i; }
+    dst[i] = 0;
+}
+
+using FishResultHook = cdal::hooks::FunctionHook<uint8_t (*)(void*, void*)>;
+using RewardTimerHook = cdal::hooks::FunctionHook<void* (*)(void*, int32_t*, void*)>;
+using AutoPickupHandlerHook = cdal::hooks::FunctionHook<void* (*)(void*, int32_t*, void*, void*)>;
+using LearnSkillReqHook = cdal::hooks::FunctionHook<void* (*)(void*, int32_t*, void*)>;
+using ResetSkillsReqHook = cdal::hooks::FunctionHook<void* (*)(void*, int32_t*, void*)>;
+using PetSpawnHook = cdal::hooks::FunctionHook<int32_t* (*)(void*, int32_t*, uint64_t)>;
+using PetUnspawnHook = cdal::hooks::FunctionHook<void (*)(void*, uint32_t, const uint64_t*)>;
+using VehicleAckHook = cdal::hooks::FunctionHook<void* (*)(void*, int32_t*, void*)>;
+using QuestDialogueHook = cdal::hooks::FunctionHook<uint8_t (*)(void*, void*, uint8_t)>;
+using JournalApplyHook = cdal::hooks::FunctionHook<void (*)(void*, uint8_t, uint8_t, const void*)>;
+using MinigameRecordHook = cdal::hooks::FunctionHook<uint8_t (*)(void*, const void*)>;
+using BossRushEventHook = cdal::hooks::FunctionHook<void (*)(void*, const void*)>;
+using JustWindowHook = cdal::hooks::FunctionHook<uint8_t (*)(void*, const void*, float, uint8_t, bool*)>;
+using BuffAckHook = cdal::hooks::FunctionHook<int32_t* (*)(void*, int32_t*, const void*)>;
+
+struct ObservedPetPod {
+    uint64_t merc_no = 0;
+    uint32_t actor_key = 0;
+    char action[16]{};
+};
+
+struct DialogueCacheSlot {
+    uint32_t actor_key = 0;
+    int32_t dialog_id = -1;
+    int32_t dialog_sub = -1;
+    uint8_t speaking = 0;
+    uint8_t occupied = 0;
+};
+
+struct KillDedupeSlot {
+    uint32_t target_key = 0;
+    uint64_t tick_ms = 0;
+};
+
+constexpr std::size_t kRingCap = 256;
+constexpr std::size_t kMaxObservedPets = 64;
+constexpr std::size_t kDialogueSlots = 32;
+constexpr std::size_t kKillDedupeSlots = 16;
+
+struct Wave21State {
+    SRWLOCK install_lock = SRWLOCK_INIT;
+    SRWLOCK ring_lock = SRWLOCK_INIT;
+    SRWLOCK obs_lock = SRWLOCK_INIT;
+    SRWLOCK dlg_lock = SRWLOCK_INIT;
+    bool attempted[17]{};
+    bool ready[17]{};
+    std::string err_cache[17]{};
+    Wave21EventRecord ring[kRingCap]{};
+    std::size_t head = 0;
+    std::size_t count = 0;
+    ObservedPetPod pets[kMaxObservedPets]{};
+    std::size_t pet_count = 0;
+    std::size_t pet_cursor = 0;
+    DialogueCacheSlot dlg_slots[kDialogueSlots]{};
+    std::size_t dlg_cursor = 0;
+    KillDedupeSlot kill_slots[kKillDedupeSlots]{};
+    std::size_t kill_cursor = 0;
+
+    FishResultHook* fish_hook = nullptr;
+    RewardTimerHook* reward_hook = nullptr;
+    AutoPickupHandlerHook* auto_pickup_hook = nullptr;
+    LearnSkillReqHook* skill_learn_hook = nullptr;
+    ResetSkillsReqHook* skill_reset_hook = nullptr;
+    PetSpawnHook* pet_spawn_hook = nullptr;
+    PetUnspawnHook* pet_unspawn_hook = nullptr;
+    VehicleAckHook* vehicle_ack_hook = nullptr;
+    QuestDialogueHook* quest_dlg_hook = nullptr;
+    JournalApplyHook* journal_hook = nullptr;
+    MinigameRecordHook* minigame_rec_hook = nullptr;
+    BossRushEventHook* boss_lose_hook = nullptr;
+    BossRushEventHook* boss_play_hook = nullptr;
+    BossRushEventHook* boss_ready_hook = nullptr;
+    BossRushEventHook* boss_reward_hook = nullptr;
+    JustWindowHook* just_window_hook = nullptr;
+    BuffAckHook* buff_apply_ack_hook = nullptr;
+    BuffAckHook* buff_unapply_ack_hook = nullptr;
+} g_w21;
+
+void push_event(const Wave21EventRecord& rec) noexcept {
+    if (!TryAcquireSRWLockExclusive(&g_w21.ring_lock)) return;
+    if (g_w21.count == kRingCap) {
+        g_w21.head = (g_w21.head + 1) % kRingCap;
+        --g_w21.count;
+    }
+    const std::size_t tail = (g_w21.head + g_w21.count) % kRingCap;
+    g_w21.ring[tail] = rec;
+    ++g_w21.count;
+    ReleaseSRWLockExclusive(&g_w21.ring_lock);
+}
+
+void try_push_hot_event(const Wave21EventRecord& rec) noexcept {
+    if (!TryAcquireSRWLockExclusive(&g_w21.ring_lock)) return;
+    if (g_w21.count == kRingCap) {
+        g_w21.head = (g_w21.head + 1) % kRingCap;
+        --g_w21.count;
+    }
+    const std::size_t tail = (g_w21.head + g_w21.count) % kRingCap;
+    g_w21.ring[tail] = rec;
+    ++g_w21.count;
+    ReleaseSRWLockExclusive(&g_w21.ring_lock);
+}
+
+void push_combat_damage(uint32_t target_key, uint32_t source_key, int64_t raw_delta,
+                        int32_t amount, uint32_t flags, uint8_t native_flag) noexcept {
+    Wave21EventRecord rec{};
+    rec.kind = Wave21EventKind::CombatDamage;
+    rec.u32_a = target_key;
+    rec.u32_b = source_key;
+    rec.u32_c = flags;
+    rec.i32_a = amount;
+    rec.u64_a = static_cast<uint64_t>(raw_delta);
+    rec.b1 = native_flag;
+    try_push_hot_event(rec);
+}
+
+void push_attack_hit(uint32_t target_key, uint32_t attacker_key, int64_t raw_delta,
+                     int32_t amount, uint32_t flags, uint8_t native_flag) noexcept {
+    Wave21EventRecord rec{};
+    rec.kind = Wave21EventKind::AttackHit;
+    rec.u32_a = target_key;
+    rec.u32_b = attacker_key;
+    rec.u32_c = flags;
+    rec.i32_a = amount;
+    rec.u64_a = static_cast<uint64_t>(raw_delta);
+    rec.b1 = native_flag;
+    try_push_hot_event(rec);
+}
+
+void push_kill(uint32_t target_key, uint32_t killer_key, uint32_t flags, int64_t overkill) noexcept {
+    if (!TryAcquireSRWLockExclusive(&g_w21.ring_lock)) return;
+    const uint64_t now_ms = GetTickCount64();
+    bool dup = false;
+    for (std::size_t i = 0; i < kKillDedupeSlots; ++i) {
+        if (g_w21.kill_slots[i].target_key == target_key &&
+            now_ms - g_w21.kill_slots[i].tick_ms < 1500ULL) {
+            dup = true;
+            break;
+        }
+    }
+    if (!dup) {
+        g_w21.kill_slots[g_w21.kill_cursor] = {target_key, now_ms};
+        g_w21.kill_cursor = (g_w21.kill_cursor + 1) % kKillDedupeSlots;
+        if (g_w21.count == kRingCap) {
+            g_w21.head = (g_w21.head + 1) % kRingCap;
+            --g_w21.count;
+        }
+        Wave21EventRecord rec{};
+        rec.kind = Wave21EventKind::Kill;
+        rec.u32_a = target_key;
+        rec.u32_b = killer_key;
+        rec.u32_c = flags;
+        rec.u64_a = static_cast<uint64_t>(overkill);
+        const std::size_t tail = (g_w21.head + g_w21.count) % kRingCap;
+        g_w21.ring[tail] = rec;
+        ++g_w21.count;
+    }
+    ReleaseSRWLockExclusive(&g_w21.ring_lock);
+}
+
+void push_groggy_changed(uint32_t actor_key, bool groggy, bool add_mode,
+                         uint16_t selector, int32_t amount, int32_t stack_count) noexcept {
+    Wave21EventRecord rec{};
+    rec.kind = Wave21EventKind::GroggyChanged;
+    rec.u32_a = actor_key;
+    rec.u32_b = selector;
+    rec.i32_a = amount;
+    rec.i32_b = stack_count;
+    rec.b0 = groggy ? 1 : 0;
+    rec.b1 = add_mode ? 1 : 0;
+    try_push_hot_event(rec);
+}
+
+void record_observed_pet(uint64_t merc_no, uint32_t actor_key, const char* action) noexcept {
+    if (!merc_no || merc_no == ~0ULL) return;
+    if (!TryAcquireSRWLockExclusive(&g_w21.obs_lock)) return;
+    for (std::size_t i = 0; i < g_w21.pet_count; ++i) {
+        if (g_w21.pets[i].merc_no == merc_no) {
+            if (actor_key) g_w21.pets[i].actor_key = actor_key;
+            std::size_t k = 0;
+            while (k + 1 < sizeof g_w21.pets[i].action && action && action[k]) {
+                g_w21.pets[i].action[k] = action[k];
+                ++k;
+            }
+            g_w21.pets[i].action[k] = 0;
+            ReleaseSRWLockExclusive(&g_w21.obs_lock);
+            return;
+        }
+    }
+    std::size_t idx = 0;
+    if (g_w21.pet_count < kMaxObservedPets) {
+        idx = g_w21.pet_count++;
+    } else {
+        idx = g_w21.pet_cursor;
+        g_w21.pet_cursor = (g_w21.pet_cursor + 1) % kMaxObservedPets;
+    }
+    g_w21.pets[idx].merc_no = merc_no;
+    g_w21.pets[idx].actor_key = actor_key;
+    std::size_t k = 0;
+    while (k + 1 < sizeof g_w21.pets[idx].action && action && action[k]) {
+        g_w21.pets[idx].action[k] = action[k];
+        ++k;
+    }
+    g_w21.pets[idx].action[k] = 0;
+    ReleaseSRWLockExclusive(&g_w21.obs_lock);
+}
+
+bool should_emit_dialogue(uint32_t actor_key, int32_t dialog_id, int32_t dialog_sub, uint8_t speaking) noexcept {
+    if (!speaking && dialog_id == -1 && dialog_sub == -1) {
+        // Fast-path: check only if this actor already had an active dialogue recorded.
+    }
+    if (!TryAcquireSRWLockExclusive(&g_w21.dlg_lock)) return false;
+    for (std::size_t i = 0; i < kDialogueSlots; ++i) {
+        auto& s = g_w21.dlg_slots[i];
+        if (!s.occupied || s.actor_key != actor_key) continue;
+        if (s.dialog_id == dialog_id && s.dialog_sub == dialog_sub && s.speaking == speaking) {
+            ReleaseSRWLockExclusive(&g_w21.dlg_lock);
+            return false;
+        }
+        s.dialog_id = dialog_id;
+        s.dialog_sub = dialog_sub;
+        s.speaking = speaking;
+        ReleaseSRWLockExclusive(&g_w21.dlg_lock);
+        return true;
+    }
+    if (!speaking && dialog_id == -1 && dialog_sub == -1) {
+        ReleaseSRWLockExclusive(&g_w21.dlg_lock);
+        return false;
+    }
+    const std::size_t slot = g_w21.dlg_cursor;
+    g_w21.dlg_cursor = (g_w21.dlg_cursor + 1) % kDialogueSlots;
+    g_w21.dlg_slots[slot] = {actor_key, dialog_id, dialog_sub, speaking, 1};
+    ReleaseSRWLockExclusive(&g_w21.dlg_lock);
+    return true;
+}
+
+uint8_t __cdecl fish_result_detour(void* actor, void* desc) {
+    const uint8_t matched = (g_w21.fish_hook && g_w21.fish_hook->original())
+        ? g_w21.fish_hook->original()(actor, desc)
+        : 0;
+    Wave21EventRecord rec{};
+    rec.kind = Wave21EventKind::FishingResult;
+    rec.b0 = matched ? 1 : 0;
+    if (actor) (void)seh_copy(&rec.u32_a, reinterpret_cast<const char*>(actor) + 0x60, sizeof rec.u32_a);
+    std::uintptr_t cat_ptr = 0;
+    if (desc && seh_copy(&cat_ptr, reinterpret_cast<const char*>(desc) + 0x20, sizeof cat_ptr) && cat_ptr) {
+        (void)seh_copy(&rec.u32_b, reinterpret_cast<const void*>(cat_ptr), sizeof rec.u32_b);
+    }
+    push_event(rec);
+    return matched;
+}
+
+void* __cdecl reward_timer_detour(void* desc, int32_t* result, void* env) {
+    void* ret = (g_w21.reward_hook && g_w21.reward_hook->original())
+        ? g_w21.reward_hook->original()(desc, result, env)
+        : result;
+    Wave21EventRecord rec{};
+    rec.kind = Wave21EventKind::LootPickup;
+    copy_tag(rec.text0, "interaction_reward");
+    if (result) (void)seh_copy(&rec.i32_a, result, sizeof rec.i32_a);
+    if (env) {
+        std::uintptr_t actor = 0, payload = 0;
+        if (seh_copy(&actor, env, sizeof actor) && actor) {
+            (void)seh_copy(&rec.u32_a, reinterpret_cast<const void*>(actor + 0x60), sizeof rec.u32_a);
+        }
+        if (seh_copy(&payload, reinterpret_cast<const char*>(env) + 0x18, sizeof payload) && payload) {
+            (void)seh_copy(&rec.u32_b, reinterpret_cast<const void*>(payload + 3), sizeof rec.u32_b);
+            (void)seh_copy(&rec.u32_c, reinterpret_cast<const void*>(payload + 7), sizeof rec.u32_c);
+        }
+    }
+    push_event(rec);
+    return ret;
+}
+
+void* __cdecl auto_pickup_detour(void* handler, int32_t* result, void* ev_rec, void* target_actor) {
+    void* ret = (g_w21.auto_pickup_hook && g_w21.auto_pickup_hook->original())
+        ? g_w21.auto_pickup_hook->original()(handler, result, ev_rec, target_actor)
+        : result;
+    Wave21EventRecord rec{};
+    rec.kind = Wave21EventKind::LootPickup;
+    copy_tag(rec.text0, "auto_pickup");
+    if (result) (void)seh_copy(&rec.i32_a, result, sizeof rec.i32_a);
+    if (target_actor) {
+        (void)seh_copy(&rec.u32_a, reinterpret_cast<const char*>(target_actor) + 0x60, sizeof rec.u32_a);
+    }
+    if (ev_rec) {
+        (void)seh_copy(&rec.u32_b, reinterpret_cast<const char*>(ev_rec) + 0x14, sizeof rec.u32_b);
+        (void)seh_copy(&rec.u32_c, reinterpret_cast<const char*>(ev_rec) + 0x24, sizeof rec.u32_c);
+    }
+    push_event(rec);
+    return ret;
+}
+
+void* __cdecl skill_learn_detour(void* desc, int32_t* result, void* env) {
+    uint32_t skill_key = 0;
+    int32_t level = 0;
+    uint8_t rsn = 0;
+    if (env) {
+        uint16_t len = 0;
+        std::uintptr_t payload = 0;
+        if (seh_copy(&len, reinterpret_cast<const char*>(env) + 0x10, sizeof len) && len >= 14 &&
+            seh_copy(&payload, reinterpret_cast<const char*>(env) + 0x18, sizeof payload) && payload) {
+            (void)seh_copy(&skill_key, reinterpret_cast<const void*>(payload + 5), sizeof skill_key);
+            (void)seh_copy(&level, reinterpret_cast<const void*>(payload + 9), sizeof level);
+            (void)seh_copy(&rsn, reinterpret_cast<const void*>(payload + 13), sizeof rsn);
+        }
+    }
+    void* ret = (g_w21.skill_learn_hook && g_w21.skill_learn_hook->original())
+        ? g_w21.skill_learn_hook->original()(desc, result, env)
+        : result;
+    Wave21EventRecord rec{};
+    rec.kind = Wave21EventKind::SkillLearned;
+    rec.u32_a = skill_key;
+    rec.i32_a = level;
+    rec.b0 = rsn;
+    if (result) (void)seh_copy(&rec.i32_b, result, sizeof rec.i32_b);
+    push_event(rec);
+    return ret;
+}
+
+void* __cdecl skill_reset_detour(void* desc, int32_t* result, void* env) {
+    uint8_t cat = 0;
+    if (env) {
+        uint16_t len = 0;
+        std::uintptr_t payload = 0;
+        if (seh_copy(&len, reinterpret_cast<const char*>(env) + 0x10, sizeof len) && len >= 6 &&
+            seh_copy(&payload, reinterpret_cast<const char*>(env) + 0x18, sizeof payload) && payload) {
+            (void)seh_copy(&cat, reinterpret_cast<const void*>(payload + 5), sizeof cat);
+        }
+    }
+    void* ret = (g_w21.skill_reset_hook && g_w21.skill_reset_hook->original())
+        ? g_w21.skill_reset_hook->original()(desc, result, env)
+        : result;
+    Wave21EventRecord rec{};
+    rec.kind = Wave21EventKind::SkillReset;
+    rec.b0 = cat;
+    if (result) (void)seh_copy(&rec.i32_a, result, sizeof rec.i32_a);
+    push_event(rec);
+    return ret;
+}
+
+int32_t* __cdecl pet_spawn_detour(void* clan, int32_t* result, uint64_t merc_no) {
+    int32_t* ret = (g_w21.pet_spawn_hook && g_w21.pet_spawn_hook->original())
+        ? g_w21.pet_spawn_hook->original()(clan, result, merc_no)
+        : result;
+    Wave21EventRecord rec{};
+    rec.kind = Wave21EventKind::PetSummoned;
+    copy_tag(rec.text0, "summon");
+    rec.u64_a = merc_no;
+    if (result) (void)seh_copy(&rec.i32_a, result, sizeof rec.i32_a);
+    record_observed_pet(merc_no, 0, "summon");
+    push_event(rec);
+    return ret;
+}
+
+void __cdecl pet_unspawn_detour(void* actor, uint32_t edx_unused, const uint64_t* merc_no_ptr) {
+    uint64_t merc_no = 0;
+    uint32_t actor_key = 0;
+    if (merc_no_ptr) (void)seh_copy(&merc_no, merc_no_ptr, sizeof merc_no);
+    if (actor) (void)seh_copy(&actor_key, reinterpret_cast<const char*>(actor) + 0x60, sizeof actor_key);
+    if (g_w21.pet_unspawn_hook && g_w21.pet_unspawn_hook->original()) {
+        g_w21.pet_unspawn_hook->original()(actor, edx_unused, merc_no_ptr);
+    }
+    Wave21EventRecord rec{};
+    rec.kind = Wave21EventKind::PetSummoned;
+    copy_tag(rec.text0, "dismiss");
+    rec.u64_a = merc_no;
+    rec.u32_a = actor_key;
+    record_observed_pet(merc_no, actor_key, "dismiss");
+    push_event(rec);
+}
+
+void* __cdecl vehicle_ack_detour(void* desc, int32_t* result, void* env) {
+    void* ret = (g_w21.vehicle_ack_hook && g_w21.vehicle_ack_hook->original())
+        ? g_w21.vehicle_ack_hook->original()(desc, result, env)
+        : result;
+    Wave21EventRecord rec{};
+    rec.kind = Wave21EventKind::PetSummoned;
+    copy_tag(rec.text0, "vehicle_ack");
+    if (result) (void)seh_copy(&rec.i32_a, result, sizeof rec.i32_a);
+    if (env) {
+        std::uintptr_t actor = 0;
+        if (seh_copy(&actor, env, sizeof actor) && actor) {
+            (void)seh_copy(&rec.u32_a, reinterpret_cast<const void*>(actor + 0x60), sizeof rec.u32_a);
+        }
+    }
+    push_event(rec);
+    return ret;
+}
+
+uint8_t __cdecl quest_dialogue_detour(void* comp, void* actor, uint8_t include_flagged) {
+    const uint8_t speaking = (g_w21.quest_dlg_hook && g_w21.quest_dlg_hook->original())
+        ? g_w21.quest_dlg_hook->original()(comp, actor, include_flagged)
+        : 0;
+    uint32_t actor_key = 0;
+    int32_t d_id = -1, d_sub = -1;
+    if (actor) (void)seh_copy(&actor_key, reinterpret_cast<const char*>(actor) + 0x60, sizeof actor_key);
+    if (comp) {
+        (void)seh_copy(&d_id, reinterpret_cast<const char*>(comp) + 0xCC, sizeof d_id);
+        (void)seh_copy(&d_sub, reinterpret_cast<const char*>(comp) + 0xD0, sizeof d_sub);
+        if (!actor_key) (void)seh_copy(&actor_key, reinterpret_cast<const char*>(comp) + 0xD4, sizeof actor_key);
+    }
+    if (should_emit_dialogue(actor_key, d_id, d_sub, speaking ? 1 : 0)) {
+        Wave21EventRecord rec{};
+        rec.kind = Wave21EventKind::QuestDialogue;
+        rec.u32_a = actor_key;
+        rec.i32_a = d_id;
+        rec.i32_b = d_sub;
+        rec.b0 = speaking ? 1 : 0;
+        push_event(rec);
+    }
+    return speaking;
+}
+
+void __cdecl journal_apply_detour(void* comp, uint8_t mode, uint8_t clear_flag, const void* span) {
+    uint32_t cnt = 0, first_key = 0;
+    int32_t first_cat = 0;
+    if (span) {
+        std::uintptr_t ptr = 0;
+        (void)seh_copy(&ptr, span, sizeof ptr);
+        (void)seh_copy(&cnt, reinterpret_cast<const char*>(span) + 8, sizeof cnt);
+        if (ptr && cnt > 0) {
+            (void)seh_copy(&first_key, reinterpret_cast<const void*>(ptr), sizeof first_key);
+            uint8_t cat_b = 0;
+            if (seh_copy(&cat_b, reinterpret_cast<const void*>(ptr + 0x38), sizeof cat_b)) {
+                first_cat = static_cast<int32_t>(cat_b);
+            }
+        }
+    }
+    if (g_w21.journal_hook && g_w21.journal_hook->original()) {
+        g_w21.journal_hook->original()(comp, mode, clear_flag, span);
+    }
+    if (cnt > 0 || clear_flag != 0) {
+        Wave21EventRecord rec{};
+        rec.kind = Wave21EventKind::JournalUnlocked;
+        rec.u32_a = cnt;
+        rec.u32_b = first_key;
+        rec.i32_a = first_cat;
+        rec.b0 = mode;
+        rec.b1 = clear_flag ? 1 : 0;
+        push_event(rec);
+    }
+}
+
+uint8_t __cdecl minigame_record_detour(void* state_obj, const void* rec_ptr) {
+    uint32_t rkey = 0;
+    float rval = 0.0f;
+    if (rec_ptr) {
+        (void)seh_copy(&rkey, rec_ptr, sizeof rkey);
+        (void)seh_copy(&rval, reinterpret_cast<const char*>(rec_ptr) + 4, sizeof rval);
+    }
+    const uint8_t updated = (g_w21.minigame_rec_hook && g_w21.minigame_rec_hook->original())
+        ? g_w21.minigame_rec_hook->original()(state_obj, rec_ptr)
+        : 0;
+    Wave21EventRecord rec{};
+    rec.kind = Wave21EventKind::MinigameRecord;
+    rec.u32_a = rkey;
+    rec.f32_a = std::isfinite(rval) ? rval : 0.0f;
+    rec.b0 = updated ? 1 : 0;
+    push_event(rec);
+    return updated;
+}
+
+void handle_boss_rush_phase(void* phase, const void* name_holder, const char* phase_tag,
+                            BossRushEventHook* hook) {
+    char ev_name[64]{};
+    if (name_holder) {
+        std::uintptr_t p1 = 0, p2 = 0;
+        if (seh_copy(&p1, name_holder, sizeof p1) && p1 && seh_copy(&p2, reinterpret_cast<const void*>(p1), sizeof p2) && p2) {
+            (void)seh_read_cstr_64(p2, ev_name);
+        }
+    }
+    if (hook && hook->original()) hook->original()(phase, name_holder);
+    uint32_t rnd = 0, lim = 0;
+    if (phase) {
+        std::uintptr_t owner = 0;
+        if (seh_copy(&owner, reinterpret_cast<const char*>(phase) + 8, sizeof owner) && owner) {
+            (void)seh_copy(&rnd, reinterpret_cast<const void*>(owner + 0x130), sizeof rnd);
+            (void)seh_copy(&lim, reinterpret_cast<const void*>(owner + 0x134), sizeof lim);
+        }
+    }
+    if (ev_name[0]) {
+        Wave21EventRecord rec{};
+        rec.kind = Wave21EventKind::BossRushEvent;
+        copy_tag(rec.text0, phase_tag);
+        copy_tag(rec.text1, ev_name);
+        rec.u32_a = rnd;
+        rec.u32_b = lim;
+        push_event(rec);
+    }
+}
+
+void __cdecl boss_lose_detour(void* phase, const void* nh) { handle_boss_rush_phase(phase, nh, "lose", g_w21.boss_lose_hook); }
+void __cdecl boss_play_detour(void* phase, const void* nh) { handle_boss_rush_phase(phase, nh, "play", g_w21.boss_play_hook); }
+void __cdecl boss_ready_detour(void* phase, const void* nh) { handle_boss_rush_phase(phase, nh, "ready", g_w21.boss_ready_hook); }
+void __cdecl boss_reward_detour(void* phase, const void* nh) { handle_boss_rush_phase(phase, nh, "reward", g_w21.boss_reward_hook); }
+
+uint8_t __cdecl just_window_detour(void* combat_obj, const void* def_pos, float radius,
+                                    uint8_t is_guard, bool* out_late) {
+    const uint8_t ret = (g_w21.just_window_hook && g_w21.just_window_hook->original())
+        ? g_w21.just_window_hook->original()(combat_obj, def_pos, radius, is_guard, out_late)
+        : 0;
+    if (ret != 0) {
+        bool late = false;
+        if (out_late) (void)seh_copy(&late, out_late, sizeof late);
+        Wave21EventRecord rec{};
+        rec.kind = Wave21EventKind::JustAction;
+        rec.b0 = is_guard ? 1 : 0;
+        rec.b1 = late ? 1 : 0;
+        rec.f32_a = std::isfinite(radius) ? radius : 0.0f;
+        try_push_hot_event(rec);
+    }
+    return ret;
+}
+
+void emit_buff_ack(void* comp, const void* info, Wave21EventKind kind) noexcept {
+    if (!info) return;
+    uint32_t fields[6]{}; // 0:skill_key, 1:buff_key, 2:skill_level, 3:buff_index, 4:uid, 5:caster_key
+    if (!seh_copy(fields, info, sizeof fields)) return;
+    uint32_t actor_key = 0;
+    if (comp) {
+        std::uintptr_t owner = 0;
+        if (seh_copy(&owner, reinterpret_cast<const char*>(comp) + 8, sizeof owner) &&
+            server_queue::is_canonical_ptr(owner) && server_queue::state.off_actor_key) {
+            (void)seh_copy(&actor_key, reinterpret_cast<const void*>(owner + server_queue::state.off_actor_key), sizeof actor_key);
+        }
+    }
+    uint32_t pkey = server_queue::state.player_actor_key.load(std::memory_order_acquire);
+    if (pkey == 0 && server_queue::state.addr_world_global && server_queue::state.off_actor_key) {
+        (void)server_queue::seh_read_controlled_key(pkey);
+    }
+    Wave21EventRecord rec{};
+    rec.kind = kind;
+    rec.u32_a = actor_key;
+    rec.u32_b = fields[1]; // buff_key
+    rec.u32_c = fields[0]; // skill_key
+    rec.i32_a = static_cast<int32_t>(fields[2]); // skill_level
+    rec.i32_b = static_cast<int32_t>(fields[3]); // buff_index
+    rec.u64_a = (static_cast<uint64_t>(fields[4]) << 32) | static_cast<uint64_t>(fields[5]); // high=uid, low=caster_key
+    rec.b0 = (pkey != 0 && actor_key == pkey) ? 1 : 0;
+    try_push_hot_event(rec);
+}
+
+int32_t* __cdecl buff_apply_ack_detour(void* comp, int32_t* out_err, const void* info) {
+    int32_t* ret = (g_w21.buff_apply_ack_hook && g_w21.buff_apply_ack_hook->original())
+        ? g_w21.buff_apply_ack_hook->original()(comp, out_err, info)
+        : out_err;
+    emit_buff_ack(comp, info, Wave21EventKind::BuffApplied);
+    return ret;
+}
+
+int32_t* __cdecl buff_unapply_ack_detour(void* comp, int32_t* out_err, const void* info) {
+    int32_t* ret = (g_w21.buff_unapply_ack_hook && g_w21.buff_unapply_ack_hook->original())
+        ? g_w21.buff_unapply_ack_hook->original()(comp, out_err, info)
+        : out_err;
+    emit_buff_ack(comp, info, Wave21EventKind::BuffRemoved);
+    return ret;
+}
+
+template <typename HookT, typename FnT>
+bool try_install_prefix(uint32_t id, HookT*& slot, FnT detour,
+                        const unsigned char* expected, std::size_t exp_len, std::string& err) {
+    if (slot) return true;
+    if (!cdal_build_supports(id, 0)) {
+        err = "CDAL ID unavailable on this build";
+        return false;
+    }
+    const auto addr = cdal_address(id);
+    if (!addr) {
+        err = "CDAL ID resolved to 0";
+        return false;
+    }
+    std::string why;
+    const auto orig = cdal::hooks::read_original(addr, exp_len, nullptr, &why);
+    if (orig.size() != exp_len) {
+        err = why.empty() ? "failed reading target prologue" : why;
+        return false;
+    }
+    for (std::size_t i = 0; i < exp_len; ++i) {
+        if (orig[i] != expected[i]) {
+            err = "unexpected target prologue bytes (skipped protected/mutated target)";
+            return false;
+        }
+    }
+    auto* h = new HookT();
+    slot = h;
+    if (!h->install(id, detour, {"BSX.Lua.Events", 0}, &err)) {
+        slot = nullptr;
+        delete h;
+        return false;
+    }
+    return true;
+}
+
+bool enable_wave21_event(void*, Wave21EventKind kind, std::string& error) {
+    const auto idx = static_cast<std::size_t>(kind);
+    if (idx < 1 || idx > 16) { error = "unknown Wave 21 event kind"; return false; }
+    SrwExclusiveGuard guard(g_w21.install_lock);
+    if (g_w21.attempted[idx]) {
+        error = g_w21.err_cache[idx];
+        return g_w21.ready[idx];
+    }
+    g_w21.attempted[idx] = true;
+    bool ok = false;
+    switch (kind) {
+    case Wave21EventKind::FishingResult: {
+        static constexpr unsigned char p[] = {0x40, 0x53, 0x48, 0x83, 0xEC, 0x20};
+        ok = try_install_prefix(cdal::ids::FishingScript::CheckFishingResult, g_w21.fish_hook, &fish_result_detour, p, sizeof p, error);
+        break;
+    }
+    case Wave21EventKind::LootPickup: {
+        static constexpr unsigned char p1[] = {0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x54, 0x24, 0x10};
+        static constexpr unsigned char p2[] = {0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x49, 0x8B, 0x41, 0x68};
+        std::string e1, e2;
+        const bool ok1 = try_install_prefix(cdal::ids::TrocTrInteractionRewardOnceTimer::Execute, g_w21.reward_hook, &reward_timer_detour, p1, sizeof p1, e1);
+        const bool ok2 = try_install_prefix(cdal::ids::GimmickEventHandlerData_AutoPickUpItemToTarget::Execute, g_w21.auto_pickup_hook, &auto_pickup_detour, p2, sizeof p2, e2);
+        ok = ok1 || ok2;
+        if (!ok) error = e1.empty() ? e2 : e1;
+        break;
+    }
+    case Wave21EventKind::SkillLearned: {
+        static constexpr unsigned char p[] = {0x48, 0x89, 0x5C, 0x24, 0x08, 0x55, 0x56, 0x57, 0x41, 0x54};
+        ok = try_install_prefix(cdal::ids::TrocTrLearnSkillReq::Execute, g_w21.skill_learn_hook, &skill_learn_detour, p, sizeof p, error);
+        break;
+    }
+    case Wave21EventKind::SkillReset: {
+        static constexpr unsigned char p[] = {0x48, 0x89, 0x5C, 0x24, 0x08, 0x55, 0x56, 0x57, 0x41, 0x54};
+        ok = try_install_prefix(cdal::ids::TrocTrResetSkillsIfPossibleReq::Execute, g_w21.skill_reset_hook, &skill_reset_detour, p, sizeof p, error);
+        break;
+    }
+    case Wave21EventKind::PetSummoned: {
+        static constexpr unsigned char p1[] = {0x48, 0x89, 0x5C, 0x24, 0x08, 0x55, 0x56, 0x57, 0x41, 0x54};
+        static constexpr unsigned char p1_alt[] = {0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10};
+        static constexpr unsigned char p2[] = {0x48, 0x89, 0x5C, 0x24, 0x18, 0x48, 0x89, 0x74, 0x24, 0x20};
+        std::string e1, e2, e3;
+        const bool ok1 = try_install_prefix(cdal::ids::ClientMercenaryClan::RequestSetMainPetAndSpawn, g_w21.pet_spawn_hook, &pet_spawn_detour, p1, sizeof p1, e1) ||
+            try_install_prefix(cdal::ids::ClientMercenaryClan::RequestSetMainPetAndSpawn, g_w21.pet_spawn_hook, &pet_spawn_detour, p1_alt, sizeof p1_alt, e1);
+        const bool ok2 = try_install_prefix(cdal::ids::ClientRequest::SendUnsetMainPetAndUnspawn, g_w21.pet_unspawn_hook, &pet_unspawn_detour, p2, sizeof p2, e2);
+        const bool ok3 = try_install_prefix(cdal::ids::TrocTrCallVehicleMercenaryAck::Receive, g_w21.vehicle_ack_hook, &vehicle_ack_detour, p1, sizeof p1, e3);
+        ok = ok1 || ok2 || ok3;
+        if (!ok) error = !e1.empty() ? e1 : (!e2.empty() ? e2 : e3);
+        break;
+    }
+    case Wave21EventKind::QuestDialogue: {
+        static constexpr unsigned char p[] = {0x48, 0x89, 0x5C, 0x24, 0x08, 0x83, 0xB9, 0xCC, 0x00, 0x00, 0x00};
+        ok = try_install_prefix(cdal::ids::ClientSelfQuestDialogActorComponent::IsSpeakingForActor, g_w21.quest_dlg_hook, &quest_dialogue_detour, p, sizeof p, error);
+        break;
+    }
+    case Wave21EventKind::JournalUnlocked: {
+        static constexpr unsigned char p[] = {0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x4C, 0x24, 0x08};
+        ok = try_install_prefix(cdal::ids::ClientSelfJournalActorComponent::ApplyJournalDataList, g_w21.journal_hook, &journal_apply_detour, p, sizeof p, error);
+        break;
+    }
+    case Wave21EventKind::MinigameRecord: {
+        static constexpr unsigned char p[] = {0x40, 0x53, 0x56, 0x57, 0x48, 0x83, 0xEC, 0x50};
+        ok = try_install_prefix(cdal::ids::MiniGameRecordState::ApplyGreaterRecord, g_w21.minigame_rec_hook, &minigame_record_detour, p, sizeof p, error);
+        break;
+    }
+    case Wave21EventKind::BossRushEvent: {
+        static constexpr unsigned char pL[] = {0x48, 0x8B, 0x02, 0x4C, 0x8B, 0xC1};
+        static constexpr unsigned char pP[] = {0x48, 0x83, 0xEC, 0x28, 0x48, 0x8B, 0x02};
+        static constexpr unsigned char pR[] = {0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0x02};
+        static constexpr unsigned char pW[] = {0x48, 0x83, 0xEC, 0x48, 0x48, 0x8B, 0x02};
+        std::string e1, e2, e3, e4;
+        const bool o1 = try_install_prefix(cdal::ids::MiniGamePhaseData_BossRush_Lose::HandleNamedEvent, g_w21.boss_lose_hook, &boss_lose_detour, pL, sizeof pL, e1);
+        const bool o2 = try_install_prefix(cdal::ids::MiniGamePhaseData_BossRush_Play::HandleNamedEvent, g_w21.boss_play_hook, &boss_play_detour, pP, sizeof pP, e2);
+        const bool o3 = try_install_prefix(cdal::ids::MiniGamePhaseData_BossRush_Ready::HandleEvent, g_w21.boss_ready_hook, &boss_ready_detour, pR, sizeof pR, e3);
+        const bool o4 = try_install_prefix(cdal::ids::MiniGamePhaseData_BossRush_Reward::HandleEvent, g_w21.boss_reward_hook, &boss_reward_detour, pW, sizeof pW, e4);
+        ok = o1 || o2 || o3 || o4;
+        if (!ok) error = !e1.empty() ? e1 : (!e2.empty() ? e2 : (!e3.empty() ? e3 : e4));
+        break;
+    }
+    case Wave21EventKind::CombatDamage:
+        ok = server_queue::enable_combat_damage_observer(error);
+        break;
+    case Wave21EventKind::AttackHit:
+        ok = server_queue::enable_attack_hit_observer(error);
+        break;
+    case Wave21EventKind::Kill:
+        ok = server_queue::enable_kill_observer(error);
+        break;
+    case Wave21EventKind::JustAction: {
+        static constexpr unsigned char p[] = {0x48, 0x8B, 0xC4, 0x48, 0x89, 0x58, 0x10, 0x44, 0x88, 0x48, 0x20};
+        ok = try_install_prefix(cdal::ids::Combat::EvaluateJustWindow, g_w21.just_window_hook, &just_window_detour, p, sizeof p, error);
+        break;
+    }
+    case Wave21EventKind::GroggyChanged:
+        ok = server_queue::enable_groggy_changed_observer(error);
+        break;
+    case Wave21EventKind::BuffApplied: {
+        static constexpr unsigned char p[] = {0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10};
+        ok = try_install_prefix(cdal::ids::ClientSkillActorComponent::ApplyBuffAck, g_w21.buff_apply_ack_hook, &buff_apply_ack_detour, p, sizeof p, error);
+        break;
+    }
+    case Wave21EventKind::BuffRemoved: {
+        static constexpr unsigned char p[] = {0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18};
+        ok = try_install_prefix(cdal::ids::ClientSkillActorComponent::UnapplyBuffAck, g_w21.buff_unapply_ack_hook, &buff_unapply_ack_detour, p, sizeof p, error);
+        break;
+    }
+    }
+    g_w21.ready[idx] = ok;
+    g_w21.err_cache[idx] = ok ? std::string{} : error;
+    return ok;
+}
+
+void drain_wave21_events(void*, Wave21EventRecord* out, std::size_t cap, std::size_t& out_count) {
+    out_count = 0;
+    if (!out || !cap) return;
+    SrwExclusiveGuard guard(g_w21.ring_lock);
+    while (out_count < cap && g_w21.count > 0) {
+        out[out_count++] = g_w21.ring[g_w21.head];
+        g_w21.head = (g_w21.head + 1) % kRingCap;
+        --g_w21.count;
+    }
+}
+
+bool get_observed_pets(void* u, std::vector<ObservedPetEntry>& out, std::string&) {
+    out.clear();
+    std::string ignored;
+    (void)enable_wave21_event(u, Wave21EventKind::PetSummoned, ignored);
+    ObservedPetPod snap[kMaxObservedPets]{};
+    std::size_t n = 0;
+    {
+        SrwSharedGuard guard(g_w21.obs_lock);
+        n = g_w21.pet_count;
+        for (std::size_t i = 0; i < n; ++i) snap[i] = g_w21.pets[i];
+    }
+    out.reserve(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        out.push_back({snap[i].merc_no, snap[i].actor_key, snap[i].action});
+    }
+    return true;
+}
+
+bool pet_summon(void*, uint64_t, std::string& error) {
+    error = "pet summon requires native PetUi selection context and server owner locks (unsafe on FRAME; see PETS_MOUNTS.md)";
+    return false;
+}
+bool pet_dismiss(void*, uint64_t, std::string& error) {
+    error = "pet dismiss requires native PetUi selection context and sender routing (unsafe on FRAME; see PETS_MOUNTS.md)";
+    return false;
+}
+bool appearance_set_decoration(void*, uint32_t, uint8_t, uint8_t, std::string& error) {
+    error = "appearance set_decoration requires an active barber CharacterCustomizationController instance on its native UI path";
+    return false;
+}
+bool appearance_rebuild(void*, std::string& error) {
+    error = "appearance rebuild requires an active barber controller and character appearance context on its native UI path";
+    return false;
+}
+bool skill_learn(void*, uint32_t, int32_t, uint8_t, std::string& error) {
+    error = "skill learn requires the native client builder and server authority (TrocTrLearnSkillReq::Execute is a server receiver, unsafe on FRAME)";
+    return false;
+}
+bool skill_reset(void*, uint8_t, std::string& error) {
+    error = "skill reset requires the native client builder and server authority (TrocTrResetSkillsIfPossibleReq::Execute is a server receiver, unsafe on FRAME)";
+    return false;
+}
+bool interaction_auto_pickup(void*, std::string& error) {
+    error = "interaction auto_pickup cannot synthesize server gimmick participants or sender-335 state safely on FRAME";
+    return false;
+}
+} // namespace wave21_api
+
+namespace audio_api {
+struct ObservedEventSlot {
+    uint32_t event_id = 0;
+    uint64_t obj_id = 0;
+    uint32_t count = 0;
+    char name[128]{};
+};
+
+struct State {
+    SRWLOCK lock = SRWLOCK_INIT;
+    bool resolved = false;
+    bool hook_attempted = false;
+    bool byname_hook_attempted = false;
+    bool fallback_registered = false;
+    bool offsets_checked = false;
+    bool offsets_valid = false;
+    bool name_map_fallback_probed = false;
+    std::uintptr_t addr_registry = 0;
+    std::uintptr_t addr_idx_events_ptr = 0;
+    std::uintptr_t off_ev_mod = 0xD0;
+    std::uintptr_t off_ev_count = 0xD4;
+    std::uintptr_t off_ev_rows = 0xE8;
+    std::uintptr_t off_name_map = 0x2B0;
+    uint32_t cached_reg_count = 0;
+    std::vector<AudioCatalogEntry> cached_catalog;
+    std::unordered_map<uint32_t, std::string> cached_names;
+    cdal::hooks::MidHook* dispatch_hook = nullptr;
+    cdal::hooks::MidHook* byname_hook = nullptr;
+    using GetIdFn = uint32_t (__cdecl*)(const char*);
+    using IsInitFn = bool (__cdecl*)();
+    using PostByIdFn = uint32_t (__cdecl*)(uint32_t, uint64_t, uint32_t, void*, void*, uint32_t, void*, uint32_t);
+    using PostByNameFn = uint32_t (__cdecl*)(const char*, uint64_t, uint32_t, void*, void*, uint32_t, void*, uint32_t);
+    using StopPlayingIdFn = void (__cdecl*)(uint32_t, int32_t, uint32_t);
+    using StopAllFn = void (__cdecl*)(uint64_t);
+    using SetRtpcByIdFn = uint32_t (__cdecl*)(uint32_t, float, uint64_t, int32_t, uint32_t, bool);
+    using SetRtpcByNameFn = uint32_t (__cdecl*)(const char*, float, uint64_t, int32_t, uint32_t, bool);
+    using SetStateFn = uint32_t (__cdecl*)(const char*, const char*);
+    using SetSwitchFn = uint32_t (__cdecl*)(const char*, const char*, uint64_t);
+    using RegisterGameObjFn = uint32_t (__cdecl*)(uint64_t, const char*);
+    struct AkWorldTransform {
+        float front[3];
+        float top[3];
+        double pos[3];
+    };
+    static_assert(sizeof(AkWorldTransform) == 48, "AkWorldTransform size mismatch");
+    using SetPositionFn = uint32_t (__cdecl*)(uint64_t, const AkWorldTransform*, uint32_t);
+    using GetListenersFn = uint32_t (__cdecl*)(uint64_t, uint64_t*, uint32_t*);
+    using SetListenersFn = uint32_t (__cdecl*)(uint64_t, const uint64_t*, uint32_t);
+    using GetListenerPosFn = uint32_t (__cdecl*)(uint64_t, AkWorldTransform*);
+    GetIdFn fn_get_id = nullptr;
+    IsInitFn fn_is_init = nullptr;
+    PostByIdFn fn_post_id = nullptr;
+    PostByNameFn fn_post_name = nullptr;
+    StopPlayingIdFn fn_stop_playing = nullptr;
+    StopAllFn fn_stop_all = nullptr;
+    SetRtpcByIdFn fn_rtpc_id = nullptr;
+    SetRtpcByNameFn fn_rtpc_name = nullptr;
+    SetStateFn fn_set_state = nullptr;
+    SetSwitchFn fn_set_switch = nullptr;
+    RegisterGameObjFn fn_register_obj = nullptr;
+    SetPositionFn fn_set_pos = nullptr;
+    GetListenersFn fn_get_listeners = nullptr;
+    SetListenersFn fn_set_listeners = nullptr;
+    GetListenerPosFn fn_get_listener_pos = nullptr;
+    uint64_t observed[32]{};
+    uint32_t observed_count = 0;
+    uint32_t observed_cursor = 0;
+    ObservedEventSlot observed_events[64]{};
+    uint32_t observed_event_count = 0;
+    uint32_t observed_event_cursor = 0;
+} g_audio;
+
+constexpr uint64_t kBsxFallbackAudioObj = 0x4253580000000001ULL;
+bool seh_get_id(State::GetIdFn fn, const char* name, uint32_t& out_id) noexcept;
+
+bool seh_copy_cstr(std::uintptr_t ptr, char* dst, std::size_t cap) noexcept {
+    if (!dst || cap == 0) return false;
+    dst[0] = '\0';
+    if (ptr < 0x10000u) return false;
+    __try {
+        const char* src = reinterpret_cast<const char*>(ptr);
+        std::size_t i = 0;
+        for (; i + 1 < cap; ++i) {
+            const char c = src[i];
+            if (c == '\0') break;
+            if (static_cast<unsigned char>(c) < 0x20u) {
+                dst[0] = '\0';
+                return false;
+            }
+            dst[i] = c;
+        }
+        dst[i] = '\0';
+        return i > 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        dst[0] = '\0';
+        return false;
+    }
+}
+
+bool seh_register_game_obj(State::RegisterGameObjFn fn, uint64_t obj_id, const char* name, uint32_t& out_res) noexcept {
+    out_res = 2u;
+    if (!fn || !obj_id || !name) return false;
+    __try {
+        out_res = fn(obj_id, name);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool seh_is_event_loaded_in_wwise(std::uintptr_t idx_ptr_addr, uint32_t event_id) noexcept {
+    if (idx_ptr_addr == 0u || event_id == 0u) return idx_ptr_addr == 0u;
+    __try {
+        const std::uintptr_t idx = *reinterpret_cast<const std::uintptr_t*>(idx_ptr_addr);
+        if (idx < 0x10000u || idx >= 0x00007FFFFFFFFFFFULL) return false;
+        const std::uintptr_t buckets = *reinterpret_cast<const std::uintptr_t*>(idx + 0xF0u);
+        const uint32_t nbuckets = *reinterpret_cast<const uint32_t*>(idx + 0xF8u);
+        if (buckets < 0x10000u || buckets >= 0x00007FFFFFFFFFFFULL || nbuckets == 0u || nbuckets > 65536u) {
+            return false;
+        }
+        std::uintptr_t node = reinterpret_cast<const std::uintptr_t*>(buckets)[event_id % nbuckets];
+        for (uint32_t hop = 0; hop < 64u && node >= 0x10000u && node < 0x00007FFFFFFFFFFFULL; ++hop) {
+            if (*reinterpret_cast<const uint32_t*>(node + 0x10u) == event_id) return true;
+            node = *reinterpret_cast<const std::uintptr_t*>(node + 0x08u);
+        }
+        return false;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+uint32_t seh_collect_loaded_wwise_events(std::uintptr_t idx_ptr_addr, uint32_t* out_ids, uint32_t cap) noexcept {
+    if (!idx_ptr_addr || !out_ids || cap == 0u) return 0u;
+    __try {
+        const std::uintptr_t idx = *reinterpret_cast<const std::uintptr_t*>(idx_ptr_addr);
+        if (idx < 0x10000u || idx >= 0x00007FFFFFFFFFFFULL) return 0u;
+        const std::uintptr_t buckets = *reinterpret_cast<const std::uintptr_t*>(idx + 0xF0u);
+        const uint32_t nbuckets = *reinterpret_cast<const uint32_t*>(idx + 0xF8u);
+        if (buckets < 0x10000u || buckets >= 0x00007FFFFFFFFFFFULL || nbuckets == 0u || nbuckets > 65536u) {
+            return 0u;
+        }
+        const auto* bucket_arr = reinterpret_cast<const std::uintptr_t*>(buckets);
+        uint32_t written = 0u;
+        for (uint32_t b = 0; b < nbuckets && written < cap; ++b) {
+            std::uintptr_t node = bucket_arr[b];
+            for (uint32_t hop = 0; hop < 64u && written < cap && node >= 0x10000u && node < 0x00007FFFFFFFFFFFULL; ++hop) {
+                const uint32_t eid = *reinterpret_cast<const uint32_t*>(node + 0x10u);
+                if (eid != 0u) out_ids[written++] = eid;
+                node = *reinterpret_cast<const std::uintptr_t*>(node + 0x08u);
+            }
+        }
+        return written;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0u;
+    }
+}
+
+void record_observed_object(uint64_t obj_id) noexcept {
+    if (!obj_id || obj_id == ~0ULL || obj_id == kBsxFallbackAudioObj) return;
+    if (!TryAcquireSRWLockExclusive(&g_audio.lock)) return;
+    for (uint32_t i = 0; i < g_audio.observed_count; ++i) {
+        if (g_audio.observed[i] == obj_id) {
+            ReleaseSRWLockExclusive(&g_audio.lock);
+            return;
+        }
+    }
+    if (g_audio.observed_count < 32u) {
+        g_audio.observed[g_audio.observed_count++] = obj_id;
+    } else {
+        g_audio.observed[g_audio.observed_cursor] = obj_id;
+        g_audio.observed_cursor = (g_audio.observed_cursor + 1u) % 32u;
+    }
+    ReleaseSRWLockExclusive(&g_audio.lock);
+}
+
+void record_observed_event_raw(uint32_t event_id, const char* name_or_null, uint64_t obj_id) noexcept {
+    if (event_id == 0u && (!name_or_null || !name_or_null[0])) return;
+    if (!TryAcquireSRWLockExclusive(&g_audio.lock)) return;
+    if (obj_id && obj_id != ~0ULL && obj_id != kBsxFallbackAudioObj) {
+        bool seen_obj = false;
+        for (uint32_t i = 0; i < g_audio.observed_count; ++i) {
+            if (g_audio.observed[i] == obj_id) { seen_obj = true; break; }
+        }
+        if (!seen_obj) {
+            if (g_audio.observed_count < 32u) g_audio.observed[g_audio.observed_count++] = obj_id;
+            else {
+                g_audio.observed[g_audio.observed_cursor] = obj_id;
+                g_audio.observed_cursor = (g_audio.observed_cursor + 1u) % 32u;
+            }
+        }
+    }
+    const uint64_t safe_obj_id = (obj_id == kBsxFallbackAudioObj) ? 0ULL : obj_id;
+    for (uint32_t i = 0; i < g_audio.observed_event_count; ++i) {
+        auto& slot = g_audio.observed_events[i];
+        const bool id_match = (event_id != 0u && slot.event_id == event_id);
+        const bool name_match = (name_or_null && name_or_null[0] && std::strcmp(slot.name, name_or_null) == 0);
+        if (id_match || name_match) {
+            if (slot.event_id == 0u && event_id != 0u) slot.event_id = event_id;
+            if (slot.name[0] == '\0' && name_or_null && name_or_null[0]) {
+                std::size_t n = std::strlen(name_or_null);
+                if (n >= sizeof(slot.name)) n = sizeof(slot.name) - 1;
+                std::memcpy(slot.name, name_or_null, n);
+                slot.name[n] = '\0';
+            }
+            if (safe_obj_id && safe_obj_id != ~0ULL) slot.obj_id = safe_obj_id;
+            ++slot.count;
+            ReleaseSRWLockExclusive(&g_audio.lock);
+            return;
+        }
+    }
+    ObservedEventSlot* dst = nullptr;
+    if (g_audio.observed_event_count < 64u) {
+        dst = &g_audio.observed_events[g_audio.observed_event_count++];
+    } else {
+        dst = &g_audio.observed_events[g_audio.observed_event_cursor];
+        g_audio.observed_event_cursor = (g_audio.observed_event_cursor + 1u) % 64u;
+    }
+    *dst = ObservedEventSlot{};
+    dst->event_id = event_id;
+    dst->obj_id = safe_obj_id;
+    dst->count = 1u;
+    if (name_or_null && name_or_null[0]) {
+        std::size_t n = std::strlen(name_or_null);
+        if (n >= sizeof(dst->name)) n = sizeof(dst->name) - 1;
+        std::memcpy(dst->name, name_or_null, n);
+        dst->name[n] = '\0';
+    }
+    ReleaseSRWLockExclusive(&g_audio.lock);
+}
+
+bool parse_audio_registry_offsets_locked() {
+    if (g_audio.offsets_checked) return g_audio.offsets_valid;
+    g_audio.offsets_checked = true;
+    g_audio.offsets_valid = false;
+    if (!cdal_build_supports(cdal::ids::AudioEvent::sDefinitionRegistry, 0) ||
+        !cdal_build_supports(cdal::ids::AudioEvent::ResolveDefinition, 0)) {
+        return false;
+    }
+    const auto reg_addr = cdal_address(cdal::ids::AudioEvent::sDefinitionRegistry);
+    const auto resolve_addr = cdal_address(cdal::ids::AudioEvent::ResolveDefinition);
+    if (!reg_addr || !resolve_addr) return false;
+    std::string why;
+    const auto orig = cdal::hooks::read_original(resolve_addr, 140, nullptr, &why);
+    if (orig.size() < 120) return false;
+    // Dynamically locate `cmp dword ptr [r11 + off_ev_count]` (`45 39 ?? disp32`),
+    // `mov ecx, dword ptr [r11 + off_ev_mod]` (`41 8B ?? disp32`), and
+    // `mov rXX, qword ptr [r11 + off_ev_rows]` (`49 8B ?? disp32`).
+    std::uintptr_t off_count = 0, off_mod = 0, off_rows = 0;
+    for (std::size_t i = 0; i + 7 <= orig.size(); ++i) {
+        if (!off_count && orig[i] == 0x45 && orig[i + 1] == 0x39 && (orig[i + 2] & 0xC7u) == 0x83u) {
+            uint32_t d = 0;
+            std::memcpy(&d, &orig[i + 3], 4);
+            if (d < 0x1000u) off_count = d;
+        }
+        if (!off_mod && orig[i] == 0x41 && orig[i + 1] == 0x8B && (orig[i + 2] & 0xC7u) == 0x83u) {
+            uint32_t d = 0;
+            std::memcpy(&d, &orig[i + 3], 4);
+            if (d < 0x1000u) off_mod = d;
+        }
+        if ((orig[i] == 0x49 || orig[i] == 0x4D) && orig[i + 1] == 0x8B && (orig[i + 2] & 0xC7u) == 0x83u) {
+            uint32_t d = 0;
+            std::memcpy(&d, &orig[i + 3], 4);
+            if (off_mod != 0 && d == off_mod + 0x18u) off_rows = d;
+        }
+    }
+    if (!off_mod || !off_count || !off_rows || off_count != off_mod + 4u) return false;
+    g_audio.addr_registry = reg_addr;
+    g_audio.off_ev_mod = off_mod;
+    g_audio.off_ev_count = off_count;
+    g_audio.off_ev_rows = off_rows;
+    g_audio.off_name_map = 0;
+    g_audio.offsets_valid = true;
+    return true;
+}
+
+void ensure_audio_resolved() {
+    bool need_offsets = false;
+    bool need_dispatch = false;
+    bool need_byname = false;
+    {
+        SrwExclusiveGuard guard(g_audio.lock);
+        if (!g_audio.resolved) {
+            g_audio.resolved = true;
+            const HMODULE exe = ::GetModuleHandleW(nullptr);
+            auto gp = [&](const char* sym) -> FARPROC {
+                return exe ? ::GetProcAddress(exe, sym) : nullptr;
+            };
+            g_audio.fn_get_id = reinterpret_cast<State::GetIdFn>(gp("?GetIDFromString@SoundEngine@AK@@YAIPEBD@Z"));
+            g_audio.fn_is_init = reinterpret_cast<State::IsInitFn>(gp("?IsInitialized@SoundEngine@AK@@YA_NXZ"));
+            g_audio.fn_post_id = reinterpret_cast<State::PostByIdFn>(gp("?PostEvent@SoundEngine@AK@@YAII_KIP6AXW4AkCallbackType@@PEAUAkCallbackInfo@@@ZPEAXIPEAUAkExternalSourceInfo@@I@Z"));
+            g_audio.fn_post_name = reinterpret_cast<State::PostByNameFn>(gp("?PostEvent@SoundEngine@AK@@YAIPEBD_KIP6AXW4AkCallbackType@@PEAUAkCallbackInfo@@@ZPEAXIPEAUAkExternalSourceInfo@@I@Z"));
+            g_audio.fn_stop_playing = reinterpret_cast<State::StopPlayingIdFn>(gp("?StopPlayingID@SoundEngine@AK@@YAXIHW4AkCurveInterpolation@@@Z"));
+            g_audio.fn_stop_all = reinterpret_cast<State::StopAllFn>(gp("?StopAll@SoundEngine@AK@@YAX_K@Z"));
+            g_audio.fn_rtpc_id = reinterpret_cast<State::SetRtpcByIdFn>(gp("?SetRTPCValue@SoundEngine@AK@@YA?AW4AKRESULT@@IM_KHW4AkCurveInterpolation@@_N@Z"));
+            g_audio.fn_rtpc_name = reinterpret_cast<State::SetRtpcByNameFn>(gp("?SetRTPCValue@SoundEngine@AK@@YA?AW4AKRESULT@@PEBDM_KHW4AkCurveInterpolation@@_N@Z"));
+            g_audio.fn_set_state = reinterpret_cast<State::SetStateFn>(gp("?SetState@SoundEngine@AK@@YA?AW4AKRESULT@@PEBD0@Z"));
+            g_audio.fn_set_switch = reinterpret_cast<State::SetSwitchFn>(gp("?SetSwitch@SoundEngine@AK@@YA?AW4AKRESULT@@PEBD0_K@Z"));
+            g_audio.fn_register_obj = reinterpret_cast<State::RegisterGameObjFn>(gp("?RegisterGameObj@SoundEngine@AK@@YA?AW4AKRESULT@@_KPEBD@Z"));
+            g_audio.fn_set_pos = reinterpret_cast<State::SetPositionFn>(gp("?SetPosition@SoundEngine@AK@@YA?AW4AKRESULT@@_KAEBVAkWorldTransform@@W4AkSetPositionFlags@@@Z"));
+            g_audio.fn_get_listeners = reinterpret_cast<State::GetListenersFn>(gp("?GetListeners@Query@SoundEngine@AK@@YA?AW4AKRESULT@@_KPEA_KAEAI@Z"));
+            g_audio.fn_set_listeners = reinterpret_cast<State::SetListenersFn>(gp("?SetListeners@SoundEngine@AK@@YA?AW4AKRESULT@@_KPEB_KI@Z"));
+            g_audio.fn_get_listener_pos = reinterpret_cast<State::GetListenerPosFn>(gp("?GetListenerPosition@Query@SoundEngine@AK@@YA?AW4AKRESULT@@_KAEAVAkWorldTransform@@@Z"));
+        }
+        need_offsets = !g_audio.offsets_checked;
+        if (!g_audio.hook_attempted) {
+            g_audio.hook_attempted = true;
+            need_dispatch = true;
+        }
+        if (!g_audio.byname_hook_attempted) {
+            g_audio.byname_hook_attempted = true;
+            need_byname = true;
+        }
+    }
+    if (need_offsets) {
+        SrwExclusiveGuard guard(g_audio.lock);
+        (void)parse_audio_registry_offsets_locked();
+    }
+    if (need_dispatch && cdal_build_supports(cdal::ids::AK::SoundEngine::PostEventSharedDispatch, 0)) {
+        const auto addr = cdal_address(cdal::ids::AK::SoundEngine::PostEventSharedDispatch);
+        if (addr) {
+            std::string why;
+            const auto body = cdal::hooks::read_original(addr, 64, nullptr, &why);
+            if (g_audio.addr_idx_events_ptr == 0 && body.size() >= 16) {
+                for (std::size_t i = 0; i + 13 <= body.size(); ++i) {
+                    if (body[i] == 0x48 && body[i + 1] == 0x8B && body[i + 2] == 0x1D &&
+                        body[i + 7] == 0x8B && body[i + 8] == 0x83 &&
+                        body[i + 9] == 0xB0 && body[i + 10] == 0x00 &&
+                        body[i + 11] == 0x00 && body[i + 12] == 0x00) {
+                        int32_t disp = 0;
+                        std::memcpy(&disp, &body[i + 3], sizeof disp);
+                        g_audio.addr_idx_events_ptr = static_cast<std::uintptr_t>(
+                            static_cast<int64_t>(addr + i + 7) + disp);
+                        break;
+                    }
+                }
+            }
+            static constexpr uint8_t kExp[14] = {
+                0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x6C, 0x24, 0x18, 0x56, 0x57, 0x41, 0x54
+            };
+            if (body.size() >= sizeof kExp && std::memcmp(body.data(), kExp, sizeof kExp) == 0) {
+                std::string err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::AK::SoundEngine::PostEventSharedDispatch,
+                    [](cdal_context& ctx) {
+                        const uint32_t eid = static_cast<uint32_t>(ctx.rcx);
+                        if (g_audio.addr_idx_events_ptr != 0 &&
+                            (eid == 0u || !seh_is_event_loaded_in_wwise(g_audio.addr_idx_events_ptr, eid))) {
+                            return;
+                        }
+                        record_observed_event_raw(eid, nullptr, ctx.rdx);
+                    },
+                    {"BSX.Lua.Audio", 0}, &err);
+                if (hook) {
+                    SrwExclusiveGuard guard(g_audio.lock);
+                    g_audio.dispatch_hook = new cdal::hooks::MidHook(std::move(hook));
+                }
+            }
+        }
+    }
+    if (need_byname && cdal_build_supports(cdal::ids::AK::SoundEngine::PostEventByName, 0)) {
+        const auto addr = cdal_address(cdal::ids::AK::SoundEngine::PostEventByName);
+        if (addr) {
+            std::string why;
+            const auto orig = cdal::hooks::read_original(addr, 14, nullptr, &why);
+            // 48 89 5C 24 ?? 55 41 56 41 57 48 83 EC ??
+            if (orig.size() == 14 &&
+                orig[0] == 0x48 && orig[1] == 0x89 && orig[2] == 0x5C && orig[3] == 0x24 &&
+                orig[5] == 0x55 && orig[6] == 0x41 && orig[7] == 0x56 && orig[8] == 0x41 &&
+                orig[9] == 0x57 && orig[10] == 0x48 && orig[11] == 0x83 && orig[12] == 0xEC) {
+                std::string err;
+                auto hook = cdal::hooks::MidHook::create(
+                    cdal::ids::AK::SoundEngine::PostEventByName,
+                    [](cdal_context& ctx) {
+                        char buf[128]{};
+                        if (seh_copy_cstr(ctx.rcx, buf, sizeof buf)) {
+                            uint32_t eid = 0;
+                            if (g_audio.fn_get_id) (void)seh_get_id(g_audio.fn_get_id, buf, eid);
+                            if (g_audio.addr_idx_events_ptr != 0 && eid != 0u &&
+                                !seh_is_event_loaded_in_wwise(g_audio.addr_idx_events_ptr, eid)) {
+                                return;
+                            }
+                            record_observed_event_raw(eid, buf, ctx.rdx);
+                        }
+                    },
+                    {"BSX.Lua.AudioByName", 0}, &err);
+                if (hook) {
+                    SrwExclusiveGuard guard(g_audio.lock);
+                    g_audio.byname_hook = new cdal::hooks::MidHook(std::move(hook));
+                }
+            }
+        }
+    }
+}
+
+void reset() noexcept {
+    SrwExclusiveGuard guard(g_audio.lock);
+    g_audio.observed_count = 0;
+    g_audio.observed_cursor = 0;
+    for (auto& id : g_audio.observed) id = 0;
+    g_audio.observed_event_count = 0;
+    g_audio.observed_event_cursor = 0;
+    for (auto& ev : g_audio.observed_events) ev = ObservedEventSlot{};
+    g_audio.fallback_registered = false;
+}
+
+struct RegistryMapHeaderPod {
+    std::uintptr_t reg = 0;
+    uint32_t ev_count = 0;
+    std::uintptr_t ev_rows = 0;
+    uint32_t nm_mod = 0;
+    uint32_t nm_count = 0;
+    std::uintptr_t nm_rows = 0;
+};
+
+bool seh_read_registry_header(std::uintptr_t addr_reg,
+                              std::uintptr_t off_ev_count,
+                              std::uintptr_t off_ev_rows,
+                              std::uintptr_t off_name_map,
+                              RegistryMapHeaderPod& out) noexcept {
+    out = RegistryMapHeaderPod{};
+    if (addr_reg < 0x10000u) return false;
+    __try {
+        const std::uintptr_t reg = *reinterpret_cast<const std::uintptr_t*>(addr_reg);
+        if (reg < 0x10000u) return false;
+        const uint32_t ev_count = *reinterpret_cast<const uint32_t*>(reg + off_ev_count);
+        const std::uintptr_t ev_rows = *reinterpret_cast<const std::uintptr_t*>(reg + off_ev_rows);
+        if (ev_count == 0u || ev_count > 500000u || ev_rows < 0x10000u) return false;
+        out.reg = reg;
+        out.ev_count = ev_count;
+        out.ev_rows = ev_rows;
+        if (off_name_map != 0u) {
+            const uint32_t nm_mod = *reinterpret_cast<const uint32_t*>(reg + off_name_map);
+            const uint32_t nm_count = *reinterpret_cast<const uint32_t*>(reg + off_name_map + 4u);
+            const std::uintptr_t nm_rows = *reinterpret_cast<const std::uintptr_t*>(reg + off_name_map + 0x18u);
+            if (nm_mod > 0u && nm_mod <= 0x200000u && nm_count > 0u && nm_count <= 500000u && nm_rows >= 0x10000u) {
+                out.nm_mod = nm_mod;
+                out.nm_count = nm_count;
+                out.nm_rows = nm_rows;
+            }
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        out = RegistryMapHeaderPod{};
+        return false;
+    }
+}
+
+bool seh_read_name_row(std::uintptr_t nm_rows, uint32_t idx, uint32_t& out_id, char* dst, std::size_t cap) noexcept {
+    out_id = 0;
+    if (!dst || cap == 0) return false;
+    dst[0] = '\0';
+    if (nm_rows < 0x10000u) return false;
+    __try {
+        const std::uintptr_t row = reinterpret_cast<const std::uintptr_t*>(nm_rows)[idx];
+        if (row < 0x10000u) return false;
+        const uint32_t wwise_id = *reinterpret_cast<const uint32_t*>(row + 4u);
+        const std::uintptr_t str_storage = *reinterpret_cast<const std::uintptr_t*>(row + 8u);
+        if (wwise_id == 0u || str_storage < 0x10000u) return false;
+        const std::uintptr_t cstr_ptr = *reinterpret_cast<const std::uintptr_t*>(str_storage);
+        if (cstr_ptr < 0x10000u) return false;
+        const char* src = reinterpret_cast<const char*>(cstr_ptr);
+        std::size_t i = 0;
+        for (; i + 1 < cap; ++i) {
+            const char c = src[i];
+            if (c == '\0') break;
+            if (static_cast<unsigned char>(c) < 0x20u) {
+                dst[0] = '\0';
+                return false;
+            }
+            dst[i] = c;
+        }
+        dst[i] = '\0';
+        if (i == 0) return false;
+        out_id = wwise_id;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        out_id = 0;
+        dst[0] = '\0';
+        return false;
+    }
+}
+
+bool seh_read_event_row(std::uintptr_t ev_rows, uint32_t idx, uint32_t& out_ev_key, uint32_t& out_wwise_id) noexcept {
+    out_ev_key = 0;
+    out_wwise_id = 0;
+    if (ev_rows < 0x10000u) return false;
+    __try {
+        const std::uintptr_t row = reinterpret_cast<const std::uintptr_t*>(ev_rows)[idx];
+        if (row < 0x10000u) return false;
+        out_ev_key = *reinterpret_cast<const uint32_t*>(row + 4u);
+        out_wwise_id = *reinterpret_cast<const uint32_t*>(row + 12u); // r15 = row + 8; wwise_id = [r15 + 4]
+        return out_wwise_id != 0u;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        out_ev_key = 0;
+        out_wwise_id = 0;
+        return false;
+    }
+}
+
+void refresh_catalog_cache_locked() {
+    if (!g_audio.offsets_valid || !g_audio.addr_registry) return;
+    RegistryMapHeaderPod hdr{};
+    if (!seh_read_registry_header(g_audio.addr_registry, g_audio.off_ev_count,
+                                  g_audio.off_ev_rows, g_audio.off_name_map, hdr)) {
+        return;
+    }
+    if (!g_audio.cached_catalog.empty() && g_audio.cached_reg_count == hdr.ev_count) {
+        return;
+    }
+    std::unordered_map<uint32_t, std::string> names;
+    auto load_names_from_hdr = [&](const RegistryMapHeaderPod& rh) {
+        if (rh.nm_count > 0u && rh.nm_rows) {
+            names.reserve(rh.nm_count);
+            char nbuf[192]{};
+            for (uint32_t i = 0; i < rh.nm_count; ++i) {
+                uint32_t wid = 0;
+                if (seh_read_name_row(rh.nm_rows, i, wid, nbuf, sizeof nbuf)) {
+                    names.emplace(wid, std::string(nbuf));
+                }
+            }
+        }
+    };
+    load_names_from_hdr(hdr);
+    if (names.empty()) {
+        static constexpr std::uintptr_t kNameMapCandidates[] = {
+            0x210u, 0x260u, 0x2B0u, 0x1C0u, 0x170u, 0x120u, 0x80u, 0x300u, 0x2B8u, 0x2C0u, 0x2C8u, 0x2D0u
+        };
+        auto try_name_map_offset = [&](std::uintptr_t cand) -> bool {
+            if (cand == g_audio.off_ev_mod || cand == g_audio.off_name_map) return false;
+            RegistryMapHeaderPod probe_hdr{};
+            if (!seh_read_registry_header(g_audio.addr_registry, g_audio.off_ev_count,
+                                          g_audio.off_ev_rows, cand, probe_hdr)) {
+                return false;
+            }
+            if (probe_hdr.nm_count == 0u || !probe_hdr.nm_rows) return false;
+            uint32_t valid_names = 0;
+            uint32_t hash_matches = 0;
+            char nbuf[192]{};
+            const uint32_t sample = (std::min)(probe_hdr.nm_count, uint32_t{64});
+            for (uint32_t i = 0; i < sample; ++i) {
+                uint32_t wid = 0;
+                if (seh_read_name_row(probe_hdr.nm_rows, i, wid, nbuf, sizeof nbuf)) {
+                    ++valid_names;
+                    if (g_audio.fn_get_id) {
+                        uint32_t hashed = 0;
+                        if (seh_get_id(g_audio.fn_get_id, nbuf, hashed) && hashed == wid) {
+                            ++hash_matches;
+                        }
+                    }
+                }
+            }
+            const bool confirmed = valid_names >= 3u && (!g_audio.fn_get_id || hash_matches >= 2u);
+            if (!confirmed) return false;
+            g_audio.off_name_map = cand;
+            load_names_from_hdr(probe_hdr);
+            return true;
+        };
+        for (const std::uintptr_t cand : kNameMapCandidates) {
+            if (try_name_map_offset(cand)) break;
+        }
+        if (names.empty() && !g_audio.name_map_fallback_probed) {
+            g_audio.name_map_fallback_probed = true;
+            for (std::uintptr_t cand = 0x40u; cand <= 0x400u; cand += 8u) {
+                if (try_name_map_offset(cand)) break;
+            }
+        }
+    }
+    std::vector<AudioCatalogEntry> entries;
+    entries.reserve(hdr.ev_count);
+    std::unordered_set<uint32_t> seen_ids;
+    seen_ids.reserve(hdr.ev_count);
+    for (uint32_t i = 0; i < hdr.ev_count; ++i) {
+        uint32_t ev_key = 0, wid = 0;
+        if (!seh_read_event_row(hdr.ev_rows, i, ev_key, wid)) continue;
+        if (!seen_ids.insert(wid).second) continue;
+        AudioCatalogEntry item;
+        item.event_id = wid;
+        if (const auto it = names.find(wid); it != names.end()) {
+            item.name = it->second;
+        } else if (ev_key != 0u) {
+            if (const auto it2 = names.find(ev_key); it2 != names.end()) item.name = it2->second;
+        }
+        if (item.name.empty()) {
+            char fallback_buf[32]{};
+            std::snprintf(fallback_buf, sizeof fallback_buf, "Event_%u", wid);
+            item.name = fallback_buf;
+        }
+        entries.push_back(std::move(item));
+    }
+    std::sort(entries.begin(), entries.end(), [](const AudioCatalogEntry& a, const AudioCatalogEntry& b) {
+        return a.name < b.name;
+    });
+    g_audio.cached_reg_count = hdr.ev_count;
+    g_audio.cached_names = std::move(names);
+    g_audio.cached_catalog = std::move(entries);
+}
+
+uint64_t ensure_fallback_obj_id_locked() noexcept {
+    if (!g_audio.fallback_registered && g_audio.fn_register_obj) {
+        uint32_t res = 2u;
+        if (seh_register_game_obj(g_audio.fn_register_obj, kBsxFallbackAudioObj, "BSX_Lua_Audio", res) &&
+            res == 1u) {
+            g_audio.fallback_registered = true;
+        }
+    }
+    return g_audio.fallback_registered ? kBsxFallbackAudioObj : 0ULL;
+}
+
+bool seh_is_init(State::IsInitFn fn, bool& out_init) noexcept {
+    out_init = false;
+    if (!fn) return false;
+    __try {
+        out_init = fn();
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        out_init = false;
+        return false;
+    }
+}
+
+bool seh_get_id(State::GetIdFn fn, const char* name, uint32_t& out_id) noexcept {
+    out_id = 0;
+    if (!fn || !name || !name[0]) return false;
+    __try {
+        out_id = fn(name);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        out_id = 0;
+        return false;
+    }
+}
+
+bool seh_post(bool by_name, State::PostByNameFn fn_name, State::PostByIdFn fn_id,
+              const char* name, uint32_t id, uint64_t obj_id, uint32_t& out_playing) noexcept {
+    out_playing = 0;
+    __try {
+        if (by_name) {
+            if (!fn_name || !name) return false;
+            out_playing = fn_name(name, obj_id, 0u, nullptr, nullptr, 0u, nullptr, 0u);
+        } else {
+            if (!fn_id || !id) return false;
+            out_playing = fn_id(id, obj_id, 0u, nullptr, nullptr, 0u, nullptr, 0u);
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        out_playing = 0;
+        return false;
+    }
+}
+
+bool seh_stop(bool has_pid, uint32_t pid, State::StopPlayingIdFn fn_p, State::StopAllFn fn_all) noexcept {
+    __try {
+        if (has_pid) {
+            if (!fn_p || !pid) return false;
+            fn_p(pid, 0, 0u);
+        } else {
+            if (!fn_all) return false;
+            fn_all(~0ULL);
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool seh_set_rtpc(bool by_name, State::SetRtpcByNameFn fn_name, State::SetRtpcByIdFn fn_id,
+                  const char* name, uint32_t id, float value, uint64_t obj_id, uint32_t& out_res) noexcept {
+    out_res = 2u;
+    __try {
+        if (by_name) {
+            if (!fn_name || !name) return false;
+            out_res = fn_name(name, value, obj_id, 0, 0u, false);
+        } else {
+            if (!fn_id || !id) return false;
+            out_res = fn_id(id, value, obj_id, 0, 0u, false);
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool seh_set_state(State::SetStateFn fn, const char* grp, const char* st, uint32_t& out_res) noexcept {
+    out_res = 2u;
+    if (!fn || !grp || !st) return false;
+    __try {
+        out_res = fn(grp, st);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool seh_set_switch(State::SetSwitchFn fn, const char* grp, const char* sw, uint64_t obj_id, uint32_t& out_res) noexcept {
+    out_res = 2u;
+    if (!fn || !grp || !sw) return false;
+    __try {
+        out_res = fn(grp, sw, obj_id);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool seh_set_position(State::SetPositionFn fn, uint64_t obj_id, const State::AkWorldTransform* xf, uint32_t& out_res) noexcept {
+    out_res = 2u;
+    if (!fn || !obj_id || !xf) return false;
+    __try {
+        out_res = fn(obj_id, xf, 3u);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool seh_get_listeners(State::GetListenersFn fn, uint64_t obj_id, uint64_t* out_ids, uint32_t& io_count, uint32_t& out_res) noexcept {
+    out_res = 2u;
+    if (!fn || !obj_id || !out_ids || io_count == 0u) return false;
+    __try {
+        out_res = fn(obj_id, out_ids, &io_count);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        io_count = 0u;
+        return false;
+    }
+}
+
+bool seh_set_listeners(State::SetListenersFn fn, uint64_t obj_id, const uint64_t* ids, uint32_t count, uint32_t& out_res) noexcept {
+    out_res = 2u;
+    if (!fn || !obj_id || !ids || count == 0u) return false;
+    __try {
+        out_res = fn(obj_id, ids, count);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool seh_get_listener_pos(State::GetListenerPosFn fn, uint64_t listener_id, State::AkWorldTransform* out_xf, uint32_t& out_res) noexcept {
+    out_res = 2u;
+    if (!fn || !out_xf) return false;
+    __try {
+        out_res = fn(listener_id, out_xf);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void sync_fallback_audio_position(uint64_t fb_obj) noexcept {
+    if (!fb_obj) return;
+    uint64_t obs[32]{};
+    uint32_t obs_n = 0;
+    {
+        SrwSharedGuard guard(g_audio.lock);
+        for (uint32_t i = 0; i < g_audio.observed_count && obs_n < 32u; ++i) {
+            const uint64_t id = g_audio.observed[i];
+            if (id && id != ~0ULL && id != kBsxFallbackAudioObj && id != fb_obj) {
+                obs[obs_n++] = id;
+            }
+        }
+    }
+    if (obs_n > 0 && g_audio.fn_get_listeners && g_audio.fn_set_listeners) {
+        for (uint32_t idx = obs_n; idx-- > 0;) {
+            uint64_t listeners[8]{};
+            uint32_t lcount = 8u;
+            uint32_t gres = 2u;
+            if (seh_get_listeners(g_audio.fn_get_listeners, obs[idx], listeners, lcount, gres) &&
+                gres == 1u && lcount > 0u) {
+                const uint32_t clamped = lcount > 8u ? 8u : lcount;
+                uint32_t sres = 2u;
+                (void)seh_set_listeners(g_audio.fn_set_listeners, fb_obj, listeners, clamped, sres);
+                if (g_audio.fn_get_listener_pos && g_audio.fn_set_pos) {
+                    State::AkWorldTransform lxf{};
+                    uint32_t pres = 2u;
+                    if (seh_get_listener_pos(g_audio.fn_get_listener_pos, listeners[0], &lxf, pres) &&
+                        pres == 1u) {
+                        uint32_t sp_res = 2u;
+                        (void)seh_set_position(g_audio.fn_set_pos, fb_obj, &lxf, sp_res);
+                        return;
+                    }
+                }
+                break;
+            }
+        }
+    }
+    if (!g_audio.fn_set_pos) return;
+    CameraPoseSnapshot cam{};
+    std::string ignored;
+    float px = 0.0f, py = 0.0f, pz = 0.0f;
+    float fx = 0.0f, fy = 0.0f, fz = 1.0f;
+    float tx = 0.0f, ty = 1.0f, tz = 0.0f;
+    bool have_pos = false;
+    if (server_queue::get_camera_pose(nullptr, cam, ignored) && cam.valid &&
+        std::isfinite(cam.x) && std::isfinite(cam.y) && std::isfinite(cam.z)) {
+        px = cam.x; py = cam.y; pz = cam.z;
+        have_pos = true;
+        fx = cam.fwd_x; fy = cam.fwd_y; fz = cam.fwd_z;
+        float flen = std::sqrt(fx * fx + fy * fy + fz * fz);
+        if (!std::isfinite(flen) || flen < 1e-4f) {
+            fx = 0.0f; fy = 0.0f; fz = 1.0f;
+        } else {
+            fx /= flen; fy /= flen; fz /= flen;
+        }
+        tx = cam.up_x; ty = cam.up_y; tz = cam.up_z;
+        const float dot = tx * fx + ty * fy + tz * fz;
+        tx -= dot * fx; ty -= dot * fy; tz -= dot * fz;
+        float tlen = std::sqrt(tx * tx + ty * ty + tz * tz);
+        if (!std::isfinite(tlen) || tlen < 1e-4f) {
+            tx = 0.0f; ty = 1.0f; tz = 0.0f;
+            const float dot2 = fy;
+            tx -= dot2 * fx; ty -= dot2 * fy; tz -= dot2 * fz;
+            tlen = std::sqrt(tx * tx + ty * ty + tz * tz);
+            if (!std::isfinite(tlen) || tlen < 1e-4f) {
+                tx = 0.0f; ty = 0.0f; tz = 1.0f;
+                const float dot3 = fz;
+                tx -= dot3 * fx; ty -= dot3 * fy; tz -= dot3 * fz;
+                tlen = std::sqrt(tx * tx + ty * ty + tz * tz);
+            }
+            if (std::isfinite(tlen) && tlen >= 1e-4f) {
+                tx /= tlen; ty /= tlen; tz /= tlen;
+            }
+        } else {
+            tx /= tlen; ty /= tlen; tz /= tlen;
+        }
+    } else if (server_queue::seh_read_client_player_pos(px, py, pz) &&
+               std::isfinite(px) && std::isfinite(py) && std::isfinite(pz)) {
+        py += 1.5f;
+        have_pos = true;
+    }
+    if (!have_pos) return;
+    State::AkWorldTransform xf{};
+    xf.front[0] = fx; xf.front[1] = fy; xf.front[2] = fz;
+    xf.top[0] = tx; xf.top[1] = ty; xf.top[2] = tz;
+    xf.pos[0] = static_cast<double>(px);
+    xf.pos[1] = static_cast<double>(py);
+    xf.pos[2] = static_cast<double>(pz);
+    uint32_t res = 0;
+    (void)seh_set_position(g_audio.fn_set_pos, fb_obj, &xf, res);
+}
+
+uint64_t default_obj_id(bool global_fallback_invalid) noexcept {
+    uint64_t picked = 0ULL;
+    {
+        SrwExclusiveGuard guard(g_audio.lock);
+        if (g_audio.observed_count > 0) {
+            const uint32_t latest_idx = (g_audio.observed_count < 32u)
+                ? (g_audio.observed_count - 1u)
+                : ((g_audio.observed_cursor + 31u) % 32u);
+            picked = g_audio.observed[latest_idx];
+        }
+        if (picked == 0ULL && !global_fallback_invalid) {
+            picked = ensure_fallback_obj_id_locked();
+        }
+    }
+    if (picked != 0ULL) return picked;
+    return global_fallback_invalid ? ~0ULL : 100ULL;
+}
+
+bool availability(void*, AudioAvailability& out) {
+    ensure_audio_resolved();
+    out = {};
+    bool init_ok = false;
+    if (g_audio.fn_is_init) (void)seh_is_init(g_audio.fn_is_init, init_ok);
+    out.initialized = init_ok;
+    out.has_post = (g_audio.fn_post_id != nullptr || g_audio.fn_post_name != nullptr);
+    out.has_stop = (g_audio.fn_stop_playing != nullptr || g_audio.fn_stop_all != nullptr);
+    out.has_rtpc = (g_audio.fn_rtpc_id != nullptr || g_audio.fn_rtpc_name != nullptr);
+    out.has_state = (g_audio.fn_set_state != nullptr);
+    out.has_switch = (g_audio.fn_set_switch != nullptr);
+    out.available = out.initialized && out.has_post;
+    SrwExclusiveGuard guard(g_audio.lock);
+    if (g_audio.offsets_valid && out.initialized) refresh_catalog_cache_locked();
+    out.observed_count = g_audio.observed_count;
+    out.has_catalog = g_audio.offsets_valid && !g_audio.cached_catalog.empty();
+    out.catalog_count = static_cast<uint32_t>(g_audio.cached_catalog.size());
+    out.observed_event_count = g_audio.observed_event_count;
+    return true;
+}
+
+bool catalog(void*, std::string_view filter, uint32_t limit,
+             std::vector<AudioCatalogEntry>& out, uint32_t& total, std::string& error) {
+    out.clear();
+    total = 0;
+    ensure_audio_resolved();
+    bool valid = false;
+    {
+        SrwExclusiveGuard guard(g_audio.lock);
+        refresh_catalog_cache_locked();
+        const uint32_t capped = limit == 0u ? 200u : (limit > 2000u ? 2000u : limit);
+        std::string needle;
+        needle.reserve(filter.size());
+        for (unsigned char c : filter) {
+            needle.push_back(static_cast<char>(std::tolower(c)));
+        }
+        std::unordered_set<uint32_t> loaded_ids;
+        if (g_audio.addr_idx_events_ptr != 0) {
+            std::vector<uint32_t> ids(4096u, 0u);
+            const uint32_t n = seh_collect_loaded_wwise_events(
+                g_audio.addr_idx_events_ptr, ids.data(), static_cast<uint32_t>(ids.size()));
+            loaded_ids.reserve(n);
+            for (uint32_t i = 0; i < n; ++i) loaded_ids.insert(ids[i]);
+        }
+        std::vector<AudioCatalogEntry> rest;
+        for (const auto& e : g_audio.cached_catalog) {
+            if (!needle.empty()) {
+                std::string hay;
+                hay.reserve(e.name.size());
+                for (unsigned char c : e.name) hay.push_back(static_cast<char>(std::tolower(c)));
+                if (hay.find(needle) == std::string::npos) continue;
+            }
+            ++total;
+            if (!loaded_ids.empty() && loaded_ids.find(e.event_id) != loaded_ids.end()) {
+                if (out.size() < capped) out.push_back(e);
+            } else if (out.size() + rest.size() < capped) {
+                rest.push_back(e);
+            }
+        }
+        for (auto& e : rest) {
+            if (out.size() >= capped) break;
+            out.push_back(std::move(e));
+        }
+        valid = g_audio.offsets_valid;
+    }
+    if (!valid) {
+        error = "AudioEvent::sDefinitionRegistry (ID 4086) unavailable on this build";
+        return false;
+    }
+    return true;
+}
+
+bool observed_events(void*, std::vector<AudioObservedEvent>& out) {
+    ensure_audio_resolved();
+    out.clear();
+    SrwExclusiveGuard guard(g_audio.lock);
+    if (g_audio.offsets_valid) refresh_catalog_cache_locked();
+    const std::uintptr_t idx_ptr = g_audio.addr_idx_events_ptr;
+    std::unordered_set<uint32_t> seen_ids;
+    out.reserve(128);
+    for (uint32_t i = 0; i < g_audio.observed_event_count; ++i) {
+        const auto& slot = g_audio.observed_events[i];
+        uint32_t eid = slot.event_id;
+        if (eid == 0u && slot.name[0] != '\0' && g_audio.fn_get_id) {
+            (void)seh_get_id(g_audio.fn_get_id, slot.name, eid);
+        }
+        if (idx_ptr != 0 && (eid == 0u || !seh_is_event_loaded_in_wwise(idx_ptr, eid))) {
+            continue;
+        }
+        AudioObservedEvent ev;
+        ev.event_id = eid;
+        ev.obj_id = slot.obj_id;
+        ev.count = slot.count;
+        if (slot.name[0] != '\0') {
+            ev.name = slot.name;
+        } else if (eid != 0u) {
+            const auto it = g_audio.cached_names.find(eid);
+            if (it != g_audio.cached_names.end()) ev.name = it->second;
+        }
+        if (eid != 0u) seen_ids.insert(eid);
+        out.push_back(std::move(ev));
+    }
+    if (idx_ptr != 0 && out.size() < 512u) {
+        std::vector<uint32_t> loaded_ids(4096u, 0u);
+        const uint32_t n = seh_collect_loaded_wwise_events(
+            idx_ptr, loaded_ids.data(), static_cast<uint32_t>(loaded_ids.size()));
+        std::vector<AudioObservedEvent> extra;
+        for (uint32_t i = 0; i < n; ++i) {
+            const uint32_t eid = loaded_ids[i];
+            if (!eid || !seen_ids.insert(eid).second) continue;
+            const auto it = g_audio.cached_names.find(eid);
+            if (it == g_audio.cached_names.end() || it->second.empty()) continue;
+            const std::string& nm = it->second;
+            std::string lo;
+            lo.reserve(nm.size());
+            for (unsigned char c : nm) lo.push_back(static_cast<char>(std::tolower(c)));
+            if (lo.rfind("stop_", 0) == 0 || lo.find("mute") != std::string::npos ||
+                lo.find("bgm") != std::string::npos) {
+                continue;
+            }
+            AudioObservedEvent ev;
+            ev.event_id = eid;
+            ev.obj_id = 0;
+            ev.count = 0;
+            ev.name = nm;
+            extra.push_back(std::move(ev));
+        }
+        std::sort(extra.begin(), extra.end(), [](const AudioObservedEvent& a, const AudioObservedEvent& b) {
+            return a.name < b.name;
+        });
+        for (auto& ev : extra) {
+            if (out.size() >= 512u) break;
+            out.push_back(std::move(ev));
+        }
+    }
+    std::sort(out.begin(), out.end(), [](const AudioObservedEvent& a, const AudioObservedEvent& b) {
+        if (a.count != b.count) return a.count > b.count;
+        return a.name < b.name;
+    });
+    return true;
+}
+
+bool try_parse_prefixed_event_id(std::string_view name, uint32_t& out_id) noexcept {
+    std::string_view num;
+    if (name.size() > 6 && (name.compare(0, 6, "Event_") == 0 || name.compare(0, 6, "event_") == 0)) {
+        num = name.substr(6);
+    } else if (name.size() > 3 && (name.compare(0, 3, "ID:") == 0 || name.compare(0, 3, "id:") == 0)) {
+        num = name.substr(3);
+    } else {
+        return false;
+    }
+    if (num.empty() || num.size() > 10) return false;
+    uint64_t val = 0;
+    for (unsigned char c : num) {
+        if (c < '0' || c > '9') return false;
+        val = val * 10u + static_cast<uint64_t>(c - '0');
+        if (val > 0xFFFFFFFFULL) return false;
+    }
+    if (val == 0) return false;
+    out_id = static_cast<uint32_t>(val);
+    return true;
+}
+
+bool event_id(void*, std::string_view name, uint32_t& out_id, std::string& error) {
+    ensure_audio_resolved();
+    out_id = 0;
+    if (name.empty() || name.size() >= 256) {
+        error = "name must be 1..255 characters";
+        return false;
+    }
+    if (try_parse_prefixed_event_id(name, out_id)) {
+        return true;
+    }
+    if (!g_audio.fn_get_id) {
+        error = "AK::SoundEngine::GetIDFromString export unavailable";
+        return false;
+    }
+    std::string tmp(name);
+    if (!seh_get_id(g_audio.fn_get_id, tmp.c_str(), out_id) || out_id == 0) {
+        error = "Wwise ID resolution failed for: " + tmp;
+        return false;
+    }
+    return true;
+}
+
+bool observed_objects(void*, std::vector<uint64_t>& out) {
+    ensure_audio_resolved();
+    out.clear();
+    SrwSharedGuard guard(g_audio.lock);
+    out.assign(g_audio.observed, g_audio.observed + g_audio.observed_count);
+    return true;
+}
+
+bool check_initialized(std::string& error) {
+    ensure_audio_resolved();
+    if (!g_audio.fn_is_init) { error = "AK::SoundEngine::IsInitialized export unavailable"; return false; }
+    bool init_ok = false;
+    if (!seh_is_init(g_audio.fn_is_init, init_ok) || !init_ok) {
+        error = "AK::SoundEngine is not initialized yet";
+        return false;
+    }
+    return true;
+}
+
+bool post(void*, std::string_view name, uint32_t id, bool by_name, uint64_t obj_id, uint32_t& out_playing_id, std::string& error) {
+    out_playing_id = 0;
+    if (!check_initialized(error)) return false;
+    if (by_name && (name.empty() || name.size() >= 256)) { error = "event name must be 1..255 characters"; return false; }
+    if (by_name && g_audio.fn_post_id) {
+        uint32_t parsed_id = 0;
+        if (try_parse_prefixed_event_id(name, parsed_id)) {
+            by_name = false;
+            id = parsed_id;
+        }
+    }
+    if (!by_name && id == 0) { error = "event id must be non-zero"; return false; }
+    if (by_name ? !g_audio.fn_post_name : !g_audio.fn_post_id) { error = "AK::SoundEngine::PostEvent export unavailable"; return false; }
+    std::string tmp(by_name ? name : std::string_view{});
+    if (obj_id != 0ULL) {
+        if (!seh_post(by_name, g_audio.fn_post_name, g_audio.fn_post_id, by_name ? tmp.c_str() : nullptr, id, obj_id, out_playing_id)) {
+            error = "AK::SoundEngine::PostEvent raised exception";
+            return false;
+        }
+    } else {
+        uint64_t fb_obj = 0ULL;
+        uint64_t candidates[6]{};
+        uint32_t cand_count = 0;
+        uint32_t target_eid = by_name ? 0u : id;
+        if (by_name && g_audio.fn_get_id) {
+            (void)seh_get_id(g_audio.fn_get_id, tmp.c_str(), target_eid);
+        }
+        auto add_candidate = [&](uint64_t obj) {
+            if (obj == 0ULL) return;
+            for (uint32_t k = 0; k < cand_count; ++k) {
+                if (candidates[k] == obj) return;
+            }
+            if (cand_count < 6u) candidates[cand_count++] = obj;
+        };
+        {
+            SrwExclusiveGuard guard(g_audio.lock);
+            if (target_eid != 0u) {
+                for (uint32_t i = 0; i < g_audio.observed_event_count; ++i) {
+                    const auto& slot = g_audio.observed_events[i];
+                    if (slot.event_id == target_eid && slot.obj_id != 0ULL) {
+                        add_candidate(slot.obj_id);
+                    }
+                }
+            }
+            fb_obj = ensure_fallback_obj_id_locked();
+            add_candidate(fb_obj);
+            for (uint32_t step = 0u; step < g_audio.observed_count && cand_count < 6u; ++step) {
+                const uint32_t idx = (g_audio.observed_count < 32u)
+                    ? (g_audio.observed_count - 1u - step)
+                    : ((g_audio.observed_cursor + 31u - step) % 32u);
+                const uint64_t cand = g_audio.observed[idx];
+                add_candidate(cand);
+            }
+        }
+        if (fb_obj != 0ULL) sync_fallback_audio_position(fb_obj);
+        for (uint32_t i = 0; i < cand_count && out_playing_id == 0; ++i) {
+            if (!seh_post(by_name, g_audio.fn_post_name, g_audio.fn_post_id, by_name ? tmp.c_str() : nullptr, id, candidates[i], out_playing_id)) {
+                error = "AK::SoundEngine::PostEvent raised exception";
+                return false;
+            }
+        }
+    }
+    if (out_playing_id == 0) {
+        error = "AK::SoundEngine::PostEvent returned 0 (unknown event, unloaded bank, or unregistered game object)";
+        return false;
+    }
+    return true;
+}
+
+bool stop(void*, bool has_playing_id, uint32_t playing_id, std::string& error) {
+    if (!check_initialized(error)) return false;
+    if (has_playing_id && !g_audio.fn_stop_playing) { error = "AK::SoundEngine::StopPlayingID export unavailable"; return false; }
+    if (!has_playing_id && !g_audio.fn_stop_all) { error = "AK::SoundEngine::StopAll export unavailable"; return false; }
+    if (!seh_stop(has_playing_id, playing_id, g_audio.fn_stop_playing, g_audio.fn_stop_all)) {
+        error = "AK::SoundEngine stop raised exception";
+        return false;
+    }
+    return true;
+}
+
+bool set_rtpc(void*, std::string_view name, uint32_t id, bool by_name, float value, uint64_t obj_id, std::string& error) {
+    if (!check_initialized(error)) return false;
+    if (!std::isfinite(value)) { error = "RTPC value must be finite"; return false; }
+    if (by_name && (name.empty() || name.size() >= 256)) { error = "RTPC name must be 1..255 characters"; return false; }
+    if (!by_name && id == 0) { error = "RTPC id must be non-zero"; return false; }
+    if (by_name ? !g_audio.fn_rtpc_name : !g_audio.fn_rtpc_id) { error = "AK::SoundEngine::SetRTPCValue export unavailable"; return false; }
+    const uint64_t eff_obj = obj_id ? obj_id : default_obj_id(true);
+    std::string tmp(name);
+    uint32_t res = 0;
+    if (!seh_set_rtpc(by_name, g_audio.fn_rtpc_name, g_audio.fn_rtpc_id, by_name ? tmp.c_str() : nullptr, id, value, eff_obj, res)) {
+        error = "AK::SoundEngine::SetRTPCValue raised exception";
+        return false;
+    }
+    if (res != 1u) {
+        error = "AK::SoundEngine::SetRTPCValue returned AKRESULT=" + std::to_string(res);
+        return false;
+    }
+    return true;
+}
+
+bool set_state(void*, std::string_view group, std::string_view state_name, std::string& error) {
+    if (!check_initialized(error)) return false;
+    if (group.empty() || state_name.empty() || group.size() >= 256 || state_name.size() >= 256) {
+        error = "group and state must be 1..255 characters";
+        return false;
+    }
+    if (!g_audio.fn_set_state) { error = "AK::SoundEngine::SetState export unavailable"; return false; }
+    std::string g(group), s(state_name);
+    uint32_t res = 0;
+    if (!seh_set_state(g_audio.fn_set_state, g.c_str(), s.c_str(), res)) {
+        error = "AK::SoundEngine::SetState raised exception";
+        return false;
+    }
+    if (res != 1u) {
+        error = "AK::SoundEngine::SetState returned AKRESULT=" + std::to_string(res);
+        return false;
+    }
+    return true;
+}
+
+bool set_switch(void*, std::string_view group, std::string_view switch_name, uint64_t obj_id, std::string& error) {
+    if (!check_initialized(error)) return false;
+    if (group.empty() || switch_name.empty() || group.size() >= 256 || switch_name.size() >= 256) {
+        error = "group and state must be 1..255 characters";
+        return false;
+    }
+    if (!g_audio.fn_set_switch) { error = "AK::SoundEngine::SetSwitch export unavailable"; return false; }
+    const uint64_t eff_obj = obj_id ? obj_id : default_obj_id(false);
+    std::string g(group), s(switch_name);
+    uint32_t res = 0;
+    if (!seh_set_switch(g_audio.fn_set_switch, g.c_str(), s.c_str(), eff_obj, res)) {
+        error = "AK::SoundEngine::SetSwitch raised exception";
+        return false;
+    }
+    if (res != 1u) {
+        error = "AK::SoundEngine::SetSwitch returned AKRESULT=" + std::to_string(res);
+        return false;
+    }
+    return true;
+}
+} // namespace audio_api
+
+namespace raycast_3d {
+
+constexpr std::uintptr_t kOffWorldPhysicsManager = 0xD8u;
+constexpr std::uintptr_t kOffPhysicsManagerContext = 0x10u;
+constexpr uint32_t kDefaultRaycastLayer = 0x55u;
+constexpr uint32_t kMaxRaycastLayer = 0x200u;
+
+struct RaycastAddrsPod {
+    std::uintptr_t addr_world_global = 0;
+    std::uintptr_t addr_collect_hits = 0;
+    std::uintptr_t off_world_actor_mgr = 0;
+    std::uintptr_t addr_find_scope = 0;
+    std::uintptr_t addr_release_scope = 0;
+    std::uintptr_t off_actor_key = 0;
+    std::uintptr_t vt_client_normal = 0;
+    std::uintptr_t vt_client_child = 0;
+};
+
+struct HitRecordArray {
+    uint8_t* data = nullptr;
+    uint32_t count = 0;
+    uint32_t capacity = 0;
+    uint64_t alloc_ctx = 0;
+};
+static_assert(sizeof(HitRecordArray) == 24, "HitRecordArray size mismatch");
+
+struct State {
+    std::mutex mutex;
+    bool resolved = false;
+    RaycastAddrsPod addrs{};
+};
+
+State g_raycast;
+
+constexpr bool is_canon_aligned8(std::uintptr_t p) noexcept {
+    return p >= 0x10000ULL && p < 0x00007FFFFFFFFFFFULL && (p & 7ULL) == 0ULL;
+}
+
+void resolve_addrs_locked() {
+    if (g_raycast.resolved) return;
+    g_raycast.resolved = true;
+    auto check_addr = [](uint32_t id, std::uintptr_t& out) {
+        if (cdal_build_supports(id, 0)) out = cdal_address(id);
+    };
+    auto check_off = [](uint32_t id, std::uintptr_t& out) {
+        uint64_t v = 0;
+        if (cdal_build_supports(id, 0) && cdal_value(id, &v) == CDAL_OK && v <= 0x10000ULL)
+            out = static_cast<std::uintptr_t>(v);
+    };
+    check_addr(cdal::ids::WorldSystem::sInstance, g_raycast.addrs.addr_world_global);
+    check_addr(cdal::ids::PhysicsQuery::CollectHitsByMode, g_raycast.addrs.addr_collect_hits);
+    check_off(cdal::ids::WorldSystem::ActorManager, g_raycast.addrs.off_world_actor_mgr);
+    check_addr(cdal::ids::ClientActorManager::FindActorScope, g_raycast.addrs.addr_find_scope);
+    check_addr(cdal::ids::ClientActorScope::Release, g_raycast.addrs.addr_release_scope);
+    check_off(cdal::ids::Actor::Key, g_raycast.addrs.off_actor_key);
+    check_addr(cdal::ids::pa::ClientNormalInGameActor::vftable, g_raycast.addrs.vt_client_normal);
+    check_addr(cdal::ids::pa::ClientChildOnlyInGameActor::vftable, g_raycast.addrs.vt_client_child);
+}
+
+bool seh_validate_actor_key(const RaycastAddrsPod& addrs, std::uintptr_t world,
+                            std::uintptr_t actor_cand, uint32_t cand_key,
+                            uint32_t& out_key) noexcept {
+    out_key = 0;
+    if (!is_canon_aligned8(world) || !is_canon_aligned8(actor_cand) || cand_key == 0u ||
+        !addrs.off_world_actor_mgr || !addrs.addr_find_scope || !addrs.addr_release_scope) {
+        return false;
+    }
+    uint64_t scope[4]{0, 0, 0, 0};
+    bool acquired = false;
+    __try {
+        const std::uintptr_t actor_mgr = *reinterpret_cast<const std::uintptr_t*>(world + addrs.off_world_actor_mgr);
+        if (!is_canon_aligned8(actor_mgr)) return false;
+        using FindScopeFn = void* (*)(void*, uint64_t*, uint32_t);
+        using ReleaseScopeFn = void (*)(uint64_t*);
+        reinterpret_cast<FindScopeFn>(addrs.addr_find_scope)(
+            reinterpret_cast<void*>(actor_mgr), scope, cand_key);
+        acquired = true;
+        const uint8_t valid = *reinterpret_cast<const uint8_t*>(
+            reinterpret_cast<const uint8_t*>(scope) + 0x10u);
+        const std::uintptr_t scoped_actor = static_cast<std::uintptr_t>(scope[1]);
+        if (valid != 0u && scoped_actor == actor_cand) {
+            out_key = cand_key;
+        }
+        reinterpret_cast<ReleaseScopeFn>(addrs.addr_release_scope)(scope);
+        acquired = false;
+        return out_key != 0u;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (acquired) {
+            __try {
+                using ReleaseScopeFn = void (*)(uint64_t*);
+                reinterpret_cast<ReleaseScopeFn>(addrs.addr_release_scope)(scope);
+            } __except (EXCEPTION_EXECUTE_HANDLER) {}
+        }
+        out_key = 0;
+        return false;
+    }
+}
+
+bool seh_extract_raycast_actor(const RaycastAddrsPod& addrs,
+                               const uint8_t* hit_ptr,
+                               std::uintptr_t& out_actor,
+                               uint32_t& out_key) noexcept {
+    out_actor = 0;
+    out_key = 0;
+    if (!hit_ptr || addrs.off_actor_key == 0u) return false;
+    __try {
+        const std::uintptr_t p50 = *reinterpret_cast<const std::uintptr_t*>(hit_ptr + 0x50u);
+        if (!is_canon_aligned8(p50)) return false;
+        const std::uintptr_t p20 = *reinterpret_cast<const std::uintptr_t*>(p50 + 0x20u);
+        if (!is_canon_aligned8(p20)) return false;
+        const std::uintptr_t p08 = *reinterpret_cast<const std::uintptr_t*>(p20 + 0x08u);
+        if (!is_canon_aligned8(p08) || p08 < 0x28u) return false;
+        const std::uintptr_t cand = p08 - 0x28u;
+        const std::uintptr_t vt = *reinterpret_cast<const std::uintptr_t*>(cand);
+        if (vt == 0u || (vt != addrs.vt_client_normal && vt != addrs.vt_client_child)) return false;
+        const uint32_t key = *reinterpret_cast<const uint32_t*>(cand + addrs.off_actor_key);
+        if (key == 0u) return false;
+        out_actor = cand;
+        out_key = key;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        out_actor = 0;
+        out_key = 0;
+        return false;
+    }
+}
+
+bool seh_query_raycast_segment(const RaycastAddrsPod& addrs,
+                               float x1, float y1, float z1,
+                               float x2, float y2, float z2,
+                               uint32_t layer,
+                               RaycastSegmentResult& out,
+                               uint8_t& out_err_code) noexcept {
+    out = RaycastSegmentResult{};
+    out_err_code = 0;
+    if (!addrs.addr_world_global || !addrs.addr_collect_hits) {
+        out_err_code = 1;
+        return false;
+    }
+    std::uintptr_t world = 0;
+    std::uintptr_t actor_cand = 0;
+    uint32_t cand_key = 0;
+    alignas(16) uint8_t hit_buf[0x58]{};
+    const uint8_t* hit_ptr = nullptr;
+    __try {
+        world = *reinterpret_cast<const std::uintptr_t*>(addrs.addr_world_global);
+        if (!is_canon_aligned8(world)) {
+            out_err_code = 1;
+            return false;
+        }
+        const std::uintptr_t phys_mgr = *reinterpret_cast<const std::uintptr_t*>(world + kOffWorldPhysicsManager);
+        if (!is_canon_aligned8(phys_mgr)) {
+            out_err_code = 1;
+            return false;
+        }
+        const std::uintptr_t phys_ctx = *reinterpret_cast<const std::uintptr_t*>(phys_mgr + kOffPhysicsManagerContext);
+        if (!is_canon_aligned8(phys_ctx)) {
+            out_err_code = 1;
+            return false;
+        }
+
+        alignas(16) uint8_t desc[0x44]{};
+        desc[0x00u] = 0u;
+        desc[0x01u] = 0u;
+        desc[0x02u] = 1u;
+        *reinterpret_cast<uint32_t*>(desc + 0x08u) = layer;
+        *reinterpret_cast<float*>(desc + 0x28u) = x1;
+        *reinterpret_cast<float*>(desc + 0x2Cu) = y1;
+        *reinterpret_cast<float*>(desc + 0x30u) = z1;
+        *reinterpret_cast<float*>(desc + 0x34u) = x2;
+        *reinterpret_cast<float*>(desc + 0x38u) = y2;
+        *reinterpret_cast<float*>(desc + 0x3Cu) = z2;
+
+        *reinterpret_cast<float*>(hit_buf + 0x00u) = 1.0f;
+        HitRecordArray arr{hit_buf, 0u, 1u, 0ull};
+        void* handle[2]{&arr, nullptr};
+
+        using CollectHitsFn = uint8_t (*)(void* phys_ctx, const void* qdesc, uint8_t mode, void** out_handle);
+        const uint8_t any_hit = reinterpret_cast<CollectHitsFn>(addrs.addr_collect_hits)(
+            reinterpret_cast<void*>(phys_ctx), desc, 0u, handle);
+
+        if (!any_hit || arr.count == 0u || !arr.data) {
+            out = RaycastSegmentResult{};
+            return true;
+        }
+        const std::uintptr_t data_addr = reinterpret_cast<std::uintptr_t>(arr.data);
+        if (data_addr < 0x10000ULL || data_addr >= 0x00007FFFFFFFFFFFULL) {
+            out_err_code = 2;
+            return false;
+        }
+        hit_ptr = arr.data;
+        const float fraction = *reinterpret_cast<const float*>(hit_ptr + 0x00u);
+        const float distance = *reinterpret_cast<const float*>(hit_ptr + 0x04u);
+        const float hx = *reinterpret_cast<const float*>(hit_ptr + 0x08u);
+        const float hy = *reinterpret_cast<const float*>(hit_ptr + 0x0Cu);
+        const float hz = *reinterpret_cast<const float*>(hit_ptr + 0x10u);
+        const float nx = *reinterpret_cast<const float*>(hit_ptr + 0x24u);
+        const float ny = *reinterpret_cast<const float*>(hit_ptr + 0x28u);
+        const float nz = *reinterpret_cast<const float*>(hit_ptr + 0x2Cu);
+        if (!std::isfinite(fraction) || !std::isfinite(distance) ||
+            !std::isfinite(hx) || !std::isfinite(hy) || !std::isfinite(hz) ||
+            !std::isfinite(nx) || !std::isfinite(ny) || !std::isfinite(nz)) {
+            out_err_code = 3;
+            return false;
+        }
+
+        out.hit = true;
+        out.x = hx;
+        out.y = hy;
+        out.z = hz;
+        out.nx = nx;
+        out.ny = ny;
+        out.nz = nz;
+        out.distance = distance;
+        out.fraction = fraction;
+        out.actor_key = 0u;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        out = RaycastSegmentResult{};
+        out_err_code = 2;
+        return false;
+    }
+
+    if (out.hit && hit_ptr != nullptr && seh_extract_raycast_actor(addrs, hit_ptr, actor_cand, cand_key)) {
+        uint32_t validated = 0u;
+        if (seh_validate_actor_key(addrs, world, actor_cand, cand_key, validated)) {
+            out.actor_key = validated;
+        }
+    }
+    return true;
+}
+
+bool query_raycast_segment(void*, float x1, float y1, float z1,
+                           float x2, float y2, float z2,
+                           uint32_t layer_mask,
+                           RaycastSegmentResult& out,
+                           std::string& error) {
+    out = RaycastSegmentResult{};
+    const std::uint32_t ftid = vfx_runtime::frame_thread_id();
+    if (ftid == 0u || static_cast<std::uint32_t>(::GetCurrentThreadId()) != ftid) {
+        error = "raycast_segment must be called on the main FRAME thread";
+        return false;
+    }
+    if (!std::isfinite(x1) || !std::isfinite(y1) || !std::isfinite(z1) ||
+        !std::isfinite(x2) || !std::isfinite(y2) || !std::isfinite(z2)) {
+        error = "raycast segment coordinates must be finite";
+        return false;
+    }
+    const float dx = x2 - x1;
+    const float dy = y2 - y1;
+    const float dz = z2 - z1;
+    const float seg_len = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (!std::isfinite(seg_len) || seg_len <= 1e-4f) {
+        error = "raycast segment length must exceed 1e-4";
+        return false;
+    }
+    float ex = x2, ey = y2, ez = z2;
+    if (seg_len > 1000.0f) {
+        const float scale = 1000.0f / seg_len;
+        ex = x1 + dx * scale;
+        ey = y1 + dy * scale;
+        ez = z1 + dz * scale;
+    }
+    if (layer_mask >= kMaxRaycastLayer) {
+        error = "raycast layer_mask must be < 0x200";
+        return false;
+    }
+    const uint32_t layer = (layer_mask == 0u) ? kDefaultRaycastLayer : layer_mask;
+
+    RaycastAddrsPod addrs{};
+    {
+        std::lock_guard<std::mutex> lock(g_raycast.mutex);
+        resolve_addrs_locked();
+        addrs = g_raycast.addrs;
+    }
+    if (!addrs.addr_world_global || !addrs.addr_collect_hits) {
+        error = "3D raycast CDAL IDs unavailable on this build";
+        return false;
+    }
+    uint8_t err_code = 0u;
+    if (!seh_query_raycast_segment(addrs, x1, y1, z1, ex, ey, ez, layer, out, err_code)) {
+        switch (err_code) {
+        case 1: error = "physics world context unavailable"; break;
+        case 3: error = "raycast returned non-finite hit data"; break;
+        default: error = "native physics raycast fault"; break;
+        }
+        return false;
+    }
+    return true;
+}
+
+} // namespace raycast_3d
+#endif
+namespace ui_state_observer {
+#ifdef CDAL_HAS_HOOKS
+struct UiSamplePod {
+    bool world_map_open = false;
+    bool main_menu_open = false;
+    bool menu_open = false;
+    float menu_time_scale = 1.0f;
+    uint32_t active_control_count = 0;
+};
+
+struct State {
+    SRWLOCK init_lock = SRWLOCK_INIT;
+    bool hook_attempted = false;
+    bool hook_ready = false;
+    std::string hook_err;
+    cdal::hooks::MidHook* hook = nullptr;
+    std::uintptr_t off_desc_link = 0;
+    std::uintptr_t off_req_scale = 0;
+    std::uintptr_t off_state = 0;
+    std::uintptr_t off_script = 0;
+    std::uintptr_t vt_world_map = 0;
+    std::uintptr_t vt_main_menu = 0;
+    std::atomic<bool> observed{false};
+    std::atomic<bool> world_map_open{false};
+    std::atomic<bool> main_menu_open{false};
+    std::atomic<bool> menu_open{false};
+    std::atomic<float> menu_time_scale{1.0f};
+    std::atomic<uint32_t> active_control_count{0};
+} g_ui_state;
+
+void reset() noexcept {
+    g_ui_state.observed.store(false, std::memory_order_release);
+    g_ui_state.world_map_open.store(false, std::memory_order_release);
+    g_ui_state.main_menu_open.store(false, std::memory_order_release);
+    g_ui_state.menu_open.store(false, std::memory_order_release);
+    g_ui_state.menu_time_scale.store(1.0f, std::memory_order_relaxed);
+    g_ui_state.active_control_count.store(0u, std::memory_order_release);
+}
+
+bool seh_sample_ui_controls(std::uintptr_t mgr,
+                            std::uintptr_t off_desc_link,
+                            std::uintptr_t off_req_scale,
+                            std::uintptr_t off_state,
+                            std::uintptr_t off_script,
+                            std::uintptr_t vt_world_map,
+                            std::uintptr_t vt_main_menu,
+                            UiSamplePod& out) noexcept {
+    out = UiSamplePod{};
+    if (mgr < 0x10000u || !off_desc_link || !off_req_scale || !off_state || !off_script) return false;
+    __try {
+        const std::uintptr_t list_hdr = *reinterpret_cast<const std::uintptr_t*>(mgr + 0x38u);
+        if (list_hdr < 0x10000u) return false;
+        const std::uintptr_t arr = *reinterpret_cast<const std::uintptr_t*>(list_hdr);
+        const uint32_t count = *reinterpret_cast<const uint32_t*>(list_hdr + 8u);
+        if (count == 0u) return true;
+        if (arr < 0x10000u) return false;
+        const uint32_t capped = count > 256u ? 256u : count;
+        for (uint32_t i = 0; i < capped; ++i) {
+            const std::uintptr_t ctrl = reinterpret_cast<const std::uintptr_t*>(arr)[i];
+            if (ctrl < 0x10000u) continue;
+            const std::uintptr_t link = *reinterpret_cast<const std::uintptr_t*>(ctrl + 0xA0u);
+            if (link < 0x10000u) continue;
+            const std::uintptr_t desc = *reinterpret_cast<const std::uintptr_t*>(link + off_desc_link);
+            if (desc < 0x10000u) continue;
+            const uint8_t st = *reinterpret_cast<const uint8_t*>(desc + off_state);
+            if (st != 0u && st != 1u) continue;
+            ++out.active_control_count;
+            const float req = *reinterpret_cast<const float*>(desc + off_req_scale);
+            if (req == req && req >= 0.0f && req < 0.999f) {
+                out.menu_open = true;
+                if (req < out.menu_time_scale) out.menu_time_scale = req;
+            }
+            const std::uintptr_t script = *reinterpret_cast<const std::uintptr_t*>(desc + off_script);
+            if (script >= 0x10000u) {
+                const std::uintptr_t vt = *reinterpret_cast<const std::uintptr_t*>(script);
+                if (vt_world_map && vt == vt_world_map) {
+                    out.world_map_open = true;
+                    out.menu_open = true;
+                }
+                if (vt_main_menu && vt == vt_main_menu) {
+                    out.main_menu_open = true;
+                    out.menu_open = true;
+                }
+            }
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool ensure_hook(std::string& error) {
+    SrwExclusiveGuard guard(g_ui_state.init_lock);
+    if (g_ui_state.hook_attempted) {
+        const bool ok = g_ui_state.hook_ready;
+        error = g_ui_state.hook_err;
+        return ok;
+    }
+    g_ui_state.hook_attempted = true;
+    auto req_off = [&](uint32_t id, std::uintptr_t& dst) -> bool {
+        uint64_t v = 0;
+        if (!cdal_build_supports(id, 0) || cdal_value(id, &v) != CDAL_OK || v > 0x2000u) return false;
+        dst = static_cast<std::uintptr_t>(v);
+        return true;
+    };
+    if (!cdal_build_supports(cdal::ids::UiControlManager::GetMenuTimeScale, 0) ||
+        !req_off(cdal::ids::UiControl::DescriptorLink, g_ui_state.off_desc_link) ||
+        !req_off(cdal::ids::UiControlDescriptor::RequestedTimeScale, g_ui_state.off_req_scale)) {
+        g_ui_state.hook_err = "UiControlManager UI state CDAL IDs unavailable on this build";
+        error = g_ui_state.hook_err;
+        return false;
+    }
+    if (cdal_build_supports(cdal::ids::pa::uiCommonScript::UIGamePlayControlRootWorldMap::vftable, 0)) {
+        g_ui_state.vt_world_map = cdal_address(cdal::ids::pa::uiCommonScript::UIGamePlayControlRootWorldMap::vftable);
+    }
+    if (cdal_build_supports(cdal::ids::pa::uiCommonScript::UIGamePlayControl_Root_MainMenu::vftable, 0)) {
+        g_ui_state.vt_main_menu = cdal_address(cdal::ids::pa::uiCommonScript::UIGamePlayControl_Root_MainMenu::vftable);
+    }
+    const auto addr = cdal_address(cdal::ids::UiControlManager::GetMenuTimeScale);
+    if (!addr) {
+        g_ui_state.hook_err = "UiControlManager::GetMenuTimeScale unresolved";
+        error = g_ui_state.hook_err;
+        return false;
+    }
+    std::string why;
+    const auto orig = cdal::hooks::read_original(addr, 176, nullptr, &why);
+    if (orig.size() < 120) {
+        g_ui_state.hook_err = why.empty() ? "UiControlManager::GetMenuTimeScale read_original failed" : why;
+        error = g_ui_state.hook_err;
+        return false;
+    }
+    // Parse descriptor active-state offset (`0F B6 ?? disp32` -> movzx r32, byte ptr [reg + disp32], excluding rm==4 SIB)
+    // and script pointer offset (`48 8B ?? disp32` -> mov r64, qword ptr [reg + disp32], excluding rm==4 SIB).
+    std::uintptr_t off_state = 0, off_script = 0;
+    for (std::size_t i = 0; i + 7 <= orig.size(); ++i) {
+        if (!off_state && orig[i] == 0x0F && orig[i + 1] == 0xB6 &&
+            (orig[i + 2] & 0xC0u) == 0x80u && (orig[i + 2] & 7u) != 4u) {
+            uint32_t d = 0;
+            std::memcpy(&d, &orig[i + 3], 4);
+            if (d >= 0x100u && d < 0x1000u) off_state = d;
+        }
+        if (off_state && !off_script && orig[i] == 0x48 && orig[i + 1] == 0x8B &&
+            (orig[i + 2] & 0xC0u) == 0x80u && (orig[i + 2] & 7u) != 4u) {
+            uint32_t d = 0;
+            std::memcpy(&d, &orig[i + 3], 4);
+            if (d >= 0x80u && d < off_state) off_script = d;
+        }
+    }
+    if (!off_state || !off_script) {
+        g_ui_state.hook_err = "UiControlManager::GetMenuTimeScale descriptor layout unrecognized";
+        error = g_ui_state.hook_err;
+        return false;
+    }
+    g_ui_state.off_state = off_state;
+    g_ui_state.off_script = off_script;
+
+    std::string h_err;
+    auto hook = cdal::hooks::MidHook::create(
+        cdal::ids::UiControlManager::GetMenuTimeScale,
+        [](cdal_context& ctx) {
+            UiSamplePod sample{};
+            if (seh_sample_ui_controls(ctx.rcx,
+                                       g_ui_state.off_desc_link,
+                                       g_ui_state.off_req_scale,
+                                       g_ui_state.off_state,
+                                       g_ui_state.off_script,
+                                       g_ui_state.vt_world_map,
+                                       g_ui_state.vt_main_menu,
+                                       sample)) {
+                g_ui_state.world_map_open.store(sample.world_map_open, std::memory_order_release);
+                g_ui_state.main_menu_open.store(sample.main_menu_open, std::memory_order_release);
+                g_ui_state.menu_open.store(sample.menu_open, std::memory_order_release);
+                g_ui_state.menu_time_scale.store(sample.menu_time_scale, std::memory_order_relaxed);
+                g_ui_state.active_control_count.store(sample.active_control_count, std::memory_order_release);
+                g_ui_state.observed.store(true, std::memory_order_release);
+            }
+        },
+        {"BSX.Lua.UiState", 0}, &h_err);
+    if (!hook) {
+        g_ui_state.hook_err = h_err.empty() ? "failed installing UI state MidHook" : h_err;
+        error = g_ui_state.hook_err;
+        return false;
+    }
+    g_ui_state.hook = new cdal::hooks::MidHook(std::move(hook));
+    g_ui_state.hook_ready = true;
+    return true;
+}
+
+bool read_ui_state(void*, UiStateSnapshot& out, std::string& error) {
+    out = UiStateSnapshot{};
+    if (!ensure_hook(error)) return false;
+    out.available = g_ui_state.observed.load(std::memory_order_acquire);
+    out.world_map_open = g_ui_state.world_map_open.load(std::memory_order_acquire);
+    out.main_menu_open = g_ui_state.main_menu_open.load(std::memory_order_acquire);
+    out.menu_open = g_ui_state.menu_open.load(std::memory_order_acquire);
+    out.menu_time_scale = g_ui_state.menu_time_scale.load(std::memory_order_relaxed);
+    out.active_control_count = g_ui_state.active_control_count.load(std::memory_order_acquire);
+    return true;
+}
+#else
+void reset() noexcept {}
+#endif
+} // namespace ui_state_observer
+}
+Requirements cdal_requirements() {
+    Requirements out{nullptr, require_ids, address, load_pack, value};
+    out.set_crash_context = [](const char* ctx) noexcept {
+        using Fn = void (*)(const char*);
+        static const Fn fn = []() -> Fn {
+            const HMODULE m = ::GetModuleHandleW(L"cdal.dll");
+            return m ? reinterpret_cast<Fn>(reinterpret_cast<void (*)()>(::GetProcAddress(m, "cdal_set_crash_context")))
+                     : nullptr;
+        }();
+        if (fn) fn(ctx);
+    };
+    out.exact_build = [](void*) -> uint32_t {
+        return cdal_build_matched() ? 1u : 0u;
+    };
+#ifdef CDAL_HAS_HOOKS
+    out.patch = patch;
+    out.rule = rule;
+    out.clock_rate = clock_rate;
+    out.observe_requests = observe_requests;
+    out.install_policy = install_policy;
+    out.install_snapshot = snapshot_provider::install_snapshot;
+    out.snapshot_world = snapshot_provider::snapshot_world;
+    out.snapshot_stat = snapshot_provider::snapshot_stat;
+    out.read_map_marker = snapshot_provider::read_map_marker;
+    out.reset_map_marker = snapshot_provider::reset_map_marker;
+    out.read_target = snapshot_provider::read_target;
+    out.character_display_name_offset = [](void*, std::uintptr_t& off) -> bool {
+        return snapshot_provider::derive_character_display_offset(off);
+    };
+    out.install_server_queue = server_queue::install_server_queue;
+    out.queue_stat_add = server_queue::queue_stat_add;
+    out.queue_actor_stat_add = server_queue::queue_actor_stat_add;
+    out.queue_equip = server_queue::queue_equip;
+    out.queue_unequip = server_queue::queue_unequip;
+    out.queue_inventory_add = server_queue::queue_inventory_add;
+    out.queue_inventory_remove = server_queue::queue_inventory_remove;
+    out.queue_set_time = server_queue::queue_set_time;
+    out.queue_set_weather = server_queue::queue_set_weather;
+    out.queue_set_weather_ex = server_queue::queue_set_weather_ex;
+    out.queue_reset_weather = server_queue::queue_reset_weather;
+    out.queue_teleport = server_queue::queue_teleport;
+    out.set_time_scale = server_queue::set_time_scale;
+    out.get_time_scale = server_queue::get_time_scale;
+    out.set_interact_hold = server_queue::set_interact_hold;
+    out.get_interact_hold = server_queue::get_interact_hold;
+    out.set_durability_wear = server_queue::set_durability_wear;
+    out.get_durability_wear = server_queue::get_durability_wear;
+    out.set_gather_multiplier = server_queue::set_gather_multiplier;
+    out.get_gather_multiplier = server_queue::get_gather_multiplier;
+    out.set_damage_dealt = server_queue::set_damage_dealt;
+    out.get_damage_dealt = server_queue::get_damage_dealt;
+    out.set_damage_taken = server_queue::set_damage_taken;
+    out.get_damage_taken = server_queue::get_damage_taken;
+    out.set_skill_xp_multiplier = server_queue::set_skill_xp_multiplier;
+    out.get_skill_xp_multiplier = server_queue::get_skill_xp_multiplier;
+    out.set_ammo_saving = server_queue::set_ammo_saving;
+    out.get_ammo_saving = server_queue::get_ammo_saving;
+    out.set_infinite_items = server_queue::set_infinite_items;
+    out.get_infinite_items = server_queue::get_infinite_items;
+    out.set_stamina_cost_scale = server_queue::set_stamina_cost_scale;
+    out.get_stamina_cost_scale = server_queue::get_stamina_cost_scale;
+    out.set_mp_cost_scale = server_queue::set_mp_cost_scale;
+    out.get_mp_cost_scale = server_queue::get_mp_cost_scale;
+    out.set_flight_freedom = server_queue::set_flight_freedom;
+    out.get_flight_freedom = server_queue::get_flight_freedom;
+    out.set_no_timewrap_cooldown = server_queue::set_no_timewrap_cooldown;
+    out.get_no_timewrap_cooldown = server_queue::get_no_timewrap_cooldown;
+    out.set_parry_window_scale = server_queue::set_parry_window_scale;
+    out.get_parry_window_scale = server_queue::get_parry_window_scale;
+    out.set_menu_time_scale = server_queue::set_menu_time_scale;
+    out.get_menu_time_scale = server_queue::get_menu_time_scale;
+    out.set_camera_fov = server_queue::set_camera_fov;
+    out.get_camera_fov = server_queue::get_camera_fov;
+    out.set_free_fly = server_queue::set_free_fly;
+    out.get_free_fly = server_queue::get_free_fly;
+    out.set_fly_speed = server_queue::set_fly_speed;
+    out.get_fly_speed = server_queue::get_fly_speed;
+    out.set_move_speed = server_queue::set_move_speed;
+    out.get_move_speed = server_queue::get_move_speed;
+    out.set_jump_scale = server_queue::set_jump_scale;
+    out.get_jump_scale = server_queue::get_jump_scale;
+    out.set_game_speed = server_queue::set_game_speed;
+    out.get_game_speed = server_queue::get_game_speed;
+    out.set_stealth = server_queue::set_stealth;
+    out.get_stealth = server_queue::get_stealth;
+    out.set_no_wanted = server_queue::set_no_wanted;
+    out.get_no_wanted = server_queue::get_no_wanted;
+    out.set_shop_price_scale = server_queue::set_shop_price_scale;
+    out.get_shop_price_scale = server_queue::get_shop_price_scale;
+    out.get_camera_pose = server_queue::get_camera_pose;
+    out.set_camera_roll = server_queue::set_camera_roll;
+    out.get_camera_roll = server_queue::get_camera_roll;
+    out.set_free_cam = server_queue::set_free_cam;
+    out.get_free_cam = server_queue::get_free_cam;
+    out.set_free_cam_speed = server_queue::set_free_cam_speed;
+    out.get_free_cam_speed = server_queue::get_free_cam_speed;
+    out.set_free_cam_pos = server_queue::set_free_cam_pos;
+    out.set_camera_dof = server_queue::set_camera_dof;
+    out.get_camera_dof = server_queue::get_camera_dof;
+    out.query_ground_height = server_queue::query_ground_height;
+    out.query_raycast = server_queue::query_raycast;
+    out.get_map_zoom = server_queue::get_map_zoom;
+    out.set_map_zoom_scale = server_queue::set_map_zoom_scale;
+    out.get_map_zoom_scale = server_queue::get_map_zoom_scale;
+    out.set_craft_cost_scale = server_queue::set_craft_cost_scale;
+    out.get_craft_cost_scale = server_queue::get_craft_cost_scale;
+    out.get_appearance_parts = server_queue::get_appearance_parts;
+    out.set_part_visibility = server_queue::set_part_visibility;
+    out.clear_part_overrides = server_queue::clear_part_overrides;
+    out.get_customization_state = server_queue::get_customization_state;
+    out.queue_open_ui_panel = server_queue::queue_open_ui_panel;
+    out.get_observed_ui_panels = server_queue::get_observed_ui_panels;
+    out.read_item_tweak = server_queue::read_item_tweak;
+    out.write_item_tweak = server_queue::write_item_tweak;
+    out.read_item_cooldown = server_queue::read_item_cooldown;
+    out.write_item_cooldown = server_queue::write_item_cooldown;
+    out.read_player_state = snapshot_provider::read_player_state;
+    out.read_input_block_flags = input_dye_api::read_input_block_flags;
+    out.set_input_capture = input_dye_api::set_input_capture;
+    out.read_item_dyeable = input_dye_api::read_item_dyeable;
+    out.search_items = server_queue::search_items;
+    out.search_table = server_queue::search_table;
+    out.read_table_row = server_queue::read_table_row;
+    out.read_store_tweak = server_queue::read_store_tweak;
+    out.write_store_tweak = server_queue::write_store_tweak;
+    out.read_buff_tweak = server_queue::read_buff_tweak;
+    out.write_buff_tweak = server_queue::write_buff_tweak;
+    out.read_craft_tool_tweak = server_queue::read_craft_tool_tweak;
+    out.write_craft_tool_tweak = server_queue::write_craft_tool_tweak;
+    out.read_active_buffs = wave16_api::read_active_buffs;
+    out.read_quest_status = wave16_api::read_quest_status;
+    out.read_active_quests = wave16_api::read_active_quests;
+    out.read_faction_agreement = wave16_api::read_faction_agreement;
+    out.read_sublevels = wave16_api::read_sublevels;
+    out.read_equipped_dyes = wave16_api::read_equipped_dyes;
+    out.read_visual_equip_items = wave16_api::read_visual_equip_items;
+    out.set_item_cooldown_scale = server_queue::set_item_cooldown_scale;
+    out.get_item_cooldown_scale = server_queue::get_item_cooldown_scale;
+    out.set_loot_drop_scale = server_queue::set_loot_drop_scale;
+    out.get_loot_drop_scale = server_queue::get_loot_drop_scale;
+    out.set_catch_quantity_scale = server_queue::set_catch_quantity_scale;
+    out.get_catch_quantity_scale = server_queue::get_catch_quantity_scale;
+    out.set_fish_catch_multiplier = server_queue::set_fish_catch_multiplier;
+    out.get_fish_catch_multiplier = server_queue::get_fish_catch_multiplier;
+    out.set_bug_catch_multiplier = server_queue::set_bug_catch_multiplier;
+    out.get_bug_catch_multiplier = server_queue::get_bug_catch_multiplier;
+    out.set_trap_chance_scale = server_queue::set_trap_chance_scale;
+    out.get_trap_chance_scale = server_queue::get_trap_chance_scale;
+    out.set_parry_range_scale = server_queue::set_parry_range_scale;
+    out.get_parry_range_scale = server_queue::get_parry_range_scale;
+    out.set_wind_scale = server_queue::set_wind_scale;
+    out.get_wind_scale = server_queue::get_wind_scale;
+    out.set_conquest_gauge_scale = server_queue::set_conquest_gauge_scale;
+    out.get_conquest_gauge_scale = server_queue::get_conquest_gauge_scale;
+    out.set_boss_rush_limit_scale = server_queue::set_boss_rush_limit_scale;
+    out.get_boss_rush_limit_scale = server_queue::get_boss_rush_limit_scale;
+    out.set_pet_loose_loot_blocked = server_queue::set_pet_loose_loot_blocked;
+    out.get_pet_loose_loot_blocked = server_queue::get_pet_loose_loot_blocked;
+    out.set_pet_body_loot_blocked = server_queue::set_pet_body_loot_blocked;
+    out.get_pet_body_loot_blocked = server_queue::get_pet_body_loot_blocked;
+    out.set_dragon_anywhere = server_queue::set_dragon_anywhere;
+    out.get_dragon_anywhere = server_queue::get_dragon_anywhere;
+    out.set_mount_display_stamina_lock = server_queue::set_mount_display_stamina_lock;
+    out.get_mount_display_stamina_lock = server_queue::get_mount_display_stamina_lock;
+    out.read_sublevel_max_level = server_queue::read_sublevel_max_level;
+    out.write_sublevel_max_level = server_queue::write_sublevel_max_level;
+    out.set_ignore_wanted_surcharge = server_queue::set_ignore_wanted_surcharge;
+    out.get_ignore_wanted_surcharge = server_queue::get_ignore_wanted_surcharge;
+    out.set_minigame_ban_bypass = server_queue::set_minigame_ban_bypass;
+    out.get_minigame_ban_bypass = server_queue::get_minigame_ban_bypass;
+    out.read_minigame_ban_days = server_queue::read_minigame_ban_days;
+    out.write_minigame_ban_days = server_queue::write_minigame_ban_days;
+    out.set_trails_enabled = server_queue::set_trails_enabled;
+    out.get_trails_enabled = server_queue::get_trails_enabled;
+    out.check_actor_has_aggro = server_queue::check_actor_has_aggro;
+    out.queue_close_ui_panel = server_queue::queue_close_ui_panel;
+    out.read_character_scale = server_queue::read_character_scale;
+    out.write_character_scale = server_queue::write_character_scale;
+    out.read_dye_palettes = server_queue::read_dye_palettes;
+    out.read_recipe_tweak = server_queue::read_recipe_tweak;
+    out.write_recipe_tweak = server_queue::write_recipe_tweak;
+    out.enable_wave21_event = wave21_api::enable_wave21_event;
+    out.drain_wave21_events = wave21_api::drain_wave21_events;
+    out.get_observed_pets = wave21_api::get_observed_pets;
+    out.pet_summon = wave21_api::pet_summon;
+    out.pet_dismiss = wave21_api::pet_dismiss;
+    out.appearance_set_decoration = wave21_api::appearance_set_decoration;
+    out.appearance_rebuild = wave21_api::appearance_rebuild;
+    out.skill_learn = wave21_api::skill_learn;
+    out.skill_reset = wave21_api::skill_reset;
+    out.interaction_auto_pickup = wave21_api::interaction_auto_pickup;
+    out.vfx_availability = vfx_runtime::availability;
+    out.vfx_catalog = vfx_runtime::catalog;
+    out.vfx_sockets = vfx_runtime::sockets;
+    out.vfx_socket_transform = vfx_runtime::socket_transform;
+    out.vfx_spawn = vfx_runtime::spawn;
+    out.vfx_set_transform = vfx_runtime::set_transform;
+    out.vfx_stop = vfx_runtime::stop;
+    out.vfx_is_alive = vfx_runtime::is_alive;
+    out.vfx_list_active = vfx_runtime::list_active;
+    out.vfx_tick = vfx_runtime::tick;
+    out.vfx_stop_handles = vfx_runtime::stop_handles;
+    out.vfx_set_playback = vfx_runtime::set_playback;
+    out.vfx_restart = vfx_runtime::restart;
+    out.vfx_set_looping = vfx_runtime::set_looping;
+    out.vfx_set_target = vfx_runtime::set_target;
+    out.vfx_take_errors = vfx_runtime::take_errors;
+    out.query_raycast_segment = raycast_3d::query_raycast_segment;
+    out.find_stat_by_name = server_queue::find_stat_by_name;
+    out.set_attack_speed_scale = server_queue::set_attack_speed_scale;
+    out.get_attack_speed_scale = server_queue::get_attack_speed_scale;
+    out.set_move_speed_stat_scale = server_queue::set_move_speed_stat_scale;
+    out.get_move_speed_stat_scale = server_queue::get_move_speed_stat_scale;
+    out.set_action_speed_scale = server_queue::set_action_speed_scale;
+    out.get_action_speed_scale = server_queue::get_action_speed_scale;
+    out.trigger_hitstop = server_queue::trigger_hitstop;
+    out.set_knockback_scale = server_queue::set_knockback_scale;
+    out.get_knockback_scale = server_queue::get_knockback_scale;
+    out.set_life_steal = server_queue::set_life_steal;
+    out.get_life_steal = server_queue::get_life_steal;
+    out.set_groggy_scale = server_queue::set_groggy_scale;
+    out.get_groggy_scale = server_queue::get_groggy_scale;
+    out.set_stat_bonus = server_queue::set_stat_bonus;
+    out.clear_stat_bonuses = server_queue::clear_stat_bonuses;
+    out.get_stat_bonuses = server_queue::get_stat_bonuses;
+    out.queue_apply_buff = server_queue::queue_apply_buff;
+    out.queue_remove_buff = server_queue::queue_remove_buff;
+    out.queue_clear_buffs = server_queue::queue_clear_buffs;
+    out.actor_is_groggy = server_queue::actor_is_groggy;
+    out.queue_add_groggy = server_queue::queue_add_groggy;
+    out.queue_apply_impulse = server_queue::queue_apply_impulse;
+    out.set_hp_regen_scale = server_queue::set_hp_regen_scale;
+    out.get_hp_regen_scale = server_queue::get_hp_regen_scale;
+    out.set_stamina_regen_scale = server_queue::set_stamina_regen_scale;
+    out.get_stamina_regen_scale = server_queue::get_stamina_regen_scale;
+    out.set_mp_regen_scale = server_queue::set_mp_regen_scale;
+    out.get_mp_regen_scale = server_queue::get_mp_regen_scale;
+    out.set_no_fall_damage = server_queue::set_no_fall_damage;
+    out.get_no_fall_damage = server_queue::get_no_fall_damage;
+    out.set_day_speed = server_queue::set_day_speed;
+    out.get_day_speed = server_queue::get_day_speed;
+    out.set_fast_travel_anywhere = server_queue::set_fast_travel_anywhere;
+    out.get_fast_travel_anywhere = server_queue::get_fast_travel_anywhere;
+    out.set_resolution_scale = server_queue::set_resolution_scale;
+    out.get_resolution_scale = server_queue::get_resolution_scale;
+    out.audio_availability = audio_api::availability;
+    out.audio_event_id = audio_api::event_id;
+    out.audio_observed_objects = audio_api::observed_objects;
+    out.audio_post = audio_api::post;
+    out.audio_stop = audio_api::stop;
+    out.audio_set_rtpc = audio_api::set_rtpc;
+    out.audio_set_state = audio_api::set_state;
+    out.audio_set_switch = audio_api::set_switch;
+    out.read_ui_state = ui_state_observer::read_ui_state;
+    out.audio_catalog = audio_api::catalog;
+    out.audio_observed_events = audio_api::observed_events;
+    out.server_diagnostics = server_queue::server_diagnostics;
+    out.reset_server_queue = server_queue::reset_server_queue;
+    out.reset_world_observers = +[](void*) {
+        vfx_runtime::reset();
+        ui_state_observer::reset();
+        audio_api::reset();
+    };
+#endif
+    return out;
+}
+}

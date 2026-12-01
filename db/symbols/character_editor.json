@@ -1,0 +1,1226 @@
+{
+  "symbols": [
+    {
+      "id": 3363,
+      "name": "RegionInfo::DestroyRow",
+      "kind": "function",
+      "description": "void fn(RegionInfo* RCX): frees the row's own heap buffers (the pointer/size pairs from +0x48 to +0x88 and the sub-object at +0x98) and zeroes them. It does not free the row block itself. Lookalike destructors exist; this one is told apart by its member offsets and callers. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree. On 1.0.0.3840 RegionInfo lost 8 bytes: pointer/size pairs now +0x40 to +0x88 and sub-object at +0x20 lea; TLS index 0x20e",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 48 89 4C 24 08 57 48 83 EC 20 48 8B D9 48 8B B9 80 00 00 00 BD 0E 02 00 00 48 85 FF 74 27 E8 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 48 8B 10 48 8B CF 80 7C 15 00 00 74 07 E8 ?? ?? ?? ?? EB 05 E8 ?? ?? ?? ?? 33 F6 48 89 B3 80 00 00 00 48 89 B3 88 00 00 00 48 8B 7B 70 48 85 FF 74 27 E8 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 48 8B 10 48 8B CF 40 38 74 15 00 74 07 E8 ?? ?? ?? ?? EB 05 E8 ?? ?? ?? ?? 48 89 73 70 48 89 73 78 48 8B 7B 60 48 85 FF 74 27 E8 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 48 8B 10 48 8B CF 80 7C 15 00 00 74 07 E8 ?? ?? ?? ?? EB 05 E8 ?? ?? ?? ?? 48 89 73 60 48 89 73 68 48 8B 7B 50 48 85 FF 74 27 E8 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 48 8B 10 48 8B CF 80 7C 15 00 00 74 07 E8 ?? ?? ?? ?? EB 05 E8 ?? ?? ?? ?? 48 89 73 50 48 89 73 58 48 8B 7B 40 48 85 FF 74 27 E8 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 48 8B 10 48 8B CF 80 7C 15 00 00 74 07 E8 ?? ?? ?? ?? EB 05 E8 ?? ?? ?? ?? 48 89 73 40 48 89 73 48 48 8D 4B 20",
+          "source": "RegionInfo row destructor on 1.0.0.3840: same body as before with every field offset 8 lower (+0x40..+0x88); the wrapper 0x6241A0 calls it at +0x18 like the old wrapper 0x5F0730 did; function matching pairs 0x5F0CC0 to 0x624710"
+        },
+        {
+          "pattern": "48 89 5C 24 18 48 89 4C 24 08 55 56 57 48 83 EC 20 48 8B D9 48 8B B9 88 00 00 00",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "48 89 5C 24 18 48 89 4C 24 08 55 56 57 48 83 EC 20 48 8B D9 48 8B B9 88 00 00 00 BD FE 01 00 00 48 85 FF 74 27 E8 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the 51-byte prologue of RegionInfo::DestroyRow freeing the row buffers at +0x48..+0x88 and sub-object at +0x98. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3364,
+      "name": "Unclassified::ReleaseBufferPair",
+      "kind": "function",
+      "description": "void fn(void* RCX): frees two heap arrays, {ptr +0x10, size +0x18} then {ptr +0, size +8}, and zeroes both pairs. A generic container clear; the owning class is not known. A byte-identical copy with few callers exists (0x4108110 on 1.0.0.3576, 0x41854E0 on 1.0.0.3663); this ID is the one with about 230 callers. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? FF 4B 08 48 8D 4D 20",
+          "ops": [
+            "call"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "8B 45 67 85 C0 74 1B 89 07 48 8D 4D 07 E8 ?? ?? ?? ?? 90 4C 89 7D C7 48 8D 4D C7 E8 ?? ?? ?? ?? EB 4D 48 8B 4E 68 48 8D 55 67",
+          "ops": [
+            "add 13",
+            "call"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        },
+        {"pattern": "8B 45 67 85 C0 74 1B 89 07 48 8D 4D 07 E8 ?? ?? ?? ?? 90 4C 89 7D C7 48 8D 4D C7 E8 ?? ?? ?? ?? EB 4D 48 8B 4E 68 48 8D 55 67", "ops": ["add 13", "call", "expect 48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 48 89 4C 24 08 57 48 83 EC 20 48 8B D9 48 8B 79 10"], "source": "CDAL, from the game's code alone on 1.0.0.3732 and 1.0.0.3840 (auto-repair 2026-11-27), checked with test-sig on both builds"}
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored through caller 0x574BB3 (3732) / 0x574873 (3663) (`add 13; call`) because a 4-caller byte-identical twin exists at 0x4189A80 / 0x41854E0, whereas 0x41D680 / 0x41D270 has 232 code references on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3365,
+      "name": "pa::VHousingManager::Slot31",
+      "kind": "function",
+      "description": "Slot 31 (+0xF8) of pa::VHousingManager. RCX = the manager, RDX = pointer to {u32* keys; u32 count}. Under the manager's lock it looks each key up in the manager's 0xC8-byte record array (+0xC0, count +0xC8) and its 0x2C-byte array (+0xA8, count +0xB0) and updates the records it finds. Its exact purpose is not established. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 6C 24 ?? 56 57 41 54 41 56 41 57 48 83 EC ?? 48 8B DA 48 8B E9 48 8D 44 24 ?? 48 89 44 24 ?? 45 33 E4 44 89 64 24 ?? C7 44 24 ?? 04 00 00 00",
+          "ops": [],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "rtti .?AVVHousingManager@pa@@",
+          "ops": [
+            "ptr 0x100"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds; slot moved by cdal auto-repair on 1.0.0.3840 (ptr 0xF8 -> ptr 0x100)"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 56 57 41 54 41 56 41 57 48 83 EC 50 48 8B DA 48 8B E9",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Scripted blind run from the name alone: slot 31 (+0xf8) of the RTTI-identified VHousingManager vtable holds exactly the stored address on 1.0.0.3663 and 1.0.0.3732.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3366,
+      "name": "VHousingPlaceContext::ConstructPlacementData",
+      "kind": "function",
+      "description": "void* fn(void* RCX) returns RCX: constructs the housing placement data object (at least 0x190 bytes) that VHousingPlaceContext keeps at +0xF8: zeroes it, sets +0x10 to -1, allocates and initialises a 0xB8-byte block at +0x18 and sets the float at +0x10C to -1.0. The class name is a cautious one from its use. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 18 48 89 4C 24 08 55 56 57 48 83 EC 20 48 8B D9 33 ED",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "48 89 5C 24 18 48 89 4C 24 08 55 56 57 48 83 EC 20 48 8B D9 33 ED 89 29 48 89 69 08 C7 41 10 FF FF FF FF E8 ?? ?? ?? ?? B9 FE 01 00 00 65 48 8B 04 25 58 00 00 00",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the 54-byte prologue of VHousingPlaceContext::ConstructPlacementData initializing +0/+8 and setting +0x10 to -1. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3367,
+      "name": "CharacterCustomizationController::EnsurePartIndexArray",
+      "kind": "function",
+      "description": "bool fn(CharacterCustomizationController* RCX): returns 0 when the part definition set at +0x128 is null, flagged (+0x15 == 1) or empty (+0x50 == 0). Otherwise makes sure the 16-byte ByteArray at +0xA0 is filled, copied from the object at +0x110 (+0x38) when there is one, else 16 bytes of 0xFF, and returns 1. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 83 EC 28 48 8B 81 28 01 00 00 48 85 C0 0F 84",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "48 83 EC 28 48 8B 81 28 01 00 00 48 85 C0 0F 84 ?? ?? ?? ?? 80 78 15 01 0F 84 ?? ?? ?? ?? 83 78 50 00 0F 84 ?? ?? ?? ??",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "48 83 EC 28 48 8B 81 28 01 00 00 48 85 C0 0F 84 ?? ?? ?? ?? 80 78 15 01 0F 84 ?? ?? ?? ?? 83 78 50 00 0F 84 ?? ?? ?? ?? 48 89 5C 24 20 48 8D 99 A0 00 00 00",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the 52-byte prologue of CharacterCustomizationController::EnsurePartIndexArray validating +0x128/+0x15/+0x50 before loading the +0xA0 ByteArray. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3368,
+      "name": "PlayerCameraComponentScript::UpdateCameraPose",
+      "kind": "function",
+      "description": "Per-frame step of the player camera script (vtable ID 201): RCX = PlayerCameraComponentScript, XMM1 and XMM2 = two floats from the caller's frame block (+8, +0xC; XMM1 is the frame time), R9 = a local state block, one stack argument (a qword from the frame block). Clamps pitch to about +-1.569 rad, wraps yaw and clamps distance, then writes the pose. The name is a cautious one: the game's code doesn't name it. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 10 4C 89 48 20 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 48 FC FF FF",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 10 4C 89 48 20 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 48 FC FF FF 48 81 EC 80 04 00 00 C5 F8 29 70 B8 C5 F8 29 78 A8",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the 50-byte prologue of PlayerCameraComponentScript::UpdateCameraPose (frame time in XMM1, local state in R9). Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3369,
+      "name": "GimmickEventTableInfo::ReadBinary",
+      "kind": "function",
+      "description": "bool fn(BinaryReader* RCX, GimmickEventTableInfo* RDX): reads one row: _stringKey (BinaryReader::ReadString, ID 813) to +0, _key u32 to +8, _isBlocked u8 to +0xC, _spawnLevelGroupGimmickOnStage u8 to +0xD, _gimmickIndexMatchingType u8 to +0xE, _usingTypeFlag u32 to +0x10, _descriptionText string to +0x18. Returns 1, or logs the field that failed (its Korean messages name each field) and returns 0. Same field offsets on 1.0.0.3576 and 1.0.0.3663. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree. 1.0.0.3840: same ReadBinary at 0x17F7840; the leading _stringKey field is gone (replaced by _staticInfoIndex), so destination offsets shifted. Re-check field offsets before use.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "str GimmickEventTableInfo의 _descriptionText를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "the function that logs the _descriptionText read failure is the row reader"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 08 48 89 70 20 57 48 83 EC 60 48 8B FA 48 8B D9 48 8D 35 ?? ?? ?? ?? 48 89 70 10 4C 8D 40 10 48 8B D1 48 8D 48 18 E8 ?? ?? ?? ?? 90 48 8B D7 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 0C 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8B 03 41 B8 04 00 00 00 48 8D 54 24 78 48 8B CB FF 50 28 84 C0 0F 84 ?? ?? ?? ?? 8B 44 24 78 89 47 08 48 8D 57 0C 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0D 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB 64 48 8D 57 0E",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 08 48 89 70 20 57 48 83 EC 60 48 8B FA 48 8B D9 48 8D 35 ?? ?? ?? ?? 48 89 70 10 4C 8D 40 10 48 8B D1 48 8D 48 18 E8 ?? ?? ?? ?? 90 48 8B D7 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 0C 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8B 03 41 B8 04 00 00 00 48 8D 54 24 78 48 8B CB FF 50 28 84 C0 0F 84 ?? ?? ?? ?? 8B 44 24 78 89 47 08 48 8D 57 0C 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 0C 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0D 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB 64",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the 183-byte prologue of GimmickEventTableInfo::ReadBinary past its sibling binary readers through the +0x08 (u32), +0x0C (u8), +0x0D (u8), and +0x0E (u8) field reads. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3370,
+      "name": "CharacterCustomizationData::Construct",
+      "kind": "function",
+      "description": "void* fn(void* RCX) returns RCX: constructs a 0x28-byte customisation block: a 16-byte ByteArray at +0 and a 250-byte ByteArray at +0x10, both filled with 0xFF, and u32 +0x20 = 1. The class name is a guess from its use (the same 16-byte array sits at +0xA0 of CharacterCustomizationController). Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 4C 24 08 57 48 83 EC 20 48 8B F9 33 DB 48 89 19 48 89 59 08",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 4C 24 08 57 48 83 EC 20 48 8B F9 33 DB 48 89 19 48 89 59 08 48 89 59 10 48 89 59 18 C7 41 20 01 00 00 00 83 79 08 10 73 37 BA 10 00 00 00",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the 58-byte prologue of CharacterCustomizationData::Construct zero-initializing the two ByteArrays and setting +0x20 to 1. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3371,
+      "name": "CharacterCustomizationData::AssignFromRecord",
+      "kind": "function",
+      "description": "void* fn(CharacterCustomizationData* RCX, const void* record RDX) returns RCX: zero-fills both arrays of the block (ID-less layout as in CharacterCustomizationData::Construct), then copies u32 record+0 to +0x20, 16 bytes from record+5 to the first array and 50 groups of 5 bytes from record+0x15 to the 250-byte array. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 41 56 48 83 EC 20 33 FF 4C 8B F2",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 41 56 48 83 EC 20 33 FF 4C 8B F2 83 79 08 10 48 8B F1 73 3C BA 10 00 00 00 E8 ?? ?? ?? ?? 8B 4E 08 B8 10 00 00 00 44 8B C7",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the 56-byte prologue of CharacterCustomizationData::AssignFromRecord preparing the 16-byte and 250-byte ByteArrays from a record buffer. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3372,
+      "name": "Unclassified::SetCustomizationData",
+      "kind": "function",
+      "description": "void fn(void* owner RCX, const CharacterCustomizationData* RDX): creates the customisation block the owner keeps at +0x3B0 when it is missing (allocates 0x28 bytes and constructs it with CharacterCustomizationData::Construct), then copies RDX into it (both arrays and u32 +0x20). The owner is probably pa::CommonStatusActorComponent (by code position), not proven. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 48 83 EC 20 48 8B EA 48 8D B1 B0 03 00 00",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 48 83 EC 20 48 8B EA 48 8D B1 B0 03 00 00 48 8B 1E 48 85 DB 0F 85 ?? ?? ?? ?? E8 ?? ?? ?? ?? BA FE 01 00 00",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the 52-byte prologue of SetCustomizationData checking owner+0x3B0 before lazily constructing the 0x28-byte block. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3373,
+      "name": "ItemInfo::GetTimingTable",
+      "kind": "function",
+      "description": "const u64* fn(ItemInfo* RCX): returns the pointer at ItemInfo+0x1E0 (three qwords, one per difficulty option), or a static all-zero 0x18-byte default when it is null. The item timing setup calls it. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "40 53 48 83 EC 20 48 8B D9 B9 9C 00 00 00 65 48 8B 04 25 58 00 00 00 48 8B 10 8B 04 11 39 05 ?? ?? ?? ?? 7E 43",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "40 53 48 83 EC 20 48 8B D9 B9 9C 00 00 00 65 48 8B 04 25 58 00 00 00 48 8B 10 8B 04 11 39 05 ?? ?? ?? ?? 7E 43 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 83 3D ?? ?? ?? ?? FF 75 2E C5 F9 EF C0 33 C0 C5 F8 11 05 ?? ?? ?? ?? 48 89 05 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 90 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 83 E0 01 00 00 48 8D 0D ?? ?? ?? ?? 48 85 C0 48 0F 44 C1",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "C5 F9 EF C0 33 C0 C5 F8 11 05 ?? ?? ?? ?? 48 89 05 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ??",
+          "ops": [
+            "add -0x3A"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "40 53 48 83 EC 20 48 8B D9 B9 9C 00 00 00 65 48 8B 04 25 58 00 00 00 48 8B 10 8B 04 11 39 05 ?? ?? ?? ?? 7E 43 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ??",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the 49-byte prologue of ItemInfo::GetTimingTable initializing/reading the thread-safe fallback 0x18-byte table before checking ItemInfo+0x1E0. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3374,
+      "name": "TextureHeaderCollection::LookupByPath",
+      "kind": "function",
+      "description": "bool fn(TextureHeaderCollection* RCX, const char** path RDX, NativeByteBuffer* out R8): normalises the path (EnginePath::ConstructNormalized, ID 1014, skipped when it starts with '/'), hashes it, binary-searches the collection's sorted hash table and copies the matching texture header into out. Returns 1 when found. The only function that uses the string TextureHeaderCollection on both builds. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "4C 8B DC 49 89 5B 18 55 56 57 41 54 41 55 41 56 41 57 48 81 EC 40 01 00 00",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "4C 8B DC 49 89 5B 18 55 56 57 41 54 41 55 41 56 41 57 48 81 EC 40 01 00 00 4D 8B E8 48 8B F1 48 8B 02 48 8B 18 33 FF 49 89 7B B0 49 C7 43 B8 05 01 00 00",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the 51-byte prologue of TextureHeaderCollection::LookupByPath (the sole function loading \"TextureHeaderCollection\" on both builds). Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3375,
+      "name": "Unclassified::OpacityProperty_Set",
+      "kind": "function",
+      "description": "void fn(void* RCX, const float* RDX): setter of a reflected float property named _opacity stored at +0xF4: when the value differs it stores it, interns the name once (IndexedStringA) and tells the owner that the property changed through its vtable (+0x210, +0x218, +0x248). Many byte-identical setters differ only in the property name, so the signature goes through a caller. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? EB 55 48 8B 40 08 48 8D 48 D8",
+          "ops": [
+            "call"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "48 8D 55 38 E8 ?? ?? ?? ?? EB 72 48 8B 46 28",
+          "ops": [
+            "add 0x4",
+            "call"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "48 85 F6 75 F1 48 3B F0 75 60 48 8D 55 48 49 8B CE E8 ?? ?? ?? ?? 48 8D 55 40 49 8B CE C5 F8 2F F7 0F 86 ?? ?? ?? ?? C6 45 40 01",
+          "ops": [
+            "add 17",
+            "call"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored via caller 0x61589E (3732) / 0x61555E (3663) (`add 17; call`) where the caller passes the +0x48 float slot to the `_opacity` property setter at +0xF4, avoiding byte-identical property setter siblings.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3376,
+      "name": "Unclassified::MaterialSlotSet_SetParamRaw",
+      "kind": "function",
+      "description": "bool fn(void* slots RCX, u32 slot EDX, key R8, const void* bytes R9, u32 size [rsp+0x28]): checks that the material slot (per-slot objects at +0x60) has the parameter, then copies size bytes into the slot's constant block. Returns 1 when written. Reached from the parameter type dispatcher for plain values. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 49 8B E9 8B FA",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "48 89 5c 24 08 48 89 6c 24 10 48 89 74 24 18 57 48 83 ec 20 49 8b e9 8b fa",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the prologue bytes of MaterialSlotSet_SetParamRaw on both builds (checks the material slot parameter table and copies raw parameter bytes). Unique 1-of-1 byte match on both 1.0.0.3732 and 1.0.0.3663.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3377,
+      "name": "Unclassified::MaterialSlotSet_SetParamResource",
+      "kind": "function",
+      "description": "bool fn(void* slots RCX, u32 slot EDX, key R8, const void* value R9): the resource variant of Unclassified::MaterialSlotSet_SetParamRaw: takes a counted reference to the resource handle at value+0x30, resolves it to a 32-bit value and writes those 4 bytes into the slot. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 20 4C 89 44 24 18 57 41 54 41 55 41 56 41 57 48 83 EC 40 4D 8B E9",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "48 89 5c 24 08 48 89 6c 24 10 48 89 74 24 20 4c 89 44 24 18 57 41 54 41 55 41 56 41 57 48 83 ec 40 4d 8b e9",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the prologue bytes of MaterialSlotSet_SetParamResource immediately following MaterialSlotSet_SetParamRaw on both builds. Unique 1-of-1 byte match on both 1.0.0.3732 and 1.0.0.3663.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3378,
+      "name": "Unclassified::MaterialSlotSet_RefreshSlot",
+      "kind": "function",
+      "description": "void fn(void* slots RCX, u32 slot EDX): marks the slot dirty (byte +0x170[slot] = 1), sets bit 0x40 in the owner's flags and rebuilds the slot's parameter bindings from its parameter map. The function grew from 0x5DE to 0x6CA bytes on 1.0.0.3663; its start, field offsets and six callers are the same. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 ?? 48 81 EC ?? 01 00 00 44 8B ?? 4C 8B",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "49 8B 8E B8 00 00 00 E8 ?? ?? ?? ?? 48 8B 5C 24 68",
+          "ops": [
+            "add 0x7",
+            "call"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "89 54 24 10 48 89 4c 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8d 6c 24 a8 48 81 ec 58 01 00 00 44 8b e2",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the prologue bytes of MaterialSlotSet_RefreshSlot immediately following SetParamResource on both builds. Unique 1-of-1 byte match on both 1.0.0.3732 and 1.0.0.3663.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3379,
+      "name": "Unclassified::ResourceReferencePath_CopyConstruct",
+      "kind": "function",
+      "description": "void* fn(void* RCX, const void* src RDX) returns RCX: copy constructor of a 0x58-byte resource reference path object without RTTI (a sibling of pa::ResourceReferencePath_*): copies the base, the counted resource handle at +0x30, the path string at +0x38 and the flags at +0x48 to +0x50. Its vtable's slot 0 reaches pa::ResourceReferencePath::DeletingDestructor_NativeBody. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 18 48 89 6C 24 20 48 89 4C 24 08 56 57 41 56 48 83 EC 20 48 8B EA 48 8B D9 E8 ?? ?? ?? ?? 90 48 8D 05 ?? ?? ?? ?? 48 89 03 48 8D 7B 30",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "48 89 5c 24 18 48 89 6c 24 20 48 89 4c 24 08 56 57 41 56 48 83 ec 20 48 8b ea 48 8b d9 e8 ?? ?? ?? ?? 90 48 8d 05 ?? ?? ?? ?? 48 89 03 48 8d 7b 30",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the 0x157-byte ResourceReferencePath_CopyConstruct prologue through its base call, vtable store (0x60763E8 on 3732 / 0x6070FF8 on 3663), and +0x30 member setup. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3380,
+      "name": "Unclassified::ResourceReferencePath_GetResolvedIndex",
+      "kind": "function",
+      "description": "u32 fn(void* RCX): follows the handle at +0x30 to its resource; when the resource is loaded (+0xAE) it locks it, finds the first entry (0x50 bytes each at +0xE8, count +0xF0) whose byte +0x18 matches bit 1 of RCX+0x4C, and returns the u32 for that entry; 0xFFFFFFFF when unresolved. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 30 48 8B E9 48 8B 59 30",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "48 89 5c 24 08 48 89 6c 24 10 48 89 74 24 18 48 89 7c 24 20 41 56 48 83 ec 30 48 8b e9 48 8b 59 30",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the prologue bytes of ResourceReferencePath_GetResolvedIndex on both builds. Unique 1-of-1 match on both 1.0.0.3732 and 1.0.0.3663.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3381,
+      "name": "Unclassified::GfxTexture_Create",
+      "kind": "function",
+      "description": "bool fn(void* texture RCX, const void* desc RDX, const void* init R8 (null: zeroed default), void* R9, u16 usage [rsp+0x28]): drops the texture's previous backing object (+0x30), derives its format and state bytes (+0xB4 and nearby) from the description and creates the GPU resource. Returns 1 on success. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 54 41 55 41 56 41 57 48 83 EC 70 4D 8B F9 4D 8B F0",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "48 89 5c 24 08 48 89 6c 24 10 48 89 74 24 18 57 41 54 41 55 41 56 41 57 48 83 ec 70 4d 8b f9 4d 8b f0",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the prologue bytes of GfxTexture_Create on both builds (drops +0x30 backing object, writes +0xB4/+0xBD fields, and calls the GPU texture creator). Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3382,
+      "name": "Unclassified::GfxResourceFactory_CreateTexture",
+      "kind": "function",
+      "description": "void** fn(void* RCX, void** out RDX, u8 R8B, stack: u8, u8, qword) returns RDX: takes the texture factory singleton under its lock, allocates an object from its pool, constructs it (the constructor reaches Unclassified::GfxTexture_Create), installs the final vtable and stores a counted reference in *out. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 18 48 89 54 24 10 56 57 41 56 48 83 EC 60 41 0F B6 E8 48 8B F2",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "48 89 5c 24 08 48 89 6c 24 18 48 89 54 24 10 56 57 41 56 48 83 ec 60 41 0f b6 e8 48 8b f2",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the prologue bytes of GfxResourceFactory_CreateTexture (vtable 0x61A4F60 slot +0x170 on 3732) which pool-allocates, constructs, installs final vtable 0x61B4B38, and increments +0x10 refcount. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3383,
+      "name": "pa::WinApp::Slot9",
+      "kind": "function",
+      "description": "bool fn(pa::WinApp* RCX): slot 9 of pa::WinApp and, inherited, pa::WinAppLauncher: the main loop's message pump. Drains the Windows message queue (PeekMessage, TranslateMessage, DispatchMessage); returns 0 on WM_QUIT or when the app's exit byte ([this+8]+0xE8) is 1, otherwise calls pa::WinApp::Slot9_Callee (ID 2808) once and returns 1. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVWinApp@pa@@",
+          "ops": [
+            "ptr 0x48"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Scripted blind run from the name alone: slot 9 (+0x48) of the RTTI-identified WinApp vtable holds exactly the stored address on 1.0.0.3663 and 1.0.0.3732.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3384,
+      "name": "pa::ResourceReferencePath::DeletingDestructor_NativeBody",
+      "kind": "function",
+      "description": "void* fn(void* RCX, u32 flags EDX) returns RCX: the native body behind the slot-0 jump of pa::ResourceReferencePath_SequenceData, pa::ResourceReferencePath_ConvexGeometry and the sibling without RTTI: resets the path string at +0x38, releases the handle at +0x30 (RefCountedHandle::Release, ID 1183), runs the base destructor and frees the object when flags & 1. Not in the exception table; found through RTTI slot 0. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 4C 24 08 57 48 83 EC 20 89 D7 48 89 CB 48 83 C1 38",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "rtti .?AVResourceReferencePath_SequenceData@pa@@",
+          "ops": [
+            "ptr 0x0",
+            "call"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "rtti .?AVResourceReferencePath_SequenceData@pa@@",
+          "ops": [
+            "ptr 0x0",
+            "call",
+            "expect 48 89 5C 24 10 48 89 4C 24 08 57"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 0 of ResourceReferencePath_SequenceData and _ConvexGeometry is a jmp stub into this body: resets string at +0x38, releases handle at +0x30 (call to 0x3db890 on 3732), base destructor, frees when flags&1.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3385,
+      "name": "UsableItem::Destroy_NativeBody",
+      "kind": "function",
+      "description": "void fn(void* item RCX): the native body that UsableItem::Destroy (ID 122, a single jmp on both builds) jumps to: destroys the owned members of one 0xC8-byte item value (handles at +0xC0 and +0xB8, heap buffers at +0xA8 and +0x78, then the sub-object at +0x60). A hook here also sees the game's direct calls, which skip ID 122. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 48 89 4C 24 08 57 48 83 EC 20 48 89 CB 48 81 C1 C0 00 00 00",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "48 89 5c 24 10 48 89 6c 24 18 48 89 74 24 20 48 89 4c 24 08 57 48 83 ec 20 48 89 cb 48 81 c1 c0 00 00 00",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the prologue of the cold native destructor body reached via E9 thunk from UsableItem::Destroy (0x2672380 on 3732 / 0x266FED0 on 3663), destroying +0xC0/+0xB8 handles, freeing +0xA8/+0x78 buffers, and tail-jumping to +0x60 dtor. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3386,
+      "name": "Unclassified::SceneObject_SetLocalTransform_NativeBody",
+      "kind": "function",
+      "description": "void fn(void* RCX, const void* transform RDX (0x2C bytes), u8 R8B, u8 R9B): stores the transform at +0x1D0, adds the object's sector offset (the shorts at +0x1FA, times 1000) to its position, builds the world value at +0x1A8 and passes it to the object's virtual +0x4C8 with the two flags. Reached through a jmp thunk. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which these signatures match). Found on 1.0.0.3663 from the game's code alone by two independent runs that agree. Exact place, read on 1.0.0.3663 and 1.0.0.3732 on 2026-11-24 (where the text above says otherwise, this holds): First byte of the function that copies a 0x2C-byte transform to this+0x1D0, adds sector shorts at +0x1FA to the position, stores the world value at +0x1A8 and calls vtable +0x4C8(this, value, flag, flag); distinct from neighbours by the +0x1FA/+0x1A8/+0x4C8 triple; reached via jmp thunk 0x2969670. On 1.0.0.3840 the object's fields moved down by 0x10: the transform is stored at +0x1C0 (was +0x1D0), the sector shorts are at +0x1EA (was +0x1FA) and the world value at +0x198 (was +0x1A8); the prototype and the virtual call are unchanged. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 50 C5 FC 10 0A",
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 50 C5 FC 10 0A C5 FB 10 42 20 8B 42 28 41 0F B6 F1 C5 FC 11 89 D0 01 00 00",
+          "ops": [
+            "expect 48 89 5C 24 08"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3663 and 1.0.0.3732 (2026-11-24)"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The body copies a 0x2C-byte transform into the object, adds the sector shorts and calls vtable +0x4C8 with the two flags.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 3387,
+      "name": "ItemGroupInfo::GetByRow",
+      "kind": "function",
+      "description": "ItemGroupInfo row lookup by pointer: ItemGroupInfo* fn(const u16* row RCX), returns the borrowed row (or the table's empty row when the ordinal is past the end, as ItemInfo::GetByRow, ID 95, does). It may load a missing row on first use. On 1.0.0.3576 this is a small adapter (movzx edx, word ptr [rcx]; jmp ItemGroupInfo::GetByRowValue, which takes the ordinal by value in EDX); on 1.0.0.3663 the adapter and the worker are one function, which reads the manager's row count at +0x28 and 24-byte entries at +0x20. Calling it works the same way on every build that has a value. Its by-value worker is what KC - Live Character Editor (Chromatic Edition) calls on 1.0.0.3576 (byte pattern); this ID is the lookup to use on 1.0.0.3663. Found from the game's code alone; the two research runs agree on the 1.0.0.3663 address.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 48 8D 58 48 48 8B CF",
+          "ops": [
+            "call",
+            "expect 0F B7 11 E9"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 44 8B 40 50 45 85 C0",
+          "ops": [
+            "call",
+            "expect 48 83 EC 28 44 0F B7 01"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "rtti .?AVItemGroupInfoManager@pa@@",
+          "ops": [
+            "ptr 0x68",
+            "add 0x18",
+            "call",
+            "expect 48 83 ec 28 44 0f b7 01"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored through pa::ItemGroupInfoManager RTTI vtable slot 13 (+0x68), following the call at +0x18 to ItemGroupInfo::GetByRow and verifying its u16* prologue. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3388,
+      "name": "SkillInfo::GetByRow",
+      "kind": "function",
+      "description": "SkillInfo row lookup by pointer: SkillInfo* fn(const u16* row RCX), returns the borrowed row (or the table's empty row when the ordinal is past the end, as ItemInfo::GetByRow, ID 95, does). It may load a missing row on first use. Only on 1.0.0.3663 and later: 1.0.0.3576 has no pointer adapter for this table, only SkillInfo::GetByRowValue (by value in EDX). On 1.0.0.3663 the function reads the manager's row count at +0x28 and 24-byte entries at +0x20. Calling it works the same way on every build that has a value. Its by-value worker is what KC - Live Character Editor (Chromatic Edition) calls on 1.0.0.3576 (byte pattern); this ID is the lookup to use on 1.0.0.3663. Found from the game's code alone; the two research runs agree on the 1.0.0.3663 address.",
+      "seen_in": "1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 44 39 A0 F8 00 00 00 0F 84 ?? ?? ?? ?? 48 8B 03",
+          "ops": [
+            "call",
+            "expect 48 83 EC 28 44 0F B7 01"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "rtti .?AVSkillInfoManager@pa@@",
+          "ops": [
+            "ptr 0x68",
+            "add 0x18",
+            "call",
+            "expect 48 83 ec 28 44 0f b7 01"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored through pa::SkillInfoManager RTTI vtable slot 13 (+0x68), following the call at +0x18 to SkillInfo::GetByRow and verifying its u16* prologue. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3389,
+      "name": "MercenaryInfo::GetByRow",
+      "kind": "function",
+      "description": "MercenaryInfo row lookup by pointer: MercenaryInfo* fn(const u16* row RCX), returns the borrowed row (or the table's empty row when the ordinal is past the end, as ItemInfo::GetByRow, ID 95, does). It may load a missing row on first use. On 1.0.0.3576 this is a small adapter (movzx edx, word ptr [rcx]; jmp MercenaryInfo::GetByRowValue, which takes the ordinal by value in EDX); on 1.0.0.3663 the adapter and the worker are one function, which reads the manager's row count at +0x28 and 24-byte entries at +0x20. Calling it works the same way on every build that has a value. Its by-value worker is what KC - Live Character Editor (Chromatic Edition) calls on 1.0.0.3576 (byte pattern); this ID is the lookup to use on 1.0.0.3663. Found from the game's code alone; the two research runs agree on the 1.0.0.3663 address.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 0F B6 48 22 85 C9 0F 84",
+          "ops": [
+            "call",
+            "expect 0F B7 11 E9"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 0F B6 40 2E 3A C3 75 04",
+          "ops": [
+            "call",
+            "expect 48 83 EC 28 44 0F B7 01"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "rtti .?AVMercenaryInfoManager@pa@@",
+          "ops": [
+            "ptr 0x68",
+            "add 0x18",
+            "call",
+            "expect 48 83 ec 28 44 0f b7 01"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored through pa::MercenaryInfoManager RTTI vtable slot 13 (+0x68), following the call at +0x18 to MercenaryInfo::GetByRow and verifying its u16* prologue. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3390,
+      "name": "FactionNodeInfo::GetByRow",
+      "kind": "function",
+      "description": "FactionNodeInfo row lookup by pointer: FactionNodeInfo* fn(const u16* row RCX), returns the borrowed row (or the table's empty row when the ordinal is past the end, as ItemInfo::GetByRow, ID 95, does). It may load a missing row on first use. On 1.0.0.3576 this is a small adapter (movzx edx, word ptr [rcx]; jmp FactionNodeInfo::GetByRowValue, which takes the ordinal by value in EDX); on 1.0.0.3663 the adapter and the worker are one function, which reads the manager's row count at +0x28 and 24-byte entries at +0x20. Calling it works the same way on every build that has a value. Its by-value worker is what KC - Live Character Editor (Chromatic Edition) calls on 1.0.0.3576 (byte pattern); this ID is the lookup to use on 1.0.0.3663. Found from the game's code alone; the two research runs agree on the 1.0.0.3663 address.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ?? 48 8B D0 48 8D 4C 24 58",
+          "ops": [
+            "call",
+            "expect 0F B7 11 E9"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 8B 48 08 89 4D BB 88 5D BF",
+          "ops": [
+            "call",
+            "expect 48 83 EC 28 44 0F B7 01"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "rtti .?AVFactionNodeInfoManager@pa@@",
+          "ops": [
+            "ptr 0x68",
+            "add 0x18",
+            "call",
+            "expect 48 83 ec 28 44 0f b7 01"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored through pa::FactionNodeInfoManager RTTI vtable slot 13 (+0x68), following the call at +0x18 to FactionNodeInfo::GetByRow and verifying its u16* prologue. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3391,
+      "name": "EquipTypeInfo::GetByRow",
+      "kind": "function",
+      "description": "EquipTypeInfo row lookup by pointer: EquipTypeInfo* fn(const u16* row RCX), returns the borrowed row (or the table's empty row when the ordinal is past the end, as ItemInfo::GetByRow, ID 95, does). It may load a missing row on first use. On 1.0.0.3576 this is a small adapter (movzx edx, word ptr [rcx]; jmp EquipTypeInfo::GetByRowValue, which takes the ordinal by value in EDX); on 1.0.0.3663 the adapter and the worker are one function, which reads the manager's row count at +0x28 and 24-byte entries at +0x20. Calling it works the same way on every build that has a value. Its by-value worker is what KC - Live Character Editor (Chromatic Edition) calls on 1.0.0.3576 (byte pattern); this ID is the lookup to use on 1.0.0.3663. Found from the game's code alone; the two research runs agree on the 1.0.0.3663 address.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 80 78 13 00 0F 84 ?? ?? ?? ?? 4C 89 AD D0 01 00 00",
+          "ops": [
+            "call",
+            "expect 0F B7 11 E9"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 8B 48 08 89 4D 20 80 BF 10 02 00 00 00",
+          "ops": [
+            "call",
+            "expect 48 83 EC 28 44 0F B7 01"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "rtti .?AVEquipTypeInfoManager@pa@@",
+          "ops": [
+            "ptr 0x68",
+            "add 0x18",
+            "call",
+            "expect 48 83 ec 28 44 0f b7 01"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored through pa::EquipTypeInfoManager RTTI vtable slot 13 (+0x68), following the call at +0x18 to EquipTypeInfo::GetByRow and verifying its u16* prologue. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3392,
+      "name": "EquipSlotInfo::GetByRow",
+      "kind": "function",
+      "description": "EquipSlotInfo row lookup by pointer: EquipSlotInfo* fn(const u16* row RCX), returns the borrowed row (or the table's empty row when the ordinal is past the end, as ItemInfo::GetByRow, ID 95, does). It may load a missing row on first use. On 1.0.0.3576 this is a small adapter (movzx edx, word ptr [rcx]; jmp EquipSlotInfo::GetByRowValue, which takes the ordinal by value in EDX); on 1.0.0.3663 the adapter and the worker are one function, which reads the manager's row count at +0x28 and 24-byte entries at +0x20. Calling it works the same way on every build that has a value. Its by-value worker is what KC - Live Character Editor (Chromatic Edition) calls on 1.0.0.3576 (byte pattern); this ID is the lookup to use on 1.0.0.3663. Found from the game's code alone; the two research runs agree on the 1.0.0.3663 address.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 0F B7 93 CA 00 00 00",
+          "ops": [
+            "call",
+            "expect 0F B7 11 E9"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 0F B7 6C 24 70 66 39 68 20",
+          "ops": [
+            "call",
+            "expect 48 83 EC 28 44 0F B7 01"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "rtti .?AVEquipInfoManager@pa@@",
+          "ops": [
+            "ptr 0x68",
+            "add 0x18",
+            "call",
+            "expect 48 83 ec 28 44 0f b7 01"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored through pa::EquipInfoManager RTTI vtable slot 13 (+0x68), following the call at +0x18 to EquipSlotInfo::GetByRow; slot 4 of pa::EquipInfoManager loads \"equipslotinfo\" on both builds. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3393,
+      "name": "FieldInfo::GetByRow",
+      "kind": "function",
+      "description": "FieldInfo row lookup by pointer: FieldInfo* fn(const u16* row RCX), returns the borrowed row (or the table's empty row when the ordinal is past the end, as ItemInfo::GetByRow, ID 95, does). It may load a missing row on first use. On 1.0.0.3576 this is a small adapter (movzx edx, word ptr [rcx]; jmp FieldInfo::GetByRowValue, which takes the ordinal by value in EDX); on 1.0.0.3663 the adapter and the worker are one function, which reads the manager's row count at +0x28 and 24-byte entries at +0x20. Calling it works the same way on every build that has a value. Its by-value worker is what KC - Live Character Editor (Chromatic Edition) calls on 1.0.0.3576 (byte pattern); this ID is the lookup to use on 1.0.0.3663. Found from the game's code alone; the two research runs agree on the 1.0.0.3663 address.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? C5 FA 10 78 20 49 8B CC",
+          "ops": [
+            "call",
+            "expect 0F B7 11 E9"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 4C 8D 70 08 48 8D 4D C0",
+          "ops": [
+            "call",
+            "expect 48 83 EC 28 44 0F B7 01"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "rtti .?AVFieldInfoManager@pa@@",
+          "ops": [
+            "ptr 0x68",
+            "add 0x18",
+            "call",
+            "expect 48 83 ec 28 44 0f b7 01"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored through pa::FieldInfoManager RTTI vtable slot 13 (+0x68), following the call at +0x18 to FieldInfo::GetByRow and verifying its u16* prologue. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3394,
+      "name": "InventoryInfo::GetByRow",
+      "kind": "function",
+      "description": "InventoryInfo row lookup by pointer: InventoryInfo* fn(const u16* row RCX), returns the borrowed row (or the table's empty row when the ordinal is past the end, as ItemInfo::GetByRow, ID 95, does). It may load a missing row on first use. On 1.0.0.3576 this is a small adapter (movzx edx, word ptr [rcx]; jmp InventoryInfo::GetByRowValue, which takes the ordinal by value in EDX); on 1.0.0.3663 the adapter and the worker are one function, which reads the manager's row count at +0x28 and 24-byte entries at +0x20. Calling it works the same way on every build that has a value. Its by-value worker is what KC - Live Character Editor (Chromatic Edition) calls on 1.0.0.3576 (byte pattern); this ID is the lookup to use on 1.0.0.3663. Found from the game's code alone; the two research runs agree on the 1.0.0.3663 address.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 8B 97 FC 00 00 00 48 8B C8",
+          "ops": [
+            "call",
+            "expect 0F B7 11 E9"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 0F B7 48 08 66 89 4F FC",
+          "ops": [
+            "call",
+            "expect 48 83 EC 28 44 0F B7 01"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "rtti .?AVInventoryInfoManager@pa@@",
+          "ops": [
+            "ptr 0x68",
+            "add 0x18",
+            "call",
+            "expect 48 83 ec 28 44 0f b7 01"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored through pa::InventoryInfoManager RTTI vtable slot 13 (+0x68), following the call at +0x18 to InventoryInfo::GetByRow and verifying its u16* prologue. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3395,
+      "name": "QuestGaugeInfo::GetByRow",
+      "kind": "function",
+      "description": "QuestGaugeInfo row lookup by pointer: QuestGaugeInfo* fn(const u16* row RCX), returns the borrowed row (or the table's empty row when the ordinal is past the end, as ItemInfo::GetByRow, ID 95, does). It may load a missing row on first use. Only on 1.0.0.3663 and later: 1.0.0.3576 has no pointer adapter for this table, only QuestGaugeInfo::GetByRowValue (by value in EDX). On 1.0.0.3663 the function reads the manager's row count at +0x28 and 24-byte entries at +0x20. Calling it works the same way on every build that has a value. Its by-value worker is what KC - Live Character Editor (Chromatic Edition) calls on 1.0.0.3576 (byte pattern); this ID is the lookup to use on 1.0.0.3663. Found from the game's code alone; the two research runs agree on the 1.0.0.3663 address.",
+      "seen_in": "1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 83 BE AC 00 00 00 00 74 58",
+          "ops": [
+            "call",
+            "expect 48 83 EC 28 44 0F B7 01"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "rtti .?AVQuestGaugeInfoManager@pa@@",
+          "ops": [
+            "ptr 0x68",
+            "add 0x18",
+            "call",
+            "expect 48 83 ec 28 44 0f b7 01"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored through pa::QuestGaugeInfoManager RTTI vtable slot 13 (+0x68), following the call at +0x18 to QuestGaugeInfo::GetByRow and verifying its u16* prologue. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3396,
+      "name": "StatusGroupInfo::GetByRow",
+      "kind": "function",
+      "description": "StatusGroupInfo row lookup by pointer: StatusGroupInfo* fn(const u16* row RCX), returns the borrowed row (or the table's empty row when the ordinal is past the end, as ItemInfo::GetByRow, ID 95, does). It may load a missing row on first use. On 1.0.0.3576 this is a small adapter (movzx edx, word ptr [rcx]; jmp StatusGroupInfo::GetByRowValue, which takes the ordinal by value in EDX); on 1.0.0.3663 the adapter and the worker are one function, which reads the manager's row count at +0x28 and 24-byte entries at +0x20. Calling it works the same way on every build that has a value. Its by-value worker is what KC - Live Character Editor (Chromatic Edition) calls on 1.0.0.3576 (byte pattern); this ID is the lookup to use on 1.0.0.3663. Found from the game's code alone; the two research runs agree on the 1.0.0.3663 address.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 4C 8B E8 44 8B 60 18",
+          "ops": [
+            "call",
+            "expect 0F B7 11 E9"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 48 8D 50 30 48 89 55 00",
+          "ops": [
+            "call",
+            "expect 48 83 EC 28 44 0F B7 01"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "rtti .?AVStatusGroupInfoManager@pa@@",
+          "ops": [
+            "ptr 0x68",
+            "add 0x18",
+            "call",
+            "expect 48 83 ec 28 44 0f b7 01"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored through pa::StatusGroupInfoManager RTTI vtable slot 13 (+0x68), following the call at +0x18 to StatusGroupInfo::GetByRow and verifying its u16* prologue. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3397,
+      "name": "StoreInfo::GetByRow",
+      "kind": "function",
+      "description": "StoreInfo row lookup by pointer: StoreInfo* fn(const u16* row RCX), returns the borrowed row (or the table's empty row when the ordinal is past the end, as ItemInfo::GetByRow, ID 95, does). It may load a missing row on first use. On 1.0.0.3576 this is a small adapter (movzx edx, word ptr [rcx]; jmp StoreInfo::GetByRowValue, which takes the ordinal by value in EDX); on 1.0.0.3663 the adapter and the worker are one function, which reads the manager's row count at +0x28 and 24-byte entries at +0x20. Calling it works the same way on every build that has a value. Its by-value worker is what KC - Live Character Editor (Chromatic Edition) calls on 1.0.0.3576 (byte pattern); this ID is the lookup to use on 1.0.0.3663. Found from the game's code alone; the two research runs agree on the 1.0.0.3663 address.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 48 8D 48 14 E8 ?? ?? ?? ?? 44 8B 40 08",
+          "ops": [
+            "call"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "rtti .?AVStoreInfoManager@pa@@",
+          "ops": [
+            "ptr 0x68",
+            "add 0x18",
+            "call",
+            "expect 48 83 ec 28 44 0f b7 01"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored through pa::StoreInfoManager RTTI vtable slot 13 (+0x68), following the call at +0x18 to StoreInfo::GetByRow and verifying its u16* prologue. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3398,
+      "name": "BuffInfo::GetByRow",
+      "kind": "function",
+      "description": "BuffInfo row lookup by pointer: BuffInfo* fn(const u16* row RCX), returns the borrowed row (or the table's empty row when the ordinal is past the end, as ItemInfo::GetByRow, ID 95, does). It may load a missing row on first use. Only on 1.0.0.3663 and later: 1.0.0.3576 has no pointer adapter for this table, only BuffInfo::GetByRowValue (by value in EDX). On 1.0.0.3663 the function reads the manager's row count at +0x28 and 24-byte entries at +0x20. Calling it works the same way on every build that has a value. Its by-value worker is what KC - Live Character Editor (Chromatic Edition) calls on 1.0.0.3576 (byte pattern); this ID is the lookup to use on 1.0.0.3663. Found from the game's code alone; the two research runs agree on the 1.0.0.3663 address.",
+      "seen_in": "1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 48 8B F8 48 8D 8C 24 C8 00 00 00",
+          "ops": [
+            "call",
+            "expect 48 83 EC 28 44 0F B7 01"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "rtti .?AVBuffInfoManager@pa@@",
+          "ops": [
+            "ptr 0x68",
+            "add 0x18",
+            "call",
+            "expect 48 83 ec 28 44 0f b7 01"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored through pa::BuffInfoManager RTTI vtable slot 13 (+0x68), following the call at +0x18 to BuffInfo::GetByRow and verifying its u16* prologue. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3399,
+      "name": "PartPrefabDyeSlotInfo::GetByRow",
+      "kind": "function",
+      "description": "PartPrefabDyeSlotInfo row lookup by pointer: PartPrefabDyeSlotInfo* fn(const u16* row RCX), returns the borrowed row (or the table's empty row when the ordinal is past the end, as ItemInfo::GetByRow, ID 95, does). It may load a missing row on first use. Only on 1.0.0.3663 and later: 1.0.0.3576 has no pointer adapter for this table, only PartPrefabDyeSlotInfo::GetByRowValue (by value in EDX). On 1.0.0.3663 the function reads the manager's row count at +0x28 and 24-byte entries at +0x20. Calling it works the same way on every build that has a value. Its by-value worker is what KC - Live Character Editor (Chromatic Edition) calls on 1.0.0.3576 (byte pattern); this ID is the lookup to use on 1.0.0.3663. Found from the game's code alone; the two research runs agree on the 1.0.0.3663 address.",
+      "seen_in": "1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 8B 48 18 85 C9 0F 84 ?? ?? ?? ?? 45 33 FF",
+          "ops": [
+            "call",
+            "expect 48 83 EC 28 44 0F B7 01"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "rtti .?AVPartPrefabDyeSlotInfoManager@pa@@",
+          "ops": [
+            "ptr 0x68",
+            "add 0x18",
+            "call",
+            "expect 48 83 ec 28 44 0f b7 01"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored through pa::PartPrefabDyeSlotInfoManager RTTI vtable slot 13 (+0x68), following the call at +0x18 to PartPrefabDyeSlotInfo::GetByRow and verifying its u16* prologue. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3400,
+      "name": "ItemInfo::GetByRowValue",
+      "kind": "function",
+      "description": "ItemInfo row lookup by value on 1.0.0.3576: ItemInfo* fn(u32 row EDX; RCX is not used), returns the borrowed row or the table's empty row when row is past the count at manager+0x08; the cached rows are at manager+0x58, and a missing row is loaded on first use. Callers on 1.0.0.3576 zero-extend a u16 ordinal into EDX; ItemInfo::GetByRow (ID 95) is the pointer adapter in front of it. Changed meaning on 1.0.0.3663: the game folded it into the pointer lookup (RCX = const u16*), so a caller written for EDX would break; use ItemInfo::GetByRow (ID 95) there. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which this signature matches). The signature expects this function's own prologue, so it can't land on the new lookup. From 1.0.0.3663 on, use ItemInfo::GetByRow (95).",
+      "seen_in": "1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 0F B7 50 52 E8 ?? ?? ?? ?? 48 8B D8",
+          "ops": [
+            "call",
+            "expect 4C 8B DC 49 89 5B 08 49"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        }
+      ]
+    },
+    {
+      "id": 3401,
+      "name": "ItemGroupInfo::GetByRowValue",
+      "kind": "function",
+      "description": "ItemGroupInfo row lookup by value on 1.0.0.3576: ItemGroupInfo* fn(u32 row EDX; RCX is not used), returns the borrowed row or the table's empty row when row is past the count at manager+0x08; the cached rows are at manager+0x58, and a missing row is loaded on first use. Callers on 1.0.0.3576 zero-extend a u16 ordinal into EDX; ItemGroupInfo::GetByRow (ID 3387) is the pointer adapter in front of it. Changed meaning on 1.0.0.3663: the game folded it into the pointer lookup (RCX = const u16*), so a caller written for EDX would break; use ItemGroupInfo::GetByRow (ID 3387) there. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which this signature matches). The signature expects this function's own prologue, so it can't land on the new lookup. From 1.0.0.3663 on, use ItemGroupInfo::GetByRow (3387).",
+      "seen_in": "1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 8B 48 50 85 C9 74 17",
+          "ops": [
+            "call",
+            "expect 4C 8B DC 49 89 5B 08 49"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        }
+      ]
+    },
+    {
+      "id": 3402,
+      "name": "StringInfo::GetByRowValue",
+      "kind": "function",
+      "description": "StringInfo row lookup by value on 1.0.0.3576: StringInfo* fn(u32 row EDX; RCX is not used), returns the borrowed row or the table's empty row when row is past the count at manager+0x08; the cached rows are at manager+0x58, and a missing row is loaded on first use. Callers on 1.0.0.3576 zero-extend a u16 ordinal into EDX; StringInfo::GetByRow (ID 112) is the pointer adapter in front of it. Changed meaning on 1.0.0.3663: the game folded it into the pointer lookup (RCX = const u16*), so a caller written for EDX would break; use StringInfo::GetByRow (ID 112) there. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which this signature matches). The signature expects this function's own prologue, so it can't land on the new lookup. From 1.0.0.3663 on, use StringInfo::GetByRow_Body (5684).",
+      "seen_in": "1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 48 8B 48 10 4C 8B 21 4C 89 6D C0",
+          "ops": [
+            "call",
+            "expect 4C 8B DC 49 89 5B 08 49"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        }
+      ]
+    },
+    {
+      "id": 3403,
+      "name": "SkillInfo::GetByRowValue",
+      "kind": "function",
+      "description": "SkillInfo row lookup by value on 1.0.0.3576: SkillInfo* fn(u32 row EDX; RCX is not used), returns the borrowed row or the table's empty row when row is past the count at manager+0x08; the cached rows are at manager+0x58, and a missing row is loaded on first use. Callers on 1.0.0.3576 zero-extend a u16 ordinal into EDX; SkillInfo::GetByRow (ID 3388) is the pointer adapter in front of it. Changed meaning on 1.0.0.3663: the game folded it into the pointer lookup (RCX = const u16*), so a caller written for EDX would break; use SkillInfo::GetByRow (ID 3388) there. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which this signature matches). The signature expects this function's own prologue, so it can't land on the new lookup. From 1.0.0.3663 on, use SkillInfo::GetByRow (3388).",
+      "seen_in": "1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 44 39 B8 F8 00 00 00",
+          "ops": [
+            "call",
+            "expect 4C 8B DC 49 89 5B 08 49"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        }
+      ]
+    },
+    {
+      "id": 3404,
+      "name": "MercenaryInfo::GetByRowValue",
+      "kind": "function",
+      "description": "MercenaryInfo row lookup by value on 1.0.0.3576: MercenaryInfo* fn(u32 row EDX; RCX is not used), returns the borrowed row or the table's empty row when row is past the count at manager+0x08; the cached rows are at manager+0x58, and a missing row is loaded on first use. Callers on 1.0.0.3576 zero-extend a u16 ordinal into EDX; MercenaryInfo::GetByRow (ID 3389) is the pointer adapter in front of it. Changed meaning on 1.0.0.3663: the game folded it into the pointer lookup (RCX = const u16*), so a caller written for EDX would break; use MercenaryInfo::GetByRow (ID 3389) there. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which this signature matches). The signature expects this function's own prologue, so it can't land on the new lookup. From 1.0.0.3663 on, use MercenaryInfo::GetByRow (3389).",
+      "seen_in": "1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 83 78 1C 00 74 2C 41 8B D7",
+          "ops": [
+            "call",
+            "expect 4C 8B DC 49 89 5B 08 49"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        }
+      ]
+    },
+    {
+      "id": 3405,
+      "name": "FactionNodeInfo::GetByRowValue",
+      "kind": "function",
+      "description": "FactionNodeInfo row lookup by value on 1.0.0.3576: FactionNodeInfo* fn(u32 row EDX; RCX is not used), returns the borrowed row or the table's empty row when row is past the count at manager+0x08; the cached rows are at manager+0x58, and a missing row is loaded on first use. Callers on 1.0.0.3576 zero-extend a u16 ordinal into EDX; FactionNodeInfo::GetByRow (ID 3390) is the pointer adapter in front of it. Changed meaning on 1.0.0.3663: the game folded it into the pointer lookup (RCX = const u16*), so a caller written for EDX would break; use FactionNodeInfo::GetByRow (ID 3390) there. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which this signature matches). The signature expects this function's own prologue, so it can't land on the new lookup. From 1.0.0.3663 on, use FactionNodeInfo::GetByRow (3390).",
+      "seen_in": "1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 8B 48 08 89 4D BB 40 88 7D BF",
+          "ops": [
+            "call",
+            "expect 4C 8B DC 49 89 5B 08 49"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        }
+      ]
+    },
+    {
+      "id": 3406,
+      "name": "EquipSlotInfo::GetByRowValue",
+      "kind": "function",
+      "description": "EquipSlotInfo row lookup by value on 1.0.0.3576: EquipSlotInfo* fn(u32 row EDX; RCX is not used), returns the borrowed row or the table's empty row when row is past the count at manager+0x08; the cached rows are at manager+0x58, and a missing row is loaded on first use. Callers on 1.0.0.3576 zero-extend a u16 ordinal into EDX; EquipSlotInfo::GetByRow (ID 3392) is the pointer adapter in front of it. Changed meaning on 1.0.0.3663: the game folded it into the pointer lookup (RCX = const u16*), so a caller written for EDX would break; use EquipSlotInfo::GetByRow (ID 3392) there. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which this signature matches). The signature expects this function's own prologue, so it can't land on the new lookup. From 1.0.0.3663 on, use EquipSlotInfo::GetByRow (3392).",
+      "seen_in": "1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 66 39 68 20 7F 0C 8B 05",
+          "ops": [
+            "call",
+            "expect 4C 8B DC 49 89 5B 08 49"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        }
+      ]
+    },
+    {
+      "id": 3407,
+      "name": "FieldInfo::GetByRowValue",
+      "kind": "function",
+      "description": "FieldInfo row lookup by value on 1.0.0.3576: FieldInfo* fn(u32 row EDX; RCX is not used), returns the borrowed row or the table's empty row when row is past the count at manager+0x08; the cached rows are at manager+0x58, and a missing row is loaded on first use. Callers on 1.0.0.3576 zero-extend a u16 ordinal into EDX; FieldInfo::GetByRow (ID 3393) is the pointer adapter in front of it. Changed meaning on 1.0.0.3663: the game folded it into the pointer lookup (RCX = const u16*), so a caller written for EDX would break; use FieldInfo::GetByRow (ID 3393) there. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which this signature matches). The signature expects this function's own prologue, so it can't land on the new lookup. From 1.0.0.3663 on, use FieldInfo::GetByRow (3393).",
+      "seen_in": "1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 83 BB BC 02 00 00 00",
+          "ops": [
+            "call",
+            "expect 4C 8B DC 49 89 5B 08 49"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        }
+      ]
+    },
+    {
+      "id": 3408,
+      "name": "InventoryInfo::GetByRowValue",
+      "kind": "function",
+      "description": "InventoryInfo row lookup by value on 1.0.0.3576: InventoryInfo* fn(u32 row EDX; RCX is not used), returns the borrowed row or the table's empty row when row is past the count at manager+0x08; the cached rows are at manager+0x58, and a missing row is loaded on first use. Callers on 1.0.0.3576 zero-extend a u16 ordinal into EDX; InventoryInfo::GetByRow (ID 3394) is the pointer adapter in front of it. Changed meaning on 1.0.0.3663: the game folded it into the pointer lookup (RCX = const u16*), so a caller written for EDX would break; use InventoryInfo::GetByRow (ID 3394) there. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which this signature matches). The signature expects this function's own prologue, so it can't land on the new lookup. From 1.0.0.3663 on, use InventoryInfo::GetByRow (3394).",
+      "seen_in": "1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 0F B7 40 10 45 8D 24 06",
+          "ops": [
+            "call",
+            "expect 4C 8B DC 49 89 5B 08 49"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        }
+      ]
+    },
+    {
+      "id": 3409,
+      "name": "StatusGroupInfo::GetByRowValue",
+      "kind": "function",
+      "description": "StatusGroupInfo row lookup by value on 1.0.0.3576: StatusGroupInfo* fn(u32 row EDX; RCX is not used), returns the borrowed row or the table's empty row when row is past the count at manager+0x08; the cached rows are at manager+0x58, and a missing row is loaded on first use. Callers on 1.0.0.3576 zero-extend a u16 ordinal into EDX; StatusGroupInfo::GetByRow (ID 3396) is the pointer adapter in front of it. Changed meaning on 1.0.0.3663: the game folded it into the pointer lookup (RCX = const u16*), so a caller written for EDX would break; use StatusGroupInfo::GetByRow (ID 3396) there. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which this signature matches). The signature expects this function's own prologue, so it can't land on the new lookup. From 1.0.0.3663 on, use StatusGroupInfo::GetByRow (3396).",
+      "seen_in": "1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 48 8D 48 30 48 89 4D F8",
+          "ops": [
+            "call",
+            "expect 4C 8B DC 49 89 5B 08 49"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        }
+      ]
+    },
+    {
+      "id": 3410,
+      "name": "StoreInfo::GetByRowValue",
+      "kind": "function",
+      "description": "StoreInfo row lookup by value on 1.0.0.3576: StoreInfo* fn(u32 row EDX; RCX is not used), returns the borrowed row or the table's empty row when row is past the count at manager+0x08; the cached rows are at manager+0x58, and a missing row is loaded on first use. Callers on 1.0.0.3576 zero-extend a u16 ordinal into EDX; StoreInfo::GetByRow (ID 3397) is the pointer adapter in front of it. Changed meaning on 1.0.0.3663: the game folded it into the pointer lookup (RCX = const u16*), so a caller written for EDX would break; use StoreInfo::GetByRow (ID 3397) there. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which this signature matches). The signature expects this function's own prologue, so it can't land on the new lookup. From 1.0.0.3663 on, use StoreInfo::GetByRow (3397).",
+      "seen_in": "1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 39 7E 2C 0F 84 ?? ?? ?? ?? 44 0F B7 40 08 8B 4E 28 85 C9 0F 84 ?? ?? ?? ?? 33 D2 41 8B C0 F7 F1 44 8B D2 49 C1 E2 08 4C 03 56 38 8B C7",
+          "ops": [
+            "call",
+            "expect 4C 8B DC 49 89 5B 08 49"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        }
+      ]
+    },
+    {
+      "id": 3411,
+      "name": "BuffInfo::GetByRowValue",
+      "kind": "function",
+      "description": "BuffInfo row lookup by value on 1.0.0.3576: BuffInfo* fn(u32 row EDX; RCX is not used), returns the borrowed row or the table's empty row when row is past the count at manager+0x08; the cached rows are at manager+0x58, and a missing row is loaded on first use. Callers on 1.0.0.3576 zero-extend a u16 ordinal into EDX; BuffInfo::GetByRow (ID 3398) is the pointer adapter in front of it. Changed meaning on 1.0.0.3663: the game folded it into the pointer lookup (RCX = const u16*), so a caller written for EDX would break; use BuffInfo::GetByRow (ID 3398) there. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which this signature matches). The signature expects this function's own prologue, so it can't land on the new lookup. From 1.0.0.3663 on, use BuffInfo::GetByRow (3398).",
+      "seen_in": "1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 48 8B F0 8B D7 E8 ?? ?? ?? ?? 8B 48 08",
+          "ops": [
+            "call",
+            "expect 4C 8B DC 49 89 5B 08 49"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        }
+      ]
+    },
+    {
+      "id": 3412,
+      "name": "PartPrefabDyeSlotInfo::GetByRowValue",
+      "kind": "function",
+      "description": "PartPrefabDyeSlotInfo row lookup by value on 1.0.0.3576: PartPrefabDyeSlotInfo* fn(u32 row EDX; RCX is not used), returns the borrowed row or the table's empty row when row is past the count at manager+0x08; the cached rows are at manager+0x58, and a missing row is loaded on first use. Callers on 1.0.0.3576 zero-extend a u16 ordinal into EDX; PartPrefabDyeSlotInfo::GetByRow (ID 3399) is the pointer adapter in front of it. Changed meaning on 1.0.0.3663: the game folded it into the pointer lookup (RCX = const u16*), so a caller written for EDX would break; use PartPrefabDyeSlotInfo::GetByRow (ID 3399) there. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which this signature matches). The signature expects this function's own prologue, so it can't land on the new lookup. From 1.0.0.3663 on, use PartPrefabDyeSlotInfo::GetByRow (3399).",
+      "seen_in": "1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 8B 48 18 85 C9 0F 84 ?? ?? ?? ?? 45 33 F6 44 8B F9 41 BD 01 00 00 00",
+          "ops": [
+            "call",
+            "expect 4C 8B DC 49 89 5B 08 49"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        }
+      ]
+    },
+    {
+      "id": 3413,
+      "name": "PackFileResourceMap::FindEntry",
+      "kind": "function",
+      "description": "bool fn(pa::PackFileResourceMap* RCX, const char** path RDX, u8* packIndex R8 (optional), void** dirRecord R9 (optional), void** fileRecord [rsp+0x28] (optional)) on 1.0.0.3576: under the map's lock (+0x88) splits the path at the last '/', hashes the folder part (Hash::Bytes32, ID 1020), binary-searches the folder table (+0x58, count +0x60, packs at +0x78) and then the folder's 20-byte file records, and on a hit fills the optional outputs, the fifth with a pointer to the file record. Returns 1 when found. Called by the vtable slots 4 to 6 of pa::PackFileResourceMap and pa::GameResourceMap and two more callers. Changed meaning on 1.0.0.3663: the fifth output is now a u32 file index, not a record pointer; use PackFileResourceMap::FindEntryIndex there. Used by KC - Live Character Editor (Chromatic Edition) (byte pattern; its 1.0.0.3576 address, which this signature matches). From 1.0.0.3663 on, use PackFileResourceMap::FindEntryIndex (3414).",
+      "seen_in": "1.0.0.3576",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 4C 8B 7C 24 78",
+          "ops": [
+            "call",
+            "expect 4C 89 4C 24 20 4C 89 44"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        }
+      ]
+    },
+    {
+      "id": 3414,
+      "name": "PackFileResourceMap::FindEntryIndex",
+      "kind": "function",
+      "description": "bool fn(pa::PackFileResourceMap* RCX, const char** path RDX, u8* packIndex R8 (optional), void** dirRecord R9 (optional), u32* fileIndex [rsp+0x28] (optional)) on 1.0.0.3663 and later: the same lookup as PackFileResourceMap::FindEntry (ID 3413) on 1.0.0.3576, with the same lock, path split, Hash::Bytes32 (ID 1020) and callers, but the fifth output is the u32 index of the file record (the slot wrappers turn it into the record). Returns 1 when found. Found from the game's code alone; the two research runs agree on the address and one of them showed the changed output.",
+      "seen_in": "1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 44 0F B6 7C 24 70",
+          "ops": [
+            "call",
+            "expect 4C 89 4C 24 20 4C 89 44"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3576 and 1.0.0.3663 (two independent runs agree), checked on both builds"
+        },
+        {
+          "pattern": "rtti .?AVPackFileResourceMap@pa@@",
+          "ops": [
+            "ptr 0x30",
+            "add 0x2f",
+            "call",
+            "expect 4c 89 4c 24 20 4c 89 44 24 18 48 89 4c 24 08 55"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored through pa::PackFileResourceMap RTTI vtable slot 6 (+0x30), following the call at +0x2F to FindEntryIndex and verifying its 5-arg prologue. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

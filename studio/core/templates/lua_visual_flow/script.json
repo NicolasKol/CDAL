@@ -1,0 +1,8 @@
+{
+  "name": "{{NAME}}",
+  "version": "1.0.0",
+  "author": "{{AUTHOR}}",
+  "lua_api": 5,
+  "changes": true,
+  "uses": ["player", "snapshots", "ui", "server_commands"]
+}

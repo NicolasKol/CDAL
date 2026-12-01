@@ -1,0 +1,6 @@
+{
+  "name": "Load-Time Profiler & History",
+  "version": "1.0.0",
+  "lua_api": 7,
+  "uses": ["ui"]
+}

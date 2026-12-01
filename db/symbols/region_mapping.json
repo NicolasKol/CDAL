@@ -1,0 +1,44 @@
+{
+  "symbols": [
+    {
+      "id": 1185,
+      "name": "RegionInfo::ReadBinary",
+      "kind": "function",
+      "description": "Reads a RegionInfo record from a native binary reader into the supplied record. The game emits RegionInfo field-specific errors on failure; on 3479 the routine calls BinaryReader::ReadString (813) and reads the key, isBlocked, isUIMapDisable, isWild, isTown, regionType and other fields. The ordering and output layout differ on 2976. The reader and destination must remain valid during the call; ownership and thread requirements are unproven. A successful parse does not itself establish current region, player ownership or permission to alter restrictions. Static evidence only; no complete callable prototype or in-game validation. on 1.0.0.3840 the function is at 0x1806160 (found from the game code).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "str RegionInfo의 _isUIMapDisable를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "CDAL, from the game code alone on 1.0.0.3840 vs 1.0.0.3732: the failure string for _isUIMapDisable is loaded only by this function (one use on both builds)"
+        },
+        {
+          "pattern": "48 8B 03 48 8D 57 10 41 B8 01 00 00 00 48 8B CB FF 50 08 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? EB ?? 48 8D 57 18 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 38 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 40 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8B 03 48 8D 54 24 70 41 B8 02 00 00 00",
+          "ops": [
+            "add -0x94",
+            "expect 48 89 5C 24 18 57 48 83 EC 60 48 8B 01 48 8B FA"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w8)"
+        },
+        {
+          "pattern": "48 8D 57 0E 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 ?? 84 C0 75 0C 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0F 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 ?? 84 C0 75 0C 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 10 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 ?? 84 C0 75 0C 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 11 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 ?? 84 C0 75 0C 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 12 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 ?? 84 C0 75 0C 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8B 03 41 B8 02 00 00 00",
+          "ops": [
+            "add -0xfe",
+            "expect 48 8B C4 48 89 58 08 48 89 70 20 57 48 83 EC 60"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w8)"
+        },
+        {
+          "pattern": "48 8D 97 88 00 00 00 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 ?? 48 8D 0D ?? ?? ?? ?? EB ?? B0 01 EB ?? 48 8D 0D ?? ?? ?? ?? EB ?? 48 8D 0D ?? ?? ?? ?? EB ?? 48 8D 0D ?? ?? ?? ??",
+          "ops": [
+            "add -0x30B"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "On 3663 and 3732, the direct calls at 0x5F0203 and 0x5F0543 respectively target the exception-table start with the reader in RCX and the record in RDX. The routine calls a length-prefixed string reader for _stringKey and uses reader vtable slot 5 (+0x28) to fill the two-byte _key at record +0x08 and one-byte fields at +0x0A, +0x0B, and +0x0D through +0x0F, with distinct Korean RegionInfo read-failure messages naming _isBlocked, _isUIMapDisable, _isWild, _isTown, and _regionType at those five byte offsets respectively.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

@@ -1,0 +1,518 @@
+{
+  "symbols": [
+    {
+      "id": 800,
+      "name": "CharacterCustomizationController::SetDecoration",
+      "kind": "function",
+      "description": "Sets one decoration slot of the character customization (barber) controller. Checked by offline disassembly and unique signature resolution on 3392/3424/3446/3460/3462; no in-game validation. Not established on 2976: the barber code changed with the DLC and no matching function was found there. RCX = the controller, EDX = decoration index, R8B = value (0xFF = none), R9B = a flag the function keeps on its stack. The controller is the class of ID 84 (pa::CharacterCustomizationController::vftable): that vtable's slots 0, 1 and 83 sit in the same code block, and two of its slots use the decoration table at +0x130 too. The function first calls a readiness check and returns when it fails, then sets the dirty byte this+0xC0 to 1 and ignores an index at or above the table's count ([this+0x130]+0x50) or 0xFA. Decoration records are 0x98 bytes at [[this+0x130]+0x48]. The barber UI calls it right after NormalizeDecoration (ID 801), passing that function's AL as R8B; call Rebuild (ID 803) afterwards to apply the change. Its result and the flag's meaning are not established, so there is no prototype metadata. See docs/research/CHARACTER_APPEARANCE.md.",
+      "seen_in": "1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 44 88 4C 24 20 56 48 83 EC 40 41 0F B6 E8 48 8B F1 8B DA E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 48 8B 86 30 01 00 00 C6 86 ?? 00 00 00 01",
+          "ops": [],
+          "source": "CDAL dlc-ids, written from the 3392-3462 images; Khione95's Character Creator 9.1.21 (Nexus 837) named the site"
+        },
+        {
+          "pattern": "41 8B D6 48 8B CD E8 ?? ?? ?? ?? 44 0F B6 C0 41 8B D6 48 8B CD E8",
+          "ops": [
+            "add 21",
+            "call"
+          ],
+          "source": "CDAL dlc-ids: the barber UI's NormalizeDecoration/SetDecoration call pair"
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootBarberShop@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x440",
+            "find_in_func E8 ?? ?? ?? ?? 88 9F 5A 01 00 00 48 8B CF E8",
+            "rip 1 5",
+            "find_in_func E8 ?? ?? ?? ?? FF C5 49 83 C7 08 41 3B EC",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {
+        "signature": 2,
+        "how": "Barber slot 136 reaches a caller that passes NormalizeDecoration’s AL as R8B. The callee saves R9B, gates on readiness, sets controller+0xC0 and checks EDX against the +0x130 table count and 0xFA before indexing 0xB0-byte records.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 801,
+      "name": "CharacterCustomizationController::NormalizeDecoration",
+      "kind": "function",
+      "description": "Entry the barber UI calls to turn a requested decoration value into the value SetDecoration (ID 800) stores. Checked by offline disassembly and unique signature resolution on 3392/3424/3446/3460/3462; no in-game validation; not established on 2976 (see ID 800). The ID's address is a 5-byte `jmp rel32` thunk in .xtext that the exception table does not list as a function. The jump goes to the body in the protector-mutated .text region (0x91E1440 on 3462, 0x90B9FF0 on 3460, 0x91731E0 on 3446, 0x922F2E0 on 3392). The body moves between builds while the thunk stays put on 3460/3462, and the body's bytes are mutated, so the signature finds the thunk through the barber UI's call that precedes its SetDecoration call. A function hook on this ID hooks the thunk; a patch of the body must follow the jump. RCX = controller, EDX = decoration index, R8B = requested value (0xFF = use the default). Observed in the 3462 body: AL = 0xFF when the controller has no decoration table (+0x130) or the table's byte +0x15 is 1. Otherwise it takes the 0x98-byte record: R8B 0xFF selects the record's default (+0x82) or an override from the table at +0x110; the value is clamped to the record's range +0x80..+0x81 and may be lowered further through the table at +0x128. Returns the value in AL. Character Creator 9.1.21 calls it. See docs/research/CHARACTER_APPEARANCE.md. The calling shape was reviewed on each build listed in the prototype; see docs/research/PROTOTYPE_REVIEW.md. It does not establish a safe native or Lua call. On 1.0.0.3663 the decoration records are 0xB0 bytes (0x98 on 1.0.0.3576), and the three bytes it reads are at +0x7C/+0x7D/+0x7E instead of +0x80/+0x81/+0x82. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. On 1.0.0.3840 the jmp thunk is at 0x86B540 (jmp 0x927F320).",
+      "seen_in": "1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "u8",
+        "arguments": [
+          {
+            "name": "controller",
+            "type": "ptr"
+          },
+          {
+            "name": "decoration_index",
+            "type": "u32"
+          },
+          {
+            "name": "requested_value",
+            "type": "u8"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "41 8B D6 48 8B CD E8 ?? ?? ?? ?? 44 0F B6 C0 41 8B D6 48 8B CD E8",
+          "ops": [
+            "add 6",
+            "call"
+          ],
+          "source": "CDAL dlc-ids, written from the 3392-3462 images (the thunk is reached through its caller); Khione95's Character Creator 9.1.21 (Nexus 837) named the site"
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootBarberShop@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x440",
+            "find_in_func E8 ?? ?? ?? ?? 88 9F 5A 01 00 00 48 8B CF E8",
+            "rip 1 5",
+            "find_in_func E8 ?? ?? ?? ?? 44 0F B6 C0 41 8B D6 48 8B CE E8",
+            "rip 1 5",
+            "expect E9"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "The barber selection path calls this E9 thunk and passes its AL to SetDecoration. Its destination uses the controller’s +0x130 table, defaults and clamps against bytes +0x7C/+0x7D/+0x7E of 0xB0-byte records, and checks the +0x110 and +0x128 overrides.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 802,
+      "name": "CharacterCustomizationController::QueueMeshChange",
+      "kind": "function",
+      "description": "Entry of the function that appends one pending mesh change to the customization controller's change list. Checked by offline disassembly and unique signature resolution on 3392/3424/3446/3460/3462; no in-game validation; not established on 2976 (see ID 800). Like ID 801, the address is a 5-byte `jmp rel32` thunk in .xtext. The body is in the protector-mutated .text region (0x91F2740 on 3462, 0x90C0BE0 on 3460, 0x917BA00 on 3446, 0x9239A00 on 3392) and has direct callers there as well. The signature finds the thunk through its call in the controller's set-mesh-part member. RCX = a growable array {data +0x00, u32 count +0x08, u32 capacity +0x0C} of 3-byte records; the caller passes controller+0xF8. RDX = pointer to one record {u8 part, u8 previous value, u8 new value}. When count has reached capacity the array grows by half (at least to 1); the record is copied to the end and the count goes up by one. No result is used. The caller then writes the new value into the per-part byte array at [controller+0xA0] and skips part 7. Character Creator 9.1.21 calls it. See docs/research/CHARACTER_APPEARANCE.md.",
+      "seen_in": "1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462",
+      "signatures": [
+        {
+          "pattern": "48 8D 8F ?? ?? 00 00 E8 ?? ?? ?? ?? 48 8B 87 ?? ?? 00 00 88 5C 05 00",
+          "ops": [
+            "add 7",
+            "call"
+          ],
+          "source": "CDAL dlc-ids, written from the 3392-3462 images (the thunk is reached through its caller); Khione95's Character Creator 9.1.21 (Nexus 837) named the site"
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootBarberShop@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x440",
+            "find_in_func E8 ?? ?? ?? ?? 88 9F 5A 01 00 00 48 8B CF E8",
+            "rip 1 5",
+            "find_in_func E8 ?? ?? ?? ?? 48 8B 87 90 01 00 00 33 ED",
+            "rip 1 5",
+            "find_in_func E8 ?? ?? ?? ?? 48 8B 87 A0 00 00 00 88 5C 05 00",
+            "rip 1 5",
+            "expect E9"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "SetMeshPart passes controller+0xF8 and the address of a three-byte record to this E9 thunk. Its destination uses count and capacity at +8 and +0xC, grows by half with a minimum of one and appends the three bytes.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 803,
+      "name": "CharacterCustomizationController::Rebuild",
+      "kind": "function",
+      "description": "Applies the customization controller's pending changes. Checked by offline disassembly and unique signature resolution on 3392/3424/3446/3460/3462; no in-game validation. Not established on 2976: a function there shares the prologue but reads other fields and has about forty callers, so it is not this one. RCX = controller. RDX = a second pointer: the barber UI reads it from the character through +0xB8 and +0x10 on 3462; its type is not established. It returns at once when all three pending lists are empty (counts at +0x98, +0xA8 and +0xB8), or when the object reached through +0x60 has nothing at +0xD8. Otherwise it builds the change set on its stack and hands it on. Callers: slot 20 of pa::uiCommonScript::UIGamePlayControlRootBarberShop (ID 85) and five other barber functions. Character Creator 9.1.21 calls it after SetDecoration (ID 800) and QueueMeshChange (ID 802). The complete contract is not established, so there is no prototype metadata. See docs/research/CHARACTER_APPEARANCE.md.",
+      "seen_in": "1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 55 56 57 48 8B EC 48 81 EC ?? ?? ?? ?? 48 8B FA 48 8B D9 83 B9 ?? ?? 00 00 00 75 ?? 83 B9 ?? ?? 00 00 00 75 ?? 83 B9 ?? ?? 00 00 00",
+          "ops": [],
+          "source": "CDAL dlc-ids, written from the 3392-3462 images; Khione95's Character Creator 9.1.21 (Nexus 837) named the site"
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootBarberShop@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0xA0",
+            "find_in_func E8 ?? ?? ?? ?? 90 48 8B 5C 24 ?? 48 8B 03 33 D2",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 55 56 57 48 8B EC 48 81 EC ?? ?? ?? ?? 48 8B FA 48 8B D9 83 B9 98 00 00 00 00"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Barber slot 20 passes the controller and the secondary pointer at [character+0xB8]+0x10. The callee checks counts at +0x98/+0xA8/+0xB8, checks +0xD8 on the appearance object reached through +0x60, and calls the pending-change builder with stack storage.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 804,
+      "name": "ByteArray::Reserve",
+      "kind": "function",
+      "description": "Generic engine helper that makes a byte array big enough for a new capacity. Character Creator 9.1.21 calls it GrowBytes, but it is not specific to appearance: it has more than 400 call sites across the game. Checked by offline disassembly and unique signature resolution on 2976/3392/3424/3446/3460/3462; no in-game validation. On 2976 the same function uses other registers (RSI instead of RBP for the capacity) and its allocator flag sits at TLS +0x1FD instead of +0x1FE, so it has a second signature. RCX = array {u8* data +0x00, u32 count +0x08, u32 capacity +0x0C}, EDX = requested capacity in bytes. When EDX is not above the current capacity it returns AL = 0 and changes nothing. Otherwise it allocates EDX bytes from the engine allocator (a thread-local flag picks which one), copies `count` bytes, frees the old block, stores the new data pointer and capacity, and returns AL = 1. See docs/research/CHARACTER_APPEARANCE.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 20 55 48 83 EC 20 48 8B D9 8B EA 3B 51 0C 77 ?? 32 C0",
+          "ops": [],
+          "source": "CDAL dlc-ids, written from the 3392-3462 images; Khione95's Character Creator 9.1.21 (Nexus 837) led to it"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? ?? 48 83 EC 20 48 8B D9 8B ?? 3B 51 0C 77 ?? 32 C0 48 8B 5C 24 ?? 48 83 C4 20 ?? C3",
+          "ops": [],
+          "source": "CDAL dlc-ids, written from the 2976-3462 images; the 2976 match was first proposed by the Codex gap review"
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootBarberShop@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x440",
+            "find_in_func E8 ?? ?? ?? ?? 88 9F 5A 01 00 00 48 8B CF E8",
+            "rip 1 5",
+            "find_in_func E8 ?? ?? ?? ?? FF C5 49 83 C7 08 41 3B EC",
+            "rip 1 5",
+            "find_in_func E8 ?? ?? ?? ?? 8B 4F 08 48 8B 07 88 1C 01 FF 47 08",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 55 48 83 EC ?? 48 8B D9 8B EA 3B 51 0C"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "bool",
+        "arguments": [
+          {
+            "name": "array",
+            "type": "ptr"
+          },
+          {
+            "name": "capacity",
+            "type": "u32"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "SetDecoration calls this helper when its byte array needs room. The callee compares EDX with capacity at +0xC, selects an allocator via TLS, copies count bytes from the old array, frees it, stores the new pointer and capacity and returns AL=1, with AL=0 on the no-growth path.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 805,
+      "name": "AppearanceTable::ParseAppearance",
+      "kind": "function",
+      "description": "Parses one Appearance element of the character appearance table. Checked by offline disassembly and unique signature resolution on 2976/3392/3424/3446/3460/3462; no in-game validation. It reads the children and attributes named Customization and CustomizationFile (paths character/binary/customization and character/descriptors/customization, extensions .paccd and .paccd_xml), MeshParamFile, character/descriptors/customizationmeta, DecorationParamFile, CharacterScale, HeadScale, Name and Preview. The string set is the same on all six builds. Its only caller is the table loader that calls XmlLoader::Load (ID 49). RCX, RDX and R8 are kept for the whole function, and RDX is dereferenced first; their types are not established, so there is no prototype metadata. See docs/research/CHARACTER_APPEARANCE.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462",
+      "signatures": [
+        {
+          "pattern": "4C 89 44 24 18 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 4D 8B E0 ?? 8B ?? 4C 8B F1 48 8B 02",
+          "ops": [],
+          "source": "CDAL dlc-ids, written from the 2976-3462 images; Khione95's Character Creator 9.1.21 (Nexus 837) named the site"
+        },
+        {
+          "pattern": "rtti .?AVAppearanceTableDataAsyncLoadingTask@pa@@",
+          "ops": [
+            "ptr 0x28",
+            "find_in_func E8 ?? ?? ?? ?? 88 5E 48 84 C0",
+            "rip 1 5",
+            "find_in_func E8 ?? ?? ?? ?? 4C 8D 2D ?? ?? ?? ?? 44 8B 65 ?? 84 C0",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "The appearance-table XML loader is the sole direct caller. This callee dereferences RDX and references CustomizationFile, MeshParamFile, DecorationParamFile, CharacterScale and HeadScale while reading one appearance entry.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 806,
+      "name": "Appearance::AttachPart",
+      "kind": "function",
+      "description": "Attaches parts and prefab bindings to a character's skinned mesh (name from Character Creator 9.1.21). Checked by offline disassembly and unique signature resolution on 2976/3392/3424/3446/3460/3462; no in-game validation. All four register arguments (RCX, RDX, R8, R9) are pointers spilled at entry; it returns at once when both [R8] and [R9] (two u32 counts) are zero. Callers include slot 1 of pa::ClientFrameEventModelAttachmentSocket, the part-visibility pass next to Appearance::EvaluatePartVisibility (ID 600) and a PrefabBinding/PartsBinding builder. **Twin warning:** another function has the same first 0x74 bytes, prologue and all ten saved XMM registers: 0x33FEEC0 on 2976, 0x36BFB10 on 3392, 0x36C29D0 on 3446, 0x36C6500 on 3460, 0x36C68C0 on 3462. The two first differ at +0x74 (`mov r10,r9` here, `mov r15,rcx` in the twin). The signature runs past that point so that it matches only this function; do not shorten it. The argument types are not established, so there is no prototype metadata. See docs/research/CHARACTER_APPEARANCE.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 4C 89 48 20 4C 89 40 18 48 89 50 10 48 89 48 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D A8 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? C5 F8 29 70 A8 C5 F8 29 78 98 C5 78 29 40 88 C5 78 29 88 ?? ?? ?? ?? C5 78 29 90 ?? ?? ?? ?? C5 78 29 98 ?? ?? ?? ?? C5 78 29 A0 ?? ?? ?? ?? C5 78 29 A8 ?? ?? ?? ?? C5 78 29 B0 ?? ?? ?? ?? C5 78 29 B8 ?? ?? ?? ?? 4D 8B D1 4D 8B E8 4C 8B F1 41 83 38 00",
+          "ops": [],
+          "source": "CDAL dlc-ids, written from the 2976-3462 images; Khione95's Character Creator 9.1.21 (Nexus 837) named the site"
+        },
+        {
+          "pattern": "rtti .?AVClientFrameEventModelAttachmentSocket@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "find_in_func E8 ?? ?? ?? ?? 4C 8B 75 ?? 4D 85 F6 0F 84",
+            "rip 1 5",
+            "find_in_func 4D 8B D1 4D 8B E8 4C 8B F1 41 83 38 00 75 ?? 41 83 39 00",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Slot 1 of pa::ClientFrameEventModelAttachmentSocket and the PrefabBinding/PartsBinding builder call this entry. It spills all four register arguments, tests both counts at [R8] and [R9], and has mov r10,r9 at +0x74.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 807,
+      "name": "SkinnedMeshComponentCustomGameData::vftable",
+      "kind": "vtable",
+      "description": "Vtable of the skinned-mesh custom game data component that Character Creator 9.1.21 calls its scale component table. Checked by offline disassembly and unique signature resolution on 2976/3392/3424/3446/3460/3462; no in-game validation. It is not an RTTI vtable start: no complete object locator precedes it (the slot before it holds another code pointer), so an RTTI signature cannot find it. Two functions store it at object+0x00, with a second table at +0x28 (`lea rax,[rip+…]; mov [rcx],rax`). One of them references the string \"_skinnedMeshComponentCustomGameData\", and the class name here is taken from that string, not from RTTI. The signature reads that lea. Slot meanings are not established. See docs/research/CHARACTER_APPEARANCE.md. On 1.0.0.3663 its first 146 slots line up with 1.0.0.3576; the run of code pointers after them is longer (153 in all), so the slot count is not the table's size. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. On 1.0.0.3840 the vtable is at 0x61214F0, stored by the function using the same string at 0x3201500.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462",
+      "signatures": [
+        {
+          "pattern": "48 8D 05 ?? ?? ?? ?? 48 89 01 48 8D 05 ?? ?? ?? ?? 48 89 41 28 33 ED 48 89 A9 ?? ?? 00 00",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "CDAL dlc-ids, written from the 2976-3462 images; Khione95's Character Creator 9.1.21 (Nexus 837) named the site"
+        },
+        {
+          "pattern": "48 8D 05 ?? ?? ?? ?? 48 89 01 48 8D 05 ?? ?? ?? ?? 48 89 41 28 33 ED 48 89 A9 A8 00 00 00",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "The function referencing _skinnedMeshComponentCustomGameData stores this RIP-relative table at object+0 and another table at +0x28. A second writer stores the same table at +0 and the preceding slot is a code pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 808,
+      "name": "SkinnedMeshObjectInfoContext::vftable",
+      "kind": "vtable",
+      "description": "Vtable of the skinned-mesh object info context that Character Creator 9.1.21 calls its scale object table. Checked by offline disassembly and unique signature resolution on 3392/3424/3446/3460/3462; no in-game validation; the signature does not match on 2976, so it is not established there. As with ID 807, no complete object locator precedes it, so it is not an RTTI vtable start. Two functions store it at object+0x00; the constructor references the string \"SkinnedMeshObjectInfoContext\" and clears the fields +0x18, +0x20, +0x28, +0x30 and +0x38 right after. The class name here is taken from that string, not from RTTI. The signature reads the constructor's lea. Slot meanings are not established. See docs/research/CHARACTER_APPEARANCE.md. On 1.0.0.3663 the constructor that references the \"SkinnedMeshObjectInfoContext\" string still stores this table at object+0x00, so the address is right, but its slots differ from 1.0.0.3576 (5 code pointers in its run, 6 before): find a slot by its function, not its index. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): on 1.0.0.3840 the constructor (0x3229470+0x46) and destructor (0x3229FF0+0x1C) store it, and its 3 slots are protector jmp stubs, so the function matching could not line them up.",
+      "seen_in": "1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462",
+      "signatures": [
+        {
+          "pattern": "48 8D 05 ?? ?? ?? ?? 48 89 01 4C 89 71 18 4C 89 71 20 44 88 71 28",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "CDAL dlc-ids, written from the 3392-3462 images; Khione95's Character Creator 9.1.21 (Nexus 837) named the site"
+        },
+        {
+          "pattern": "48 8D 05 ?? ?? ?? ?? 48 89 01 4C 89 71 18 4C 89 71 20 44 88 71 28 4C 89 71 30 4C 89 71 38",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "The constructor that references SkinnedMeshObjectInfoContext installs this table at object+0 after the base table, then clears +0x18, +0x20, +0x28, +0x30 and +0x38. A second writer installs the same table.", "checked_builds": ["1.0.0.3663", "1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 809,
+      "name": "pa::AppearanceTableData::vftable",
+      "kind": "vtable",
+      "description": "Primary vtable of pa::AppearanceTableData, the character appearance table's data object (RTTI .?AVAppearanceTableData@pa@@, complete object locator offset 0). Found by RTTI on 2976/3392/3424/3446/3460/3462 (checked offline; no in-game validation). Its only code reference on 3462 is in the protector region, and the lea pattern around it is not unique, so this entry has the RTTI signature only. Character Creator 9.1.21 uses it to recognize the table object. See docs/research/CHARACTER_APPEARANCE.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVAppearanceTableData@pa@@",
+          "source": "CDAL dlc-ids (RTTI); Khione95's Character Creator 9.1.21 (Nexus 837) named the class"
+        },
+        {
+          "pattern": "rtti .?AVAppearanceTableData@pa@@",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {
+        "signature": 1,
+        "how": "MSVC RTTI for .?AVAppearanceTableData@pa@@ leads to one Complete Object Locator with offset zero and one vtable reference to that locator. The first vtable slot follows the locator pointer.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 810,
+      "name": "CameraSettings::sFloatValues",
+      "kind": "data",
+      "description": "Address of the first of three float settings that Character Creator 9.1.21 uses as camera settings (dereference none: the floats are at this address). Checked by offline disassembly and unique signature resolution on 2976/3392/3424/3446/3460/3462; no in-game validation. **Their meaning is not checked.** Each float is the value field (+0x38) of a pa::GlobalVariableFloat that a static initializer registers by a 32-bit name hash; the initializer also writes the same initial value to +0x3C. This ID's float has hash 0xBC3C4857, the float at ID+0xA0 has 0x9324B708 and the float at ID+0xF0 has 0xA37E58E1, and all three start at 1.0. The +0xA0 and +0xF0 distances were checked on all six builds through the three initializers. One function, with no strings or known IDs, reads all three with vmovss (0x1392450 on 3462). Treat them as plain floats; the distance, vertical and horizontal names the mod gives them are unverified. The signature reads the first initializer's store. See docs/research/CHARACTER_APPEARANCE.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462",
+      "signatures": [
+        {
+          "pattern": "41 B8 57 48 3C BC 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 90 48 8D 05 ?? ?? ?? ?? 48 89 05 ?? ?? ?? ?? C5 FA 10 05 ?? ?? ?? ?? C5 FA 11 05",
+          "ops": [
+            "add 41",
+            "rip 4 8"
+          ],
+          "source": "CDAL dlc-ids, written from the 2976-3462 images; Khione95's Character Creator 9.1.21 (Nexus 837) named the data"
+        },
+        {
+          "pattern": "41 B8 57 48 3C BC 48 8D 0D ?? ?? ?? ??",
+          "ops": [
+            "add 0x29",
+            "rip 4 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a bytes anchor for the stored address, checked by a second review (2026-11-21)"
+        }
+      ],
+      "game_code": {
+        "signature": 1,
+        "how": "Anchored from the stored address (bytes): Function 0x2BEA80 (3663) is a static initializer: it calls the registration routine with the 32-bit name hash 0xBC3C4857 (mov r8d, imm32) and the object at 0x71FAF20, writes the vtable, loads a float constant (1.0) and stores it with vmovss to object+0x38 (0x71FAF58) and +0x3C (0x71FAF5C), the pa::GlobalVariableFloat layout the contract describes. The signature is the hash-constant mov plus the lea that follows it. add 0x29 reaches the first vmovss store and rip 4 8 gives its target. The anchor is a unique game constant (the registration hash), not a fun",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 1097,
+      "name": "AppearanceTableDataAsyncLoadingTask::LoadTable",
+      "kind": "function",
+      "description": "Loads appearance-table XML and invokes AppearanceTable::ParseAppearance (ID 805). Its only direct caller found on each checked build is slot 5 of the RTTI-identified pa::AppearanceTableDataAsyncLoadingTask; that caller passes the same RCX. Thus the task class and load name are inferred from caller and behavior, not a recovered symbol for this entry. RCX is the task/context; it reads the table pointer at +0x10 and the file input at +0x28, calls XmlLoader::Load (ID 49), then passes the table and parsed storage to ID 805. It returns a success-like byte in AL; exact result semantics, ownership and calling thread are not established. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 08 E2 FF FF B8 F8 1E 00 00 E8 ?? ?? ?? ?? 48 2B E0",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w7)"
+        },
+        {
+          "pattern": "rtti .?AVAppearanceTableDataAsyncLoadingTask@pa@@",
+          "ops": [
+            "ptr 0x28",
+            "find_in_func E8 ?? ?? ?? ?? 88 5E 48 84 C0",
+            "rip 1 5",
+            "expect 48 89 4C 24 ?? 55 53 56 57 41 54 41 55 41 56 41 57"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Slot 5 of the RTTI-identified appearance-table async loading task calls this entry with RCX intact. It reads the task’s +0x10 table and +0x28 input, loads the XML, calls the appearance parser and produces a result tested in AL.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1098,
+      "name": "CharacterCustomizationController::SetMeshPart",
+      "kind": "function",
+      "description": "Validates and queues a customization mesh-part selection, then updates the controller's per-part byte array. RCX is the controller, DL the part index and R8B the requested selection. It skips part 7, checks an entry in the table at +0x128 and may map the selection through that entry; it passes {part, previous byte, selected byte} to CharacterCustomizationController::QueueMeshChange (ID 802) at controller+0xF8 and then writes the selected byte through [controller+0xA0]. The controller identity follows the established ID 802 caller and the shared layout; no method name was recovered. Return semantics, thread and safe use outside the barber context are not established. Checked offline on 3392/3424/3446/3460/3462/3479; no matching entry is established on 2976. No in-game validation.",
+      "seen_in": "1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 18 48 89 6C 24 20 57 48 83 EC 20 0F B6 EA 48 8B F9 41 0F B6 D8 40 80 FD 07 0F 84 ?? ?? ?? ?? 48 8B 41 60 4C 8B 48 08 33 C0 4D 85 C9 49 8D 49 D8 48 0F 44 C8 E8 ?? ?? ?? ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w7)"
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootBarberShop@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x440",
+            "find_in_func E8 ?? ?? ?? ?? 88 9F 5A 01 00 00 48 8B CF E8",
+            "rip 1 5",
+            "find_in_func E8 ?? ?? ?? ?? 48 8B 87 90 01 00 00 33 ED",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "The barber selection handler passes the controller and mesh selection to this entry. It skips part 7, uses the +0x128 mapping table, queues the part/previous/new record through controller+0xF8 and writes the selection through controller+0xA0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1146,
+      "name": "BarberShop::ApplySelectedMeshAndDecorations",
+      "kind": "function",
+      "description": "Updates mesh and decoration selections from barber UI records. RCX is the barber UI context and EDX is a selection value. It obtains a customization controller, chooses records from the UI tables, conditionally calls CharacterCustomizationController::SetMeshPart (1098), and for decoration records calls NormalizeDecoration and SetDecoration (801 and 800). On 3479 a caller is slot 136 of the RTTI-identified barber UI vtable (85). The name describes this observed path, not a recovered native method name. The meaning of the selection, return, ownership and safe thread are not established. Checked offline on 3392/3424/3446/3460/3462/3479; the 2976 equivalent is not established. No in-game validation.",
+      "seen_in": "1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "40 56 57 41 55 48 83 EC ?? 44 8B EA 48 8B F9 E8 ?? ?? ?? ?? 48 8B F0 48 85 C0 0F 84 ?? ?? ?? ?? 4C 8B 87 68 01 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w3)"
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootBarberShop@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x440",
+            "find_in_func E8 ?? ?? ?? ?? 88 9F 5A 01 00 00 48 8B CF E8",
+            "rip 1 5",
+            "expect 40 56 57 41 55 48 83 EC ?? 44 8B EA 48 8B F9 E8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Barber vtable slot 136 passes the UI context in RCX and a selection in EDX. The callee obtains the controller, chooses records using that selection and conditionally calls SetMeshPart or the NormalizeDecoration and SetDecoration pair.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1147,
+      "name": "BarberShop::BuildCustomizationEntries",
+      "kind": "function",
+      "description": "Builds barber customization UI entries. RCX is a UI context; the routine reads its +0x2BC value, obtains a scoped object, and proceeds only when the scope reports success. It hashes barber camera names using Hash::Bytes32 (1020), interns property names using pa::IndexedStringA::Intern (1101), and constructs entry records containing hair, eyebrow, tattoo and makeup labels/icons. The barber and entry-building names describe these observed strings and operations, not a recovered native method name. Entry ownership, the complete output and calling context remain unproven. Checked offline on 3392/3424/3446/3460/3462/3479; the 2976 equivalent is not established. No in-game validation.",
+      "seen_in": "1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "40 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? B8 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 2B E0 4C 8B F9 44 8B 81 BC 02 00 00 48 8D 95 ?? ?? ?? ?? E8 ?? ?? ?? ?? 90 80 BD ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? BA 13 00 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w3)"
+        },
+        {
+          "pattern": "BA 13 00 00 00 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 44 8B F0 89 85 ?? ?? ?? ?? BA 1E 00 00 00",
+          "ops": [
+            "add -0x46"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {
+        "signature": 1,
+        "how": "This UI function reads context+0x2BC and gates on the returned scope status before hashing dyeingcamera_barber, dyeingcamera_barber_bodytattoo and dyeingcamera_barber_facial. It interns hairBaseColor and constructs records using makeover icons such as ItemIcon_ItemGroup_makeup_Hair.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 1144,
+      "name": "CharacterCustomizationController::ApplyPendingPartChanges",
+      "kind": "function",
+      "description": "Internal character-customization change builder called by CharacterCustomizationController::Rebuild (ID 803) on 3392-3479. It checks the three pending-list counts at controller+0x98/+0xA8/+0xB8, obtains an appearance object via controller+0x60, builds part and material data, and passes a result to Appearance::NaturalPipeline (ID 78). Its body references the strings CharacterPartController* and PreloadMaterialParameterList. The equivalent 2976 body has the same pending-list checks and resource strings, but its caller is not identified as ID 803. Native method name, object ownership, input/output lifetimes and thread are not established. Checked offline on all seven images; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 E1 48 81 EC F8 00 00 00 49 8B F0 4C 89 45 DF 48 8B F9 45 33 FF 44 89 7C 24 28 48 8B 41 60 48 85 C0 75 ?? 41 8B CF EB ?? 48 8B 40 08 48 8D 48 D8 48 85 C0 49 0F 44 CF E8 ?? ?? ?? ?? 4C 8B F0 48 89 45 FF 48 85 C0 0F 84 ?? ?? ?? ?? 83 BF 98 00 00 00 00 75 ?? 83 BF A8 00 00 00 00 75 ?? 83 BF B8 00 00 00 00 0F 84 ?? ?? ?? ?? 48 8B 0E 48 85 C9 74 ?? 80 79 15 01 74 ?? 48 8B 58 78 48 85 DB 74",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w2)"
+        },
+        {
+          "pattern": "4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 F8 48 81 EC 08 01 00 00 4D 8B F0 4C 89 45 C8 48 8B F9 45 33 E4 41 8B F4 44 89 64 24 48 48 8B 41 60 48 85 C0 75 ?? 41 8B CC EB ?? 48 8B 40 08 48 8D 48 D8 48 85 C0 49 0F 44 CC E8 ?? ?? ?? ?? 4C 8B F8 48 89 45 E8 48 85 C0 0F 84 ?? ?? ?? ?? 83 BF 98 00 00 00 00 75 ?? 83 BF A8 00 00 00 00 75 ?? 83 BF B8 00 00 00 00 0F 84 ?? ?? ?? ?? 49 8B 0E 48 85 C9 74 ?? 80 79 15 01 74 ?? 48 8B 58 78 48",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w2)"
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootBarberShop@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0xA0",
+            "find_in_func E8 ?? ?? ?? ?? 90 48 8B 5C 24 ?? 48 8B 03 33 D2",
+            "rip 1 5",
+            "add 0x139",
+            "expect E8 ?? ?? ?? ?? 90 48 8D 4D ?? E8 ?? ?? ?? ?? 90",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Rebuild calls this builder with the controller and stack change-set storage. It checks the +0x98/+0xA8/+0xB8 counts and obtains appearance through +0x60, then references CharacterPartController* and PreloadMaterialParameterList as it builds its part/material data.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

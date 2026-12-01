@@ -1,0 +1,50 @@
+{
+  "name": "Crimson FastLoad",
+  "author": "Ratrider",
+  "nexus": "https://www.nexusmods.com/crimsondesert/mods/3768",
+  "features": [
+    {
+      "name": "Fast startup, save and travel loading",
+      "core": true,
+      "ids": [
+        "Game::Update",
+        "ClientEquipment::Equip",
+        "ClientEquipment::Unequip",
+        "WorldSystem::sInstance",
+        "WorldSystem::sInstance_Read",
+        "pa::ClientUserActor::vftable",
+        "RootTitle::Tick",
+        "RootTitle::OnAction",
+        "RootTitle::vftable",
+        "RootTitle::sMode",
+        "LoadingManager::QueueRequest",
+        "SaveGame::LoadLatest",
+        "SaveGame::LoadSlot",
+        "SaveGame::LoadLatest_LoadSlotCall",
+        "SaveGame::LoadSlot_QueueCall",
+        "SaveGame::sUnavailableError",
+        "SaveGame::sUnavailableError_Read",
+        "Movie::Open",
+        "Movie::Open_WriteCall",
+        "Travel::QueueCall1",
+        "Travel::QueueCall2",
+        "Travel::QueueCall3",
+        "Travel::QueueCall4",
+        "Travel::QueueCall5",
+        "Travel::QueueCall6",
+        "Travel::QueueCall7"
+      ]
+    },
+    {
+      "name": "Render scale and frame generation during loading",
+      "ids": [
+        "RenderScale::Calculate",
+        "RenderScale::Apply",
+        "RenderScale::Apply_CalculateCall",
+        "RenderDevice::SetResolutionScale",
+        "RenderScale::sScaleTable",
+        "FrameGeneration::Configure_Call"
+      ]
+    }
+  ]
+}

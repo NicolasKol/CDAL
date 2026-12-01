@@ -1,0 +1,159 @@
+{
+  "symbols": [
+    {
+      "id": 4002,
+      "name": "BossRushPlay::RoundLimitCompare",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Three-byte cmp ecx,r9d in the Win branch. Before execution, ECX is owner’s +0x130 value incremented by one; R9D is owner’s +0x134 limit; R10 is the owner and R11 the Play phase. The comparison’s unsigned flags select the next-battle or reward phase and corresponding event name. The incremented count is stored immediately afterward. Not established: thread, owner lifetime, intended count indexing, or safe modification of the decision. Preserve flags and native ordering. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVMiniGamePhaseData_BossRush_Play@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x48",
+            "add 0x84",
+            "expect 41 3B C9"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): cmp ecx,r9d at Play slot 9 +0x84: ECX=[owner+0x130]+1, R9D=[owner+0x134], stored back just after; cmovae picks phase+0x20 vs +0x10.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4003,
+      "name": "MiniGamePhaseData_BossRush_Lose::HandleNamedEvent",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the Lose phase; RDX is the native name holder. For the exact ASCII name Battle, copies phase+0x10 into owner+0x98, with owner read from phase+8. Other names leave that selection unchanged. No meaningful return value is established. Not established: thread, phase lifetime, retry eligibility, and eventual transition completion. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVMiniGamePhaseData_BossRush_Lose@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x48",
+            "expect 48 8B 02 4C 8B C1 4C 8B 49 08 48 8B 10 48 85 D2 74 39 80"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVMiniGamePhaseData_BossRush_Lose@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x48",
+            "expect 48 8B 02 4C 8B C1 4C 8B 49 08"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Lose slot 9: compares the name with 7-byte 'Battle' and copies phase+0x10 to owner+0x98.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4004,
+      "name": "MiniGamePhaseData_BossRush_Play::HandleNamedEvent",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the Play phase; RDX is the native name holder described above. On Win, increments owner u32 +0x130, compares the new value unsigned against owner+0x134, selects phase+0x10 below the limit or phase+0x20 at/above it, and stores that pointer to owner+0x98. Sends Next or Reward through a native helper. On Lose, stores phase+0x18 to owner+0x98. No meaningful return value is established. Not established: thread, lifetime, event uniqueness, and whether receipt of Win independently proves an authoritative kill. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVMiniGamePhaseData_BossRush_Play@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x48",
+            "expect 48 83 EC 28 48 8B 02 4C 8B D9 4C 8B 51 08 4C 8B 00 4D 85"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVMiniGamePhaseData_BossRush_Play@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x48",
+            "expect 48 83 EC 28 48 8B 02 4C 8B D9"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Play slot 9: 'Win' increments owner+0x130, compares with +0x134, selects phase+0x10 or +0x20 into owner+0x98 and tail-calls a sender; 'Lose' stores phase+0x18.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4005,
+      "name": "MiniGamePhaseData_BossRush_Ready::HandleEvent",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX Ready phase, RDX event-string wrapper; the character pointer is reached by two qword dereferences from RDX. \"Spawn\" calls owner virtuals +0x68, +0x58 and +0x60, then sets phase+0x18 to 1. \"Battle\" copies phase+0x10 into owner+0x98, selecting the next phase. Other strings leave these fields unchanged. No meaningful scalar return is established. Not established: event producer/thread, meanings and side effects of the three owner virtuals, phase lifetime. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVMiniGamePhaseData_BossRush_Ready@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x48",
+            "expect 40 53 48 83 EC 20 48 8B 02 48 8B D9 4C 8B 00 4D 85 C0 0F"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVMiniGamePhaseData_BossRush_Ready@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x48",
+            "expect 40 53 48 83 EC 20 48 8B 02"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Ready slot 9: 'Spawn' calls owner virtuals +0x68,+0x58,+0x60 then sets phase+0x18=1; 'Battle' copies phase+0x10 to owner+0x98.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4006,
+      "name": "MiniGamePhaseData_BossRush_Ready::PollSpawnReadiness",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the Ready phase; phase+8 is its owner. When phase byte +0x18 is set and owner virtual +0x100 returns nonzero, resolves an actor through owner+0x88. If that scope is valid, copies actor’s u32 key +0x60 to owner+0x70. Clears phase+0x18 after the readiness branch, including when actor resolution fails. No meaningful return value is established. Not established: thread, owner/actor lifetime, and whether the key identifies the controlled player in every mode. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVMiniGamePhaseData_BossRush_Ready@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 40 53 48 83 EC 40 48 8B D9 80 79 18 00 74 57 48 8B 49 08"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVMiniGamePhaseData_BossRush_Ready@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 40 53 48 83 EC 40 48 8B D9"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Ready slot 2: when phase byte +0x18 is set and owner virtual +0x100 is nonzero, copies the actor key [+0x60] to owner+0x70; clears +0x18.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4007,
+      "name": "MiniGamePhaseData_BossRush_Reward::HandleEvent",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX Reward phase, RDX event-string wrapper. On exact \"Reward\", takes the last dword from owner’s array at +0x110/count +0x118, or 0xFFFFFFFF when empty. Calls the native follow-up wrapper with RDX=owner+0x88 pointee, R8B=1, R9D=owner+0x70, and outgoing stack values 1, 0 and that last dword. No meaningful scalar return is established. Not established: full meanings of the array and flags, request success, actual reward grant, thread and lifetime. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVMiniGamePhaseData_BossRush_Reward@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x48",
+            "expect 48 83 EC 48 48 8B 02 4C 8B 51 08 48 8B 08 48 85 C9 74 77"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVMiniGamePhaseData_BossRush_Reward@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x48",
+            "expect 48 83 EC 48 48 8B 02"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Reward slot 9: takes the last dword of owner array +0x110 (count +0x118), R9D=owner+0x70, calls the follow-up wrapper.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

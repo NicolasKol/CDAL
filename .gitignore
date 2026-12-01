@@ -1,0 +1,25 @@
+/build*/
+/dist/
+/out/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.vs/
+*.dmp
+*.cddump
+# Third-party mod downloads (the mod watcher on the maintainer's PC): never committed
+/asi-mods/
+/dumps/
+
+# Local work folder: patch-watch logs and scratch files
+/.work/
+
+# Rust (cargo) build output
+/target/
+# Tauri build-staged BSX resources (copied from bsx/lua/ and build/ at compile time)
+/studio/app/src-tauri/resources/
+
+# Local AI agent state and code-graph caches
+/.claude/
+/.code-review-graph/
+/memory/

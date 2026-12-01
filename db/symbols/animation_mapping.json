@@ -1,0 +1,82 @@
+{
+  "symbols": [
+    {
+      "id": 1184,
+      "name": "ActionChartPackage::LoadBinary",
+      "kind": "function",
+      "description": "Loads an action-chart package binary. The game's diagnostic names ActionChartPackage and the function constructs an actionchart/bin path, opens its bytes through a supplied file interface, then iterates entries and calls AnimationInfo::ReadBinary (1186). The 3479 path uses EnginePath::ConstructNormalized (1014); its file source and object lifetimes remain native requirements. This identifies the binary-loading routine, not a particular vehicle or speed policy. Static evidence only; no complete callable prototype or in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 08 F7 FF FF 48 81 EC F8 09 00 00 4C 8B EA 4C 8B F9 E8 ?? ?? ?? ?? C6 45 D0 00 33 D2 41 B8 03 01 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w8)"
+        },
+        {
+          "pattern": "4C 89 44 24 18 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 08 F7 FF FF 48 81 EC F8 09 00 00 4D 8B F0 4C 8B EA 4C 8B E1 E8 ?? ?? ?? ?? C6 45 D0 00 33 D2 41 B8 03 01 00 00 48 8D 4D D1",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w8)"
+        },
+        {"pattern": "48 8D 3D ?? ?? ?? ?? 48 8D 05 ?? ?? ?? ?? 40 38 35 ?? ?? ?? ?? 48 0F 44 F8 65 48 8B 04 25", "ops": ["add -0x56", "expect 4C 89 44 24 ?? 48 89 4C 24 ?? 55 53 56 57 41 54"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "On both builds, the function formats actionchart/bin__/<name>.paac, passes the path and an output buffer to vtable slot +0x40 of the file interface supplied in R8, and reports \"ActionChartPackage ???? ?? ??\" when that call fails. It uses the returned bytes to drive a count-controlled loop that calls 1186 at 0x21C15AF on 3663 and 0x21C31CF on 3732.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1186,
+      "name": "AnimationInfo::ReadBinary",
+      "kind": "function",
+      "description": "Reads one AnimationInfo record from a bounded binary cursor during ActionChartPackage::LoadBinary (1184). The native diagnostics identify AnimationInfo fields including animationSpeedInfoArray, moveSpeedInfoArray, onHitEventInfoArray and frameEventInstanceBuffer. The routine initializes output state, advances and bounds-checks cursor offsets, and returns a success or failure byte. The fixed initial block is 0x9C bytes on 2976 and 0xA8 on 3479; object and record layouts are build-dependent. This is not a vehicle-specific speed setter. Static evidence only; native buffer lifetimes and the full callable prototype are not established, and there is no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 18 48 89 54 24 10 55 56 57 48 83 EC 70 48 8B 41 20 33 ED 48 89 29 48 8B F1 89 69 08 49 8B D9 49 8B F8 40 88 68 08 48 89 28 48 8B 41 30 89 68 08 48 89 28 89 68 10 48 89 68 18 89 69 0C",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w8)"
+        },
+        {
+          "pattern": "48 89 5C 24 18 48 89 54 24 10 55 56 57 48 83 EC 70 48 8B 41 20 33 ED 48 89 29 48 8B F1 89 69 08 49 8B D9 49 8B F8 40 88 68 08 48 89 28 89 69 0C 48 89 69 28 48 89 69 10 48 89 69 18 48 83 C1 30 E8 ?? ?? ?? ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w8)"
+        },
+        {"pattern": "4C 8B CB 4C 8D 44 24 ?? 48 8B 12 E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 48 8D 8B 48 02 00 00", "ops": ["add 0xB", "rip 1 5", "expect 48 89 5C 24 ?? 48 89 54 24 ?? 55 56 57 48 83 EC ?? 48 8B 41 20"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The package loader passes the per-record output in RCX and a bounded cursor in R8, then tests AL after the call. The callee initializes that output, checks the cursor offset at +0x14 against the length at +0x10 before advancing over the 0xA8-byte initial block on both builds, and returns AL=1 on success or AL=0 after native AnimationInfo diagnostics naming animationSpeedInfoArray, moveSpeedInfoArray, onHitEventInfoArray, and _frameEventInstanceBuffer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1187,
+      "name": "PoseModifierAimIK::Update",
+      "kind": "function",
+      "description": "Function in primary vtable slot +0x2D0 of pa::engineScript::PoseModifierAimIK. The RTTI class identifies the aim inverse-kinematics pose modifier; its update role is inferred from the method advancing scalar state and processing pose-related entries. On 3479 the method checks an object pointer at +0x50, updates a float at +0x58 and manages an entry list at +0x98. The 2976 method uses the same vtable slot but has a different body; layout and call context are not guaranteed across builds. No complete callable prototype, game-thread contract or in-game validation is claimed.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPoseModifierAimIK@engineScript@pa@@",
+          "ops": [
+            "ptr 0x2d0"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w8)"
+        },
+        {
+          "pattern": "4C 8B DC 49 89 5B 10 49 89 6B 18 49 89 73 20 57 41 54 41 55 41 56 41 57 48 81 EC 90 00 00 00 C4 C1 78 29 73 C8 C5 F8 29 7C 24 70 C4 41 78 29 43 A8 C4 41 78 29 4B 98 C4 41 78 29 53 88 4D 8B F1 C5 78 28 D1",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w8)"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 48 89 78 20 41 54 41 56 41 57 48 81 EC 90 00 00 00 C5 F8 29 70 D8 C5 F8 29 78 C8 C5 78 29 40 B8 C5 78 29 48 A8 C5 78 29 50 98 49 8B E9 C5 78 28 C9 48 8B F9",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w8)"
+        },
+        {
+          "pattern": "rtti .?AVPoseModifierAimIK@engineScript@pa@@",
+          "ops": [
+            "ptr 0x2D0",
+            "find_in_func 48 8B F9 48 83 79 50 00 75 ?? 49 8B D1 E8 ?? ?? ?? ?? 84 C0",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The primary RTTI vtable for pa::engineScript::PoseModifierAimIK (0x5B122B0 on 3663 and 0x5B17568 on 3732) points to this function at slot +0x2D0. The method checks the object pointer at this+0x50, adds the XMM1 scalar to the float at this+0x58, and manages and iterates pose entries in the list at this+0x98 on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

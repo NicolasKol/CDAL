@@ -1,0 +1,8 @@
+{
+  "name": "Cozy Life-Skill QoL",
+  "version": "1.0.0",
+  "author": "BSX Example",
+  "lua_api": 7,
+  "changes": true,
+  "uses": ["ui", "server_commands"]
+}

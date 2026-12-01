@@ -1,0 +1,111 @@
+{
+  "symbols": [
+    {
+      "id": 1550,
+      "name": "Duo::ObservedRngStateGetter",
+      "kind": "function",
+      "description": "Thread-local RNG-state getter called by MiniGamePhaseData_SeotdaDeal::Slot2 (1136). The checked first two calls at 1136+0x112 and +0x266 return the state pointer in RAX; each following instruction starts imul edx, dword [rax], 0x343FD. Other callers also use the getter; the descriptive Duo name does not imply exclusivity. Full prototype, native lifetime and a safe card mutation contract are not established. The entry and both call destinations were checked offline on seven builds; no gameplay validation. See bsx/lua/recipes/r3-stacks.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 10 F8 FF FF 48 81 EC F0 08 00 00 48 8B D9 45 33 FF 44 89 7C 24 58",
+          "ops": [
+            "add 274",
+            "expect E8 ?? ?? ?? ?? 69 10 FD 43 03 00",
+            "call",
+            "expect 48 89 5C 24 08 57 48 83 EC 20 65 48 8B 04 25 58 00 00 00 48 8B 38 B8 ?? ?? ?? ?? 80 3C 38 00"
+          ],
+          "source": "g3-stacks: unique deal function, first direct RNG call and target entry across seven images."
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 57 48 83 EC ?? 65 48 8B 04 25 58 00 00 00 48 8B 38 B8 B8 43 00 00",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVMiniGamePhaseData_SeotdaDeal@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func 41 8B 5E 08 85 DB 75 ?? 33 D2 EB ?? E8 ?? ?? ?? ?? 69 10 FD 43 03 00 81 C2 C3 9E 26 00 69 CA FD 43 03 00 81 C1 C3 9E 26 00 89 08",
+            "add 0xC",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 57 48 83 EC ?? 65 48 8B 04 25 58 00 00 00 48 8B 38"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "On both builds, RTTI identifies MiniGamePhaseData_SeotdaDeal slot 2, which references the game's 'gimmick_minigame_seotda_deal%#' string and calls the same exception-table function entry at slot entry +0x112 and +0x266. That getter loads the thread-local block through GS:[0x58] and returns its +0x4AA8 state pointer in RAX, which both callers read and update using the 0x343FD multiplier and 0x269EC3 increment.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1551,
+      "name": "Duo::RngCallerOneReturn",
+      "kind": "code",
+      "description": "Return-address marker immediately after the first RNG-state call inside MiniGamePhaseData_SeotdaDeal::Slot2 (1136), at 1136+0x117 on all seven checked images. Instruction bytes are 69 10 FD 43 03 00: imul edx, dword [rax], 0x343FD, with RAX the returned RNG-state pointer. Offline evidence only; see bsx/lua/recipes/r3-stacks.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 10 F8 FF FF 48 81 EC F0 08 00 00 48 8B D9 45 33 FF 44 89 7C 24 58",
+          "ops": [
+            "add 279",
+            "expect 69 10 FD 43 03 00 81 C2 C3 9E 26 00"
+          ],
+          "source": "g3-stacks: unique deal function and checked first RNG continuation across seven images."
+        },
+        {
+          "pattern": "rtti .?AVMiniGamePhaseData_SeotdaDeal@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x117",
+            "expect 69 10 FD 43 03 00"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVMiniGamePhaseData_SeotdaDeal@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func 41 8B 5E 08 85 DB 75 ?? 33 D2 EB ?? E8 ?? ?? ?? ?? 69 10 FD 43 03 00 81 C2 C3 9E 26 00 69 CA FD 43 03 00 81 C1 C3 9E 26 00 89 08",
+            "add 0x11"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "In MiniGamePhaseData_SeotdaDeal slot 2, the first state-getter call follows the nonzero check on the count loaded from [R14+8]. Its five-byte CALL begins at slot entry +0x112 on both builds, and +0x117 is the immediately following instruction, imul edx, dword ptr [rax], 0x343FD.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1552,
+      "name": "Duo::RngCallerTwoReturn",
+      "kind": "code",
+      "description": "Return-address marker immediately after the second RNG-state call inside MiniGamePhaseData_SeotdaDeal::Slot2 (1136), at 1136+0x26B on all seven checked images. Instruction bytes are 69 10 FD 43 03 00: imul edx, dword [rax], 0x343FD, with RAX the returned RNG-state pointer. Offline evidence only; see bsx/lua/recipes/r3-stacks.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 10 F8 FF FF 48 81 EC F0 08 00 00 48 8B D9 45 33 FF 44 89 7C 24 58",
+          "ops": [
+            "add 619",
+            "expect 69 10 FD 43 03 00 81 C2 C3 9E 26 00"
+          ],
+          "source": "g3-stacks: unique deal function and checked second RNG continuation across seven images."
+        },
+        {
+          "pattern": "rtti .?AVMiniGamePhaseData_SeotdaDeal@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x26B",
+            "expect 69 10 FD 43 03 00"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVMiniGamePhaseData_SeotdaDeal@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func 41 8B 9E 48 01 00 00 85 DB 75 ?? 33 D2 EB ?? E8 ?? ?? ?? ?? 69 10 FD 43 03 00 81 C2 C3 9E 26 00 69 CA FD 43 03 00 81 C1 C3 9E 26 00 89 08",
+            "add 0x14"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "In MiniGamePhaseData_SeotdaDeal slot 2, the second state-getter call follows the nonzero check on the count loaded from [R14+0x148]. Its five-byte CALL begins at slot entry +0x266 on both builds, and +0x26B is the immediately following instruction, imul edx, dword ptr [rax], 0x343FD.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

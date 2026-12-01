@@ -1,0 +1,57 @@
+name: Request an ID
+description: Ask for a game address your mod needs that CDAL doesn't have yet
+labels: ["id request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check `include/cdal/ids.hpp` first: the address may already have an ID under another name.
+        Fill in what you know. A byte pattern you already use, or the address on the current game version, is enough; the maintainers write and test the signature.
+  - type: textarea
+    id: what
+    attributes:
+      label: What the address is
+      description: What the game does there and what your mod does with it. For example "the function that applies fall damage; I hook it to scale the damage".
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - function (a function's first byte, to call or hook it)
+        - code (an instruction inside a function, for a mid-function hook or a byte patch)
+        - data (a global variable, often a pointer to a manager object)
+        - vtable (a class's virtual function table)
+        - offset (a number, usually a field offset inside a struct)
+        - not sure
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game version
+      description: The version you found the address on, from the main menu, e.g. 2.03.02.
+    validations:
+      required: true
+  - type: textarea
+    id: pattern
+    attributes:
+      label: Your byte pattern (if you have one)
+      description: The AOB pattern your mod scans for, with ?? for wildcards, and how you get from the match to the address (e.g. "+3, then follow the rip-relative offset").
+      render: text
+  - type: input
+    id: rva
+    attributes:
+      label: Address on that game version (if you have it)
+      description: As an offset from the start of CrimsonDesert.exe, e.g. 0x1A2B3C0. Not an absolute address.
+  - type: input
+    id: mod
+    attributes:
+      label: Your mod
+      description: Its name, and a link if it is public. The signature's source credits it.
+  - type: textarea
+    id: tool_output
+    attributes:
+      label: Output of the ID request tool (if you ran it)
+      description: Paste everything the tool printed, unchanged (it is already on your clipboard). It already contains a checked signature, which makes this request quick to accept.

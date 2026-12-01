@@ -1,0 +1,399 @@
+{
+  "symbols": [
+    {
+      "id": 3350,
+      "name": "pa::gameClientScript::PlayerCameraMode::vftable",
+      "kind": "vtable",
+      "description": "vtable of the base player camera mode class (RTTI .?AVPlayerCameraMode@gameClientScript@pa@@, base pa::IPlayerCameraMode). PlayerCameraMode holds the per-mode camera logic; the player camera picks one subclass per situation (TPS, aim, lock-on, cinematic lock-on, black hole, fixed, animation). 16 slots on 1.0.0.3576 and 1.0.0.3663. Its slot 4 is ID 3356, which the TPS, aim, black hole and cinematic lock-on modes inherit.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPlayerCameraMode@gameClientScript@pa@@",
+          "source": "CDAL, from the game's RTTI on 1.0.0.3576 and 1.0.0.3663, checked by disassembly"
+        }
+      ],
+      "found_by": "cdal",
+      "game_code": {
+        "signature": 0,
+        "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RTTI vtable of gameClientScript::PlayerCameraMode.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 3351,
+      "name": "pa::gameClientScript::PlayerCameraTPSMode::vftable",
+      "kind": "vtable",
+      "description": "vtable of the third-person (TPS) player camera mode, a PlayerCameraMode (ID 3350). Slot 2 is ID 3357; slot 4 is the inherited ID 3356. Used by Kaehotic Creations - Gilded Compass Purpose (byte pattern; its author's report gave the 1.0.0.3576 addresses, which these signatures match).",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPlayerCameraTPSMode@gameClientScript@pa@@",
+          "source": "CDAL, from the game's RTTI on 1.0.0.3576 and 1.0.0.3663, checked by disassembly"
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RTTI vtable of gameClientScript::PlayerCameraTPSMode.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 3352,
+      "name": "pa::gameClientScript::PlayerCameraTwoTargetLockOnMode::vftable",
+      "kind": "vtable",
+      "description": "vtable of the two-target lock-on player camera mode, a PlayerCameraMode (ID 3350). Slot 4 is its own (ID 3358, a jump to ID 3359). Used by Kaehotic Creations - Gilded Compass Purpose (byte pattern; its author's report gave the 1.0.0.3576 addresses, which these signatures match).",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPlayerCameraTwoTargetLockOnMode@gameClientScript@pa@@",
+          "source": "CDAL, from the game's RTTI on 1.0.0.3576 and 1.0.0.3663, checked by disassembly"
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RTTI vtable of gameClientScript::PlayerCameraTwoTargetLockOnMode.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 3353,
+      "name": "pa::gameClientScript::PlayerCameraAimMode::vftable",
+      "kind": "vtable",
+      "description": "vtable of the aiming player camera mode, a PlayerCameraMode (ID 3350). Slot 4 is the inherited ID 3356. Used by Kaehotic Creations - Gilded Compass Purpose (byte pattern; its author's report gave the 1.0.0.3576 addresses, which these signatures match).",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPlayerCameraAimMode@gameClientScript@pa@@",
+          "source": "CDAL, from the game's RTTI on 1.0.0.3576 and 1.0.0.3663, checked by disassembly"
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RTTI vtable of gameClientScript::PlayerCameraAimMode.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 3354,
+      "name": "pa::gameClientScript::PlayerCameraBlackHoleMode::vftable",
+      "kind": "vtable",
+      "description": "vtable of the black hole player camera mode, a PlayerCameraMode (ID 3350). Slot 4 is the inherited ID 3356. Used by Kaehotic Creations - Gilded Compass Purpose (byte pattern; its author's report gave the 1.0.0.3576 addresses, which these signatures match).",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPlayerCameraBlackHoleMode@gameClientScript@pa@@",
+          "source": "CDAL, from the game's RTTI on 1.0.0.3576 and 1.0.0.3663, checked by disassembly"
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RTTI vtable of gameClientScript::PlayerCameraBlackHoleMode.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 3355,
+      "name": "pa::gameClientScript::PlayerCameraCinematicLockOnMode::vftable",
+      "kind": "vtable",
+      "description": "vtable of the cinematic lock-on player camera mode, a PlayerCameraMode (ID 3350). Slot 4 is the inherited ID 3356. Used by Kaehotic Creations - Gilded Compass Purpose (byte pattern; its author's report gave the 1.0.0.3576 addresses, which these signatures match).",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPlayerCameraCinematicLockOnMode@gameClientScript@pa@@",
+          "source": "CDAL, from the game's RTTI on 1.0.0.3576 and 1.0.0.3663, checked by disassembly"
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RTTI vtable of gameClientScript::PlayerCameraCinematicLockOnMode.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 3356,
+      "name": "PlayerCameraMode::Slot4",
+      "kind": "function",
+      "description": "Slot 4 (+0x20) of the base PlayerCameraMode vtable (ID 3350); slot 5 (+0x28) on 1.0.0.3840: the camera mode's pose update. RCX = the mode object. It calls 0x1399DB0 (1.0.0.3576), takes a float from [RCX+0x214] when byte [RCX+0x210] is set (otherwise from the controlled character), builds the camera parameters through ID 1066 Camera::BuildParameterSnapshot from [RCX+8], calls the mode's own slot 13 (+0x68) and stores the result at [RCX+0x158..0x160]. The TPS (3351), aim (3353), black hole (3354) and cinematic lock-on (3355) tables hold this same function, so a hook here runs for all of them: compare [RCX] with their vtables to tell them apart. Offsets from 1.0.0.3576; same first 16 bytes on 1.0.0.3663. Address and register reading only: no prototype, calling thread or in-game check. Used by Kaehotic Creations - Gilded Compass Purpose (byte pattern; its author's report gave the 1.0.0.3576 addresses, which these signatures match).",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 57 48 81 EC ?? ?? ?? ?? 48 8B D9 E8 ?? ?? ?? ?? 80 BB 10 02 00 00 00",
+          "ops": [],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "rtti .?AVPlayerCameraMode@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x28",
+            "expect 48 89 5C 24 08 57 48 81 EC D0 00 00 00 48 8B D9"
+          ],
+          "source": "CDAL, from the game's RTTI on 1.0.0.3576 and 1.0.0.3663, checked by disassembly; slot moved by cdal auto-repair on 1.0.0.3840 (ptr 0x20 -> ptr 0x28)"
+        }
+      ],
+      "game_code": {
+        "signature": 1,
+        "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 4 of the base PlayerCameraMode vtable; TPS, aim, black-hole and cinematic lock-on vtables hold the same function.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 3357,
+      "name": "PlayerCameraTPSMode::Slot2",
+      "kind": "function",
+      "description": "Slot 2 (+0x10) of the TPS camera mode vtable (ID 3351), only in this table: the third-person camera's per-frame rotation update. RCX = the mode object, XMM1 = a float kept for later in the function (likely the frame time; not checked). It adds the pending yaw and pitch input at [RCX+0x358] and [RCX+0x35C] to the yaw at [RCX+0x1E4] and the pitch at [RCX+0x1E8], wraps them, and clamps the pitch to about +-1.569 radians, then goes on to the controlled character's camera data. Offsets from 1.0.0.3576; same first 16 bytes on 1.0.0.3663. Address and register reading only: no prototype, calling thread or in-game check. Used by Kaehotic Creations - Gilded Compass Purpose (byte pattern; its author's report gave the 1.0.0.3576 addresses, which these signatures match).",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 08 57 48 81 EC ?? ?? ?? ?? C5 FA 10 81 58 03 00 00",
+          "ops": [],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "rtti .?AVPlayerCameraTPSMode@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x18",
+            "expect 48 8B C4 48 89 58 08 57 48 81 EC D0 00 00 00"
+          ],
+          "source": "CDAL, from the game's RTTI on 1.0.0.3576 and 1.0.0.3663, checked by disassembly; slot moved by cdal auto-repair on 1.0.0.3840 (ptr 0x10 -> ptr 0x18)"
+        }
+      ],
+      "game_code": {
+        "signature": 1,
+        "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 2 of the PlayerCameraTPSMode vtable, only in that table.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 3358,
+      "name": "PlayerCameraTwoTargetLockOnMode::Slot4",
+      "kind": "function",
+      "description": "Slot 4 (+0x20) of the two-target lock-on camera mode vtable (ID 3352), as the vtable holds it: a 5-byte jmp into the game's protected code, where the function itself is (ID 3359). The bytes after the jmp are not code. Hook ID 3359, not this stub: the jump's target changes with every build, so a check of this stub's bytes always fails on a new build. Used by Kaehotic Creations - Gilded Compass Purpose (byte pattern; its author's report gave the 1.0.0.3576 addresses, which these signatures match). 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): on 1.0.0.3840 it moved from slot 4 to slot 5 (+0x28), the same shift as 3356; it is still a jmp to ID 3359 (0xAA6A190). Slot 4 (+0x20) is now the shared 'ret 0' stub 0x3B26F0.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPlayerCameraTwoTargetLockOnMode@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x20",
+            "expect E9"
+          ],
+          "source": "CDAL, from the game's RTTI on 1.0.0.3576 and 1.0.0.3663, checked by disassembly"
+        },
+        {
+          "pattern": "rtti .?AVPlayerCameraTwoTargetLockOnMode@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x28",
+            "expect E9 CB DF 5F 09"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: an independent RE pass, checked again with diff-query on 1.0.0.3732 and 1.0.0.3840 (2026-11-28)"
+        },
+        {
+          "pattern": "rtti .?AVPlayerCameraTwoTargetLockOnMode@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x28",
+            "expect E9"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3850: slot 5 (+0x28) of the vtable, a jmp stub whose target changes per build; vtable-diff pairs 0x146C1C0 with 0x146C0B0 and test-sig gives both on 1.0.0.3840 and 1.0.0.3850 (2026-11-30)"
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 4 of the TwoTargetLockOn vtable is a 5-byte jmp stub (E9) into protected code.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 3359,
+      "name": "PlayerCameraTwoTargetLockOnMode::Slot4_Body",
+      "kind": "function",
+      "description": "The two-target lock-on camera mode's own pose update: the function that slot 4 of its vtable (ID 3352) reaches through the jmp stub ID 3358. It lives in the protector's section, outside the normal code. RCX = the mode object. Like ID 3356 it first calls 0x1399DB0 (1.0.0.3576); it then works out a blend factor from the pitch at [RCX+0x1E8] (against 1.5708), [RCX+0x274] and [RCX+0xCC], multiplies the offsets at [RCX+0x158..0x160] by it and adds them to the vector at [RCX+0x174]. Offsets from 1.0.0.3576; same first 16 bytes on 1.0.0.3663. Address and register reading only: no prototype, calling thread or in-game check. Used by Kaehotic Creations - Gilded Compass Purpose (byte pattern; its author's report gave the 1.0.0.3576 addresses, which these signatures match). On 1.0.0.3840 the vtable has 17 slots; the pose update is slot 5 (+0x28), prologue now mov rax,rsp; saves rbx/rbp/rsi/rdi",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPlayerCameraTwoTargetLockOnMode@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x28",
+            "call",
+            "expect 48 89 E0 48 89 58 08 48 89 68 10"
+          ],
+          "source": "the vtable gained a slot on 1.0.0.3840: old slot 4 is slot 5 (+0x28) through the jmp stub; body shows the 1.5708 pitch compare and [+0x1E8],[+0x274],[+0xCC],[+0x158..0x160],[+0x174] reads as before"
+        },
+        {
+          "pattern": "rtti .?AVPlayerCameraTwoTargetLockOnMode@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x20",
+            "call",
+            "expect 40 53 48 83 EC 70 C5 F8 29 74 24 60"
+          ],
+          "source": "CDAL, from the game's RTTI on 1.0.0.3576 and 1.0.0.3663, checked by disassembly"
+        },
+        {
+          "pattern": "rtti .?AVPlayerCameraTwoTargetLockOnMode@gameClientScript@pa@@",
+          "ops": [
+            "ptr 0x20",
+            "call",
+            "expect 40 53 48 83 EC 70 C5 F8 29 74 24 60 C5 F8 29 7C"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {
+        "signature": 2,
+        "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Target of the slot 4 jmp stub: calls the base slot-4 helper first, then reads [rbx+8]+0xB1 and blends offsets; prologue identical on both builds (push rbx; sub rsp,0x70; 5 vmovaps saves).",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 3360,
+      "name": "pa::uiCommonScript::UIGamePlayControlCommon_MiniMapIcon::vftable",
+      "kind": "vtable",
+      "description": "vtable of one icon on the minimap (RTTI .?AVUIGamePlayControlCommon_MiniMapIcon@uiCommonScript@pa@@, base UIGamePlayControlCommon_MapIcon), 171 slots. Its parent control is the minimap, ID 1904. Used by Kaehotic Creations - Gilded Compass Purpose (byte pattern; its author's report gave the 1.0.0.3576 addresses, which these signatures match).",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVUIGamePlayControlCommon_MiniMapIcon@uiCommonScript@pa@@",
+          "source": "CDAL, from the game's RTTI on 1.0.0.3576 and 1.0.0.3663, checked by disassembly"
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RTTI vtable of uiCommonScript::UIGamePlayControlCommon_MiniMapIcon.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 3361,
+      "name": "pa::VariantDataImpl_UIResourceReferenceSpecifier::vftable",
+      "kind": "vtable",
+      "description": "vtable of pa::VariantDataImpl<pa::UIResourceReferenceSpecifier> (a struct template, RTTI .?AU?$VariantDataImpl@VUIResourceReferenceSpecifier@pa@@@pa@@, base pa::VariantData): the variant value that holds a reference to a UI resource such as an icon texture. Used by Kaehotic Creations - Gilded Compass Purpose (byte pattern; its author's report gave the 1.0.0.3576 addresses, which these signatures match).",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AU?$VariantDataImpl@VUIResourceReferenceSpecifier@pa@@@pa@@",
+          "source": "CDAL, from the game's RTTI on 1.0.0.3576 and 1.0.0.3663, checked by disassembly"
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RTTI vtable of pa::VariantDataImpl<pa::UIResourceReferenceSpecifier>.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 3362,
+      "name": "UIClassList::Remove",
+      "kind": "function",
+      "description": "Removes one class from a UI element's class list (the same address as the code ID 3127, as a function). RCX = the list {u32* items at +0, u32 count at +8}, RDX = pointer to the u32 class index to remove (from ID 1101 pa::IndexedStringA::Intern). It finds the index, moves the later entries down by one and lowers the count; it returns -1 in EAX when the class wasn't in the list. Add is ID 2899, Sort 2900, and 2898 applies the changed classes. Checked by disassembly on 1.0.0.3576; same first 16 bytes on 1.0.0.3663. No in-game check. Used by Kaehotic Creations - Gilded Compass Purpose, Outfit Manager (byte pattern; KC's addresses from its author's report). Same function as Unclassified::OutfitManagerSiteBD (3127).",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "4C 8B D1 33 C0 8B 49 08 85 C9 74 12",
+          "source": "CDAL, the signature of ID 3127 (from Outfit Manager's byte pattern)"
+        },
+        {
+          "pattern": "4C 8B D1 33 C0 8B 49 08 85 C9 74 12 4D 8B 02 44 8B 0A 45 3B 0C 80 74 0C FF C0 3B C1 72 F4 B8 FF FF FF FF C3 83 F8 FF 74 FA FF C9 44 8B D8 3B C1",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {
+        "signature": 1,
+        "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the full 48-byte body of UIClassList::Remove (searches u32 array at +0/+8, shifts trailing elements left, returns -1 if missing). Unique 1-of-1 match on both builds.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2
+      }
+    },
+    {
+      "id": 5712,
+      "name": "MiniMap::IconScratchList",
+      "kind": "data",
+      "description": "Address of a static list that MiniMap::UpdateView (1135) empties and refills on every call: {T** data at +0, u32 count at +8, u32 capacity at +0xC}, pointers to the minimap's icon controls (the core of KC - UI EDITION filters them on vtable 3360; the game's code shows no vtable check). The value is the struct itself: read data with one dereference, count at +8. UpdateView sets count to 0 at UpdateView+0x997 (0x10012C7 on 1.0.0.3663, 0x1001A47 on 1.0.0.3732), walks the minimap root's own pointer arrays (this+0x288/+0x290, this+0x298/+0x2A0, and a container from this+0x158) and adds each entry through a push helper (0x1005AE0 on 1.0.0.3663, 0x1006260 on 1.0.0.3732) that grows the array 1.5 times through the game allocator; then it loops over data[i] reading +0x274 (u8), +0xDE (u16) and +0xE0/+0xE4/+0xE8 (float x, y, z). Entry fields the game's code reads: +0xDE u16 type key, compared with u16 globals the game fills at start (0xFFFF in the file), so the numbers are runtime keys, not a fixed enum; +0xE0 float[3] world position; +0x274 u8; also +0x268 u8, +0x260 float, +0x100 float, +0x1F8 pointer, +0xC8 i16 and +0xD0 u8 (meaning not established). Only UpdateView's call tree writes it (no lock, no interlocked access), and a static destructor frees it, so read it on the thread that runs UpdateView, after the call (a hook before UpdateView sees the previous update's list). Used by KC - UI EDITION (byte pattern; its core's compiled address on 1.0.0.3576 and its table row for 1.0.0.3663, which these signatures match). Values on 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663, 1.0.0.3732",
+      "signatures": [
+        {
+          "pattern": "41 56 48 83 EC 20 8B 0D ?? ?? ?? ?? 4C 8B F2 8B 05 ?? ?? ?? ?? 3B C8 0F 87",
+          "ops": [
+            "add 0xD6",
+            "expect 48 8B 3D ?? ?? ?? ?? 48 85 FF",
+            "rip 3 7"
+          ],
+          "source": "written from the game's code by two research runs (Claude: Ghidra 12.1.4 headless disassembly, then REA 6.9.0 decompile and reference tools) on 1.0.0.3663 and 1.0.0.3732; checked with resolve_signature on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps: the push helper's reload of the old data pointer"
+        },
+        {
+          "pattern": "41 56 48 83 EC 20 8B 0D ?? ?? ?? ?? 4C 8B F2 8B 05 ?? ?? ?? ?? 3B C8 0F 87",
+          "ops": [
+            "add 0xF",
+            "expect 8B 05",
+            "rip 2 6",
+            "add -0x8"
+          ],
+          "source": "written from the game's code by two research runs (Claude: Ghidra 12.1.4 headless disassembly, then REA 6.9.0 decompile and reference tools) on 1.0.0.3663 and 1.0.0.3732; checked with resolve_signature on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps: the push helper's count load, minus 8"
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "MiniMap::UpdateView (1135) resets this list's count (u32 at +8) at UpdateView+0x997 and refills it through a push helper called only from UpdateView's call tree; the helper loads capacity (+0xC) and count (+8), grows the array 1.5 times when full, and reloads the old data pointer with mov rdi,[rip+X] at helper+0xDD before storing the new data and capacity. A blind REA run, given only the contract and none of the earlier results, found the same data, count and capacity on 1.0.0.3663 and 1.0.0.3732 from the helper's stores (mov [rip+X],rbx; mov [rip+X+0xC],esi), the four functions that reference the list, and its static destructor; it and the first run are the two independent runs.",
+        "checked_builds": [
+          "1.0.0.3663",
+          "1.0.0.3732"
+        ],
+        "agreed_runs": 2,
+        "tools": [
+          "ghidra headless",
+          "rea",
+          "cdal disasm"
+        ]
+      }
+    }
+  ]
+}

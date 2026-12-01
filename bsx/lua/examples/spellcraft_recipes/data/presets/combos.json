@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "combos": [
+    {
+      "id": "thermal_shatter",
+      "name": "Thermal Shatter",
+      "a": "Fire",
+      "b": "Frost",
+      "element": "Frost",
+      "bonus_damage_mult": 1.45,
+      "impact": {
+        "terms": ["frost_nova", "explosion", "ice", "fireball_hit"],
+        "prefer_level": false,
+        "scale": 1.6,
+        "duration": 2.2,
+        "radius": 5.0
+      },
+      "ground_zone": {
+        "terms": ["ice", "frost", "shadow_vortex", "aura"],
+        "prefer_level": true,
+        "scale": 1.35,
+        "duration": 3.5,
+        "radius": 4.5,
+        "tick_interval": 0.6,
+        "damage_mult": 0.25
+      }
+    },
+    {
+      "id": "tempest_vortex",
+      "name": "Tempest Vortex",
+      "a": "Storm",
+      "b": "Wind",
+      "element": "Storm",
+      "bonus_damage_mult": 1.5,
+      "impact": {
+        "terms": ["tornado", "lightning", "wind", "storm"],
+        "prefer_level": false,
+        "scale": 1.6,
+        "duration": 2.2,
+        "radius": 5.2
+      },
+      "ground_zone": {
+        "terms": ["tornado", "wind", "lightning", "vortex"],
+        "prefer_level": true,
+        "scale": 1.4,
+        "duration": 3.5,
+        "radius": 5.0,
+        "tick_interval": 0.5,
+        "damage_mult": 0.28
+      }
+    },
+    {
+      "id": "hellfire_singularity",
+      "name": "Hellfire Singularity",
+      "a": "Shadow",
+      "b": "Fire",
+      "element": "Shadow",
+      "bonus_damage_mult": 1.6,
+      "impact": {
+        "terms": ["shadow", "vortex", "explosion", "fireball_hit"],
+        "prefer_level": false,
+        "scale": 1.7,
+        "duration": 2.4,
+        "radius": 5.2
+      },
+      "ground_zone": {
+        "terms": ["shadow_vortex", "fireball_loop", "shadow", "inferno"],
+        "prefer_level": true,
+        "scale": 1.45,
+        "duration": 4.0,
+        "radius": 4.8,
+        "tick_interval": 0.55,
+        "damage_mult": 0.30
+      }
+    },
+    {
+      "id": "judgment_arc",
+      "name": "Judgment Arc",
+      "a": "Holy",
+      "b": "Storm",
+      "element": "Holy",
+      "bonus_damage_mult": 1.5,
+      "impact": {
+        "terms": ["lightning", "holy", "shield", "radiant"],
+        "prefer_level": false,
+        "scale": 1.6,
+        "duration": 2.2,
+        "radius": 4.8
+      },
+      "ground_zone": {
+        "terms": ["holy_shield", "holy", "aura", "shield"],
+        "prefer_level": true,
+        "scale": 1.35,
+        "duration": 3.5,
+        "radius": 4.5,
+        "tick_interval": 0.6,
+        "damage_mult": 0.22
+      }
+    }
+  ]
+}

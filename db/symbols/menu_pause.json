@@ -1,0 +1,192 @@
+{
+  "symbols": [
+    {
+      "id": 710,
+      "name": "UiControlManager::SmoothedMenuTimeScale",
+      "kind": "offset",
+      "description": "Checked offline on 2976/3392/3424/3446/3460. Four-byte float member of the UI control-list owner passed to GetMenuTimeScale (323): +0x312C0 on 2976, +0x31380 on the four later builds. This is not a member of FrameLoop::TimerData. Native construction initializes 1.0; FrameTimer::Update reads it, interpolates toward its second aggregate menu-speed sample, and stores the new value or snapped target. The effective multiplier can be zeroed by a separate threshold without storing zero to this member. Instant Menu Pause 1.2 writes the filtered getter result here before the native timer body, using the fixed 2976 offset. Knowing the field neither authorizes that write nor supplies a player/menu ownership token. Do not cache or restore a borrowed manager after reload. See docs/research/MENU_PAUSE.md; the proposed menu_pause policy is unavailable. Used by Instant Menu Pause (byte pattern; from CDAL's research records, commit 6d20f93d). Offset still 0x31380 on 1.0.0.3840 (vmovss xmm6,[rbx+0x31380] in FrameTimer::Update at 0xC699B0).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B 18 48 8B CB E8 ?? ?? ?? ?? C5 F8 28 F8 C5 FA 10 B3 ?? ?? ?? ?? C4 41 18 57 E4",
+          "ops": [
+            "read u32 0x13"
+          ],
+          "source": "FrameTimer::Update at 0xC699B0: vmovss xmm6,[rbx+disp] right after the second GetMenuTimeScale call; unique on 3840 (fails cleanly on 3732, where the registers differ)"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 10 48 89 68 18 56 57 41 54 41 56 41 57 48 81 EC B0 01 00 00",
+          "ops": [
+            "add 0x1DF",
+            "expect C5 FA 10 B3 ?? ?? 03 00 C5 F8 2E C6",
+            "read u32 4"
+          ],
+          "source": "CDAL d11-pausemap: unique resolution and disassembly on the supplied 2976/3392 memory images and 3424/3446/3460 executables; docs/research/MENU_PAUSE.md. Research only; no Lua host enablement. Reuses ID 140's unique entry pattern with guarded instruction-relative extraction."
+        },
+        {
+          "pattern": "48 8B 18 48 8B CB E8 ?? ?? ?? ?? C5 78 28 C0 C5 FA 10 B3 ?? ?? ?? ?? C5 F8 2E C6",
+          "ops": [
+            "read u32 0x13"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Native construction writes float 1.0 to [this+0x31380] at RVA 0x39180A9 on 3663 and 0x391C5F9 on 3732. The timer update loads that field from the UI list owner in RBX, stores the interpolation result or snapped second sample there, and applies the separate small-value clamp to XMM6 without a field write.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 711,
+      "name": "FrameTimer::MenuTimeScaleSample",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460. Instruction immediately after FrameTimer::Update's second direct call to UiControlManager::GetMenuTimeScale: vmovaps xmm8,xmm0. XMM0 low float is the second aggregate sample; RBX is its borrowed UI list owner, RDI the frame owner, XMM10 low float the raw timer delta, XMM12 low float 1.0. A previous independent call has already selected XMM7 and R15B for later scale publication. The next instruction reads SmoothedMenuTimeScale into XMM6; native interpolation and stores follow. This site is reached only after the native flow/enable gate. It carries no selected control or controlled-player identity. Preserve the complete context; changing XMM0 alone does not update the earlier sample or remove smoothing, and is not a safe one-site pause/run implementation. Observation witness, not a callable entry; see docs/research/MENU_PAUSE.md. On 1.0.0.3840 the instruction is vmovaps xmm7,xmm0 (the second aggregate sample moved from XMM8 to XMM7); the next instruction still reads SmoothedMenuTimeScale into XMM6; the 1.0 constant is now XMM9 and the raw delta XMM11. Mid hooks that read XMM8 must read XMM7 on this build.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B 18 48 8B CB E8 ?? ?? ?? ?? C5 F8 28 F8 C5 FA 10 B3 ?? ?? ?? ?? C4 41 18 57 E4",
+          "ops": [
+            "add 0xB"
+          ],
+          "source": "instruction after FrameTimer::Update's second GetMenuTimeScale call; test-sig unique on 3840"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 10 48 89 68 18 56 57 41 54 41 56 41 57 48 81 EC B0 01 00 00",
+          "ops": [
+            "add 0x1DB",
+            "expect C5 78 28 C0 C5 FA 10 B3 ?? ?? 03 00 C5 F8 2E C6"
+          ],
+          "source": "CDAL d11-pausemap: unique resolution and disassembly on the supplied 2976/3392 memory images and 3424/3446/3460 executables; docs/research/MENU_PAUSE.md. Research only; no Lua host enablement. Reuses ID 140's unique entry pattern with guarded instruction-relative extraction."
+        },
+        {
+          "pattern": "48 8B 18 48 8B CB E8 ?? ?? ?? ?? C5 78 28 C0 C5 FA 10 B3 ?? ?? ?? ?? C5 F8 2E C6",
+          "ops": [
+            "add 0xB"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "In the timer update that references UITimeScale_0, the flow and enable checks lead to the second direct call to the same getter with RCX set to the UI list owner in RBX. The next instruction is vmovaps xmm8,xmm0, immediately followed by the smoothed field load into XMM6, with RDI holding the frame owner, XMM10 the raw delta, and XMM12 the 1.0 constant.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 712,
+      "name": "FrameTimer::ApplyMenuTimeScale",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460. vsubss xmm0,xmm6,xmm12 after native menu interpolation, epsilon snap and small-value threshold. XMM6 low float is the effective menu multiplier; XMM8 is the second unsmoothed aggregate target, XMM12 is 1.0, RBX is the UI list owner and RDI the frame owner. Both equal-target and interpolation branches meet here. The following near-one comparison may skip multiplication of GameDelta; native gameplay scaling, timer modes and later overrides remain downstream. XMM7/R15B retain an independently sampled scale path and are not recomputed here. No selected-control provenance or player equality survives in this context. Replacing XMM6 alone cannot establish consistent instant pause or preserve independent UI contributions. Preserve all registers/flags/memory in an observer; no prototype or safe policy is implied. See docs/research/MENU_PAUSE.md. On 1.0.0.3840 the instruction is vsubss xmm0,xmm6,xmm9 (1.0 constant now in XMM9, target sample in XMM7).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "C5 EA C2 05 ?? ?? ?? ?? 01 C4 C3 69 4A F4 00 C4 C1 4A 5C C1 C5 78 2F E8 72 ?? C5 F8 2F 05",
+          "ops": [
+            "add 0xF"
+          ],
+          "source": "vsubss xmm0,xmm6,xmm9 after the interpolation blend in FrameTimer::Update; test-sig unique on 3840"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 10 48 89 68 18 56 57 41 54 41 56 41 57 48 81 EC B0 01 00 00",
+          "ops": [
+            "add 0x250",
+            "expect C4 C1 4A 5C C4 C5 78 2F D8 72 0E C5 F8 2F 05 ?? ?? ?? ?? 0F 83"
+          ],
+          "source": "CDAL d11-pausemap: unique resolution and disassembly on the supplied 2976/3392 memory images and 3424/3446/3460 executables; docs/research/MENU_PAUSE.md. Research only; no Lua host enablement. Reuses ID 140's unique entry pattern with guarded instruction-relative extraction."
+        },
+        {
+          "pattern": "C5 EA C2 05 ?? ?? ?? ?? 01 C4 C3 69 4A F5 00 C4 C1 4A 5C C4 C5 78 2F D8 72 ?? C5 F8 2F 05",
+          "ops": [
+            "add 0xF"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The ordered equal-sample branch jumps to vsubss xmm0,xmm6,xmm12, and the interpolation path reaches the same instruction after storing, epsilon snapping, and blending below-threshold values to zero in XMM6. The following near-one comparisons guard multiplication of the game delta at offset 0x6C of the timer data loaded from [rdi+0x68].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 713,
+      "name": "pa::uiCommonScript::UIGamePlayControl_Root_MainMenu::vftable",
+      "kind": "vtable",
+      "description": "Checked offline on 2976/3392/3424/3446/3460. Unique primary RTTI vtable of the main-menu UI script. CrimSouls Unpaused Menus 0.3.1 compares the descriptor's script vptr with the fixed 2976 address and skips the whole eligible control, including its descriptor time contribution. Native menu-speed virtual slot 45 (+0x168) on 2976, 47 (+0x178) later, points to a shared leaf returning float 1.0; actual descriptor speed is separate. This type is neither an active-menu predicate nor a controlled-player ownership proof. Use only as a type witness; no cached UI pointer, forced open/pause, main-menu callback call or Lua policy is authorized. See docs/research/MENU_PAUSE.md. Used by CrimSouls - Unpaused Menus (byte pattern; from CDAL's research records, commit 6d20f93d).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVUIGamePlayControl_Root_MainMenu@uiCommonScript@pa@@",
+          "ops": [],
+          "source": "CDAL d11-pausemap: unique resolution and disassembly on the supplied 2976/3392 memory images and 3424/3446/3460 executables; docs/research/MENU_PAUSE.md. Research only; no Lua host enablement."
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The main-menu MSVC type descriptor has a unique primary vtable reached through its offset-zero complete object locator. Its slot 47 (+0x178), the slot the menu-speed getter dispatches on the descriptor's script, points to the shared leaf that loads float 1.0 into XMM0 and returns.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 714,
+      "name": "pa::uiCommonScript::UIGamePlayControlRootWorldMap::vftable",
+      "kind": "vtable",
+      "description": "Checked offline on 2976/3392/3424/3446/3460. Unique primary RTTI vtable of the world-map UI script. CrimSouls Unpaused Menus 0.3.1 compares the descriptor's script vptr with the fixed 2976 address and skips the whole eligible control, including its descriptor time contribution. Native menu-speed virtual slot 45 (+0x168) on 2976, 47 (+0x178) later, points to the same float-1.0 leaf as the main menu. The descriptor can still request a different speed. RTTI does not prove that this particular map belongs to the current controlled player or that it is visible, safe to ignore, or stable across save/travel. Observation identity only; see docs/research/MENU_PAUSE.md. On 1.0.0.3663 this vtable has 189 slots: one was added at the end (index 188), and the earlier slots kept their places, including the menu-speed slot 47 (+0x178). Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. Used by CrimSouls - Unpaused Menus (byte pattern; from CDAL's research records, commit 6d20f93d).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootWorldMap@uiCommonScript@pa@@",
+          "ops": [],
+          "source": "CDAL d11-pausemap: unique resolution and disassembly on the supplied 2976/3392 memory images and 3424/3446/3460 executables; docs/research/MENU_PAUSE.md. Research only; no Lua host enablement."
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The world-map MSVC type descriptor has a unique primary vtable reached through its offset-zero complete object locator. Its slot 47 (+0x178) is the menu-speed virtual slot used by the getter and points to the same float-1.0 leaf as the main-menu class in each build.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 715,
+      "name": "UiControlManager::SelectedTimeScaleControl",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460. mov rax,[rsi+0xA0] at GetMenuTimeScale+0xC9, reached after the list scan sees an eligible control whose script or descriptor sample is unequal to 1.0, including unordered NaN. RSI is that borrowed control, RBX its first-pass descriptor, RDI its list-entry address, R14 the list end, XMM0 the provisional sample and XMM6 1.0. Native code reacquires the descriptor, rechecks state 0/1 and calls its script virtual again before returning the final script/descriptor speed. Thus the provisional sample is not the return value, and replacing it here is overwritten. Returning 1.0 for the selected control at the function exit would not continue the original list scan. Preserve native second evaluation, ordering and fault propagation. No player identity or mutation permission is established; see docs/research/MENU_PAUSE.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 30 48 8B 41 38 C5 F8 29 74 24 20 C5 FA 10 35 ?? ?? ?? ?? 48 8B 38 8B 40 08 4C 8D 34 C7",
+          "ops": [
+            "add 0xC9",
+            "expect 48 8B 86 A0 00 00 00 48 85 C0 74 04 48 8B 68 ?? 0F B6 85 ?? 02 00 00 3C 04 73 C0"
+          ],
+          "source": "CDAL d11-pausemap: unique resolution and disassembly on the supplied 2976/3392 memory images and 3424/3446/3460 executables; docs/research/MENU_PAUSE.md. Research only; no Lua host enablement. Reuses ID 323's unique entry pattern with guarded instruction-relative extraction."
+        },
+        {"pattern": "48 8B 18 48 8B CB E8 ?? ?? ?? ?? C5 78 28 C0 C5 FA 10 B3 ?? ?? ?? ?? C5 F8 2E C6", "ops": ["add 6", "rip 1 5", "add 0xC9", "expect 48 8B 86 A0 00 00 00 48 85 C0 74 ?? 48 8B 68 28 0F B6 85 ?? ?? ?? ??"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The getter branches from an unordered or unequal comparison against 1.0 to mov rax,[rsi+0xA0] at getter+0xC9, with RSI holding the selected list control and RBX its first-pass descriptor. The taken path reacquires the descriptor through +0x28 into RBP, tests its state at +0x281 for 0 or 1, and re-evaluates the script slot or descriptor float.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1600,
+      "name": "UiControlManager::MenuTimeScaleResult",
+      "kind": "code",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479: common GetMenuTimeScale return path, before mov rbx,[rsp+0x40]. The low float lane XMM0 is the final result. When a control supplied a non-neutral result, RBP holds its freshly reacquired descriptor until the next instruction restores RBP. The native no-selection or failed-state path returns 1.0; do not assume its RBP identifies a descriptor. See bsx/lua/recipes/r6-combat.md for the restricted native-tier example and its differences from Instant Menu Pause. No in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 30 48 8B 41 38 C5 F8 29 74 24 20 C5 FA 10 35 ?? ?? ?? ?? 48 8B 38 8B 40 08 4C 8D 34 C7",
+          "ops": [
+            "add 0xA8",
+            "expect 48 8B 5C 24 40 48 8B 6C 24 48 48 8B 74 24 50 48 8B 7C 24 58"
+          ],
+          "source": "CDAL r6-combat: unique getter signature and return instruction checked on the supplied seven images; bsx/lua/recipes/r6-combat.md."
+        },
+        {"pattern": "48 8B 18 48 8B CB E8 ?? ?? ?? ?? C5 78 28 C0 C5 FA 10 B3 ?? ?? ?? ?? C5 F8 2E C6", "ops": ["add 6", "rip 1 5", "add 0xA4", "expect C5 F8 28 C6 48 8B 5C 24 ?? 48 8B 6C 24 ?? 48 8B 74 24 ?? 48 8B 7C 24 ??", "add 4"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The final script result and freshly reacquired descriptor's float both branch to the common epilogue's first restore, mov rbx,[rsp+0x40], with the final result in XMM0 and the selected descriptor still in RBP. The no-selection or failed-state path falls through to the same instruction after placing float 1.0 in XMM0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1601,
+      "name": "UiControlDescriptor::RequestedTimeScale",
+      "kind": "offset",
+      "description": "Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479: offset of the float read from the selected, freshly reacquired UI descriptor by GetMenuTimeScale. It is 0x23C on 2976 and 0x24C on the later six builds. It is a descriptor value, not proof of menu identity or active ownership. See bsx/lua/recipes/r6-combat.md. No in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 30 48 8B 41 38 C5 F8 29 74 24 20 C5 FA 10 35 ?? ?? ?? ?? 48 8B 38 8B 40 08 4C 8D 34 C7",
+          "ops": [
+            "add 0x107",
+            "expect C5 FA 10 85 ?? 02 00 00",
+            "read u32 4"
+          ],
+          "source": "CDAL r6-combat: unique getter signature and descriptor displacement checked on the supplied seven images; bsx/lua/recipes/r6-combat.md."
+        },
+        {"pattern": "48 8B 18 48 8B CB E8 ?? ?? ?? ?? C5 78 28 C0 C5 FA 10 B3 ?? ?? ?? ?? C5 F8 2E C6", "ops": ["add 6", "rip 1 5", "add 0xF9", "expect FF 90 78 01 00 00 C5 F8 2E C6 7A ?? 75 ?? C5 FA 10 85 ?? ?? ?? ?? EB ??", "read u32 0x12"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "When the second pass has a valid freshly reacquired descriptor in RBP and its script is absent or returns 1.0, vmovss xmm0,[rbp+0x24C] supplies the float before the jump to the common epilogue. The first pass reads the same displacement from its descriptor in RBX when checking eligibility for selection.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

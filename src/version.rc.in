@@ -1,0 +1,35 @@
+// The Windows version resource for a CDAL binary: Explorer's Details tab, PowerShell's
+// (Get-Item <file>).VersionInfo and the report tool read it. CMake fills in the values (see
+// cdal_version_resource in CMakeLists.txt); the version comes from project() or bsx/src/loader.hpp.
+//
+// SPDX-License-Identifier: LicenseRef-CDAL-BSX-Source-Available-1.0
+#include <winver.h>
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     @RC_MAJOR@,@RC_MINOR@,@RC_PATCH@,0
+PRODUCTVERSION  @RC_MAJOR@,@RC_MINOR@,@RC_PATCH@,0
+FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
+FILEFLAGS       0
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        @RC_FILETYPE@
+FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "CDAL\0"
+            VALUE "FileDescription",  "@RC_DESCRIPTION@\0"
+            VALUE "FileVersion",      "@RC_VERSION@\0"
+            VALUE "InternalName",     "@RC_FILE@\0"
+            VALUE "OriginalFilename", "@RC_FILE@\0"
+            VALUE "ProductName",      "@RC_PRODUCT@\0"
+            VALUE "ProductVersion",   "@RC_VERSION@\0"
+            VALUE "LegalCopyright",   "Copyright (c) 2026 Ratty123 and CDAL contributors\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

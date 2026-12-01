@@ -1,0 +1,9 @@
+{
+  "name": "Marker Guard Window",
+  "version": "1.0.0",
+  "lua_api": 3,
+  "native": true,
+  "needs_ids": [
+    "StatEntry::ApplyDelta_PostWrite"
+  ]
+}

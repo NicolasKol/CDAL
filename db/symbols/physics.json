@@ -1,0 +1,397 @@
+{
+  "symbols": [
+    {
+      "id": 24,
+      "name": "PhysicsBody::IntegratePosition_Delta",
+      "kind": "code",
+      "description": "addps xmm0,[r13] while integrating movement. xmm0 = position delta {dx, dy (up), dz, w}, r13 = position, rbx = entity.",
+      "seen_in": "1.04.01",
+      "signatures": [
+        {
+          "pattern": "49 3B F7 0F 8C ?? ?? ?? ?? 0F 28 C6 F3 45 0F 5C C8 41 0F 58 45 00 41 0F 11 45 00",
+          "ops": [
+            "add 17"
+          ],
+          "source": "Ronibuilds/CrimsonDesertMods@698ee74 src/EnhancedFlight/EnhancedFlight.cpp:1411"
+        },
+        {
+          "pattern": "0F 28 C6 F3 45 0F 5C C8 41 0F 58 45 00 41 0F 11 45 00",
+          "ops": [
+            "add 8"
+          ],
+          "source": "Orcax-1399/CrimsonDesert-player-status-modifier@b56b956 src/scanner.cpp:320"
+        },
+        {"pattern": "0F 28 C6 F3 45 0F 5C C8 41 0F 58 45 00 41 0F 11 45 00 48 8B BB F8 00 00 00 48 63 83 00 01 00 00", "ops": ["add 0x8"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "Within the routine traced as LtCharacterProxyIntegrate, XMM0 receives the computed motion delta from XMM6. The selected ADDPS adds the current 16-byte position through R13, which was set to RBX+0x90.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 25,
+      "name": "PhysicsBody::IntegratePosition_Write",
+      "kind": "code",
+      "description": "movups [r13],xmm0 storing the new position. r13 = float position {X, Y (up), Z}, xmm0 = new position.",
+      "seen_in": "1.00.02-1.01.03",
+      "signatures": [
+        {
+          "pattern": "49 3B F7 0F 8C ?? ?? ?? ?? 0F 28 C6 F3 45 0F 5C C8 41 0F 58 45 00 41 0F 11 45 00 48 8B BB F8 00 00 00 48 63 83 00 01 00 00",
+          "ops": [
+            "add 22"
+          ],
+          "source": "Orcax-1399/CrimsonDesert-player-status-modifier@b56b956 src/scanner.cpp:315"
+        },
+        {
+          "pattern": "0F 28 C6 F3 45 0F 5C C8 41 0F 58 45 00 41 0F 11 45 00",
+          "ops": [
+            "add 13"
+          ],
+          "source": "Orcax-1399/CrimsonDesert-player-status-modifier@b56b956 src/scanner.cpp:320"
+        },
+        {"pattern": "0F 28 C6 F3 45 0F 5C C8 41 0F 58 45 00 41 0F 11 45 00 48 8B BB F8 00 00 00 48 63 83 00 01 00 00", "ops": ["add 0xD"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The MOVUPS immediately after the packed position add stores the resulting XMM0 directly to [R13]. The same path passes R13 and the RBX body to the post-update callbacks.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 26,
+      "name": "Camera::WriteZoomFov",
+      "kind": "code",
+      "description": "movss [r12+D8],xmm0 storing camera zoom/FOV. r12 = camera. Retired 2026-11-01 (no value on any build since 1.0.0.2976). Checked offline on 2976/3460/3462, 2026-11-01: the only movss [reg+0xD8] stores are to a stack frame and an unrelated structure, not a camera. For camera work use PlayerCameraComponent::AfterApply (186), PlayerCameraComponentScript (201, 202) and the ViewRenderer camera offsets (513, 514).",
+      "seen_in": "1.00.03",
+      "signatures": [
+        {
+          "pattern": "F3 41 0F 11 84 24 D8 00 00 00 F3 ?? ?? ?? ?? F3 ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? F3 ?? ?? ?? ?? F3 ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? F2 ?? ?? ?? ?? F2 ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? 8B",
+          "ops": [],
+          "source": "blizz3010/CrimsonDesertCoop@c0a8938 include/cdcoop/core/game_structures.h:878 (from Send's CE table)"
+        }
+      ],
+      "retired": true
+    },
+    {
+      "id": 27,
+      "name": "Camera::ZoomFov",
+      "kind": "offset",
+      "description": "Offset of the zoom/FOV float inside the camera. Retired 2026-11-01 (no value on any build since 1.0.0.2976). Checked offline on 2976/3460/3462, 2026-11-01: no camera store to this offset is left (see 26). For camera work use PlayerCameraComponent::AfterApply (186), PlayerCameraComponentScript (201, 202) and the ViewRenderer camera offsets (513, 514).",
+      "seen_in": "1.00.03",
+      "signatures": [
+        {
+          "pattern": "F3 41 0F 11 84 24 D8 00 00 00 F3 ?? ?? ?? ?? F3 ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? F3 ?? ?? ?? ?? F3 ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? F2 ?? ?? ?? ?? F2 ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? ?? 8B",
+          "ops": [
+            "read u32 6"
+          ],
+          "source": "blizz3010/CrimsonDesertCoop@c0a8938 include/cdcoop/core/game_structures.h:878 (from Send's CE table)"
+        }
+      ],
+      "retired": true
+    },
+    {
+      "id": 48,
+      "name": "PhysicsBody::IntegratePosition",
+      "kind": "function",
+      "description": "Per-tick position integration: new position = position + velocity. Trinity: the moving owner keeps its position at +0x90 (xyzw f32) and gets its velocity written back at +0xD0. Ids 24 and 25 are sites inside it.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 4C 89 48 ?? 48 89 50 ?? 55 41 56",
+          "ops": [],
+          "source": "XeTrinityz/Trinity@70c9a00 src/game/offsets.h:294 (kSig_MoveUpdate)"
+        },
+        {"pattern": "4C 8D 4C 24 ?? 4C 8D 45 ?? 48 8D 54 24 ?? 48 8B 0B E8 ?? ?? ?? ?? 48 8B C3 41 BF 20 00 00 00", "ops": ["add 0x11", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The movement solver calls this entry with its body pointer in RCX, and the callee emits the LtCharacterProxyIntegrate trace. It keeps the body in RBX, adds and stores the updated position at +0x90, and writes the processed motion vector from XMM6 back at +0xD0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 134,
+      "name": "Transform::Get",
+      "kind": "function",
+      "description": "out* fn(const void* src rcx, void* out rdx), returning out in RAX; no stack arguments. Checked on 2976/3392/3424/3446/3460: writes 0x28 bytes (scale/quaternion plus world xyz at +0x1C/+0x20/+0x24), not 0x2C. Reads the packed transform and relative-frame state starting at src+0x38; native callers copy a full 0x78-byte snapshot from CommonTransformSyncActorComponent::TransformSnapshot under actor read lock. Signed cell indices at src+0x28/+0x2A contribute 1000 units to world X/Z. Do not pass only a 0x2C-byte source or expose rotation ordering without further validation.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "40 53 48 81 EC 80 00 00 00 C5 FC 10 01 8B 41 28",
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976); the address matches one a mod pins and checks in game on that build"
+        },
+        {"pattern": "48 81 C1 D8 00 00 00 48 8D 54 24 ?? E8 ?? ?? ?? ?? C5 7B 10 48 1C 8B 58 24", "ops": ["add 0xC", "rip 1 5", "expect 40 53 48 81 EC ?? ?? ?? ?? C5 FC 10 01 8B 41 28"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "src",
+            "type": "ptr"
+          },
+          {
+            "name": "out",
+            "type": "out-pointer"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The routine uses RCX+0x38 for the relative-frame test, sign-extends the cell indices at source+0x28 and +0x2A, and applies 1000-unit X/Z corrections. A native caller passes a full 0x78-byte snapshot, and the routine writes 0x28 bytes through the RDX output pointer it returns in RAX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 216,
+      "name": "CharacterMovement::SolveMotion",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Movement solver used by the lab flight and mobility mods. rcx = movement-controller owner, xmm1 = float time step, r8 = pointer to a three-float input vector, r9b = mode byte; entry [rsp+0x28] = writable movement-result pointer (writes through +0x3C), [rsp+0x30] and [rsp+0x38] = two byte flags. Preserve all seven arguments. It scales the input into the result, calls PhysicsBody::IntegratePosition and performs Havok collision queries (hknpAllHitsCollector RTTI). The CharacterMovement name and velocity interpretation of the input are inferred from those instructions and callers. The result record is not just float3; no useful scalar return contract is established. Crimson Menu, Super Glide, Trinity and Winged Kliff hook it.",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 10 44 88 48 20 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 78 F8 FF FF",
+          "ops": [],
+          "source": "CDAL, 2026-10-28 lab flight/mobility hooks; complete bodies, stack arguments, IntegratePosition call and Havok collector RTTI checked on all five images"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 10 44 88 48 20 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 68 F8 FF FF 48 81 EC 60 08 00 00",
+          "ops": [],
+          "source": "XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:369 kSig_LocoStepper; old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        },
+        {"pattern": "49 8B F8 C5 F8 28 F1 4C 8B E9 48 8D 99 ?? 02 00 00 48 8B 03 C5 F8 57 C0 C4 E3 79 21 05 ?? ?? ?? ?? 10", "ops": ["add -0x6C", "expect 48 8B C4 48 89 58 ?? 44 88 48 ?? 48 89 48 ??"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The entry saves R9B, takes the three input floats through R8 and the time step from XMM1, and reads the result pointer and two flags at entry RSP+0x28/+0x30/+0x38. It scales the input into that result, writes through result+0x3C, calls the position integrator with the owner's body, and installs the RTTI-identified hknpAllHitsCollector table for collision queries.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1025,
+      "name": "hknpHeightFieldShape::Construct",
+      "kind": "function",
+      "description": "Constructs a Havok height-field shape in caller-provided storage. Offline instructions on 2976/3392/3424/3446/3460/3462/3479 install RTTI-identified hknpShape and hknpHeightFieldShape vtables, record self-relative input references and calculate shape dimensions and vector state. RCX is the destination; RDX is an input object, R8 points to 16-byte vector input, R9B is a byte stored in the object, and a further pointer is read at entry RSP+0x28. The return path puts the destination in RAX. The input types, byte meaning, ownership and required physics-world lifetime are not established. No in-game validation. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "destination",
+            "type": "out-pointer"
+          },
+          {
+            "name": "shape_input",
+            "type": "ptr"
+          },
+          {
+            "name": "vector_input",
+            "type": "ptr"
+          },
+          {
+            "name": "option",
+            "type": "u8"
+          },
+          {
+            "name": "secondary_input",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 1,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 10 48 89 70 18 55 57 41 54 41 55 41 57 48 8B EC 48 83 EC 70",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 2)"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 10 48 89 70 18 55 57 41 54 41 55 41 57 48 8B EC",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "49 8B D6 48 85 C9 48 8B CF 48 0F 44 C3 48 89 44 24 ?? E8 ?? ?? ?? ?? 48 8B F8 EB ?? 48 8B FB", "ops": ["add 0x12", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The constructor installs the RTTI-identified hknpShape and then hknpHeightFieldShape tables in the RCX storage and records incoming R9B at +0x19. It converts RDX and the fifth pointer argument to self-relative references, uses the R8 vector to compute shape state and dimensions, and returns the destination in RAX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1070,
+      "name": "PhysicsQuery::CastRay",
+      "kind": "function",
+      "description": "Ray-query dispatch, labelled TtCastRay in the game; PhysicsQuery is a descriptive name, not a confirmed native class. RCX, RDX and R9 point to native objects; R8 is an opaque qword placed in the query record. The body takes a selector byte from [RDX+0x18], replaces the double at [R9+0x10] with MINSD of that value and [RCX+0x78], then dispatches through a selector-indexed function table. Full argument, hit-result ownership, thread and return contracts are unknown. Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "41 54 41 55 41 56 41 57 48 8D AC 24 10 FF FF FF 48 81 EC F0 01 00 00 44 8B 15",
+          "ops": [
+            "add -0x10"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 5)"
+        },
+        {
+          "pattern": "F2 0F 10 57 10 48 8D 45 ?? F2 41 0F 5D 56 78 44 0F B6 56 18 4C 8D 4C 24 ?? 48 89 44 24 ??",
+          "ops": [
+            "add -0xB6"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "48 8D 4D ?? E8 ?? ?? ?? ?? F2 0F 10 57 10 48 8D 45 ?? F2 41 0F 5D 56 78 44 0F B6 56 18", "ops": ["add -0xAD"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The TtCastRay trace is in the routine that clamps the double at R9+0x10 against RCX+0x78 with MINSD. It puts the incoming R8 qword into the query record and dispatches through the function table using the selector byte at RDX+0x18.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1071,
+      "name": "PhysicsQuery::CastShape",
+      "kind": "function",
+      "description": "Shape-query dispatch, labelled TtCastShape in the game; PhysicsQuery is a descriptive name, not a confirmed native class. RCX, RDX and R8 point to native objects; R9 is an opaque forwarded qword. The body also reads entry stack arguments at RSP+0x28, +0x30, +0x38 and +0x40. It copies and transforms vector/matrix data from the R8 object and other supplied objects before dispatching the query. Full argument types, hit-result ownership, thread and return contracts are unknown. Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "55 41 54 41 55 41 56 41 57 48 8D A8 B8 FE FF FF 48 81 EC 20 02 00 00 44 8B 15",
+          "ops": [
+            "add -0xF"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 5)"
+        },
+        {
+          "pattern": "41 0F 10 46 40 41 0F 10 4E 50 4C 8B A5 ?? ?? ?? ?? 0F 10 28 4D 8B 06 4C 8B AD ?? ?? ?? ??",
+          "ops": [
+            "add -0xB8"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "48 89 44 24 ?? E8 ?? ?? ?? ?? 49 8B 46 20 41 0F 10 46 40 41 0F 10 4E 50 4C 8B A5 ?? ?? ?? ??", "ops": ["add -0xAA"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "This TtCastShape trace site belongs to the entry that reads all four stack arguments at +0x28 through +0x40 and forwards incoming R9 unchanged. It loads the matrix pointer at R8+0x20, copies vector data at R8+0x40/+0x50, and uses packed dot products to transform query data before dispatch.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1131,
+      "name": "FilteredRecordCollector::StoreLowest",
+      "kind": "function",
+      "description": "Virtual method of a collector-like object that retains one record with the lowest observed double-valued field. Offline disassembly checked on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is the collector and RDX points to a native 0xA0-byte record. After a filter helper returns a byte other than 1, the body compares collector+0x10 to the double at record+0x30; only when the latter is lower does it copy the whole record to collector+0x80, set the dword at +0x0C to 1 and copy the double to +0x10. The method is in byte slot +0x70 of a non-RTTI table installed on temporary collector objects by several native query-like routines. FilteredRecordCollector and a physics-query connection are descriptive inferences; record type, units, ownership and safe calling context are not proven.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 57 48 83 EC 20 48 8B FA 48 8B D9 E8 ?? ?? ?? ?? 3C 01 0F 84 ?? ?? ?? ?? C5 FB 10 43 10 C5 F9 2F 47 30 0F 86 ?? ?? ?? ?? C5 F8 10 07 C5 F8 11 83 80 00 00 00 C5 F8 10 4F 10 C5 F8 11 8B 90 00 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w3)"
+        },
+        {"pattern": "FF 90 B0 01 00 00 83 7C 24 ?? 00 48 89 7C 24 ?? 75 ?? 48 8D 05 ?? ?? ?? ?? 48 89 44 24 ??", "ops": ["add 0x12", "rip 3 7", "ptr 0x28", "expect 48 89 5C 24 ?? 57 48 83 EC ?? 48 8B FA 48 8B D9 E8 ?? ?? ?? ?? 3C 01"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Both builds put this method at +0x28 of the non-RTTI table installed on the temporary filtered collector used for the query. After a filter result other than 1, it copies the full 0xA0-byte RDX record to RCX+0x80 only when record+0x30 holds a lower double, then sets collector+0x0C to 1 and updates collector+0x10.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1160,
+      "name": "PhysicsQuery::HasHitAtOrBelowThreshold",
+      "kind": "function",
+      "description": "A collision-query helper called three times by the same native caller on 1.0.0.3479. It constructs a query and an RTTI-identified CollisionQueryHitCollectorCustomFilter, invokes the query, and compares a float at +0x04 in each returned 0x58-byte hit record with a game threshold. After a successful query it returns 1 when the comparison is at or below the threshold or unordered; otherwise it returns 0. RDX supplies 12 bytes and R8 supplies 16 bytes copied into the query; R9 points to an object pointer used to configure the filter. The collision-query association follows the native filter type; the geometry, threshold units, caller's broader role, ownership, complete argument list and thread are not established. PhysicsQuery is a descriptive namespace, not a recovered native class. Offline review on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. On 1.0.0.3840 the function is at 0x3B5E560 with an identical prologue; the existing caller-anchored signature (index 1) resolves it and disasm-pair agrees.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 08 48 89 70 18 55 57 41 56 48 8D 68 B1 48 81 EC E0 00 00 00 C5 F8 29 70 D8 4D 8B F0 48 8B F2 66 C7 45 97 04 00 C6 45 99 01 33 DB 48 89 5D A7 48 89 5D B7",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w6)"
+        },
+        {
+          "pattern": "4C 8B A5 ?? ?? ?? ?? 4D 8B CC E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 40 B6 01 48 8B 1F 8B 47 08",
+          "ops": [
+            "add 0xA",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "The same caller invokes this routine three times on each build, and the callee constructs an RTTI-identified CollisionQueryHitCollectorCustomFilter using the object supplied through R9. It copies 12 bytes from RDX and 16 from R8, then returns 1 after a successful query if a 0x58-byte hit record's float at +0x04 compares below, equal to, or unordered with the threshold.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1199,
+      "name": "PhysicsLookup::FindBodyDataOrShapeEntry",
+      "kind": "function",
+      "description": "Looks for a body-related native pointer using helpers whose checked 3479 code contains the diagnostic names getBodyPhysicsData and getBodyShape. It first asks the body-data helper; if the body-data helper sets its auxiliary byte to 1, it returns null without the shape fallback; otherwise a null body pointer leads to the shape lookup and, for a selector other than 0xFFFFFFFF and a type-9 shape, computes an index into a 0x40-byte-entry table and returns an eligible entry's pointer. Multiple 3479 native callers first perform a body-data availability check; one at 0x53D660 then passes selector 0xFFFFFFFF and tests the returned pointer. PhysicsLookup is descriptive rather than a recovered class. The exact result type, selector meaning, object lifetime, locking and calling thread remain unknown. Offline only; no in-game validation. The temporary body reference is released before returning its raw pointer; its lifetime is not established.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 55 56 57 48 83 EC 40 8B F2 48 8B E9 48 C7 44 24 30 00 00 00 00 C6 44 24 38 00 4C 8D 4C 24 38 4C 8B C1 48 8D 54 24 70 E8 ?? ?? ?? ?? 48 8B F8 48 8D 44 24 30 48 3B F8 74 24 48 8D",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w6)"
+        },
+        {"pattern": "90 80 7C 24 ?? 01 75 ?? E9 ?? ?? ?? ?? 48 85 DB 74 ?? 48 8D 4C 24 ?? E8 ?? ?? ?? ?? 48 8B C3", "ops": ["add -0x71"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The wrapper calls the routine labelled getBodyPhysicsData, returns null when its auxiliary byte is 1, and calls the getBodyShape fallback only when body data is absent and the flag permits it. It releases the temporary references before returning the raw body or indexed shape-entry pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1200,
+      "name": "PhysicsQuery::WorldCastShape",
+      "kind": "function",
+      "description": "World shape-query wrapper labelled TtWorldCastShape in the game. On 3479 it is in a secondary hknpWorld vtable (subobject offset 0x20, slot 62), and a native function calls it twice. It reads thread-local tracing state, then forwards RDX and R8, the incoming R9 and the fifth argument to a virtual method of the object at this+0xB70, also supplying the value loaded from this+0xBC0 and a null argument. The same delegation is present on 2976. PhysicsQuery is a descriptive namespace; the query structures, result ownership, complete calling contract and thread requirements are not established. This is distinct from PhysicsQuery::CastShape (1071). Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 54 41 56 41 57 48 83 EC 50 44 8B 15 ?? ?? ?? ?? 49 8B F1 65 48 8B 04 25 ?? ?? ?? ?? 49 8B E8 41 BF 98 00 00 00 4C 8B F2 48 8B F9 4A 8B 1C D0",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w7)"
+        },
+        {
+          "pattern": "rtti .?AVhknpWorld@@",
+          "ops": [
+            "ptr 0x8",
+            "add 0xF",
+            "expect E8 ?? ?? ?? ?? 40 F6 C7 01",
+            "rip 1 5",
+            "find_in_func 48 8D 05 ?? ?? ?? ?? 48 89 41 20",
+            "rip 3 7",
+            "ptr 0x1F0",
+            "find_in_func 48 8B 8F 70 0B 00 00 4C 8B C5 48 8B 84 24 ?? ?? ?? ?? 49 8B D6 4C 8B 8F C0 0B 00 00",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "TtWorldCastShape labels slot 62 of the RTTI-identified hknpWorld +0x20 secondary vtable, and a single native caller calls it twice on each build. The wrapper reads thread-local trace state and forwards RDX, R8, incoming R9 and the fifth argument to the virtual method at slot +0xC8 of the object at this+0xB70, adding this+0xBC0 and a null argument.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1250,
+      "name": "PhysicsBody::IntegratePosition_PositionRead",
+      "kind": "code",
+      "description": "Before a 16-byte position vector is read during PhysicsBody::IntegratePosition. The seven-byte instruction is lea r13,[rbx+0x90], with RBX holding the physics body; the next instruction loads that vector into XMM4 and later adds the vector at RDI in position-related calculations. A mid hook at this instruction can observe the body before the read; changing this read or the body affects this integration path. This is distinct from the later position-write site 25 and from the offset ID 312; neither controlled-player identity nor safe raw teleportation is established. Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. The physics-body and position names are inferred from ID 48 and its callers; the site directly establishes a 16-byte load from +0x90 followed by vector arithmetic. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "4C 8D AB 90 00 00 00 41 0F 10 65 00 0F 28 C4 88 4D 23 0F 58 07",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w3)"
+        },
+        {
+          "pattern": "4C 8D AB 90 00 00 00 41 0F 10 65 00 0F 28 C4 88 4D ??",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "4C 8D AB 90 00 00 00 41 0F 10 65 00 0F 28 C4 88 4D ?? 0F 58 07 89 4D ?? 48 8B 4B 48", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "Inside LtCharacterProxyIntegrate, the selected LEA sets R13 to the RBX body's +0x90 position field. The next instruction loads all 16 bytes into XMM4, and the same block adds the packed vector addressed by RDI.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1249,
+      "name": "CharacterMovement::SolveMotion_PhysicsBody",
+      "kind": "code",
+      "description": "At the start of the movement solver's physics-body position calculation. The seven-byte instruction is lea rbx,[rcx+0x2C0]: RCX is the movement-controller owner, R13 has just received that same owner, RDI points to the three-float input and XMM6 holds the time step. The following load reads the pointer in that owner slot into RAX; the body then reads its 16-byte position at +0x90 and a vector at +0x180. A mid hook can observe the owner before this lookup; changing the slot or its pointer changes the subsequent calculation. The controller is not proven to belong to the controlled player, and this is not a teleport contract. Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. It is inside CharacterMovement::SolveMotion (ID 216). The CharacterMovement name, physics-body identity and position interpretation are inferred from the surrounding movement and integration calls. On 1.0.0.3663 the instruction is lea rbx,[rcx+0x2D0]: the movement-controller fields moved by 0x10 (checked offline). Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8D 99 D0 02 00 00 48 8B 03 C5 F8 57 C0 C4 E3 79 21 05 ?? ?? ?? ?? 10 C5 F8 59 90 80 01 00 00",
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly (same operation on the same fields; see the patch-day evidence)"
+        },
+        {
+          "pattern": "48 8D 99 C0 02 00 00 48 8B 03 C5 F8 57 C0 C4 E3 79 21 05 ?? ?? ?? ?? 10 C5 F8 59 90 80 01 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w3)"
+        },
+        {
+          "pattern": "48 8D 99 D0 02 00 00 48 8B 03 C5 F8 57 C0 C4 E3 79 21 05 ?? ?? ?? ?? 10",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "49 8B F8 C5 F8 28 F1 4C 8B E9 48 8D 99 ?? 02 00 00 48 8B 03 C5 F8 57 C0 C4 E3 79 21 05 ?? ?? ?? ?? 10", "ops": ["add 0xA", "expect 48 8D 99 D0 02 00 00 48 8B 03"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 3, "how": "Immediately after saving RCX to R13, R8 to RDI and XMM1 to XMM6, SolveMotion executes LEA RBX,[RCX+0x2D0] on both builds. The following dereference feeds the body position read at +0x90 and vector read at +0x180.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

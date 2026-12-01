@@ -1,0 +1,390 @@
+{
+  "symbols": [
+    {
+      "id": 1629,
+      "name": "FriendlyRecord::NpcExistingCopy",
+      "kind": "code",
+      "description": "Native record copy branch, checked offline on 2976/3392/3424/3446/3460/3462/3479/3527. RDI is the source record. RCX points to the existing destination record. The 2976 writer copies a 0x68-byte record and this hook follows its +0x20 copy; later writers copy 0x78 bytes and this hook follows its +0x08-containing copy. A mid hook here changes a destination, not the source; aliasing and in-game results are not established. See bsx/lua/recipes/r7-progress.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): on 1.0.0.3840 in 0xC42E7A0 right above ID 1631; the source register changed from RDI to RBX.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "C5 FB 11 41 70 C5 F8 77 48 83 C4 ?? 41 5F 41 5E 5F 5E 5D 5B C3 45 85 C0 75 ?? 44 39 43 0C",
+          "ops": [
+            "add -0x23",
+            "expect C5 FC 10 4F 20 C5 FC 11 49 20"
+          ],
+          "source": "written from the game's code after 1.0.0.3732 broke the earlier signatures; unique on 1.0.0.3663 and 1.0.0.3732"
+        },
+        {
+          "pattern": "C5 FC 10 07 2B 1D ?? ?? ?? ?? C5 FC 11 01 C5 FC 10 4F 20 C5 FC 11 49 20 C5 FC 10 47 40",
+          "ops": [
+            "add 0xE"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: same site instruction, surrounding code 0.84 alike, described offsets present on both builds"
+        },
+        {
+          "pattern": "C5 FC 11 01 C5 FC 10 4F 20 C5 FC 11 49 20 C5 FC 10 47 40 C5 FC 11 41 40 C5 F8 10 4F 60 C5 F8 11 49 60 C5 FB 10 47 70 C5 FB 11 41 70 C5 F8 77 48 83 C4 60 41 5E 5F 5E 5D 5B C3 45 85 C0 75 ?? 44 39 43 0C 77 0B 44 89 C2 48 89 D9 E8 ?? ?? ?? ?? 8B 43 08 48 6B C8 78 48 8B 03 C5 FC 10 07 C5 FC 11 04 01 C5 FC 10 4F 20 C5 FC 11 4C 01 20",
+          "ops": [
+            "add 4"
+          ],
+          "source": "lua3527: one pattern for 3392-3527 (protector-noise and rel32 bytes wildcarded); checked offline on 3479 and 3527"
+        },
+        {
+          "pattern": "08 80 B8 4B 01 00 00 00 75 6A 48 8B 0B 49 6B D0 68 48 01 CA 48 39 D1 74 60 8B 07 0F 1F 80 00 00 00 00 39 01 74 0B 48 83 C1 68 48 39 D1 75 F3 EB 48 C5 FC 10 07 66 8B 1D 6D 0C E9 F9 00 1D D1 6A CB 08 C5 FC 11 01 C5 FC 10 4F 20 C5 FC 11 49 20 C5 FC 10 47 40 C5 FC 11 41 40 C5 FB 10 4F 60 C5 FB 11 49 60 C5 F8 77 48",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "57 64 E8 9B 71 21 FC 44 8B 43 08 80 78 48 00 75 75 48 8B 0B 49 6B D0 78 48 01 CA 48 39 D1 74 6B 8B 47 60 66 66 66 66 66 66 2E 0F 1F 84 00 00 00 00 00 39 41 60 74 0B 48 83 C1 78 48 39 D1 75 F2 EB 49 C5 FC 10 07 8B 1D E3 B6 14 07 C5 FC 11 01 C5 FC 10 4F 20 C5 FC 11 49 20 C5 FC 10 47 40 C5 FC 11 41 40 C5 F8 10 4F",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "89 6C 24 50 48 89 6C 24 58 0F B7 57 64 E8 DF FE 27 FC 44 8B 43 08 80 78 48 00 75 6A 48 8B 0B 49 6B D0 78 48 01 CA 48 39 D1 74 60 8B 47 60 0F 1F 00 39 41 60 74 0B 48 83 C1 78 48 39 D1 75 F2 EB 4A C5 FC 10 07 48 03 1D 46 A4 65 FB C5 FC 11 01 C5 FC 10 4F 20 C5 FC 11 49 20 C5 FC 10 47 40 C5 FC 11 41 40 C5 F8 10 4F",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "48 89 6C 24 50 48 89 6C 24 58 0F B7 57 64 E8 2F 5F 2A FC 44 8B 43 08 80 78 48 00 75 69 48 8B 0B 49 6B D0 78 48 01 CA 48 39 D1 74 5F 8B 47 60 0F 1F 00 39 41 60 74 0B 48 83 C1 78 48 39 D1 75 F2 EB 49 C5 FC 10 07 8B 1D BF CA 21 07 C5 FC 11 01 C5 FC 10 4F 20 C5 FC 11 49 20 C5 FC 10 47 40 C5 FC 11 41 40 C5 F8 10 4F",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "E8 66 AE 2B FC 44 8B 43 08 80 78 48 00 75 77 48 8B 0B 49 6B D0 78 48 01 CA 48 39 D1 74 6D 8B 47 60 66 2E 0F 1F 84 00 00 00 00 00 39 41 60 74 0B 48 83 C1 78 48 39 D1 75 F2 EB 50 C5 FC 10 07 48 8B 1D D0 8A ED 06 20 1D 77 8D ED 06 C5 FC 11 01 C5 FC 10 4F 20 C5 FC 11 49 20 C5 FC 10 47 40 C5 FC 11 41 40 C5 F8 10 4F",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "89 6C 24 58 0F B7 57 64 E8 3F 43 37 FC 44 8B 43 08 80 78 48 00 75 6F 48 8B 0B 49 6B D0 78 48 01 CA 48 39 D1 74 65 8B 47 60 0F 1F 00 39 41 60 74 0B 48 83 C1 78 48 39 D1 75 F2 EB 4F C5 FC 10 07 8A 1D E6 7D EF 06 29 1D 55 F4 83 FB C5 FC 11 01 C5 FC 10 4F 20 C5 FC 11 49 20 C5 FC 10 47 40 C5 FC 11 41 40 C5 F8 10 4F",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "48 89 6C 24 58 0F B7 57 64 E8 A4 A9 3A FC 44 8B 43 08 80 78 48 00 75 6E 48 8B 0B 49 6B D0 78 48 01 CA 48 39 D1 74 64 8B 47 60 0F 1F 84 00 00 00 00 00 39 41 60 74 0B 48 83 C1 78 48 39 D1 75 F2 EB 49 C5 FC 10 07 21 1D 99 DA 0C 07 C5 FC 11 01 C5 FC 10 4F 20 C5 FC 11 49 20 C5 FC 10 47 40 C5 FC 11 41 40 C5 F8 10 4F",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "C5 F8 10 4F 60 C5 F8 11 49 60 C5 FB 10 47 70 C5 FB 11 41 70 C5 F8 77 48 83 C4",
+          "ops": [
+            "add -0x14"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "C5 F8 10 4F 60 C5 F8 11 49 60 C5 FB 10 47 70 C5 FB 11 41 70 C5 F8 77 48 83 C4 ?? 41 5F 41 5E",
+          "ops": [
+            "add -0x14",
+            "expect C5 FC 10 4F 20 C5 FC 11 49 20"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "C5 F8 10 ?? 60 C5 F8 11 49 60 C5 FB 10 ?? 70 C5 FB 11 41 70 C5 F8 77 48 83 C4 60 41 5E 5F 5E 5D 5B C3",
+          "ops": [
+            "add -0x14",
+            "expect C5 FC 10 ?? 20 C5 FC 11 49 20"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: an independent RE pass, checked again with diff-query on 1.0.0.3732 and 1.0.0.3840 (2026-11-28)"
+        }
+      ],
+      "game_code": {"signature": 11, "how": "The dispatchers at 0x2A4A8E0 (3663) and 0x2A4D060 (3732) pass the record in RDX through a thunk when the enclosing entry byte at +0xA9 is zero, the same case that emits event 0x52 (registered as \"FriendlyChanged\"). In that writer, the 0x78-byte stride loop matches the dword at record +0x60 and leaves RCX at the matching destination, and this instruction loads YMM1 from [RDI+0x20] immediately after the first 32-byte store to [RCX].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1630,
+      "name": "FriendlyRecord::NpcAppendCopy",
+      "kind": "code",
+      "description": "Native record copy branch, checked offline on 2976/3392/3424/3446/3460/3462/3479/3527. RDI is the source record. RAX is the destination array base and RCX is the byte index of the new record. The 2976 writer copies a 0x68-byte record and this hook follows its +0x20 copy; later writers copy 0x78 bytes and this hook follows its +0x08-containing copy. A mid hook here changes a destination, not the source; aliasing and in-game results are not established. See bsx/lua/recipes/r7-progress.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): on 1.0.0.3840 in 0xC42E7A0 between 1629 and 1631; the source register changed from RDI to RBX.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "44 89 C2 48 89 D9 E8 ?? ?? ?? ?? 8B 43 08 48 6B C8 78 48 8B 03 C5 FC 10 07 C5 FC 11 04 01",
+          "ops": [
+            "add 0x1E"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: same site instruction, surrounding code 0.92 alike, described offsets present on both builds (also resolves to the 1.0.0.3576 value)"
+        },
+        {
+          "pattern": "C5 FC 11 01 C5 FC 10 4F 20 C5 FC 11 49 20 C5 FC 10 47 40 C5 FC 11 41 40 C5 F8 10 4F 60 C5 F8 11 49 60 C5 FB 10 47 70 C5 FB 11 41 70 C5 F8 77 48 83 C4 60 41 5E 5F 5E 5D 5B C3 45 85 C0 75 ?? 44 39 43 0C 77 0B 44 89 C2 48 89 D9 E8 ?? ?? ?? ?? 8B 43 08 48 6B C8 78 48 8B 03 C5 FC 10 07 C5 FC 11 04 01 C5 FC 10 4F 20 C5 FC 11 4C 01 20",
+          "ops": [
+            "add 0x63"
+          ],
+          "source": "lua3527: one pattern for 3392-3527 (protector-noise and rel32 bytes wildcarded); checked offline on 3479 and 3527"
+        },
+        {
+          "pattern": "41 40 C5 FB 10 4F 60 C5 FB 11 49 60 C5 F8 77 48 83 C4 68 41 5F 41 5E 5F 5E 5D 5B C3 45 85 C0 75 58 44 39 43 0C 77 0B 44 89 C2 48 89 D9 E8 68 54 31 F4 8B 43 08 48 6B C8 68 48 8B 03 C5 FC 10 07 C5 FC 11 04 01 C5 FC 10 4F 20 C5 FC 11 4C 01 20 C5 FC 10 47 40 C5 FC 11 44 01 40 C5 FB 10 4F 60 C5 FB 11 4C 01 60 FF 43",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "C5 FC 11 41 40 C5 F8 10 4F 60 C5 F8 11 49 60 C5 FB 10 47 70 C5 FB 11 41 70 C5 F8 77 48 83 C4 60 41 5E 5F 5E 5D 5B C3 45 85 C0 75 61 44 39 43 0C 77 0B 44 89 C2 48 89 D9 E8 76 6E 8B F5 8B 43 08 48 6B C8 78 48 8B 03 C5 FC 10 07 C5 FC 11 04 01 C5 FC 10 4F 20 C5 FC 11 4C 01 20 C5 FC 10 47 40 C5 FC 11 44 01 40 C5 F8",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "C5 FC 11 41 40 C5 F8 10 4F 60 C5 F8 11 49 60 C5 FB 10 47 70 C5 FB 11 41 70 C5 F8 77 48 83 C4 60 41 5E 5F 5E 5D 5B C3 45 85 C0 75 61 44 39 43 0C 77 0B 44 89 C2 48 89 D9 E8 15 4B 7F F5 8B 43 08 48 6B C8 78 48 8B 03 C5 FC 10 07 C5 FC 11 04 01 C5 FC 10 4F 20 C5 FC 11 4C 01 20 C5 FC 10 47 40 C5 FC 11 44 01 40 C5 F8",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "C5 FC 11 41 40 C5 F8 10 4F 60 C5 F8 11 49 60 C5 FB 10 47 70 C5 FB 11 41 70 C5 F8 77 48 83 C4 60 41 5E 5F 5E 5D 5B C3 45 85 C0 75 61 44 39 43 0C 77 0B 44 89 C2 48 89 D9 E8 B6 C6 96 F5 8B 43 08 48 6B C8 78 48 8B 03 C5 FC 10 07 C5 FC 11 04 01 C5 FC 10 4F 20 C5 FC 11 4C 01 20 C5 FC 10 47 40 C5 FC 11 44 01 40 C5 F8",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "C5 FC 11 41 40 C5 F8 10 4F 60 C5 F8 11 49 60 C5 FB 10 47 70 C5 FB 11 41 70 C5 F8 77 48 83 C4 60 41 5E 5F 5E 5D 5B C3 45 85 C0 75 61 44 39 43 0C 77 0B 44 89 C2 48 89 D9 E8 7F C8 A8 F5 8B 43 08 48 6B C8 78 48 8B 03 C5 FC 10 07 C5 FC 11 04 01 C5 FC 10 4F 20 C5 FC 11 4C 01 20 C5 FC 10 47 40 C5 FC 11 44 01 40 C5 F8",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "C5 FC 11 41 40 C5 F8 10 4F 60 C5 F8 11 49 60 C5 FB 10 47 70 C5 FB 11 41 70 C5 F8 77 48 83 C4 60 41 5E 5F 5E 5D 5B C3 45 85 C0 75 61 44 39 43 0C 77 0B 44 89 C2 48 89 D9 E8 40 49 A5 F5 8B 43 08 48 6B C8 78 48 8B 03 C5 FC 10 07 C5 FC 11 04 01 C5 FC 10 4F 20 C5 FC 11 4C 01 20 C5 FC 10 47 40 C5 FC 11 44 01 40 C5 F8",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "C5 FC 11 41 40 C5 F8 10 4F 60 C5 F8 11 49 60 C5 FB 10 47 70 C5 FB 11 41 70 C5 F8 77 48 83 C4 60 41 5E 5F 5E 5D 5B C3 45 85 C0 75 61 44 39 43 0C 77 0B 44 89 C2 48 89 D9 E8 06 C0 9F F5 8B 43 08 48 6B C8 78 48 8B 03 C5 FC 10 07 C5 FC 11 04 01 C5 FC 10 4F 20 C5 FC 11 4C 01 20 C5 FC 10 47 40 C5 FC 11 44 01 40 C5 F8",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "C5 F8 10 4F 60 C5 F8 11 4C 01 60 C5 FB 10 47 70 C5 FB 11 44 01 70 FF 43 08 C5 F8 77",
+          "ops": [
+            "add -0x16"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "44 39 43 0C 77 ?? 44 89 C2 48 89 D9 E8 ?? ?? ?? ?? 8B 43 08 48 6B C8 78 48 8B 03 C5 FC 10 07",
+          "ops": [
+            "add 0x24",
+            "expect C5 FC 10 4F 20 C5 FC 11 4C 01 20"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "C5 FC 10 03 C5 FC 11 04 01 C5 FC 10 4B 20 C5 FC 11 4C 01 20 C5 FC 10 43 40 C5 FC 11 44 01 40",
+          "ops": [
+            "add 9",
+            "expect C5 FC 10 4B 20 C5 FC 11 4C 01 20"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: an independent RE pass, checked again with diff-query on 1.0.0.3732 and 1.0.0.3840 (2026-11-28)"
+        }
+      ],
+      "game_code": {"signature": 10, "how": "The dispatchers at 0x2A4A8E0 (3663) and 0x2A4D060 (3732) pass the record in RDX through a thunk when the enclosing entry byte at +0xA9 is zero, the same case that emits event 0x52 (registered as \"FriendlyChanged\"). This instruction loads YMM1 from [RDI+0x20] immediately after the first 32-byte store to [RAX+RCX], with the array base in RAX and count times 0x78 in RCX, and the writer increments [RBX+0x08] after all 0x78 bytes have been copied.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1631,
+      "name": "FriendlyRecord::NpcFirstCopy",
+      "kind": "code",
+      "description": "Native record copy branch in the unkeyed FriendlyChanged friendship-record writer that overwrites the first record of a nonempty array without incrementing the count. RDI is the source record and RAX the first destination record. The site is the store of YMM2 to [RAX+0x20], right after the store that copied bytes +0x00 to +0x1F (which hold +0x08). A mid hook here changes a destination, not the source; aliasing and in-game results are not established. Found from the game's code alone on 1.0.0.3663 and 1.0.0.3732 by two independent runs that agree (2026-11-19); the earlier site 0xA bytes later and its values on earlier builds were withdrawn. See bsx/lua/recipes/r7-progress.md.",
+      "seen_in": "1.0.0.3663, 1.0.0.3732",
+      "signatures": [
+        {
+          "pattern": "C5 FC 11 50 20 C5 FC 11 58 40 C5 F8 11 60 60 C5 FB 11 40 70 C5 F8 77 48 83 C4 ?? 41 5F 41 5E",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "C5 FC 11 08 C5 FC 11 50 20 C5 FC 11 58 40 C5 F8 11 60 60 C5 FB 11 40 70 C5 F8 77 48 83 C4 ??", "ops": ["add 0x4"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The dispatchers at 0x2A4A8E0 (3663) and 0x2A4D060 (3732) pass the record in RDX through a thunk when the enclosing entry byte at +0xA9 is zero, the same case that emits event 0x52 (registered as \"FriendlyChanged\"). When the first-record branch sees a nonzero count, it loads the array base into RAX and copies from RDI, with this YMM2 store to [RAX+0x20] immediately following the first 32-byte store to [RAX] and the count unchanged.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1632,
+      "name": "FriendlyRecord::PetExistingCopy",
+      "kind": "code",
+      "description": "Native record copy branch, checked offline on 2976/3392/3424/3446/3460/3462/3479/3527. RDI is the source record. RCX points to the existing destination record. The 2976 writer copies a 0x68-byte record and this hook follows its +0x20 copy; later writers copy 0x78 bytes and this hook follows its +0x08-containing copy. A mid hook here changes a destination, not the source; aliasing and in-game results are not established. See bsx/lua/recipes/r7-progress.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "39 41 60 74 ?? 48 83 C1 78 48 3B CA 75 ?? EB ?? C5 FC 10 07 C5 FC 11 01 C5 FC 10 4F 20",
+          "ops": [
+            "add 0x18"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: same site instruction, surrounding code 0.96 alike, described offsets present on both builds (also resolves to the 1.0.0.3576 value)"
+        },
+        {
+          "pattern": "EB 05 E8 ?? ?? ?? ?? 4C 89 64 24 58 4C 89 64 24 60 0F B7 57 64 E8 ?? ?? ?? ?? 44 8B 43 08 80 78 48 00 75 ?? 48 8B 0B 49 6B D0 78 48 03 D1 48 3B CA 74 ?? 8B 47 60 39 41 60 74 0B 48 83 C1 78 48 3B CA 75 F2 EB ?? C5 FC 10 07 C5 FC 11 01 C5 FC 10 4F 20 C5 FC 11 49 20 C5 FC 10 47 40 C5 FC 11 41 40 C5 F8 10 4F 60 C5 F8 11 49 60 C5 FB 10 47 70 C5 FB 11 41 70",
+          "ops": [
+            "add 0x4E"
+          ],
+          "source": "lua3527: one pattern for 3392-3527 (protector-noise and rel32 bytes wildcarded); checked offline on 3479 and 3527"
+        },
+        {
+          "pattern": "58 48 8D 4F 04 E8 25 DC 4B FE 44 8B 43 08 80 B8 4B 01 00 00 00 75 5D 48 8B 0B 49 6B D0 68 48 03 D1 48 3B CA 74 53 8B 07 0F 1F 80 00 00 00 00 39 01 74 0B 48 83 C1 68 48 3B CA 75 F3 EB 3B C5 FC 10 07 C5 FC 11 01 C5 FC 10 4F 20 C5 FC 11 49 20 C5 FC 10 47 40 C5 FC 11 41 40 C5 FB 10 4F 60 C5 FB 11 49 60 C5 F8 77 48",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "A8 02 EB 05 E8 B8 01 A8 02 4C 89 64 24 58 4C 89 64 24 60 0F B7 57 64 E8 D9 86 36 FE 44 8B 43 08 80 78 48 00 75 57 48 8B 0B 49 6B D0 78 48 03 D1 48 3B CA 74 4D 8B 47 60 39 41 60 74 0B 48 83 C1 78 48 3B CA 75 F2 EB 3A C5 FC 10 07 C5 FC 11 01 C5 FC 10 4F 20 C5 FC 11 49 20 C5 FC 10 47 40 C5 FC 11 41 40 C5 F8 10 4F",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "A8 02 EB 05 E8 18 09 A8 02 4C 89 64 24 58 4C 89 64 24 60 0F B7 57 64 E8 79 75 36 FE 44 8B 43 08 80 78 48 00 75 57 48 8B 0B 49 6B D0 78 48 03 D1 48 3B CA 74 4D 8B 47 60 39 41 60 74 0B 48 83 C1 78 48 3B CA 75 F2 EB 3A C5 FC 10 07 C5 FC 11 01 C5 FC 10 4F 20 C5 FC 11 49 20 C5 FC 10 47 40 C5 FC 11 41 40 C5 F8 10 4F",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "A8 02 EB 05 E8 E8 11 A8 02 4C 89 64 24 58 4C 89 64 24 60 0F B7 57 64 E8 89 65 36 FE 44 8B 43 08 80 78 48 00 75 57 48 8B 0B 49 6B D0 78 48 03 D1 48 3B CA 74 4D 8B 47 60 39 41 60 74 0B 48 83 C1 78 48 3B CA 75 F2 EB 3A C5 FC 10 07 C5 FC 11 01 C5 FC 10 4F 20 C5 FC 11 49 20 C5 FC 10 47 40 C5 FC 11 41 40 C5 F8 10 4F",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "A8 02 EB 05 E8 48 19 A8 02 4C 89 64 24 58 4C 89 64 24 60 0F B7 57 64 E8 39 36 36 FE 44 8B 43 08 80 78 48 00 75 57 48 8B 0B 49 6B D0 78 48 03 D1 48 3B CA 74 4D 8B 47 60 39 41 60 74 0B 48 83 C1 78 48 3B CA 75 F2 EB 3A C5 FC 10 07 C5 FC 11 01 C5 FC 10 4F 20 C5 FC 11 49 20 C5 FC 10 47 40 C5 FC 11 41 40 C5 F8 10 4F",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "A8 02 EB 05 E8 28 1F A8 02 4C 89 64 24 58 4C 89 64 24 60 0F B7 57 64 E8 39 36 36 FE 44 8B 43 08 80 78 48 00 75 57 48 8B 0B 49 6B D0 78 48 03 D1 48 3B CA 74 4D 8B 47 60 39 41 60 74 0B 48 83 C1 78 48 3B CA 75 F2 EB 3A C5 FC 10 07 C5 FC 11 01 C5 FC 10 4F 20 C5 FC 11 49 20 C5 FC 10 47 40 C5 FC 11 41 40 C5 F8 10 4F",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "A8 02 EB 05 E8 A8 1E A8 02 4C 89 64 24 58 4C 89 64 24 60 0F B7 57 64 E8 89 36 36 FE 44 8B 43 08 80 78 48 00 75 57 48 8B 0B 49 6B D0 78 48 03 D1 48 3B CA 74 4D 8B 47 60 39 41 60 74 0B 48 83 C1 78 48 3B CA 75 F2 EB 3A C5 FC 10 07 C5 FC 11 01 C5 FC 10 4F 20 C5 FC 11 49 20 C5 FC 10 47 40 C5 FC 11 41 40 C5 F8 10 4F",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "C5 F8 10 4F 60 C5 F8 11 49 60 C5 FB 10 47 70 C5 FB 11 41 70 E9",
+          "ops": [
+            "add -0x14"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVServerFriendlyActorComponent@pa@@",
+          "ops": [
+            "ptr 0x50",
+            "find_in_func 41 0F B7 D7 49 8B CD C5 F8 77 E8 ?? ?? ?? ?? E9",
+            "add 0xA",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 83 EC ?? 49 8B F8 4C 8B F9 41 0F B7 40 64",
+            "find_in_func C5 FC 10 07 C5 FC 11 01 C5 FC 10 4F 20 C5 FC 11 49 20",
+            "add 0x8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 10, "how": "The dispatchers at 0x2A4A8E0 (3663) and 0x2A4D060 (3732) pass the record in R8 and a 16-bit key in DX when the enclosing entry byte at +0xA9 is nonzero, the same case that emits event 0x53 (registered as \"AffinityChanged\"). In that writer, the 0x78-byte stride loop matches the dword at record +0x60 and leaves RCX at the matching destination, and this instruction loads YMM1 from [RDI+0x20] immediately after the first 32-byte store to [RCX].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1633,
+      "name": "FriendlyRecord::PetAppendCopy",
+      "kind": "code",
+      "description": "Native record copy branch, checked offline on 2976/3392/3424/3446/3460/3462/3479. RDI is the source record. RAX is the destination array base and RCX is the byte index of the new record. The 2976 writer copies a 0x68-byte record and this hook follows its +0x20 copy; later writers copy 0x78 bytes and this hook follows its +0x08-containing copy. A mid hook here changes a destination, not the source; aliasing and in-game results are not established. See bsx/lua/recipes/r7-progress.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "41 8B D0 48 8B CB E8 ?? ?? ?? ?? 8B 43 08 48 6B C8 78 48 8B 03 C5 FC 10 07 C5 FC 11 04 01",
+          "ops": [
+            "add 0x1E"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: same site instruction, surrounding code 1.00 alike, described offsets present on both builds (also resolves to the 1.0.0.3576 value)"
+        },
+        {
+          "pattern": "41 40 C5 FB 10 4F 60 C5 FB 11 49 60 C5 F8 77 48 83 C4 68 41 5F 41 5E 5F 5E 5D 5B C3 45 85 C0 75 58 44 39 43 0C 77 0B 41 8B D0 48 8B CB E8 B5 13 00 00 8B 43 08 48 6B C8 68 48 8B 03 C5 FC 10 07 C5 FC 11 04 01 C5 FC 10 4F 20 C5 FC 11 4C 01 20 C5 FC 10 47 40 C5 FC 11 44 01 40 C5 FB 10 4F 60 C5 FB 11 4C 01 60 FF 43",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "FC 11 49 20 C5 FC 10 47 40 C5 FC 11 41 40 C5 F8 10 4F 60 C5 F8 11 49 60 C5 FB 10 47 70 C5 FB 11 41 70 E9 8D 00 00 00 45 85 C0 75 55 44 39 43 0C 77 0B 41 8B D0 48 8B CB E8 32 18 00 00 8B 43 08 48 6B C8 78 48 8B 03 C5 FC 10 07 C5 FC 11 04 01 C5 FC 10 4F 20 C5 FC 11 4C 01 20 C5 FC 10 47 40 C5 FC 11 44 01 40 C5 F8",
+          "ops": [
+            "add 0x50"
+          ],
+          "source": "g7-progress: native record-copy branch anchor and operands checked offline on seven images"
+        },
+        {
+          "pattern": "C5 F8 10 4F 60 C5 F8 11 4C 01 60 C5 FB 10 47 70 C5 FB 11 44 01 70 FF 43 08 EB",
+          "ops": [
+            "add -0x16"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVServerFriendlyActorComponent@pa@@",
+          "ops": [
+            "ptr 0x50",
+            "find_in_func 41 0F B7 D7 49 8B CD C5 F8 77 E8 ?? ?? ?? ?? E9",
+            "add 0xA",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 83 EC ?? 49 8B F8 4C 8B F9 41 0F B7 40 64",
+            "find_in_func 8B 43 08 48 6B C8 78 48 8B 03 C5 FC 10 07 C5 FC 11 04 01 C5 FC 10 4F 20",
+            "add 0x13"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "The dispatchers at 0x2A4A8E0 (3663) and 0x2A4D060 (3732) pass the record in R8 and a 16-bit key in DX when the enclosing entry byte at +0xA9 is nonzero, the same case that emits event 0x53 (registered as \"AffinityChanged\"). This instruction loads YMM1 from [RDI+0x20] immediately after the first 32-byte store to [RAX+RCX], with the array base in RAX and count times 0x78 in RCX, and the writer increments [RBX+0x08] after all 0x78 bytes have been copied.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1634,
+      "name": "FriendlyRecord::PetFirstCopy",
+      "kind": "code",
+      "description": "Native record copy branch in the keyed AffinityChanged friendship-record writer that overwrites the first record of a nonempty array without incrementing the count. RDI is the source record and RAX the first destination record. The site is the store of YMM2 to [RAX+0x20], right after the store that copied bytes +0x00 to +0x1F (which hold +0x08). A mid hook here changes a destination, not the source; aliasing and in-game results are not established. Found from the game's code alone on 1.0.0.3663 and 1.0.0.3732 by two independent runs that agree (2026-11-19); the earlier site 0xA bytes later and its values on earlier builds were withdrawn. See bsx/lua/recipes/r7-progress.md.",
+      "seen_in": "1.0.0.3663, 1.0.0.3732",
+      "signatures": [
+        {
+          "pattern": "C5 FC 11 50 20 C5 FC 11 58 40 C5 F8 11 60 60 C5 FB 11 40 70 C5 F8 77 48 8B 9C 24 ?? ?? ?? ??",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "rtti .?AVServerFriendlyActorComponent@pa@@",
+          "ops": [
+            "ptr 0x50",
+            "find_in_func 41 0F B7 D7 49 8B CD C5 F8 77 E8 ?? ?? ?? ?? E9",
+            "add 0xA",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 83 EC ?? 49 8B F8 4C 8B F9 41 0F B7 40 64",
+            "find_in_func 48 8B 03 C5 FC 11 08 C5 FC 11 50 20",
+            "add 0x7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "The dispatchers at 0x2A4A8E0 (3663) and 0x2A4D060 (3732) pass the record in R8 and a 16-bit key in DX when the enclosing entry byte at +0xA9 is nonzero, the same case that emits event 0x53 (registered as \"AffinityChanged\"). When the first-record branch sees a nonzero count, it loads the array base into RAX and copies from RDI, with this YMM2 store to [RAX+0x20] immediately following the first 32-byte store to [RAX] and the count unchanged.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

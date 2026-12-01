@@ -1,0 +1,10 @@
+{
+  "name": "{{NAME}}",
+  "version": "1.0.0",
+  "author": "{{AUTHOR}}",
+  "lua_api": 8,
+  "changes": true,
+  "data_only": true,
+  "uses": ["server_commands"],
+  "needs_ids": []
+}

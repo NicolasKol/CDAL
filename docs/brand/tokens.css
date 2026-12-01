@@ -1,0 +1,41 @@
+/* CDAL brand tokens (0xCD). Fonts: Martian Mono and Hanken Grotesk, SIL OFL 1.1, from Google Fonts (see README.md). */
+:root, [data-theme="light"] {
+  --cdal-primary: #D7263D;
+  --cdal-accent: #D7263D;
+  --cdal-ink: #0D1015;
+  --cdal-paper: #FFFFFF;
+  --cdal-muted: #5F6672;
+  --cdal-surface: #F3F4F6;
+  --cdal-line: #E3E5E9;
+  --cdal-comment: #8A919C;
+  --cdal-font-display: "Martian Mono", monospace;
+  --cdal-weight-display: 500;
+  --cdal-tracking-display: -0.02em;
+  --cdal-font-ui: "Hanken Grotesk", sans-serif;
+  --cdal-weight-ui: 400;
+  --cdal-font-code: "Martian Mono", monospace;
+  --cdal-weight-code: 400;
+  --cdal-radius-small: 4px;
+  --cdal-radius-medium: 8px;
+  --cdal-radius-appIcon: 224px;
+}
+[data-theme="dark"] {
+  --cdal-primary: #F04B60;
+  --cdal-accent: #F04B60;
+  --cdal-ink: #F1F2F4;
+  --cdal-paper: #0D1015;
+  --cdal-muted: #A0A7B2;
+  --cdal-surface: #171B22;
+  --cdal-line: #2A2F38;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --cdal-primary: #F04B60;
+    --cdal-accent: #F04B60;
+    --cdal-ink: #F1F2F4;
+    --cdal-paper: #0D1015;
+    --cdal-muted: #A0A7B2;
+    --cdal-surface: #171B22;
+    --cdal-line: #2A2F38;
+  }
+}

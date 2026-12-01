@@ -1,0 +1,863 @@
+{
+  "symbols": [
+    {
+      "id": 3824,
+      "name": "CraftToolGroupInfoManager::sInstance",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Address of the qword manager-pointer storage; dereference once. It is not the manager object or its vtable. Not established: initialization/teardown timing, synchronization, lifetime, or permission to modify its tables. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCraftToolGroupInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVCraftToolGroupInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): CraftToolGroupInfoManager vtable slot 2 is mov [rip+X],rcx (set instance) and the next function stores 0 (clear); the CraftToolInfo loader reads the same qword to look up group rows.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3825,
+      "name": "FixedMaterialData::Count",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Eight-byte required quantity at FixedMaterialData +8. The matcher uses signed comparisons and subtracts it from available scratch quantities. Not established: valid negative/zero configurations, transaction-wide cost modifiers, or safe editing. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E9 ?? ?? ?? ?? 48 8D 57 04 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB 6B 48 8D",
+          "ops": [
+            "add 0x1e",
+            "expect 48 8D 57 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str FixedMaterialData의 _count를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x17",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): The FixedMaterialData element reader (0x1788db0) reads _count (8 bytes) into [rdi+8].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3826,
+      "name": "MultiChangeInfo::FixedMaterials",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Native fixed-material vector header at recipe+0x40: pointer +0, count +8, capacity +0xC. Entries are 0x20 bytes. Entry fields include uint16 item/gimmick/character rows at +0/+2/+4, int64 count at +8, coupon-count field at +0x10 and uint16 enchant level at +0x18. Not established: semantics of gimmick/character alternatives in every crafting path, container mutation and persistence. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _fixedMaterialDataList at +0x38 (was +0x40). The repair queue's +0x48 was the next field, _recipeItemGroupInfoList. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "0F B7 54 24 ?? 48 8D 4C 24 ?? E8 ?? ?? ?? ?? 0F B7 08 66 89 4F 26 48 8D 57 28 48 8B CB",
+          "ops": [
+            "add 0x4e",
+            "expect 48 8D 57 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str MultiChangeInfo의 _fixedMaterialDataList를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x10",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): MultiChangeInfo reader stores the _fixedMaterialDataList vector at [rdi+0x40] (vector reader 0x179f780, elements stride 0x20 via shl 5).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3827,
+      "name": "MultiChangeInfo::MatchMaterials",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX=recipe; RDX=input view {pointer,+8 uint32 count} of 0x20-byte records; R8=native output adapter containing two alternative vector pointers. It uses [R8] when non-null, otherwise [R8+8]. Clears the output count, copies/coalesces selected materials and tests fixed/group requirements. Record +4 is an item-row uint16, +8 a signed quantity, +0x18 an enchant-level uint16. Returns AL success/failure; output can be partially changed on failure. Not established: meaning of every input field, especially the +0x10 marker; native allocator/container construction; thread and safe external calls. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. 1.0.0.3840: moved; existing signature resolves it.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "4D 8B F0 48 8B F2 4C 8B E9 49 8B 00 45 33 FF 48 85 C0 75 ?? 49 8B 40 08 44 89 78 08 8B 42 08",
+          "ops": [
+            "add -0x24"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 56 41 57 48 81 EC D0 00 00 00 4D 8B F1 48 8B FA 48 8D 44 24 50 48 89 44 24 40 45 33 FF 44 89 7C 24 48 C7 44 24 4C 04 00 00 00 66 C7 02 FF FF 48 BE FF FF FF FF FF FF FF 7F 41 0F B7 D0 E8 ?? ?? ?? ??",
+          "ops": [
+            "add 0x9A",
+            "call",
+            "expect 48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 41 54"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called once per candidate recipe by the recipe-finder function; [R8] else [R8+8] gets its count zeroed, input view is {ptr, +8 count} of 0x20-byte records (shl 5), output vector grown with element size 0x20.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3828,
+      "name": "MultiChangeInfo::ReadDefinition",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the binary reader; RDX is a constructed, writable MultiChangeInfo destination. Returns AL=1 on successful reading, AL=0 on a failed read. Writes fields and native containers progressively; failure does not imply rollback. Not established: reader construction, allocator ownership, loading thread and safe invocation outside the native loader. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the reader no longer reads _stringKey (it reads _staticInfoIndex); the old byte pattern changed, the _key string still anchors it. Destination offsets not rechecked.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "str MultiChangeInfo의 _key를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "the reader's _key read-failure string, unique to the function on 1.0.0.3732 and 1.0.0.3840 (_stringKey string removed on 1.0.0.3840, replaced by _staticInfoIndex); test-sig gives the old value on 1.0.0.3732 and the new on 1.0.0.3840"
+        },
+        {
+          "pattern": "0F B7 54 24 ?? 48 8D 4C 24 ?? E8 ?? ?? ?? ?? 0F B7 08 66 89 4F 26 48 8D 57 28 48 8B CB",
+          "ops": [
+            "add -0x253"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str MultiChangeInfo의 _stringKey를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21); moved to func_start by cdal migrate-signatures, checked on 3 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Binary reader (rcx) fills the MultiChangeInfo (rdx); each read failure uses the Korean 'MultiChangeInfo의 ... 읽어들이는데 실패했다.' strings and the function returns AL 0, AL 1 on success.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3829,
+      "name": "MultiChangeInfoManager::FindMatchingRecipe",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX=manager, RDX=uint16 output, R8W=craft-tool key, R9=input view {data pointer at +0, uint32 count at +8} of 0x20-byte material records. Initializes output to 0xFFFF; among successful material matches, selects the recipe with the smallest signed sum of remaining quantities. Equal scores preserve the earlier recipe. Returns the output pointer in RAX. Not established: complete material-record ABI and safe external invocation. A match does not establish knowledge eligibility, request success or completed crafting. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "C7 44 24 ?? 04 00 00 00 66 C7 02 FF FF 48 BE ?? ?? ?? ?? ?? ?? ?? ?? 41 0F B7 D0 E8 ?? ?? ?? ??",
+          "ops": [
+            "add -0x33"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 56 41 57 48 81 EC D0 00 00 00 4D 8B F1 48 8B FA 48 8D 44 24 50 48 89 44 24 40 45 33 FF 44 89 7C 24 48 C7 44 24 4C 04 00 00 00 66 C7 02 FF FF 48 BE FF FF FF FF FF FF FF 7F 41 0F B7 D0 E8 ?? ?? ?? ??",
+          "ops": [
+            "expect 48 89 5C 24 08 48 89 6C 24 10"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Writes 0xFFFF to the output word, takes rows from the tool-key lookup, runs the matcher on each, sums remaining quantities (+8 of 0x20-byte records), keeps the smallest signed sum starting at INT64_MAX with a strict less-than so earlier recipes win, returns the output pointer in RAX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3830,
+      "name": "MultiChangeInfoManager::GetRecipeRowsForTool",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is MultiChangeInfoManager; DX is a craft-tool key, not its row ordinal. Returns RAX pointing to a borrowed vector header: data pointer at +0, uint32 count at +8, capacity at +0xC; elements are uint16 recipe-row ordinals. Missing keys return a static empty header. Not established: borrowed-vector lifetime, concurrent reload behavior and safe calling thread. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "C7 44 24 ?? 04 00 00 00 66 C7 02 FF FF 48 BE ?? ?? ?? ?? ?? ?? ?? ?? 41 0F B7 D0 E8 ?? ?? ?? ??",
+          "ops": [
+            "add 0x1B",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 56 41 57 48 81 EC D0 00 00 00 4D 8B F1 48 8B FA 48 8D 44 24 50 48 89 44 24 40 45 33 FF 44 89 7C 24 48 C7 44 24 4C 04 00 00 00 66 C7 02 FF FF 48 BE FF FF FF FF FF FF FF 7F 41 0F B7 D0 E8 ?? ?? ?? ??",
+          "ops": [
+            "add 0x4E",
+            "call",
+            "expect E9"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called by the recipe-finder with DX = tool key; the relocated body does a keyed-map lookup (count +0x7C, buckets +0x88, entries +0x90, key word +4) and returns the entry's vector header or a static empty header.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3870,
+      "name": "CraftToolGroupInfo::IgnoreReduceMaterialCountBuff",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte serialized _ignoreReduceMaterialCountBuff flag at CraftToolGroupInfo +0xB. Nonzero skips the checked crafting-material reduction-buff path; zero allows that path to continue, subject to further checks. Not established: every consumer of the flag, definition ownership and safe write timing. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. 1.0.0.3840: flag moved from +0xB to +9; existing string signature resolves it.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "80 78 0B 00 0F 85 ?? ?? ?? ?? 48 8B 45 ?? 48 8B 88 A0 00 00 00 48 85 C9",
+          "ops": [
+            "read u8 2"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str CraftToolGroupInfo의 _ignoreReduceMaterialCountBuff를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x17",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): CraftToolGroupInfo reader stores _ignoreReduceMaterialCountBuff as one byte at [rdi+0xB] (lea rdx,[rdi+0xB]).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3871,
+      "name": "CraftToolInfo::CraftToolGroupRow",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Two-byte resolved CraftToolGroupInfo row reference at CraftToolInfo +0xC. It is not a pointer or the original serialized key. The decoder can store 0xFFFF when lookup fails while still reporting a successful read. Not established: stable cross-build row numbering, complete group semantics, lifetime or safe concurrent access. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores the _craftToolGroupInfo row at +0xA (after _isBlocked at +0x8, and before _failItem at +0xC). The repair queue's +0xB0 came from signature 1, which read a byte with no check of the instruction and found other code on 1.0.0.3840; it now checks the lea (PF-075). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 57 0A 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB 75",
+          "ops": [
+            "add 0x20",
+            "expect 48 8D 57 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str CraftToolInfo의 _craftToolGroupInfo를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x10",
+            "expect 48 8D 57",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        },
+        {
+          "pattern": "str CraftToolInfo의 _craftToolGroupInfo를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x59",
+            "expect 66 89 4F",
+            "read u8 3"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): 1.0.0.3840 reads the group key as a u16, converts it and stores the row at +0xA, 0x59 bytes before the failure message"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The CraftToolInfo reader stores the converted _craftToolGroupInfo row (mov [rdi+N], cx) before that field's failure message: at +0xC through helper 0x179DA80 on 1.0.0.3732, at +0xA through a u16 read and a lookup on 1.0.0.3840.", "checked_builds": ["1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 3872,
+      "name": "CraftToolInfo::FailItemRow",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Two-byte resolved item row at CraftToolInfo +0xE, identified by the serialized member name _failItem. The source key is read as four bytes and converted to an item row before storage. 0xFFFF represents an unresolved reference. Not established: which crafting outcomes select it, failure probability, output quantity, thread or lifetime. The loader does not check the conversion helper’s Boolean result here. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _failItem at +C there (the same string signature finds it). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 57 0A 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB 75",
+          "ops": [
+            "add 0x64",
+            "expect 66 89 47 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str CraftToolInfo의 _failItem를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x21",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): CraftToolInfo reader reads a 4-byte key, converts it (0x3db280) and stores the word at [rdi+0xE]; the conversion's Boolean is not checked.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3873,
+      "name": "CraftToolInfo::IngredientsItemGroupList",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Embedded vector at CraftToolInfo +0x10, serialized as _ingredientsItemGroupInfo. Relative to the vector: buffer pointer +0, u32 count +8, u32 capacity +0xC; elements are two-byte resolved ItemGroupInfo row references. Not established: selection policy between groups, whether all entries must be satisfied, reload lifetime or mutation synchronization. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 57 0A 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB 75",
+          "ops": [
+            "add 0x68",
+            "expect 48 8D 57 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str CraftToolInfo의 _ingredientsItemGroupInfo를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x10",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): CraftToolInfo reader reads the _ingredientsItemGroupInfo vector into [rdi+0x10] with vector reader 0x179db30.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3874,
+      "name": "CraftToolInfo::IsBlocked",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte serialized _isBlocked member at CraftToolInfo +0xA. It is the definition flag, not a computed availability function. Not established: whether every availability path tests this flag, other blocking conditions, thread and definition lifetime. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _isBlocked at +8 there (the same string signature finds it). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 57 0A 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB 75",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str CraftToolInfo의 _isBlocked를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x17",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): CraftToolInfo reader reads one byte _isBlocked into [rdi+0xA].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3875,
+      "name": "CraftToolInfo::ReadDefinition",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Two observed arguments: RCX = native binary reader, RDX = writable CraftToolInfo definition. Returns Boolean success in AL. Reads the string handle at +0, a two-byte key at +8, blocked byte at +0xA, group row at +0xC, failed-item row at +0xE, and ingredient-group vector at +0x10. Failures log the corresponding field name and return zero; earlier destination writes are not rolled back. Not established: safe calling thread, definition lifetime, reload synchronization or permission to invoke the reader independently. Successful reading does not prove every referenced row exists. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. 1.0.0.3840: same ReadDefinition at 0x17E0820; _stringKey no longer read (new _staticInfoIndex field), so destination offsets differ from the old description.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "str CraftToolInfo의 _ingredientsItemGroupInfo를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "only function referencing the _ingredientsItemGroupInfo read-failure string"
+        },
+        {
+          "pattern": "48 8D 57 0A 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB 75",
+          "ops": [
+            "add -0x72",
+            "expect 48 8B C4 48 89 58 ?? 48 89 70 ?? 57 48 83 EC ??"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str CraftToolInfo의 _stringKey를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21); moved to func_start by cdal migrate-signatures, checked on 3 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Only function that logs the CraftToolInfo field-read failures (_stringKey, _isBlocked, _craftToolGroupInfo, _ingredientsItemGroupInfo, _failItem, _key); reads a key word to +8, a byte to +0xA, rows to +0xC/+0xE, a vector at +0x10.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3876,
+      "name": "CraftToolInfoManager::sInstance",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Address of a pointer-sized global holding the CraftToolInfoManager object; dereference once. Its primary vtable slot 2 publishes RCX into this global, and slot 3 clears it. This is the manager pointer, distinct from the shared fallback CraftToolInfo row. Not established: initialization thread, synchronization, lifetime across reloads, or safe off-thread lookup. Manager cache layouts differ between builds. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. On 1.0.0.3840 the manager's vtable has 13 slots instead of 14 (the last one is gone, PF-074); slot 2 still stores RCX into this global and slot 3 clears it, and a second signature from a caller that loads the global for the table lookup gives the same address. The definition-table layout changed with it: the u32 row count is at +0x20, the entry array at +0x18, and each entry is 0x30 bytes with the row pointer at entry +0x20. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCraftToolInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVCraftToolInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        },
+        {
+          "pattern": "8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 48 85 C0 48 0F 45 C8 0F B7 41 0C 66 89 44 24 ?? 44 8B C3",
+          "ops": [
+            "rip 2 6"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): a caller that loads the manager global before the table lookup"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): CraftToolInfoManager vtable slot 2 is mov [rip+X],rcx; ret and slot 3 stores 0 to the same global; X is the sInstance qword.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3877,
+      "name": "Crafting::MaterialReductionBuffGate",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Instruction cmp byte ptr [rax+0xB],0, with RAX pointing to the resolved CraftToolGroupInfo. The following jne skips material-reduction-buff processing when the ignore flag is nonzero. This is a gate, not the final reduction calculation. Not established: all eligible material categories, complete scaling/clamping rules, transaction outcome or safe hook-thread assumptions. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. On 1.0.0.3840 the instruction is cmp byte ptr [rcx+9], 0: the group row comes from the table lookup (in RCX, not RAX) and _ignoreReduceMaterialCountBuff moved from +0xB to +0x9 (PF-074). BSX's hook checks these bytes before it installs and finds 80 78 0B 00 there, so its material reduction gate stays off on this build until BSX learns the new register and offset. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "80 78 0B 00 0F 85 ?? ?? ?? ?? 48 8B 45 ?? 48 8B 88 A0 00 00 00 48 85 C9",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 80 78 0B 00 0F 85 ?? ?? ?? ?? 48 8B 45 18 48 8B 88 A0 00 00 00",
+          "ops": [
+            "add 5",
+            "expect 80 78 0B 00 0F 85"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        },
+        {
+          "pattern": "80 79 09 00 0F 85 ?? ?? ?? ?? 48 8B 45 ?? 48 8B 88 A0 00 00 00",
+          "ops": [],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): cmp byte [rcx+9], 0 on the resolved CraftToolGroupInfo"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "After the CraftToolGroupInfo table lookup on the tool's group row, the compare of the group's _ignoreReduceMaterialCountBuff byte with zero before the jne that skips the reduction buffs.", "checked_builds": ["1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 3878,
+      "name": "Crafting::SelectedMaterialLimit",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "A shared 32-bit selection-count cap, containing 7 in both supplied dumps. The UI checks it before adding another selection entry; request processing checks the accumulated material-selection count against the same global. It is not a stack-quantity limit. Not established: support for larger allocations or packet counts, other fixed limits, and safe mutation timing. The error text itself remains hardcoded to seven. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "4C 8D B7 90 01 00 00 8B 05 ?? ?? ?? ?? 41 39 06 0F 8C ?? ?? ?? ??",
+          "ops": [
+            "add 7",
+            "rip 2 6"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "8B 05 ?? ?? ?? ?? 41 39 06 0F 8C ?? ?? ?? ??",
+          "ops": [
+            "rip 2 6"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Global dword holding 7, loaded into EAX right before cmp [r14],eax in the UI add-selection path (r14 = UI+0x190); other readers exist on the request side.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3879,
+      "name": "Crafting::SelectedMaterialLimitCompare",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Instruction cmp dword ptr [r14],eax. R14 points to the UI selection count at UI object +0x190; EAX holds the shared material-selection cap. The following signed jl enters the addition path when count is below the cap. The other path reports the size error. Not established: coverage of every UI selection route or permission to bypass the separate request-side check. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "4C 8D B7 90 01 00 00 8B 05 ?? ?? ?? ?? 41 39 06 0F 8C ?? ?? ?? ??",
+          "ops": [
+            "add 0xd"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "8B 05 ?? ?? ?? ?? 41 39 06 0F 8C ?? ?? ?? ??",
+          "ops": [
+            "add 6",
+            "expect 41 39 06 0F 8C"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): cmp dword ptr [r14],eax with r14=rdi+0x190 and eax = the cap global (7); jl goes to the add path, the fall-through reports the 'max 7 materials' error.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3880,
+      "name": "EnchantData::ReadDefinition",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX = binary reader; RDX = writable EnchantData record. Returns Boolean success in AL. Reads two-byte _level at +0, embedded _enchantStatData at +8, _buyPriceList at +0x48, _equipBuffs at +0x58, _equipPassiveBuffs at +0x68, and _itemEffectInfo beginning at +0x78. This reads definitions; it does not apply stats or buffs. Not established: stat scaling formulas, actual application order, buff lifetime, safe thread or independently callable loader ownership. Partial writes can precede failure. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 57 78 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 40 48 8D 0D ?? ?? ?? ??",
+          "ops": [
+            "add -0xB7",
+            "expect 48 89 5C 24 ?? 48 89 74 24 ?? 57 48 83 EC ??"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str EnchantData의 _level를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21); moved to func_start by cdal migrate-signatures, checked on 3 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Only function logging the EnchantData field failures (_level, _enchantStatData, _buyPriceList, _equipBuffs, _equipPassiveBuffs, _itemEffectInfo).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3881,
+      "name": "FixedMaterialData::EnchantLevel",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Two-byte _enchantLevel field at FixedMaterialData +0x18, inside a 0x20-byte fixed-material record. The loading contract is confirmed. The proposed explanation of recipe rejection remains incomplete: this reader does not establish equality, minimum-level, range or wildcard semantics. Not established: runtime comparison policy, sentinel meanings, valid range, signedness, thread and lifetime; a rejection diagnosis needs the consumer traced. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 57 18 48 8B 03 41 B8 02 00 00 00 48 8B CB FF 50 28 84 C0 75 ?? 48 8D 0D ?? ?? ?? ?? EB ??",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str FixedMaterialData의 _enchantLevel를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x17",
+            "expect 48 8D 57",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): In the FixedMaterialData reader the 2-byte read for _enchantLevel goes to lea rdx,[rdi+0x18].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3882,
+      "name": "FixedMaterialData::ReadDefinition",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX = binary reader; RDX = writable FixedMaterialData record. Returns Boolean success in AL. Reads an item reference into a two-byte row at +0, gimmick reference at +2, character reference at +4, eight-byte _count at +8, eight-byte _couponCount at +0x10, and two-byte _enchantLevel at +0x18. Signedness and comparison policies are not established by these reads. Failure may leave a partially populated record. Not established: thread, lifetime, ownership outside the loader, valid quantity ranges or the runtime enchant-matching comparison. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 57 18 48 8B 03 41 B8 02 00 00 00 48 8B CB FF 50 28 84 C0 75 ?? 48 8D 0D ?? ?? ?? ?? EB ??",
+          "ops": [
+            "add -0xD9",
+            "expect 48 8B C4 48 89 58 ?? 48 89 70 ?? 57 48 83 EC ??"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str FixedMaterialData의 _count를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21); moved to func_start by cdal migrate-signatures, checked on 3 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Only function logging FixedMaterialData field failures (_itemInfo, _gimmickInfo, _characterInfo, _count, _couponCount, _enchantLevel).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3883,
+      "name": "MultiChangeInfo::ApplyEnchantLevel",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte serialized _isApplyEnchantLevel member at MultiChangeInfo +0x1A. This identifies a configuration flag; the offset itself is not an enchant-application operation. Not established: exact runtime branches controlled by this flag, preservation versus replacement semantics, side effects, thread or lifetime. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _isApplyEnchantLevel at +16 there (the same string signature finds it). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 97 E0 00 00 00 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB 2F B0 01",
+          "ops": [
+            "add -0x225",
+            "expect 48 8D 57 ?? 48 8B 03 41 B8 01 00 00 00",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str MultiChangeInfo의 _isApplyEnchantLevel를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x17",
+            "expect 48 8D 57",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): In the MultiChangeInfo reader the byte read before the _isApplyEnchantLevel failure string goes to [rdi+0x1A].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3884,
+      "name": "MultiChangeInfo::ConditionList",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Embedded vector at recipe +0x30: data pointer at vector +0, u32 count at +8, and capacity at +0xC. Eligibility code walks 0x28-byte records. Each record begins with a condition-row reference and carries additional failure-description data. Not established: ownership of nested strings, all condition return semantics, concurrent mutation safety or a standalone calling contract for the surrounding evaluator. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. 1.0.0.3840: conditionList moved from +0x30 to +0x28; existing string signature resolves it.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "8B 44 24 ?? 89 47 10 48 8D 57 14 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0",
+          "ops": [
+            "add 0x21b",
+            "expect 48 8D 57 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str MultiChangeInfo의 _conditionList를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x10",
+            "expect 48 8D 57",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Vector reader called with lea rdx,[rdi+0x30]; its failure string is _conditionList.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3885,
+      "name": "MultiChangeInfo::CraftToolRow",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Unsigned 16-bit crafting-tool row reference at recipe +0x26, serialized as _craftToolInfo. Consumers resolve it to a CraftToolInfo definition. 0xFFFF has an explicit fallback path, so this is an optional association rather than proof that every recipe has one exclusive owning tool. Not established: exclusive ownership, complete fallback behavior, pointer lifetime or mutation synchronization. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _craftToolInfo at +22 there (the same string signature finds it). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "8B 44 24 ?? 89 47 10 48 8D 57 14 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0",
+          "ops": [
+            "add 0x1fb",
+            "expect 66 89 4F ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str MultiChangeInfo의 _needKnowledgeInfo를 읽어들이는데 실패했다.",
+          "ops": [
+            "add 0x3a",
+            "expect 66 89 4F",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): The word read for _craftToolInfo is stored with mov [rdi+0x26],cx.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3886,
+      "name": "MultiChangeInfo::FixedMaterialRemainingSubtract",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Instruction sub rax,rdx in the stackable fixed-material matching branch. RCX points to a 0x20-byte scratch material record; RAX is its remaining quantity from [rcx+8]. RBX points to the fixed requirement; RDX is its required count from [rbx+8]. The next instruction writes the reduced remainder to [rcx+8]. Not established: committed inventory consumption, transaction atomicity or coverage of the separate nonstackable-material branch. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 53 08 48 8B 41 08 48 3B C2 0F 8C ?? ?? ?? ?? 48 2B C2 48 89 41 08",
+          "ops": [
+            "add 0x11"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8B 53 08 48 8B 41 08 48 3B C2 0F 8C ?? ?? ?? ?? 48 2B C2 48 89 41 08",
+          "ops": [
+            "add 0x11",
+            "expect 48 2B C2 48 89 41 08"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): sub rax,rdx (rax=[rcx+8] scratch remaining, rdx=[rbx+8] requirement) after a jl guard, then mov [rcx+8],rax; the loop walks 0x20-byte records and compares word +0x18.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3887,
+      "name": "MultiChangeInfo::GroupMaterialRemainingSubtract",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Instruction sub rax,rbx in interchangeable-material matching. RDX points to the selected scratch material record; RAX contains its remaining quantity [rdx+8]. RBX contains the group requirement’s count. The following store writes [rdx+8] = RAX. This branch selects one matching entry with enough quantity. Not established: complete group/enchantment policy, all alternative matching branches, or actual inventory removal. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 2B C3 48 89 42 08 EB ?? E8 ?? ?? ?? ?? 48 83 C7 18",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 2B C3 48 89 42 08 EB ??",
+          "ops": [
+            "expect 48 2B C3 48 89 42 08"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): sub rax,rbx then mov [rdx+8],rax in the same recipe-matching function as the fixed-material subtract; unique byte match.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3888,
+      "name": "MultiChangeInfo::ItemConsumeType",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte serialized _itemConsumeType selector at recipe row +0x19. Consumers branch on its numeric value when matching or processing materials. It is a selector, not a quantity or Boolean. Not established: complete enum names and meanings, valid mutation timing, or all consequences of changing a loaded recipe. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _itemConsumeType at +15 there (the same string signature finds it). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "8B 44 24 ?? 89 47 10 48 8D 57 14 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0",
+          "ops": [
+            "add 0xb6",
+            "expect 48 8D 57 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str MultiChangeInfo의 _itemConsumeType를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x17",
+            "expect 48 8D 57",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): The byte read before the _itemConsumeType failure string goes to [rdi+0x19].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3889,
+      "name": "MultiChangeInfo::RequiredKnowledgeRow",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Two-byte resolved knowledge-row reference at recipe +0x24, serialized as _needKnowledgeInfo. 0xFFFF represents no resolved prerequisite. A checked eligibility path tests this reference against the actor’s indexed knowledge table, requiring a value of at least one; a mode flag can bypass this particular check. Not established: complete knowledge identity/name mapping, all bypass modes, or safe definition mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _needKnowledgeInfo at +20 there (the same string signature finds it). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "8B 44 24 ?? 89 47 10 48 8D 57 14 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0",
+          "ops": [
+            "add 0x1b1",
+            "expect 48 8D 57 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str MultiChangeInfo의 _needKnowledgeInfo를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x10",
+            "expect 48 8D 57",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): The row read for _needKnowledgeInfo goes to lea rdx,[rdi+0x24].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3890,
+      "name": "MultiChangeInfoManager::PreferLowerRemainder",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Instruction cmp rcx,rsi in recipe selection. RCX is the signed sum of remaining quantities from a successful candidate’s 0x20-byte scratch records; RSI is the best sum so far, initially INT64_MAX. RBX points to the candidate’s u16 recipe row and RDI to the output row. Only a strictly smaller sum replaces the current result; equal sums retain the earlier candidate. Not established: stable enumeration order, overflow behavior for abnormal quantities, or complete crafting eligibility and request success. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 3B CE 7D ?? 48 8B F1 0F B7 03 66 89 07 48 83 C3 02",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 3B CE 7D 09 48 8B F1 0F B7 03 66 89 07",
+          "ops": [
+            "expect 48 3B CE 7D"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): cmp rcx,rsi after summing [rax+8] over 0x20-byte records; jge skips, otherwise rsi=rcx and the u16 row from [rbx] is written to [rdi], so only a strictly smaller sum replaces.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3891,
+      "name": "MultiChangeInfoManager::sInstance",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Pointer-sized global containing the MultiChangeInfoManager object; dereference once. Primary vtable slot 2 publishes RCX, and slot 3 clears it. The manager supplies recipe definitions; its fallback row is a separate global. Not established: safe native calling thread, reload synchronization, or a stable cache layout across builds. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. On 1.0.0.3840 the manager's vtable has 13 slots instead of 14 (the last one is gone, PF-074); slot 2 still stores RCX into this global and slot 3 clears it, and a second signature from a caller that loads the global for the table lookup gives the same address. The definition-table layout changed with it: the u32 row count is at +0x20, the entry array at +0x18, and each entry is 0x30 bytes with the row pointer at entry +0x20. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVMultiChangeInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVMultiChangeInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        },
+        {
+          "pattern": "8B 0D ?? ?? ?? ?? C5 F8 77 E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 48 85 C0 48 0F 45 C8 48 8B 51 38",
+          "ops": [
+            "rip 2 6"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): a caller that loads the manager global before the table lookup"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): MultiChangeInfoManager vtable slot 2 is mov [rip+X],rcx; ret and slot 3 clears it.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3892,
+      "name": "UIGamePlayControlCommon_ItemEnchant::GetMaxEnchantLevel",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX = UIGamePlayControlCommon_ItemEnchant object; no additional incoming argument is consumed. Returns signed int32 in EAX. Resolves the item row at control +0xD0, rejects a definition whose word at +0x4A is 0xFFFF, then reads its enchant-data vector. For a nonempty vector, returns the sign-extended 16-bit result of low16(count)-1; otherwise returns zero. It does not inspect the maximum _level among EnchantData records. Not established: uI calling thread, object lifetime, practical count range, or whether changing this return affects native upgrade validation. The bound is count-derived, not a demonstrated gameplay cap. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. 1.0.0.3840: same logic at 0xEC88C0, item row lookup compiled differently.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "40 53 48 83 EC 20 0F B7 91 D0 00 00 00 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 1D ?? ?? ?? ?? 48 85 C0 48 0F 45 D8 B8 FF FF 00 00 66 39 43 4A 74 24",
+          "source": "function prologue; item lookup at control+0xD0 now an inlined table lookup"
+        },
+        {
+          "pattern": "48 8B CB E8 ?? ?? ?? ?? 0F B7 40 08 66 FF C8 98 48 83 C4 ?? 5B C3 33 C0 98 48 83 C4 ?? 5B C3",
+          "ops": [
+            "add -0x2E",
+            "expect 40 53 48 83 EC ??"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str getMaxEnchantLevel",
+          "ops": [
+            "add -0x31",
+            "expect 48 8D 15",
+            "rip 3 7",
+            "expect 40 53 48 83 EC 20 48 81 C1 D0 00 00 00"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): The function registered (lea rdx before the register call) next to the script name 'getMaxEnchantLevel' on UIGamePlayControlCommon_ItemEnchant: add rcx,0xD0 gives the item row, a word at +0x4A equal to 0xFFFF returns 0, otherwise it returns int16(count-1) via cwde.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

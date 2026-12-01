@@ -1,0 +1,1005 @@
+{
+  "symbols": [
+    {
+      "id": 740,
+      "name": "CommonSubLevelActorComponent::ApplyExperienceDelta",
+      "kind": "function",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; analysis name, not a Lua call contract. RCX is the native sublevel component/container, RDX points to the native error result, R8W selects a sublevel definition ordinal and R9 is a signed 64-bit experience delta. Entry stack +0x28 and +0x30 carry native applied-delta and direction output pointers. Native code distinguishes positive/negative changes, resolves the definition, finds keyed state, applies minimum/maximum levels and threshold arithmetic, then commits the result. It is not an available-skill-point getter. Both the client-side wrapper 742 and server-side wrapper 741 call this routine, and another server route also does so. Do not multiply R9 globally: client/server duplication, award-source coverage and controlled-player identity are unproven. FasterSkillPoints shifts R9 for ordinals 20-22 on 2976; those numeric ordinals are not a portable character enum. Its entry AOB drifts to a different function later. This recipe follows a checked call from 742 instead. No thread affinity, read lifetime or safe policy is established; preserve all native caps, negative changes, outputs and cleanup. See docs/research/SKILL_PROGRESSION.md. Used by FasterSkillPoints (byte pattern; from CDAL's research records, commit 880e09af). On 1.0.0.3840 the prototype is unchanged (RCX component, RDX result, R8W definition ordinal, R9 delta, two output pointers at entry RSP+0x28/+0x30). Signature 1 had no check of the call it follows and found other code on 1.0.0.3840; it now checks the call and the entry (PF-075). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "4C 8B 0B 44 0F B7 45 ?? 48 8D 54 24 ?? 48 8B CE E8 ?? ?? ?? ?? 8B 00 85 C0",
+          "ops": [
+            "add 16",
+            "call"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: same site instruction, surrounding code 0.54 alike, described offsets present on both builds (also resolves to the 1.0.0.3576 value)"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D 6C 24 E9 48 81 EC E0 00 00 00 48 8B FA 48 8B F1 49 83 38 00 7F ?? 8B 05 ?? ?? ?? ??",
+          "ops": [
+            "add 0x1EF",
+            "expect E8",
+            "call",
+            "expect 48 89 5C 24 08"
+          ],
+          "source": "d11-skillmap: unique recipe and native disassembly checked on five authorized images; docs/research/SKILL_PROGRESSION.md. Offline mapping only."
+        },
+        {
+          "pattern": "rtti .?AVTrocTrAddSubLevelExperienceAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "add 0x2EE",
+            "expect E8 ?? ?? ?? ?? 8B 45 ?? 85 C0",
+            "rip 1 5",
+            "find_in_func E8 ?? ?? ?? ?? 8B 00 85 C0 75 ?? 41 8B 0F",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "TrocTrAddSubLevelExperienceAck slot 2 reaches the client wrapper, which calls this routine with the component in RCX, error storage in RDX, a word ordinal in R8W, a signed delta in R9, and two stack output pointers. The target branches on the delta sign, resolves the definition, searches keyed state, applies level bounds and threshold arithmetic, and commits through the shared state update also reached by two server routes.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 741,
+      "name": "ServerSubLevelActorComponent::ProcessExperienceDelta",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; analysis label for a server-side sublevel path, not a proven FRAME callback. RCX is the component and component+8 is its actor owner; the routine reads the definition selected through the R9 pointer, performs native owner/context and adjustment work, acquires native scopes, calls 740, then performs native propagation and cleanup. Its complete incoming argument contract is not published, so there is no prototype metadata or direct-call permission. This is one of multiple native gain routes, not a universal skill-point award hook. A future typed multiplier must first prove local controlled identity, all award sources, execution threads and exactly-once placement before authoritative application. Never reuse a client pointer as a server owner, bypass a scope, alter acknowledgements or treat normal return as a persisted skill gain. See docs/research/SKILL_PROGRESSION.md. Same function; recompiled on 1.0.0.3840 with different registers or addresses.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5c 24 10 4c 89 4c 24 20 55 56 57 41 54 41 55 41 56 41 57 48 8d ac 24 a0 f7 ff ff 48 81 ec 60 09 00 00 4d 8b e9 49 8b f8 48 8b f2",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function body matched to 1.0.0.3732 by diff-query; checked with test-sig)"
+        },
+        {
+          "pattern": "48 89 5C 24 10 4C 89 4C 24 20 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 A0 F7 FF FF 48 81 EC 60 09 00 00 4D 8B E9 49 8B F8 48 8B F2 4C 8B F9 33 DB 89 5C 24 68",
+          "ops": [],
+          "source": "d11-skillmap: unique recipe and native disassembly checked on five authorized images; docs/research/SKILL_PROGRESSION.md. Offline mapping only."
+        },
+        {
+          "pattern": "rtti .?AVTrocTrProcessSubLevelIncreaseExperienceOnceTimer@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func 48 8B 49 28 E8 ?? ?? ?? ?? 8B 5D ?? 85 DB",
+            "add 4",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "TrocTrProcessSubLevelIncreaseExperienceOnceTimer slot 2 passes actor component-table slot +0x28 in RCX and a definition pointer in R9. The callee reads its owner at component+8, resolves the definition from R9, obtains native scopes and an adjusted delta, calls 740 with the selected word ordinal, then propagates the update and releases the scopes.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 742,
+      "name": "ClientSubLevelActorComponent::ProcessExperienceDelta",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; client-side sublevel wrapper analysis label. RCX is its component; it consumes native pointed-to delta/definition data, calls shared ApplyExperienceDelta (740) at entry+0x1EF, and retains native post-processing and cleanup. Full argument meanings, notification ordering and runtime thread affinity are not established; no prototype metadata. Do not scale this path together with the server path, assume it only handles a local player, use it as a read helper or call it to award points. Borrowed component/actor pointers and selected sublevel ordinals require separate lifetime and identity proof. The unique entry recipe is also the checked call-site anchor for 740. See docs/research/SKILL_PROGRESSION.md; no Lua implementation is authorized.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D 6C 24 E9 48 81 EC E0 00 00 00 48 8B FA 48 8B F1 49 83 38 00 7F ?? 8B 05 ?? ?? ?? ??",
+          "ops": [],
+          "source": "d11-skillmap: unique recipe and native disassembly checked on five authorized images; docs/research/SKILL_PROGRESSION.md. Offline mapping only."
+        },
+        {"pattern": "rtti .?AVTrocTrAddSubLevelExperienceAck@pa@@", "ops": ["ptr 0x10", "add 0x2EE", "expect E8 ?? ?? ?? ?? 8B 45 ?? 85 C0", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "TrocTrAddSubLevelExperienceAck slot 2 reads the actor’s sublevel component at component-table +0x28 and calls this wrapper. The wrapper dereferences the incoming delta and definition data, calls 740 at entry+0x1E4 on both builds with the native output pointers, then performs the client-side follow-up and scope cleanup.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 743,
+      "name": "SkillResetRequest::HandleActor",
+      "kind": "function",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; analysis label for the native actor callback downstream of TrocTrResetSkillsIfPossibleReq::Execute (745), NOT the client request builder or ClientRequest::SendPacket (335). It takes the actor from the native scope supplied through RDX, reads actor+0x68 then knowledge component+0x150, and invokes the native reset implementation with an error-result pointer, category byte from the request, a zero fourth argument and a temporary native list on the stack. It handles native errors/notifications and destroys temporary storage. UnlimitedRespec 1.0 replaces the 2976 category with 3 and fourth argument with 1; these are coupled bypass arguments, not a safe public reset mode. Do not apply that patch on later builds or skip cost/eligibility checks. Controlled-client equality, calling thread, completion and save consequences need live checks; no prototype metadata. See docs/research/SKILL_PROGRESSION.md. Used by Reset Without Regret - Unlimited Respec (byte pattern; from CDAL's research records, commit 880e09af).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 55 56 57 41 56 41 57 48 8B EC 48 83 EC 70 4C 8B F9 48 8B 32 48 85 F6 0F 84 ?? ?? ?? ?? 48 8B 46 68 48 8B 88 50 01 00 00 33 FF 48 85 C9",
+          "ops": [],
+          "source": "d11-skillmap: unique recipe and native disassembly checked on five authorized images; docs/research/SKILL_PROGRESSION.md. Offline mapping only."
+        },
+        {
+          "pattern": "rtti .?AVTrocTrResetSkillsIfPossibleReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func E8 ?? ?? ?? ?? 89 1F 4C 89 6D ??",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "TrocTrResetSkillsIfPossibleReq slot 2 calls this actor handler with the decoded category by pointer. It loads the actor’s knowledge component from component-table +0x150, passes the decoded byte in R8B and zero in R9D to the native reset routine, emits native failure acknowledgements and frees temporary storage.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 744,
+      "name": "CommonKnowledgeActorComponent::CollectResetSkills",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460; analysis label for the native reset candidate/aggregate helper. RCX is the knowledge component, DL the category and R8 native output storage. It reads component+8 owner, refuses an absent owner+0xA0 state or category 3, acquires an actor read scope, constructs native temporary collections and calls the deeper reset-list calculation. It releases the scope, can add a separate sublevel-derived amount, and destroys temporary elements and allocations before returning the aggregate in RAX. This is neither an unspent-skill-point snapshot nor a side-effect-free scalar getter: construction, allocation and locking remain native. Complete output ownership and category semantics are not published as prototype metadata. Never fabricate its output object, call it from Lua/FRAME, or bypass native scopes. See docs/research/SKILL_PROGRESSION.md for the read refusal and required UI comparison.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 56 41 57 48 8D AC 24 30 F5 FF FF 48 81 EC D0 0B 00 00 4D 8B F8 0F B6 F2 4C 8B F1 48 8B 59 08 48 83 BB A0 00 00 00 00 0F 84 ?? ?? ?? ??",
+          "ops": [],
+          "source": "d11-skillmap: unique recipe and native disassembly checked on five authorized images; docs/research/SKILL_PROGRESSION.md. Offline mapping only."
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootSkillTree@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x3B0",
+            "find_in_func E8 ?? ?? ?? ?? 8B 5C 24 ?? 85 DB",
+            "rip 1 5",
+            "find_in_func E8 ?? ?? ?? ?? 4C 8B E0 49 8D 55 08",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "UIGamePlayControlRootSkillTree slot 118 reaches the caller that passes the actor’s knowledge component, a byte category in DL and native output storage in R8. The target reads owner at component+8, returns zero for missing owner+0xA0 state or category 3, collects under an actor read scope, then can add a sublevel-derived amount before destroying its temporaries and returning the aggregate in RAX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 745,
+      "name": "TrocTrResetSkillsIfPossibleReq::Execute",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460: slot 2 (+0x10) of RTTI .?AVTrocTrResetSkillsIfPossibleReq@pa@@. Native received-request execution, not the client builder. It decodes/forwards reset category through an actor-owning scope and native dispatch callback and performs native scope/packet cleanup. Preserve every argument, native lock and failure path; full generic dispatcher arguments are not represented by prototype metadata. A request receiver does not establish current controlled-player equality, successful application, FRAME affinity or save completion. Do not construct this native request, synthesize packets through 335, or use this ID as permission for Lua mutation. See docs/research/SKILL_PROGRESSION.md for builder evidence and remaining restrictions.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrResetSkillsIfPossibleReq@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "d11-skillmap: unique recipe and native disassembly checked on five authorized images; docs/research/SKILL_PROGRESSION.md. Offline mapping only."
+        },
+        {"pattern": "rtti .?AVTrocTrResetSkillsIfPossibleReq@pa@@", "ops": ["ptr 0x10", "expect 48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 ?? 48 81 EC ?? ?? ?? ?? 4D 8B F0 48 8B FA"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Primary RTTI vtable slot 2 (+0x10) dispatches TrocTrResetSkillsIfPossibleReq on both builds. It decodes the one-byte category under a native scope, forwards it by pointer to the actor handler, and performs scope and packet cleanup.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 746,
+      "name": "TrocTrLearnSkillReq::Execute",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460: slot 2 (+0x10) of RTTI .?AVTrocTrLearnSkillReq@pa@@. Native received-request execution, not the client builder. It decodes/forwards skill row key, requested level and reason through an actor-owning scope and native dispatch callback and performs native scope/packet cleanup. Preserve every argument, native lock and failure path; full generic dispatcher arguments are not represented by prototype metadata. A request receiver does not establish current controlled-player equality, successful application, FRAME affinity or save completion. Do not construct this native request, synthesize packets through 335, or use this ID as permission for Lua mutation. See docs/research/SKILL_PROGRESSION.md for builder evidence and remaining restrictions.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrLearnSkillReq@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "d11-skillmap: unique recipe and native disassembly checked on five authorized images; docs/research/SKILL_PROGRESSION.md. Offline mapping only."
+        },
+        {"pattern": "rtti .?AVTrocTrLearnSkillReq@pa@@", "ops": ["ptr 0x10", "expect 48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 ?? 48 81 EC ?? ?? ?? ?? 4D 8B F0 48 8B DA"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Primary RTTI vtable slot 2 (+0x10) dispatches TrocTrLearnSkillReq on both builds. It decodes request fields, forwards their addresses and actor context to the learn-skill handler, and restores the scope and packet state.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 747,
+      "name": "pa::ClientKnowledgeActorComponent::vftable",
+      "kind": "vtable",
+      "description": "Checked offline on 2976/3392/3424/3446/3460: primary RTTI vtable of pa::ClientKnowledgeActorComponent, used for learned-knowledge state. The value is the vtable address itself, not a global pointer slot or a live component; do not dereference it to acquire an actor. Matching a component vptr proves only this type. It does not prove local controlled identity, generation, lifetime, native lock ownership or a safe raw traversal. Compare the freshly acquired actor through existing world/controlled-actor IDs and validate component owner+8 inside a separately proven protected native access path. This map supplies no complete skill-list or available-point read contract and enables no Lua helper. See docs/research/SKILL_PROGRESSION.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientKnowledgeActorComponent@pa@@",
+          "ops": [],
+          "source": "d11-skillmap: unique recipe and native disassembly checked on five authorized images; docs/research/SKILL_PROGRESSION.md. Offline mapping only."
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The offset-zero MSVC complete object locator names pa::ClientKnowledgeActorComponent, derived from CommonKnowledgeActorComponent. The first function pointer immediately after the locator pointer is the primary vtable start.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 748,
+      "name": "pa::ClientSubLevelActorComponent::vftable",
+      "kind": "vtable",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460: primary RTTI vtable of pa::ClientSubLevelActorComponent, used for sublevel experience/level state. The value is the vtable address itself, not a global pointer slot or a live component; do not dereference it to acquire an actor. Matching a component vptr proves only this type. It does not prove local controlled identity, generation, lifetime, native lock ownership or a safe raw traversal. Compare the freshly acquired actor through existing world/controlled-actor IDs and validate component owner+8 inside a separately proven protected native access path. This map supplies no complete skill-list or available-point read contract and enables no Lua helper. See docs/research/SKILL_PROGRESSION.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientSubLevelActorComponent@pa@@",
+          "ops": [],
+          "source": "d11-skillmap: unique recipe and native disassembly checked on five authorized images; docs/research/SKILL_PROGRESSION.md. Offline mapping only."
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The offset-zero MSVC complete object locator names pa::ClientSubLevelActorComponent, derived from CommonSubLevelActorComponent. The first function pointer immediately after the locator pointer is the primary vtable start.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 749,
+      "name": "pa::ServerSubLevelActorComponent::vftable",
+      "kind": "vtable",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460: primary RTTI vtable of pa::ServerSubLevelActorComponent. The value is the vtable address itself, not a singleton or a component instance. It distinguishes the server component type from ClientSubLevelActorComponent (748); ProcessExperienceDelta (741) passes its component to shared ApplyExperienceDelta (740). A matching vptr alone does not prove the actor is the local controlled player or that native lock/lifetime/thread requirements hold. A future one-site gain multiplier must leave the client path and all unknown owners/sources unchanged and establish fresh server-to-controlled identity before changing a positive delta. No such safe policy or complete native calling contract is supplied by this map. See docs/research/SKILL_PROGRESSION.md; no Lua helper is enabled.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVServerSubLevelActorComponent@pa@@",
+          "ops": [],
+          "source": "d11-skillmap: unique recipe and native disassembly checked on five authorized images; docs/research/SKILL_PROGRESSION.md. Offline mapping only."
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The offset-zero MSVC complete object locator names pa::ServerSubLevelActorComponent, derived from CommonSubLevelActorComponent. The first function pointer immediately after the locator pointer is the primary vtable start.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1337,
+      "name": "Skill::SubmitControlledRows",
+      "kind": "function",
+      "description": "Consumes the native vector of 16-bit Skill definition rows supplied in RDX. On 2976 and 3479, it obtains a controlled-actor scope and, when available, converts each row to a 32-bit definition key, builds a temporary key vector, and passes that vector and actor to a native packet builder; the builder checks actor routing and framework state before calling ClientRequest::SendPacket (335). The Skill definition key is at row+0 on 2976 and row+8 on 3479. The input vector is freed and cleared, including when the actor scope is unavailable. Complete inputs, ownership, calling thread and the meaning or outcome of the request are not established; do not call this as an equipment refresh or fabricate skill requests. Trinity's non-unique refresh pattern also matches this distinct function. Unique signatures resolve on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. See docs/research/TRINITY_PATTERN_REVIEW.md. Used by XeTrinityz/Trinity (byte pattern; from CDAL's research records, commit 90cd57f1). Same function (matched by body from 0xB59050): prologue and call chain intact, registers renamed (r15/esi instead of r14/r13d).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 20 48 89 54 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 60 4C 8B FA 48 89 55 50 33 F6 48 8D 55 D8 48 8B 0D ?? ?? ?? ?? 48 8B 49 30 E8 ?? ?? ?? ?? 90 40 38 75 E8 0F 85 ?? ?? ?? ?? 48 8D 05 ?? ?? ?? ?? 48 89 45 D8",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function matched from 1.0.0.3732 by its body; checked by test-sig on both builds)"
+        },
+        {
+          "pattern": "48 89 5C 24 20 48 89 54 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 60 4C 8B F2 48 89 55 50",
+          "ops": [],
+          "source": "Offline Trinity pattern review: distinct function entry checked on 1.0.0.2976 and 1.0.0.3479, unique on all seven images"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrLearnKnowledgeListAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func E8 ?? ?? ?? ?? 8B 45 ?? 85 C0 74 ??",
+            "rip 1 5",
+            "find_in_func 48 8D 55 ?? E8 ?? ?? ?? ?? 8B 7D ?? 85 FF",
+            "add 4",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "TrocTrLearnKnowledgeListAck slot 2 reaches the caller that supplies the 16-bit vector in RDX. The target acquires the controlled-actor scope, resolves each word through SkillInfoManager, copies the dword at definition+8 into a temporary key vector, and passes that vector and actor to the packet builder before freeing and clearing the input on both scope paths.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3567,
+      "name": "SubLevelDefinition::MinimumLevel",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Offset 0x24 of the signed 32-bit minimum level in a sublevel definition row. Experience changes of 0 or less are checked against it, and it is subtracted from the current level before the experience curve (ID 3568) is evaluated. 0x24 on 1.0.0.3576 and 1.0.0.3663. It is table data; whether changing it at run time is safe is not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _minLevel at +20 there (the same string signature finds it). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 39 78 24 0F 8D ?? ?? ?? ?? 48 8B 7D ??",
+          "ops": [
+            "read u8 7"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str SubLevelInfo의 _minLevel를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x19",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): SubLevelInfo reflective loader: the 4-byte field read into [row+0x24] is followed by the _minLevel failure string; the apply-experience function compares it with current level.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3568,
+      "name": "SubLevelDefinition::Experience",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Offset 0x30 of the `_exp` record in a sublevel definition row (not a single number): qwords at +0, +8 and +0x10 and a dword at +0x18. The game computes the experience for a level as a checked linear value from +0 and +0x10 and (current level - minimum level, ID 3567), limited by +8; CommonSubLevelActorComponent::ApplyExperienceDelta (ID 740) divides the result by 1000 for its threshold. 0x30 on 1.0.0.3576 and 1.0.0.3663. It is table data, not the actor's experience; what the +0x18 dword is and whether changing the record is safe are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "44 2B 40 24 48 8D 48 30 E8 ?? ?? ?? ?? 49 ?? CF F7 53 E3 A5 9B C4 20",
+          "ops": [
+            "read u8 7"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str SubLevelInfo의 _exp를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x12",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): SubLevelInfo reflective loader: the field read into [row+0x30] is followed by the _exp failure string; the apply function reads its qwords.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3712,
+      "name": "Actor::GetCurrentSubLevel",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX=actor, EDX=dword SubLevel definition key. Requires byte [actor->+0x88+1] to equal 1 and actor+0x96 to be nonzero. Searches the keyed container at actor->+0x68+0x28; returns EAX=payload dword +0x08, or zero when the type/state/key checks fail. Not established: zero does not distinguish missing state from level zero. The helper acquires no lock itself; its condition caller does. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 89 C5 83 E7 FD 89 7C 24",
+          "ops": [
+            "rip 1 5",
+            "expect 48 89 5C 24 08 48 8B 81 88 00 00 00"
+          ],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "89 5C 24 ?? 48 8D 4E 18 E8 ?? ?? ?? ?? 8B 50 08 48 89 F9 E8 ?? ?? ?? ?? 89 C7",
+          "ops": [
+            "add 0x13",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 48 8B 81 88 00 00 00 41 89 D0 80 78 01 01 75 ?? 80 B9 96 00 00 00 00 74 ?? 48 8B 41 68 4C 8B 50 28"
+          ],
+          "source": "written from the game's code after 1.0.0.3732 broke the earlier signatures; unique on 1.0.0.3663 and 1.0.0.3732"
+        },
+        {
+          "pattern": "rtti .?AVConditionData_GetCurrentSubLevel@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "expect E9 ?? ?? ?? ??",
+            "rip 1 5",
+            "add 0x72",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8D 4E 18 E8 ?? ?? ?? ?? 8B 50 08 48 89 F9 E8 ?? ?? ?? ?? 89 C7",
+          "ops": [
+            "add 0xF",
+            "call",
+            "expect 48 89 5C 24 08 48 8B 81 88 00 00 00"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3663 and 1.0.0.3732, starting from the stored 1.0.0.3732 address (anchor run 2026-11-23)"
+        },
+        {
+          "pattern": "rtti .?AVConditionData_GetCurrentSubLevel@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "expect E9 ?? ?? ?? ??",
+            "rip 1 5",
+            "find_in_func 48 89 F9 E8 ?? ?? ?? ?? 89 C7 83 E3 FE 89 5C 24 20",
+            "add 3",
+            "expect E8 ?? ?? ?? ?? 89 C7",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 48 8B 81 88 00 00 00 41 89 D0 80 78 01 01"
+          ],
+          "source": "ConditionData_GetCurrentSubLevel vtable slot 21 jumps to its evaluator, which calls the sub-level getter just before and ebx, -2; test-sig gives 0xB5AF9D0 on 1.0.0.3840 and 0xBA8DD60 on 1.0.0.3850"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "Anchor run (the 1.0.0.3732 address was given, 1.0.0.3663 was found without it): Hash-keyed lookup: requires byte [[rcx+0x88]+1]==1 and byte [rcx+0x96]!=0, searches container at [[rcx+0x68]+0x28] by key edx, returns dword [payload+0x10] (lea +8 then +8), else 0. On 3663 the body is the same with obfuscated 'cmp [r10+0x1c],0'. Found through its call site, identical on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3713,
+      "name": "CommonKnowledgeActorComponent::QueueRequestedLevel",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the component; RDX writable error-result storage; R8W the knowledge ordinal; R9D requested signed level. Returns the result pointer in RAX, not a boolean. Under an owner lock, compares the current level in the 24-byte ordinal-indexed table at component +0x18. An already-satisfied level is rejected unless a separate repeat-eligibility helper permits it. Duplicate queued ordinals are rejected. Otherwise appends an eight-byte entry containing ordinal at +0 and requested level at +4 to the vector at component +0x70, increments count +0x78, and writes error zero. Not established: safe direct calling, valid ordinal bounds, thread and eventual application. Successful enqueue does not prove learning completed. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonKnowledgeActorComponent@pa@@",
+          "ops": [
+            "ptr 0x150",
+            "expect 48 89 5C 24 10 48 89 6C 24 20 56 57 41 56 48 83 EC 30 41"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 20 56 57 41 56 48 83 EC 30 41 8B E9 41 0F B7 D8 48 8B F2 48 8B F9 48 8B 41 08 48 8D 50 08 45 33 F6 48 85 C0 49 0F 44 D6 41 B0 01 48 8B 12 48 8D 4C 24 20 E8 ?? ?? ?? ?? 90 48 8D 0C 5B 48 8B 47 18 39 2C C8 7C 1D",
+          "ops": [
+            "expect 48 89 5C 24 10 48 89 6C 24 20"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RCX component, RDX result, R8W ordinal, R9D level: compares level against the 24-byte table at [comp+0x18], calls the first-level helper (3717), rejects duplicate ordinals in the vector at +0x70/+0x78, else appends {u16 ordinal, level at +4}, inc [+0x78], writes 0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3714,
+      "name": "CommonSubLevelActorComponent::ExperienceThresholdCompare",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "First positive-delta threshold comparison: cmp rdi,qword ptr [rbp+disp8]. RDI is the computed signed threshold after division by 1000; ESI is current level. The signed accumulated-experience value is at [RBP-0x38] on 3663 and [RBP-0x21] on 3576. jg skips the level-increment path when threshold exceeds accumulated experience. Passing this comparison still requires the maximum-level check. Not established: thread and ownership. This signs the first comparison; later loop iterations use another comparison site. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. Same cmp rdi,[rbp-0x21] after the /1000 division; the frame slot is now [rbp-0x21] (was [rbp-0x38]); the function is 0x251E170 and the definition getter is inlined.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 C1 E8 3F 48 03 F8 48 3B 7D ?? 0F 8F ?? ?? ?? ?? 66 0F 1F 44 00 00 48 8B 0D ?? ?? ?? ?? 41 8B D6 E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 48 85 C0 48 0F 45 C8",
+          "ops": [
+            "add 7",
+            "expect 48 3B 7D"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function matched from 1.0.0.3732 by its body; checked by test-sig on both builds)"
+        },
+        {
+          "pattern": "48 C1 E8 3F 48 03 F8 48 3B 7D ?? 0F 8F ?? ?? ?? ??",
+          "ops": [
+            "add 7"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 C1 E8 3F 48 03 F8 48 3B 7D ?? 0F 8F ?? ?? ?? ?? 48 8D 4D 50 E8 ?? ?? ?? ?? 3B 70 28",
+          "ops": [
+            "add 7",
+            "expect 48 3B 7D"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): In the apply-experience function (0x24423e0): threshold = imul by 0x20C49BA5E353F7CF and shift (divide by 1000), then cmp rdi,[rbp-0x38]; jg skips, followed by the max-level check cmp esi,[def+0x28].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3715,
+      "name": "CommonSubLevelActorComponent::IsBelowMaximumLevel",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX=sublevel component/container, DX=u16 definition ordinal. Ordinal 0xFFFF returns false. Resolves the definition, finds its keyed state and compares the current signed level against definition+0x28. Missing keyed state contributes current level zero. AL is true exactly when current level is below the maximum. Not established: complete eligibility to gain experience, caller synchronization and safe external invocation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. Same function; ordinal is now zero-extended to EDI and the definition lookup is inlined (global map call plus fallback row).",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 57 48 83 EC 20 0F B7 FA 48 8B D9 81 FF FF FF 00 00 75 ?? 32 C0 48 8B 5C 24 38 48 83 C4 20 5F C3",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function matched from 1.0.0.3732 by its body; checked by test-sig on both builds)"
+        },
+        {
+          "pattern": "4D 85 C9 7E ?? 0F B7 D3 E8 ?? ?? ?? ?? 84 C0 0F ?? ?? ?? ?? ??",
+          "ops": [
+            "add 8",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "66 89 54 24 10 53 48 83 EC 20 B8 FF FF 00 00 48 8B D9 66 3B C2 75 08 32 C0 48 83 C4 20 5B C3 48 89 7C 24 30 48 8D 4C 24 38 33 FF E8",
+          "ops": [
+            "expect 66 89 54 24 10 53"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): DX==0xFFFF returns 0, looks up the definition, the keyed state (default 0), returns current < [def+0x28] (setl).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3716,
+      "name": "CommonSubLevelActorComponent::MinimumLevelGate",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "The initial gate for nonpositive experience deltas, at cmp dword ptr [rax+0x24],edi. RAX is the resolved sublevel definition; EDI is current level, defaulting to zero if keyed state is absent. R15 is the component and EBX the zero-extended ordinal. The signed jge stops processing when minimum level ≥ current level; the early exit writes zero to the error result and leaves direction at its initial value 3. Not established: thread, output ownership and gameplay meaning of direction value 3 beyond this control flow. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. The definition getter is inlined (global map call, cmovne fallback row in RCX, no longer RAX); the minimum level is now at definition+0x20 (was +0x24): cmp dword ptr [rcx+0x20],edi.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "39 79 20 0F 8D ?? ?? ?? ?? 48 8B 7D 6F 48 8B 45 7F 41 8B D6 48 8B 0D ?? ?? ?? ?? 89 30 E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 48 85 C0",
+          "ops": [
+            "expect 39 79 20"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function matched from 1.0.0.3732 by its body; checked by test-sig on both builds)"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 39 78 24 0F 8D ?? ?? ?? ?? 48 8B 7D ??",
+          "ops": [
+            "add 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "39 78 24 0F 8D ?? ?? ?? ?? 48 8B 7D 68 48 8D 4D 50 89 37 E8",
+          "ops": [
+            "expect 39 78 24"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): In the apply-experience function, the nonpositive-delta gate: cmp [def+0x24],edi (edi = current level, default 0), then jge to the early exit that writes 0 and leaves direction 3.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3717,
+      "name": "KnowledgeComponent::HasUnrecordedFirstLevelLearnStyle",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Proposed descriptive name. RCX=knowledge component, DX=u16 knowledge row selector, R8D=requested level. Returns false unless the requested level is 1 and the first KnowledgeLevelData contains a learning record whose style is 1, 2 or 5. In that case returns true only when the KnowledgeInfo key at definition +8 is absent from the keyed collection embedded at component +0xA8. This is not a complete “can learn” predicate. Not established: human names for styles 1/2/5, the collection’s full lifecycle, caller synchronization or whether a true result permits learning. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. Same function; the knowledge row lookup is inlined (global manager call, cmovne fallback in RDX); u16 selector is zero-extended to EDI.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 57 48 83 EC 20 48 8B D9 41 83 F8 01 75 ?? 48 8B 0D ?? ?? ?? ?? 0F B7 FA 8B D7 E8 ?? ?? ?? ?? 48 8B 15 ?? ?? ?? ?? 48 85 C0 48 0F 45 D0 83 BA A0 00 00 00 01 7C ?? 48 8B 92 98 00 00 00 EB ?? 33 D2 8B 82 80 00 00 00 85 C0 74 ?? 48 8B 52 78 4C 6B C0 58 4C 03 C2",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function matched from 1.0.0.3732 by its body; checked by test-sig on both builds)"
+        },
+        {
+          "pattern": "rtti .?AVCommonKnowledgeActorComponent@pa@@",
+          "ops": [
+            "ptr 0x150",
+            "add 0x58",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "66 89 54 24 10 53 48 83 EC 20 48 8B D9 41 83 F8 01 75 ?? 48 8D 4C 24 38 E8 ?? ?? ?? ?? 83 B8 A0 00 00 00 01 7C ?? 48 8B 90 98 00 00 00 EB ?? 33 D2 8B 82 80 00 00 00 85 C0 74 ?? 48 8B 52 78 4C 6B C0 58 4C 03 C2 49 3B D0 74 ?? 0F 1F 44 00 00 0F B6 42 44 83 E8 01 74 ?? 83 E8 01",
+          "ops": [
+            "expect 66 89 54 24 10 53"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): R8D must be 1; loops the first level record's 0x58-byte learnable records, tests style byte [+0x44]-1 in {0,1,4} (styles 1,2,5), then returns whether the key at def+8 is absent from the set at [this+0xA8] (xor al,1).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3718,
+      "name": "KnowledgeComponent::LearnStyleRead",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Instruction movzx eax,byte ptr [rdx+0x44]. Before execution, RDX points to the current 0x58-byte KnowledgeLearnableData record and R8 points one past the collection. The owning knowledge component is in RBX on 3663 and RDI on 3576. After execution EAX contains the zero-extended style byte; following instructions test original values 1, 2 and 5. Not established: enum names, thread, record lifetime outside the call or safe mutation of the loop state. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonKnowledgeActorComponent@pa@@",
+          "ops": [
+            "ptr 0x150",
+            "add 0x58",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "find_in_func 0F B6 42 44 83 E8 01"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663; moved to find_in_func by cdal migrate-signatures, checked on 3 builds"
+        },
+        {
+          "pattern": "66 89 54 24 10 53 48 83 EC 20 48 8B D9 41 83 F8 01 75 ?? 48 8D 4C 24 38 E8 ?? ?? ?? ?? 83 B8 A0 00 00 00 01 7C ?? 48 8B 90 98 00 00 00 EB ?? 33 D2 8B 82 80 00 00 00 85 C0 74 ?? 48 8B 52 78 4C 6B C0 58 4C 03 C2 49 3B D0 74 ?? 0F 1F 44 00 00 0F B6 42 44 83 E8 01 74 ?? 83 E8 01",
+          "ops": [
+            "add 0x50",
+            "expect 0F B6 42 44"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): movzx eax,byte [rdx+0x44] at the loop head of the first-level function, followed by sub eax,1 / sub eax,1 / cmp eax,3 tests.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3719,
+      "name": "KnowledgeInfo::LevelDataList",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Embedded _knowledgeLevelDataList header in a KnowledgeInfo definition. Pointer/count/capacity are at definition +0x98/+0xA0/+0xA4. Elements are inline 0xE8-byte KnowledgeLevelData records. Not established: lifetime across lazy loading/reload, complete ordering guarantees beyond the observed first-element use, or safe writes. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "83 B8 A0 00 00 00 01 7C ?? 48 8B 90 ?? ?? ?? ?? EB ?? 33 D2 8B 82 80 00 00 00",
+          "ops": [
+            "read u32 0xc"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str KnowledgeInfo의 _knowledgeLevelDataList를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x13",
+            "read u32 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): KnowledgeInfo reflective loader reads _knowledgeLevelDataList into [def+0x98]; the first-level function reads pointer +0x98 and count +0xA0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3720,
+      "name": "KnowledgeInfoManager::sInstance",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Address of the eight-byte global manager-pointer slot. Dereference once to obtain the pa::KnowledgeInfoManager object. It is a definition manager, not an actor’s learned-knowledge state. Not established: initialization/reload lifetime, synchronization and safe enumeration. Manager layout differs between the builds. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. Same global; the manager pointer slot is written by vtable slot 2 (mov [rip+..],rcx; ret) at 0x277A6C0.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 57 48 83 EC 20 48 8B D9 41 83 F8 01 75 ?? 48 8B 0D ?? ?? ?? ?? 0F B7 FA 8B D7 E8 ?? ?? ?? ??",
+          "ops": [
+            "add 19",
+            "expect 48 8B 0D",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function matched from 1.0.0.3732 by its body; checked by test-sig on both builds)"
+        },
+        {
+          "pattern": "rtti .?AVKnowledgeInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "66 89 54 24 10 53 48 83 EC 20 48 8B D9 41 83 F8 01 75 ?? 48 8D 4C 24 38 E8 ?? ?? ?? ?? 83 B8 A0 00 00 00 01 7C ?? 48 8B 90 98 00 00 00 EB ?? 33 D2 8B 82 80 00 00 00 85 C0 74 ?? 48 8B 52 78 4C 6B C0 58 4C 03 C2 49 3B D0 74 ?? 0F 1F 44 00 00 0F B6 42 44 83 E8 01 74 ?? 83 E8 01",
+          "ops": [
+            "add 0x18",
+            "call",
+            "add 8",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Global qword loaded by the KnowledgeInfo lookup (0x4ffd20 on 3732) called from the first-level function (u16 key, 24-byte entries).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3721,
+      "name": "KnowledgeLearnableData::LearnStyle",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte _learnStyle selector in a 0x58-byte KnowledgeLearnableData record. The first-level bookkeeping predicate specifically recognizes raw values 1, 2 and 5. Not established: symbolic enum names, meaning of every selector, thread or safe writes. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 57 45 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB 7A",
+          "ops": [
+            "add -0x23",
+            "expect 48 8D 57 ?? 48 8B 03 41 B8 01 00 00 00",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str KnowledgeLearnableData의 _learnStyle를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x17",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): KnowledgeLearnableData reflective loader: the byte at [rec+0x44] is followed by the _learnStyle failure string; the first-level function reads it with movzx [rdx+0x44].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3722,
+      "name": "KnowledgeLearnableData::LevelUpNeedItemList",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Embedded collection header at record +0x10: element pointer at header +0, u32 count at +8, u32 capacity at +0xC. Elements have stride 0x10, a u16 ItemInfo ordinal at element +0, and an eight-byte quantity at +8. Not established: quantity signedness, collection lifetime/synchronization, runtime consumption timing or safe edits. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 57 45 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB 7A",
+          "ops": [
+            "add -0x93",
+            "expect 48 8D 57 ?? 48 8B CB E8 ?? ?? ?? ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str KnowledgeLearnableData의 _levelUpNeedItemList를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x10",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): KnowledgeLearnableData reflective loader: the collection read into [rec+0x10] is followed by the _levelUpNeedItemList failure string.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3723,
+      "name": "KnowledgeLearnableData::ReadBinary",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX = reader, RDX = initialized destination KnowledgeLearnableData. Populates its condition/item/knowledge collections and scalar selectors. Returns AL=1 after completing all reads, AL=0 following a field-read failure. It is a decoder, not a learning-eligibility evaluator. Not established: thread, destination lifetime after the callback, safe direct calls or transactional failure recovery. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 57 45 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB 7A",
+          "ops": [
+            "add -0xe0",
+            "expect 48 8B C4 48 89 58 ?? 48 89 70 ?? 57"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str KnowledgeLearnableData의 _activeConditionDataList를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21); moved to func_start by cdal migrate-signatures, checked on 3 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Scripted blind run from the name alone: the only function that loads KnowledgeLearnableData's field-read failure messages (\"KnowledgeLearnableData의 _<field>를 읽어들이는데 실패했다.\" and the like) is the stored address on 1.0.0.3663 and 1.0.0.3732. The signature starts from the one lea that loads one of them.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3724,
+      "name": "KnowledgeLearnableData::RepeatCountForFollow",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Four-byte configured field _repeatCountForFollow at record +0x48. The parent constructs temporary records with this field initially set to 1 before decoding. Not established: signedness, runtime counting rules, which actions advance it, or the effects of changing it. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 57 45 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB 7A",
+          "ops": [
+            "add 0x20",
+            "expect 48 8D 57 ?? 48 8B 03 41 B8 04 00 00 00",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str KnowledgeLearnableData의 _repeatCountForFollow를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x17",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): KnowledgeLearnableData reflective loader: the 4-byte field read into [rec+0x48] is followed by the _repeatCountForFollow failure string.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3725,
+      "name": "KnowledgeLearnableData::RequirementType",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte _learnRequirementType field at KnowledgeLearnableData +0x45, distinct from the neighboring learn-style byte. Not established: enum meanings, evaluation policy and safe mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 57 45 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 ?? 48 8D 0D ?? ?? ?? ?? EB ??",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str KnowledgeLearnableData의 _learnRequirementType를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x17",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): KnowledgeLearnableData reflective loader: the byte read into [rec+0x45] is followed by the _learnRequirementType failure string; distinct from +0x44.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3726,
+      "name": "KnowledgeLevelData::LearnableDataList",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Embedded collection named _knowledgeLearnableData at KnowledgeLevelData +0x78. Pointer/count/capacity are at level-record +0x78/+0x80/+0x84; elements are inline 0x58-byte KnowledgeLearnableData records. Not established: universal OR/AND semantics between entries, stable lifetime, synchronization or safe modification. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 56 ?? 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? EB ?? 48 8D 96 88 00 00 00",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str KnowledgeLevelData의 _knowledgeLearnableData를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x10",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): KnowledgeLevelData reflective loader: the collection read into [rec+0x78] is followed by the _knowledgeLearnableData failure string; the first-level function reads pointer [+0x78] and count [+0x80] with 0x58 stride.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3727,
+      "name": "SkillTreeInfo::IsNodeLearnable",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is a skill-tree definition; RDX a skill-node record; R8D the requested level; R9 an actor. Returns AL 1 when its eligibility checks pass, otherwise 0. It gathers matching parent nodes through node +0x38, searches the tree’s 0x98-byte node array at +0x58/count +0x60, and requires their associated knowledge levels to be at least 1. It also requires the selected knowledge to be below the requested level, a definition-level eligibility test with selector 0x13 to pass, and the node’s condition to evaluate successfully. Not established: thread, complete calling prerequisites and the enum name of selector 0x13. This is not proof that all material costs or authoritative learning requirements pass. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. Same function (matched by body from 0x2818A10); prologue now also saves R8D in EBX.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "4C 89 4C 24 20 44 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 78 F8 FF FF 48 81 EC 88 08 00 00 41 8B D8 4C 8B F2 4C 8B C1 45 33 E4 44 89 64 24 2C 45 8B EC 4C 89 64 24 30 41 8B FC 4C 89 64 24 38 45 8B FC",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function matched from 1.0.0.3732 by its body; checked by test-sig on both builds)"
+        },
+        {
+          "pattern": "41 B8 01 00 00 00 48 8B D3 48 8B C8 E8 ?? ?? ?? ?? 84 C0 75 04 B3 01",
+          "ops": [
+            "add 12",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "4C 89 4C 24 20 44 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? FF FF 48 81 EC ?? ?? 00 00 4C 8B F2 4C 8B C1 45 33 E4 44 89 64 24 2C 45 8B EC",
+          "ops": [
+            "expect 4C 89 4C 24 20 44 89 44 24 18"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called from a skill-tree node condition with RCX=tree def, RDX=node, R8D=1, R9=actor; reads node count [node+0x3c], the 0x98-byte node array at [tree+0x58]/count [+0x60] and compares keys.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3728,
+      "name": "SkillTreeInfoManager::sInstance",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Address of the eight-byte global pointer to the skill-tree definition manager. Dereference once. This supplies definitions used by native skill-tree queries. Not established: thread, initialization/reload lifetime and safe traversal. No common cross-build manager-layout contract is claimed. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. Same global; written by vtable slot 2 (mov [rip+..],rcx; ret) at 0x29097C0.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "40 53 55 41 56 48 81 EC 80 00 00 00 44 0F B7 F2 48 8B E9 48 8B 0D ?? ?? ?? ?? 41 8B D6 E8 ?? ?? ?? ?? 4C 8B 05 ?? ?? ?? ??",
+          "ops": [
+            "add 19",
+            "expect 48 8B 0D",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function matched from 1.0.0.3732 by its body; checked by test-sig on both builds)"
+        },
+        {
+          "pattern": "rtti .?AVSkillTreeInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 08 57 48 83 EC 40 48 8B C2 48 8B D9 48 8D 54 24 20 48 8B 88 28 08 00 00 E8 ?? ?? ?? ?? 90 80 7C 24 30 00 0F 84 ?? ?? ?? ?? 48 8D 7B 18 48 8B CF E8 ?? ?? ?? ??",
+          "ops": [
+            "add 0x34",
+            "call",
+            "add 8",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Global qword loaded by the skill-tree definition lookup (0xb14890 on 3732), whose result has the +0x58/+0x60 0x98-byte node array used by IsNodeLearnable.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3729,
+      "name": "SubLevelDefinition::ExpDataList",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Offset of the embedded _subLevelExpDataList vector in a sublevel definition. Vector data pointer is definition +0x50, u32 count +0x58, u32 capacity +0x5C; elements have stride 0x30. Element fields established by the reader: dword level +0, resource-item list +8, eight-byte experience amount +0x18, active-condition list +0x20. This is separate from the experience formula structure at definition +0x30. Not established: lifetime, synchronization, experience-amount units/sign semantics and complete nested-list element contracts. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "49 8D 56 30 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 ?? 33 DB 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ??",
+          "ops": [
+            "add 30",
+            "expect 49 8D 56 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "49 8D 56 50 48 8B CF E8 ?? ?? ?? ?? 33 DB 84 C0 75 0C 48 8D 05",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): SubLevelInfo reader passes lea rdx,[r14+0x50] to the list reader (0x17a7d50 on 3663) which uses data ptr +0, count +8 (so def+0x58), stride 0x30 (lea*3, shl 4), right before the '_subLevelExpDataList' failure string.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3730,
+      "name": "SubLevelDefinition::ReadBinary",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Binary decoder taking RCX = reader, RDX = destination definition. The game names this row SubLevelInfo; SubLevelDefinition follows CDAL’s existing vocabulary. Returns AL=1 after completing the reads, AL=0 on a reported read failure. Failure can leave a partially populated destination. Not established: calling thread, destination lifetime, safe independent invocation, publication timing or safe definition mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "49 8D 96 80 00 00 00 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 09 48 8D 05 ?? ?? ?? ?? EB 14 B0 01 EB 45",
+          "ops": [
+            "add -0x495",
+            "expect 48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str SubLevelInfo의 _subLevelExpDataList를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21); moved to func_start by cdal migrate-signatures, checked on 3 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Function holds the 'SubLevelInfo의 _subLevelExpDataList' failure lea at fixed distance 0x2E6; RCX reader, RDX dest (r14), returns 1 on success and an error-report path with xor al,al on failure.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3731,
+      "name": "SubLevelExpData::ExperienceAmount",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Eight-byte scalar _expAmount inside a 0x30-byte SubLevelExpData record. This is configured definition data, not an actor’s current experience balance. Not established: signedness and complete runtime arithmetic semantics; safe mutation or persistence effects. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 57 18 48 8B 03 41 B8 08 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB 17",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB 37 48 8D 57 18 48 8B 03 41 B8 08 00 00 00",
+          "ops": [
+            "read u8 16"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Element reader (0x178E9A0 on 3663) reads 8 bytes into lea rdx,[rdi+0x18] and on failure loads 'SubLevelExpData의 _expAmount'.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3732,
+      "name": "SubLevelExpData::ReadBinary",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX = reader, RDX = destination SubLevelExpData. Reads a four-byte level at +0, item-requirement collection at +8, eight-byte experience amount at +0x18, and active-condition collection at +0x20. AL=1 means decoding completed; AL=0 means a read failed. Not established: thread, retained-pointer lifetime, safe direct calls, and rollback of partially decoded records. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 57 18 48 8B 03 41 B8 08 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB 17",
+          "ops": [
+            "add -0x6c",
+            "expect 48 89 5C 24 ?? 48 89 74 24 ?? 57 48 83 EC ??"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str SubLevelExpData의 _level를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21); moved to func_start by cdal migrate-signatures, checked on 3 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Scripted blind run from the name alone: the only function that loads SubLevelExpData's field-read failure messages (\"SubLevelExpData의 _<field>를 읽어들이는데 실패했다.\" and the like) is the stored address on 1.0.0.3663 and 1.0.0.3732. The signature starts from the one lea that loads one of them.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3733,
+      "name": "pa::KnowledgeInfoManager::vftable",
+      "kind": "vtable",
+      "found_by": "cdal",
+      "description": "Primary vtable address for pa::KnowledgeInfoManager; no dereference is applied to the returned RVA. This is definition-manager type identity, not an actor’s learned-knowledge collection. Not established: object lifetime or stable meanings for other virtual slots; the slot layout changed. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVKnowledgeInfoManager@pa@@",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RTTI vtable of .?AVKnowledgeInfoManager@pa@@.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3734,
+      "name": "pa::SkillTreeInfoManager::vftable",
+      "kind": "vtable",
+      "found_by": "cdal",
+      "description": "Primary vtable for the SkillTree definition manager. The result is the vtable itself, not a manager instance or pointer slot. Not established: lifetime and contracts for other slots; a common vtable layout beyond the checked slots is not established. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVSkillTreeInfoManager@pa@@",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RTTI vtable of .?AVSkillTreeInfoManager@pa@@.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3735,
+      "name": "pa::SubLevelInfoManager::vftable",
+      "kind": "vtable",
+      "found_by": "cdal",
+      "description": "Primary vtable for the SubLevel definition manager. It identifies the manager serving existing definition getter 1625 and global 1626. Not established: lifetime and contracts for other virtual slots. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVSubLevelInfoManager@pa@@",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RTTI vtable of .?AVSubLevelInfoManager@pa@@.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

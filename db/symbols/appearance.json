@@ -1,0 +1,218 @@
+{
+  "symbols": [
+    {
+      "id": 4036,
+      "name": "CharacterAppearanceIndexInfo::CharacterScale",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Four-byte serialized _characterScale member at CharacterAppearanceIndexInfo row+0x18. Not established: numeric interpretation was not independently followed to an arithmetic consumer; valid range and application timing remain unproved. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "EB ?? 48 8D 57 1C 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 ?? 48 8D 0D ?? ?? ?? ?? 48 89 4C 24 ??",
+          "ops": [
+            "add -224",
+            "add 0xC2",
+            "expect 48 8D 57 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str CharacterAppearanceIndexInfo의 _characterScale를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x17",
+            "expect 48 8D 57 18",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Error string for CharacterAppearanceIndexInfo._characterScale follows a 4-byte read into row+0x18 (lea rdx,[rdi+0x18], r8d=4) in the ReadDefinition function.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4037,
+      "name": "CharacterAppearanceIndexInfo::ReadDefinition",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX = reader; RDX = initialized row; AL = success. Reads _stringKey +0, eight-byte _key +8, _isBlocked byte +0x10, _characterEditName +0x12, _appearanceName +0x14, four-byte _characterScale +0x18 and resolved _characterInfo storage +0x1C. Not established: key-to-row conversion, lifetime, valid scale bounds and safe external loading. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): signature 0 (add -224) landed inside an instruction on 1.0.0.3840 and was dropped; the str signature finds it; a byte fallback for cdal.dll before 0.9 was added.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "str CharacterAppearanceIndexInfo의 _characterScale를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21); moved to func_start by cdal migrate-signatures, checked on 3 builds"
+        },
+        {
+          "pattern": "48 89 5C 24 18 48 89 74 24 20 57 48 83 EC 60 48 8B FA 48 8B D9 48 8D 35 ?? ?? ?? ?? 48 89 74 24 70 4C 8D 44 24 70 48 8B D1 48 8D 4C 24 78 E8 ?? ?? ?? ?? 90 48 8B 03 41 B8 08 00 00 00 48 8B D7 48 8B CB ?? ?? ?? 84 C0 ?? ?? 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 08 48 8B 03 41 B8 04 00 00 00 48 8B CB ?? ?? ?? 84 C0 ?? ?? 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 0C 48 8B 03 41 B8 01 00 00 00 48 8B CB ?? ?? ?? 84 C0 ?? ?? 48 8D 0D ?? ?? ?? ?? ?? ?? 48 8D 57 0E 48 8B CB",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: an independent RE pass, checked again with diff-query on 1.0.0.3732 and 1.0.0.3840 (2026-11-28)"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): The function reads _stringKey+0,+8,+0x10,+0x12,+0x14,+0x18,+0x1C in order; its error strings name CharacterAppearanceIndexInfo fields.", "checked_builds": ["1.0.0.3663", "1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 4038,
+      "name": "DyeColorGroupInfo::ReadDefinition",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX = binary reader; RDX = initialized destination row. Returns AL = success. Reads _stringKey at +0, 32-bit _key at +8, byte _isBlocked at +0xC, _iconPath at +0xE, dye-color vector at +0x10 and localization wrapper _dyeColorGroupName at +0x20. Not established: safe calling thread, independent row construction, ownership and effects of changing already-loaded rows. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. 1.0.0.3840: same reader, moved; the _stringKey read became _staticInfoIndex, so signatures keyed on _stringKey no longer match.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "4C 8D 35 ?? ?? ?? ?? 48 85 DB 74 ?? 4C 89 33 89 6B 08 C6 43 0C 00 66 C7 43 0E FF FF 48 89 6B 10",
+          "ops": [
+            "add 0x58",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str DyeColorGroupInfo의 _dyeColorGroupName를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21); moved to func_start by cdal migrate-signatures, checked on 3 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Reads _stringKey, _key(+8), _isBlocked(+0xC), _iconPath(+0xE), vector(+0x10), name(+0x20); error strings are DyeColorGroupInfo fields.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4039,
+      "name": "DyeColorGroupInfo::ReadDyeColorDataList",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX = reader; RDX = growable vector {data +0, count +8, capacity +0xC}. Reads a u32 element count and appends 8-byte records. Each record has a four-byte _color at +0 and resolved _condition reference at +4. AL reports success; failure can follow partial appends. Not established: packed-color channel order, condition evaluation context, allocation ownership and rollback after failure. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. 1.0.0.3840: prologue changed to mov r11,rsp; mov [r11+0x10],rbx; push rbp...",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "str DyeColorGroupInfo의 _dyeColorDataList를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x9",
+            "call",
+            "expect 4C 8B DC"
+          ],
+          "source": "game string anchor, func_start; checked with test-sig: old value on 1.0.0.3732, new value on 1.0.0.3840 (the same reader, matched by the function matching)"
+        },
+        {
+          "pattern": "4C 8D 35 ?? ?? ?? ?? 48 85 DB 74 ?? 4C 89 33 89 6B 08 C6 43 0C 00 66 C7 43 0E FF FF 48 89 6B 10",
+          "ops": [
+            "add 0x58",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "add 0xAC",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str DyeColorGroupInfo의 _dyeColorDataList를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x9",
+            "call",
+            "expect 4C 8B DC 53 55 56 57"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Callee of the DyeColorGroupInfo reader for the _dyeColorDataList vector at +0x10: reads u32 count, then appends 8-byte records into {data,count+8,cap+0xC}.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4040,
+      "name": "ItemInfo::IsDyeable",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte serialized _isDyeable member of an ItemInfo definition row. It is a definition flag, not a complete transaction-eligibility result. Not established: whether changing this flag suffices for dyeing; UI and native paths perform additional checks. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 56 1B 48 8B 07 41 B8 01 00 00 00 48 8B CF FF 50 28 84 C0 75 ?? 33 DB 48 8D 05 ?? ?? ?? ??",
+          "ops": [
+            "expect 48 8D 56 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str ItemInfo의 _isDyeable를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x19",
+            "expect 48 8D 56 1B",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): ItemInfo._isDyeable error string follows a 1-byte read into row+0x1B.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4041,
+      "name": "PartPrefabDyeTexturePalleteInfo::ReadDefinition",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX = reader; RDX = initialized destination row; AL = success. Reads _stringKey +0, u16 _key +8, byte _isBlocked +0xA, four-byte _textureSetIndex +0xC and _textureSetArray vector +0x10. “Pallete” preserves the game’s spelling. Not established: meaning of index sentinel values, ownership, refresh behavior and safe calling context. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. 1.0.0.3840: same reader, moved; the _stringKey read became _staticInfoIndex, so signatures keyed on _stringKey no longer match.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "str PartPrefabDyeTexturePalleteInfo의 _textureSetArray를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "game string anchor, func_start; checked with test-sig: old value on 1.0.0.3732, new value on 1.0.0.3840 (the same reader, matched by the function matching)"
+        },
+        {
+          "pattern": "4C 8D 3D ?? ?? ?? ?? 49 C7 C6 FF FF FF FF 48 85 DB 74 ?? 4C 89 3B 66 44 89 73 08 C6 43 0A 00",
+          "ops": [
+            "add 0x58",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str PartPrefabDyeTexturePalleteInfo의 _textureSetIndex를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21); moved to func_start by cdal migrate-signatures, checked on 3 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Reads _stringKey, key, isBlocked(+0xA), _textureSetIndex(+0xC), array(+0x10); error strings name PartPrefabDyeTexturePalleteInfo.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4042,
+      "name": "PartPrefabDyeTexturePalleteInfo::TextureSetIndex",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Four-byte serialized _textureSetIndex in the native palette row. Constructor initializes it to 0xFFFFFFFF. Not established: selector numbering, signedness, complete consumer contract and safe modification. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "66 44 89 73 08 C6 43 0A 00 C7 43 0C FF FF FF FF 48 89 6B 10 48 89 6B 18 EB ?? 48 8B DD 48 8B FD",
+          "ops": [
+            "add 66",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "add 142",
+            "expect 48 8D 57 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str PartPrefabDyeTexturePalleteInfo의 _textureSetIndex를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x17",
+            "expect 48 8D 57 0C",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): _textureSetIndex is a 4-byte read into row+0xC (lea rdx,[rdi+0xC], r8d=4) before its error string.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

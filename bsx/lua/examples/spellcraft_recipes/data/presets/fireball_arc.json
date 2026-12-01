@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "id": "fireball_arc",
+  "name": "Fireball Arc",
+  "element": "Fire",
+  "cooldown": 0.7,
+  "mp_cost": 18,
+  "damage_mult": 1.15,
+  "sfx": "fireball",
+  "jolt": 1.2,
+  "cast": {
+    "layers": [
+      {
+        "terms": ["fire_blade", "fire_loop", "fireball", "fire"],
+        "prefer_level": false,
+        "socket_prefs": ["gimmick_hand_r", "hand_r", "weapon_r", "hand"],
+        "offset": { "x": 0.0, "y": 0.05, "z": 0.0 },
+        "rot": { "rx": 0.0, "ry": 0.0, "rz": 0.0 },
+        "scale": 0.85,
+        "duration": 0.65
+      }
+    ]
+  },
+  "motion": {
+    "mode": "arc",
+    "terms": ["fireball_loop", "fireball", "fire_loop", "fire"],
+    "prefer_level": true,
+    "speed": 24.0,
+    "gravity": 11.5,
+    "arc_lift": 4.2,
+    "scale": 1.15,
+    "max_lifetime": 3.0,
+    "impact_radius": 4.8,
+    "trail": {
+      "terms": ["fire_blade", "fire_loop", "fire"],
+      "prefer_level": false,
+      "interval": 0.08,
+      "scale": 0.55
+    }
+  },
+  "impact": {
+    "terms": ["fireball_hit", "explosion", "fire_boom", "fire"],
+    "prefer_level": false,
+    "scale": 1.35,
+    "duration": 2.0,
+    "radius": 4.8,
+    "sfx": "meteor",
+    "pitch": 1.25
+  },
+  "ground_zone": {
+    "terms": ["fireball_loop", "fire_loop", "fire"],
+    "prefer_level": true,
+    "scale": 1.2,
+    "duration": 3.5,
+    "radius": 4.2,
+    "tick_interval": 0.6,
+    "damage_mult": 0.22
+  },
+  "triggers": [{ "type": "hotkey", "default": "alt+1" }]
+}

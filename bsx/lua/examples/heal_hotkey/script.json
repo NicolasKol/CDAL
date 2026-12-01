@@ -1,0 +1,7 @@
+{
+  "name": "Heal hotkey refusal probe",
+  "version": "1.0.0",
+  "lua_api": 3,
+  "changes": true,
+  "needs_ids": []
+}

@@ -1,0 +1,322 @@
+// SPDX-License-Identifier: LicenseRef-CDAL-BSX-Source-Available-1.0
+#include "overlay.hpp"
+#include <cdal/cdal.h>
+#include <cstring>
+
+namespace bsx::overlay {
+App* app = nullptr;
+void App::log(const char* text) { api.log(api.self, BSX_LOG_INFO, text); }
+void App::disable(const char* reason) {
+    startup.cancel();
+    open = false;
+    if (!off.exchange(true)) {
+        api.log(api.self, BSX_LOG_ERROR, reason);
+        api.set_status(api.self, reason);
+    }
+}
+bool guarded(void (*fn)(void*), void* context) noexcept {
+    __try { fn(context); return true; }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+void App::frame() {
+    // FRAME must never wait for discovery, a driver call or a renderer lock.
+    if (off) return;
+    const auto thread = GetCurrentThreadId(); DWORD unbound = 0;
+    frame_thread.compare_exchange_strong(unbound, thread);
+    if (frame_thread.load() != thread) return;
+    // Count game FRAMEs even when UI work skips a busy renderer. Otherwise a
+    // busy renderer itself would create a false presents/FRAME > 1 signal.
+    ++game_frames;
+    creation.frame();
+    if (!startup.ready()) return; // observation only while discovery is pending
+    std::unique_lock<std::recursive_mutex> lock(mutex, std::try_to_lock);
+    if (!lock || off) return;
+    if (!pending.empty()) {
+        console_notice = submit(api, pending.c_str()) ? "" : "Console unavailable or its input queue is full.";
+        pending.clear(); refreshed = {};
+    }
+    if (!pending_commands.empty()) {
+        size_t sent = 0;
+        while (sent < pending_commands.size()) {
+            if (!submit(api, pending_commands[sent].c_str())) {
+                console_notice = "Console unavailable or its input queue is full.";
+                break;
+            }
+            ++sent;
+        }
+        if (sent > 0) {
+            pending_commands.erase(pending_commands.begin(), pending_commands.begin() + static_cast<std::ptrdiff_t>(sent));
+            refreshed = {};
+        }
+    }
+    if (!pending_ui.empty()) {
+        for (const auto& act : pending_ui)
+            submit_ui_action_v3(api, act.panel_id, act.widget_id, act.kind, act.bool_value,
+                                act.float_value, act.int_value, act.text_value.c_str(), act.color);
+        pending_ui.clear(); refreshed = {};
+    }
+    if (!pending_approvals.empty()) {
+        for (const auto& folder : pending_approvals) {
+            (void)approve_script_changes(api, folder, approval_notice);
+        }
+        pending_approvals.clear();
+        refreshed = {};
+    }
+    if (!pending_cap_approvals.empty()) {
+        for (const auto& [folder, mask] : pending_cap_approvals) {
+            (void)approve_script_with_caps(api, folder, mask, approval_notice);
+        }
+        pending_cap_approvals.clear();
+        refreshed = {};
+    }
+    if (!pending_conflicts.empty()) {
+        for (const auto& ca : pending_conflicts) {
+            if (ca.clear) (void)clear_hook_overrides(api, conflict_notice);
+            else (void)set_hook_override(api, ca.channel, ca.script_id,
+                                         ca.has_priority, ca.priority, ca.has_muted, ca.muted, conflict_notice);
+        }
+        pending_conflicts.clear();
+        refreshed = {};
+    }
+    if (!pending_settings.empty()) {
+        bool all_ok = true;
+        for (const auto& edit : pending_settings) {
+            if (!save_script_setting(api, edit.folder, edit.section, edit.key, edit.value)) {
+                all_ok = false;
+            }
+        }
+        const std::string saved_folder = pending_settings.front().folder;
+        pending_settings.clear();
+        if (all_ok) {
+            settings_notice = "Saved settings.ini";
+            if (pending_settings_reload && !saved_folder.empty()) {
+                pending_commands.push_back(":reload " + saved_folder);
+                settings_notice += " and queued reload.";
+            }
+        } else {
+            settings_notice = "Failed to save one or more settings entries.";
+        }
+        pending_settings_reload = false;
+        settings_refresh_requested = true;
+        refreshed = {};
+    }
+    if (!pending_toggle_key_name.empty()) {
+        const std::string key_name = std::move(pending_toggle_key_name);
+        pending_toggle_key_name.clear();
+        const unsigned new_vk = toggle_key(key_name);
+        const std::string canonical = toggle_key_name(new_vk);
+        if (new_vk == config.toggle_key) {
+            const bool saved = save_overlay_toggle_key(overlay_ini_path, canonical);
+            toggle_key_notice = saved
+                ? ("Overlay toggle key set to " + canonical)
+                : ("Overlay toggle key active (" + canonical + "); INI save skipped.");
+        } else {
+            const auto* hotkeys = api.get_service
+                ? static_cast<const bsx_hotkeys_service_v1*>(api.get_service(BSX_HOTKEYS_SERVICE))
+                : nullptr;
+            if (hotkeys && hotkeys->struct_size >= sizeof(*hotkeys) && hotkeys->api_version == 1 &&
+                hotkeys->register_key && hotkeys->remove) {
+                uint64_t next_reg = 0;
+                if (hotkeys->register_key(api.self, new_vk, 0, toggle_callback, nullptr,
+                                          "overlay toggle", &next_reg) == BSX_OK) {
+                    if (toggle_registration) hotkeys->remove(api.self, toggle_registration);
+                    toggle_registration = next_reg;
+                    config.toggle_key = new_vk;
+                    const bool saved = save_overlay_toggle_key(overlay_ini_path, canonical);
+                    toggle_key_notice = saved
+                        ? ("Overlay toggle key set to " + canonical)
+                        : ("Overlay toggle key active (" + canonical + "); failed to save INI.");
+                } else {
+                    toggle_key_notice = "Could not register toggle key " + canonical;
+                }
+            } else {
+                toggle_key_notice = "BSX.Hotkeys/1 unavailable; toggle key unchanged.";
+            }
+        }
+        refreshed = {};
+    }
+    if (settings_refresh_requested && !settings_folder.empty()) {
+        settings_rows = list_script_settings(api, settings_folder);
+        settings_inputs.clear();
+        for (const auto& r : settings_rows) {
+            std::array<char, 192> buf{};
+            const auto n = (std::min)(r.value.size(), buf.size() - 1);
+            if (n) std::memcpy(buf.data(), r.value.data(), n);
+            settings_inputs[r.section + "\n" + r.key] = buf;
+        }
+        settings_refresh_requested = false;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    model.draws = snapshot_draws(api);
+    has_draws.store(!model.draws.empty(), std::memory_order_relaxed);
+    if (now - toasts_refreshed >= std::chrono::milliseconds(33)) {
+        model.toasts = snapshot_toasts(api);
+        toasts_refreshed = now;
+        has_toasts.store(!model.toasts.empty(), std::memory_order_relaxed);
+    }
+    if (hud_positions_dirty && !hud_ini_path.empty() &&
+        (now - hud_positions_saved) >= std::chrono::seconds(1)) {
+        const auto copy = hud_positions;
+        hud_positions_dirty = false;
+        hud_positions_saved = now;
+        (void)save_hud_positions(hud_ini_path, copy);
+    }
+    const bool is_open = open.load(std::memory_order_relaxed);
+    const auto interval = (is_open || has_hud.load(std::memory_order_relaxed))
+        ? std::chrono::milliseconds(250) : std::chrono::milliseconds(1000);
+    if (force_refresh.exchange(false, std::memory_order_acq_rel) || (now - refreshed >= interval)) {
+        auto next_model = snapshot(api, config, cdal_library_version(), cdal_build_name(), is_open);
+        if (!is_open) {
+            next_model.plugins = std::move(model.plugins);
+            next_model.scripts = std::move(model.scripts);
+            next_model.script_rows = std::move(model.script_rows);
+            next_model.output = std::move(model.output);
+            next_model.console_available = model.console_available;
+            next_model.log = std::move(model.log);
+            next_model.pending_approvals = std::move(model.pending_approvals);
+            next_model.pending_approvals_v2 = std::move(model.pending_approvals_v2);
+            next_model.conflicts_available = model.conflicts_available;
+            next_model.conflict_channels = std::move(model.conflict_channels);
+        } else {
+            std::vector<std::pair<uint64_t, uint64_t>> live_listboxes;
+            for (const auto& sp : next_model.script_panels) {
+                const uint32_t wc = (std::min)(sp.widget_count, uint32_t(BSX_LUA_UI_V5_MAX_WIDGETS));
+                for (uint32_t wi = 0; wi < wc; ++wi) {
+                    const auto& w = sp.widgets[wi];
+                    if (w.kind != BSX_LUA_UI_LISTBOX) continue;
+                    const auto key = std::make_pair(sp.panel_id, w.widget_id);
+                    live_listboxes.push_back(key);
+                    auto it = listbox_cache.find(key);
+                    if (it == listbox_cache.end() || it->second.version != w.list_version) {
+                        ListBoxCache next;
+                        if (copy_listbox_items(api, sp.panel_id, w.widget_id, next.version, next.items, next.categories)) {
+                            listbox_cache[key] = std::move(next);
+                            auto cit = listbox_cat_idx.find(key);
+                            if (cit != listbox_cat_idx.end() &&
+                                cit->second > static_cast<int>(listbox_cache[key].categories.size())) {
+                                cit->second = 0;
+                            }
+                        }
+                    }
+                }
+            }
+            auto prune_map = [&](auto& mp) {
+                for (auto it = mp.begin(); it != mp.end();) {
+                    if (std::find(live_listboxes.begin(), live_listboxes.end(), it->first) == live_listboxes.end())
+                        it = mp.erase(it);
+                    else ++it;
+                }
+            };
+            prune_map(listbox_cache);
+            prune_map(listbox_filters);
+            prune_map(listbox_cat_idx);
+        }
+        model = std::move(next_model);
+        refreshed = now;
+        has_hud.store(model_has_hud(model), std::memory_order_relaxed);
+        has_toasts.store(!model.toasts.empty(), std::memory_order_relaxed);
+        has_draws.store(!model.draws.empty(), std::memory_order_relaxed);
+    }
+    model.native_panels = native_ui.snapshot();
+    if (!api.defer || !api.self) native_ui.dispatch_pending();
+    if (reshade) record_ui(*this);
+    else renderer_frame(*this);
+}
+void frame_callback(uint32_t type, const void*, void*) {
+    if (type != BSX_EVENT_FRAME || !app || app->off) return;
+    const auto call = [](void* p) { static_cast<App*>(p)->frame(); };
+    try {
+        if (!guarded(call, app)) app->disable("off: overlay FRAME native fault");
+    } catch (...) { app->disable("off: overlay FRAME exception"); }
+}
+void toggle_callback(uint32_t, const void*, void*) {
+    if (!app) return;
+    ++app->toggle_matches;
+    if (app->off || !app->startup.ready()) { ++app->toggle_ignored; return; }
+    const bool next_open = !app->open.load();
+    app->open = next_open;
+    if (next_open) app->force_refresh.store(true, std::memory_order_release);
+    app->clear_input = true;
+}
+void key_reset_callback(uint32_t, const void* data, void*) {
+    if (app) ++app->key_events;
+    const auto* key = static_cast<const bsx_key_event*>(data);
+    if (app && key && key->struct_size >= sizeof(*key) && !key->virtual_key && (key->flags & BSX_KEY_RESET)) {
+        ++app->key_resets;
+        app->open = false; app->clear_input = true;
+    }
+}
+namespace {
+// Capture swap-chain creation before the normal plugin delay when supported.
+const bsx_plugin_info info{sizeof(bsx_plugin_info), BSX_API_VERSION, "BSX.Overlay", "0.4.0", "Ratty123",
+    nullptr, 0, nullptr, nullptr, BSX_PLUGIN_EARLY, 3};
+}
+}
+extern "C" BSX_EXPORT const bsx_plugin_info* bsx_plugin_query() { return &bsx::overlay::info; }
+extern "C" BSX_EXPORT int bsx_plugin_load(const bsx_interface* api) {
+    using namespace bsx::overlay;
+    if (!api || api->struct_size < sizeof(*api) || api->api_version < 3 || !api->subscribe || !api->unsubscribe ||
+        !api->log || !api->get_service || !api->set_status || !api->plugin_dir_utf8) return 0;
+    if (app) return !app->off;
+    static bool disabled = false;
+    if (disabled) return 1;
+    try {
+        // The loader already read this per-plugin INI snapshot. Check it before
+        // allocating App or starting *any* worker/subscription/graphics hook.
+        if (!api->config_int || api->config_int(api->self, "Overlay", "Enabled", 0) != 1) {
+            disabled = true;
+            api->log(api->self, BSX_LOG_INFO,
+                "off: experimental overlay disabled; to opt in set [Overlay] Enabled=1 in BSX/plugins/BSX.Overlay.dll.ini and restart; two crashes reported with Steam overlay present.");
+            return 1;
+        }
+        // After the opt-in read, copy and schedule only: no module lookup, window,
+        // DXGI/D3D, hook installation, wait or join on the plugin-load thread.
+        // BSX retains loaded/failed plugins; the worker pins before adding hooks.
+        app = new App; app->api = *api;
+        app->hud_ini_path = (std::filesystem::u8path(api->plugin_dir_utf8) / "BSX.Overlay.hud.ini").u8string();
+        app->overlay_ini_path = (std::filesystem::u8path(api->plugin_dir_utf8) / "BSX.Overlay.dll.ini").u8string();
+        app->hud_positions = load_hud_positions(app->hud_ini_path);
+        app->init_native_ui();
+        if (api->register_service) {
+            (void)api->register_service(api->self, BSX_OVERLAY_UI_SERVICE_V1, app->native_ui.service());
+            static bsx_overlay_state_service_v1 state_srv{
+                sizeof state_srv, BSX_OVERLAY_STATE_VERSION, nullptr,
+                [](void* ctx) -> uint8_t {
+                    auto* a = static_cast<App*>(ctx);
+                    return (a && !a->off && a->open.load(std::memory_order_relaxed)) ? 1 : 0;
+                }
+            };
+            state_srv.context = app;
+            (void)api->register_service(api->self, BSX_OVERLAY_STATE_SERVICE_V1, &state_srv);
+            static bsx_overlay_state_service_v2 state_srv2{
+                sizeof state_srv2, BSX_OVERLAY_STATE_V2_VERSION, nullptr,
+                [](void* ctx) -> uint8_t {
+                    auto* a = static_cast<App*>(ctx);
+                    return (a && !a->off && a->open.load(std::memory_order_relaxed)) ? 1 : 0;
+                },
+                [](void* ctx) -> uint8_t {
+                    auto* a = static_cast<App*>(ctx);
+                    return (a && !a->off && a->ui_hovered.load(std::memory_order_relaxed)) ? 1 : 0;
+                },
+                [](void* ctx, float* out_x, float* out_y, uint8_t* out_buttons) {
+                    auto* a = static_cast<App*>(ctx);
+                    if (!a || a->off) {
+                        if (out_x) *out_x = 0.0f;
+                        if (out_y) *out_y = 0.0f;
+                        if (out_buttons) *out_buttons = 0;
+                        return;
+                    }
+                    if (out_x) *out_x = a->mouse_x.load(std::memory_order_relaxed);
+                    if (out_y) *out_y = a->mouse_y.load(std::memory_order_relaxed);
+                    if (out_buttons) *out_buttons = a->mouse_buttons.load(std::memory_order_relaxed);
+                }
+            };
+            state_srv2.context = app;
+            (void)api->register_service(api->self, BSX_OVERLAY_STATE_SERVICE_V2, &state_srv2);
+        }
+        return start_async(*app) ? 1 : 0;
+    } catch (...) {
+        if (app) { app->off = true; app->startup.cancel(); }
+        return 0;
+    }
+}

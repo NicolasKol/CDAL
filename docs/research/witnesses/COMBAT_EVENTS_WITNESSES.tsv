@@ -1,0 +1,131 @@
+build	id	witness	rva	instruction
+2976	381	target owner	0045103F	mov rsi, qword ptr [rcx + 8]
+2976	381	attacker key	00451043	mov r8d, dword ptr [rdx]
+2976	381	skill key	004510EB	mov edx, dword ptr [rbx + 0x20]
+2976	382	calls ID 381	00B59496	call 0x451020
+2976	382	native envelope payload	00B592AB	mov r14, qword ptr [r8 + 0x18]
+2976	390	native envelope payload	00B764C8	mov r14, qword ptr [r8 + 0x18]
+2976	386	dead flag write	0C76CFE8	mov word ptr [rdi + 0x272], 0x100
+2976	386	source callback slot	0C76D046	mov r10, qword ptr [rax + 0x300]
+2976	386	unconditional callback slot	0C76D08E	call qword ptr [rax + 0x308]
+2976	387	calls ID 386	0902F8B7	call 0x1797850
+2976	390	calls ID 387	00B7674B	call 0x634420
+2976	391	clear dead flag	0062E67E	mov byte ptr [rbx + 0x273], 0
+2976	391	native result write	0062E82D	mov dword ptr [r14], r15d
+2976	387	victim owner key (ID 306)	0902F847	mov r9d, dword ptr [r9 + 0x60]
+2976	390	death argument 5 byte	00B76736	mov byte ptr [rsp + 0x20], al
+2976	390	death argument 6 u64	00B7672D	mov qword ptr [rsp + 0x28], rax
+2976	390	death argument 7 byte	00B76725	mov byte ptr [rsp + 0x30], al
+2976	391	borrowed status owner	0062E57B	mov rsi, qword ptr [rcx + 8]
+2976	391	actor lock pointer member	0062E57F	lea rdx, [rsi + 8]
+2976	391	lock pointer load	0062E58D	mov rdx, qword ptr [rdx]
+2976	319	read scope stores lock	00393DFF	mov qword ptr [rcx], rdx
+2976	319	read mode	00393E3B	mov dl, 1
+2976	319	read acquisition vfunc	00393E40	call qword ptr [rax + 0x18]
+2976	319	scope return	00393E70	mov rax, rdi
+2976	304	native read release vfunc	008AE141	call qword ptr [rax + 0x20]
+2976	304	native read release mode	008AE13C	mov dl, 1
+3392	381	target owner	004F48ED	mov rsi, qword ptr [rcx + 8]
+3392	381	attacker key	004F48F1	mov r8d, dword ptr [rdx]
+3392	381	skill key	004F4999	mov edx, dword ptr [rbx + 0x20]
+3392	382	calls ID 381	00C63736	call 0x4f48c0
+3392	382	native envelope payload	00C6344B	mov r14, qword ptr [r8 + 0x18]
+3392	390	native envelope payload	00C869D8	mov r14, qword ptr [r8 + 0x18]
+3392	386	dead flag write	0B732B39	mov word ptr [rdi + 0x292], 0x100
+3392	386	source callback slot	0B732B97	mov r10, qword ptr [rax + 0x2f8]
+3392	386	unconditional callback slot	0B732BDF	call qword ptr [rax + 0x300]
+3392	387	calls ID 386	08FF3A11	call 0xb732a50
+3392	390	calls ID 387	00C86C63	call 0x6f4920
+3392	391	clear dead flag	006ECFCC	mov byte ptr [rbx + 0x293], 0
+3392	391	native result write	006ED17B	mov dword ptr [r14], r15d
+3392	387	victim owner key (ID 306)	08FF39A7	mov r9d, dword ptr [r9 + 0x60]
+3392	390	death argument 5 byte	00C86C4E	mov byte ptr [rsp + 0x20], al
+3392	390	death argument 6 u64	00C86C45	mov qword ptr [rsp + 0x28], rax
+3392	390	death argument 7 byte	00C86C3D	mov byte ptr [rsp + 0x30], al
+3392	391	borrowed status owner	006ECEAB	mov rsi, qword ptr [rcx + 8]
+3392	391	actor lock pointer member	006ECEAF	lea rdx, [rsi + 8]
+3392	391	lock pointer load	006ECEBD	mov rdx, qword ptr [rdx]
+3392	319	read scope stores lock	003E354F	mov qword ptr [rcx], rdx
+3392	319	read mode	003E358B	mov dl, 1
+3392	319	read acquisition vfunc	003E3590	call qword ptr [rax + 0x18]
+3392	319	scope return	003E35C0	mov rax, rdi
+3392	304	native read release vfunc	00995281	call qword ptr [rax + 0x20]
+3392	304	native read release mode	0099527C	mov dl, 1
+3424	381	target owner	004F4BED	mov rsi, qword ptr [rcx + 8]
+3424	381	attacker key	004F4BF1	mov r8d, dword ptr [rdx]
+3424	381	skill key	004F4C99	mov edx, dword ptr [rbx + 0x20]
+3424	382	calls ID 381	00C63F36	call 0x4f4bc0
+3424	382	native envelope payload	00C63C4B	mov r14, qword ptr [r8 + 0x18]
+3424	390	native envelope payload	00C871D8	mov r14, qword ptr [r8 + 0x18]
+3424	386	dead flag write	0B86E551	mov word ptr [rdi + 0x292], 0x100
+3424	386	source callback slot	0B86E5BD	mov r10, qword ptr [rax + 0x2f8]
+3424	386	unconditional callback slot	0B86E605	call qword ptr [rax + 0x300]
+3424	387	calls ID 386	09150D16	call 0xb86e470
+3424	390	calls ID 387	00C87463	call 0x6f51a0
+3424	391	clear dead flag	006ED84C	mov byte ptr [rbx + 0x293], 0
+3424	391	native result write	006ED9FB	mov dword ptr [r14], r15d
+3424	387	victim owner key (ID 306)	09150CA7	mov r9d, dword ptr [r9 + 0x60]
+3424	390	death argument 5 byte	00C8744E	mov byte ptr [rsp + 0x20], al
+3424	390	death argument 6 u64	00C87445	mov qword ptr [rsp + 0x28], rax
+3424	390	death argument 7 byte	00C8743D	mov byte ptr [rsp + 0x30], al
+3424	391	borrowed status owner	006ED72B	mov rsi, qword ptr [rcx + 8]
+3424	391	actor lock pointer member	006ED72F	lea rdx, [rsi + 8]
+3424	391	lock pointer load	006ED73D	mov rdx, qword ptr [rdx]
+3424	319	read scope stores lock	003E364F	mov qword ptr [rcx], rdx
+3424	319	read mode	003E368B	mov dl, 1
+3424	319	read acquisition vfunc	003E3690	call qword ptr [rax + 0x18]
+3424	319	scope return	003E36C0	mov rax, rdi
+3424	304	native read release vfunc	00995AB1	call qword ptr [rax + 0x20]
+3424	304	native read release mode	00995AAC	mov dl, 1
+3446	381	target owner	004F4C5D	mov rsi, qword ptr [rcx + 8]
+3446	381	attacker key	004F4C61	mov r8d, dword ptr [rdx]
+3446	381	skill key	004F4D09	mov edx, dword ptr [rbx + 0x20]
+3446	382	calls ID 381	00C63FF6	call 0x4f4c30
+3446	382	native envelope payload	00C63D0B	mov r14, qword ptr [r8 + 0x18]
+3446	390	native envelope payload	00C87298	mov r14, qword ptr [r8 + 0x18]
+3446	386	dead flag write	0B6E6F11	mov word ptr [rdi + 0x292], 0x100
+3446	386	source callback slot	0B6E6F7D	mov r10, qword ptr [rax + 0x2f8]
+3446	386	unconditional callback slot	0B6E6FC5	call qword ptr [rax + 0x300]
+3446	387	calls ID 386	08F5540B	call 0xb6e6e30
+3446	390	calls ID 387	00C87523	call 0x6f5190
+3446	391	clear dead flag	006ED83C	mov byte ptr [rbx + 0x293], 0
+3446	391	native result write	006ED9EB	mov dword ptr [r14], r15d
+3446	387	victim owner key (ID 306)	08F553A7	mov r9d, dword ptr [r9 + 0x60]
+3446	390	death argument 5 byte	00C8750E	mov byte ptr [rsp + 0x20], al
+3446	390	death argument 6 u64	00C87505	mov qword ptr [rsp + 0x28], rax
+3446	390	death argument 7 byte	00C874FD	mov byte ptr [rsp + 0x30], al
+3446	391	borrowed status owner	006ED71B	mov rsi, qword ptr [rcx + 8]
+3446	391	actor lock pointer member	006ED71F	lea rdx, [rsi + 8]
+3446	391	lock pointer load	006ED72D	mov rdx, qword ptr [rdx]
+3446	319	read scope stores lock	003E368F	mov qword ptr [rcx], rdx
+3446	319	read mode	003E36CB	mov dl, 1
+3446	319	read acquisition vfunc	003E36D0	call qword ptr [rax + 0x18]
+3446	319	scope return	003E3700	mov rax, rdi
+3446	304	native read release vfunc	00995B71	call qword ptr [rax + 0x20]
+3446	304	native read release mode	00995B6C	mov dl, 1
+3460	381	target owner	004F561D	mov rsi, qword ptr [rcx + 8]
+3460	381	attacker key	004F5621	mov r8d, dword ptr [rdx]
+3460	381	skill key	004F56C9	mov edx, dword ptr [rbx + 0x20]
+3460	382	calls ID 381	00C65326	call 0x4f55f0
+3460	382	native envelope payload	00C6503B	mov r14, qword ptr [r8 + 0x18]
+3460	390	native envelope payload	00C885C8	mov r14, qword ptr [r8 + 0x18]
+3460	386	dead flag write	0B52949D	mov word ptr [rdi + 0x292], 0x100
+3460	386	source callback slot	0B529507	mov r10, qword ptr [rax + 0x2f8]
+3460	386	unconditional callback slot	0B52954F	call qword ptr [rax + 0x300]
+3460	387	calls ID 386	08E75598	call 0xb5293b0
+3460	390	calls ID 387	00C88853	call 0x6f5cd0
+3460	391	clear dead flag	006EE37C	mov byte ptr [rbx + 0x293], 0
+3460	391	native result write	006EE52B	mov dword ptr [r14], r15d
+3460	387	victim owner key (ID 306)	08E75527	mov r9d, dword ptr [r9 + 0x60]
+3460	390	death argument 5 byte	00C8883E	mov byte ptr [rsp + 0x20], al
+3460	390	death argument 6 u64	00C88835	mov qword ptr [rsp + 0x28], rax
+3460	390	death argument 7 byte	00C8882D	mov byte ptr [rsp + 0x30], al
+3460	391	borrowed status owner	006EE25B	mov rsi, qword ptr [rcx + 8]
+3460	391	actor lock pointer member	006EE25F	lea rdx, [rsi + 8]
+3460	391	lock pointer load	006EE26D	mov rdx, qword ptr [rdx]
+3460	319	read scope stores lock	003E3B0F	mov qword ptr [rcx], rdx
+3460	319	read mode	003E3B4B	mov dl, 1
+3460	319	read acquisition vfunc	003E3B50	call qword ptr [rax + 0x18]
+3460	319	scope return	003E3B80	mov rax, rdi
+3460	304	native read release vfunc	009966C1	call qword ptr [rax + 0x20]
+3460	304	native read release mode	009966BC	mov dl, 1

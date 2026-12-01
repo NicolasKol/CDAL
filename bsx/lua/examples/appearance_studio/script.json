@@ -1,0 +1,15 @@
+{
+  "name": "Appearance Studio",
+  "version": "1.0.0",
+  "lua_api": 4,
+  "native": false,
+  "changes": true,
+  "uses": ["ui", "player", "snapshots", "inventory", "definitions", "server_commands"],
+  "needs_ids": [
+    "CommonEquipSlotActorComponent::StorageOffset",
+    "EquipmentSlotRecord::Stride",
+    "EquipmentSlotRecord::SlotTag",
+    "ItemInfo::DisplayName",
+    "Localization::sTextPoolManager"
+  ]
+}

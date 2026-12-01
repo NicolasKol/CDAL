@@ -1,0 +1,189 @@
+{
+  "symbols": [
+    {
+      "id": 1224,
+      "name": "FieldLevelNameTableInfo::GetByOrdinal",
+      "kind": "function",
+      "description": "Looks up a FieldLevelNameTableInfo definition row by a 32-bit selector in the native cached table, and may lazily load that table. The resolver references the FieldLevelNameTableInfo table-name string and reads FieldLevelNameTableInfo::sInstance. On 1.0.0.2976, RCX points to a u32 selector and this ID identifies the native body reached by an entry jump; on 3392 and later, EDX holds the selector and this ID identifies the direct function entry. The checked callers use a bounded row ordinal; do not assume that an external field identifier is the same as this ordinal. RAX returns a borrowed row pointer. Fallback-row meaning, thread and lifetime requirements are not established. The two ABI shapes and addresses were checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. Changed meaning on 1.0.0.3663 (no value there): the lookup is at 0x1813510 and takes RCX = a pointer to the u32 selector again (the 2976 shape), not EDX; 0x1814420 is its lazy loader, not the lookup. It needs a new ID with that contract. From 1.0.0.3663 on, use FieldLevelNameTableInfo::GetByRow (5633).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "3B F0 48 8D 4C 24 40 BB FF FF FF FF 0F 42 DE 89 5C 24 40 E8 ?? ?? ?? ?? 49 8B 0F 48 8B F8 48 C7 C2 FF FF FF FF 48 8B 09",
+          "ops": [
+            "add 0x13",
+            "call",
+            "expect E9 ?? ?? ?? ??",
+            "call"
+          ],
+          "source": "Codex static review of open-source mod patterns (laptop batch 6) (b6w1)"
+        },
+        {
+          "pattern": "3B F0 BB FF FF FF FF 0F 42 DE 8B D3 E8 ?? ?? ?? ?? 49 8B 0F 48 8B F8 48 C7 C2 FF FF FF FF 48 8B 09 48 FF C2 80 3C 11 00",
+          "ops": [
+            "add 0xC",
+            "call"
+          ],
+          "source": "Codex static review of open-source mod patterns (laptop batch 6) (b6w1)"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 56 57 41 56 48 83 EC 40 8B 39 48 8B 1D",
+          "ops": [],
+          "source": "XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:460 kSig_TableResolverPrologue; old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        }
+      ]
+    },
+    {
+      "id": 5633,
+      "name": "FieldLevelNameTableInfo::GetByRow",
+      "kind": "function",
+      "description": "FieldLevelNameTableInfoRow* fn(const u32* row in RCX): looks up a FieldLevelNameTableInfo row in the table behind FieldLevelNameTableInfo::sInstance (1225). It reads the u32 through RCX, checks it against the count at manager+0x28, takes the row pointer at +0x08 of the 0x18-byte entry in the array at manager+0x20, calls the lazy loader (it references the FieldLevelNameTableInfo string) for a missing row and returns the table's fallback row when the index is out of range or the load fails. RAX is a borrowed row. Callers pass a bounded row ordinal; do not assume an external field identifier is the same number. Thread and lifetime requirements are not established. Replaces FieldLevelNameTableInfo::GetByOrdinal (1224) from 1.0.0.3663 on. Values on 1.0.0.3663, 1.0.0.3732. Two independent research runs agreed on the address; no in-game validation.",
+      "seen_in": "1.0.0.3663, 1.0.0.3732",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 49 8B 0F 48 8B F8 48 C7 C2 FF FF FF FF 48 8B 09 0F 1F 84 00 00 00 00 00",
+          "ops": [
+            "rip 1 5",
+            "expect 48 83 EC ?? 44 8B 01"
+          ],
+          "source": "written from the game's code by two independent research runs on 1.0.0.3732; both runs' signatures land on the same address"
+        },
+        {
+          "pattern": "3B F0 48 8D 4C 24 ?? BB FF FF FF FF 0F 42 DE 89 5C 24 ?? E8 ?? ?? ?? ?? 49 8B 0F 48 8B F8",
+          "ops": [
+            "add 0x13",
+            "rip 1 5",
+            "expect 48 83 EC ?? 44 8B 01 48 8B 0D ?? ?? ?? ?? 44 3B 41 28"
+          ],
+          "source": "written from the game's code by two independent research runs on 1.0.0.3732; both runs' signatures land on the same address"
+        },
+        {
+          "pattern": "rtti .?AVFieldLevelNameTableInfoManager@pa@@",
+          "ops": [
+            "ptr 0x68",
+            "find_in_func 49 8B C8 E8 ?? ?? ?? ?? 48 8B 08 48 8B 11 48 85 D2",
+            "add 0x3",
+            "rip 1 5",
+            "expect 48 83 EC ?? 44 8B 01 48 8B 0D ?? ?? ?? ?? 44 3B 41 28"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Slot 13 of pa::FieldLevelNameTableInfoManager forwards the row argument from R8 to RCX and calls this entry, and the iteration helpers at 0x1810AF0 (3663) and 0x18126E0 (3732) pass the address of a u32 ordinal checked against manager+0x28. The entry reads that u32, indexes the 0x18-byte entries at manager+0x20, calls the loader that references \"FieldLevelNameTableInfo\" on a cache miss, and returns the row from entry+0x08 or the fallback row in RAX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1225,
+      "name": "FieldLevelNameTableInfo::sInstance",
+      "kind": "data",
+      "description": "Address of the global pointer slot used by FieldLevelNameTableInfo::GetByOrdinal. Dereference once to obtain the native table manager. The resolver checks its u32 row bound at manager+0x08 and reads cached borrowed row pointers from the array at manager+0x58; it can lazily load uncached rows. This is a shared definition table, not a player-owned snapshot. Manager initialization, synchronization, row lifetime and safe calling thread are not established. The global and resolver's FieldLevelNameTableInfo string reference were checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. On 1.0.0.3663 the manager layout changed, as for ItemInfoManager (92) and CharacterInfoManager (52): the u32 row count is at +0x28 and the rows are 0x18-byte entries at +0x20, with the row pointer at entry +0x08 (null until the native lookup loads the row). The +0x08 count and +0x58 row-pointer array above are for 1.0.0.3576 and earlier. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. on 1.0.0.3840 the function is at 0x740F7D8 (found from the game code).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVFieldLevelNameTableInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3 CC",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game code alone on 1.0.0.3840 vs 1.0.0.3732: vtable slot 2 (same code as before) stores RCX to the global"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 49 8B 0F 48 8B F8 48 C7 C2 FF FF FF FF",
+          "ops": [
+            "call",
+            "add 7",
+            "expect 48 8B 0D ?? ?? ?? ??",
+            "rip 3 7"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked: the same number of code references to the global as on 1.0.0.3576"
+        },
+        {
+          "pattern": "3B F0 48 8D 4C 24 40 BB FF FF FF FF 0F 42 DE 89 5C 24 40 E8 ?? ?? ?? ?? 49 8B 0F 48 8B F8 48 C7 C2 FF FF FF FF 48 8B 09",
+          "ops": [
+            "add 0x13",
+            "call",
+            "expect E9 ?? ?? ?? ??",
+            "call",
+            "add 0x14",
+            "expect 48 8B 1D ?? ?? ?? ??",
+            "rip 3 7"
+          ],
+          "source": "Codex static review of open-source mod patterns (laptop batch 6) (b6w1)"
+        },
+        {
+          "pattern": "3B F0 BB FF FF FF FF 0F 42 DE 8B D3 E8 ?? ?? ?? ?? 49 8B 0F 48 8B F8 48 C7 C2 FF FF FF FF 48 8B 09 48 FF C2 80 3C 11 00",
+          "ops": [
+            "add 0xC",
+            "call",
+            "add 0x1A",
+            "expect 48 8B 1D ?? ?? ?? ??",
+            "rip 3 7"
+          ],
+          "source": "Codex static review of open-source mod patterns (laptop batch 6) (b6w1)"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 56 57 41 56 48 83 EC 40 8B 39 48 8B 1D",
+          "ops": [
+            "add 0x14",
+            "rip 3 7"
+          ],
+          "source": "XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:460 kSig_TableResolverPrologue (mov rbx, cs:<registry> at +0x14); old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        },
+        {
+          "pattern": "rtti .?AVFieldLevelNameTableInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 5, "how": "Slot 2 of pa::FieldLevelNameTableInfoManager stores RCX directly in this RIP-relative qword on both builds. GetByRow dereferences the same slot once, reads the count at manager+0x28 and the entry array at manager+0x20, and sends cache misses to the loader that references \"FieldLevelNameTableInfo\".", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1226,
+      "name": "ItemGroupInfo::sInstance",
+      "kind": "data",
+      "description": "Address of the global pointer slot for the ItemGroupInfo definition manager; dereference once. The native ItemGroupInfo resolver references the table-name string, bounds an ordinal against manager+0x08 and reads a borrowed cached row pointer from the array at manager+0x58. Native callers also use a separate keyed lookup in this manager. Cache misses can enter native loading, and the manager is shared across players. Initialization, row lifetime, synchronization and safe calling context are not established. The global, string reference and signature were checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. On 1.0.0.3663 the manager layout changed, as for ItemInfoManager (92) and CharacterInfoManager (52): the u32 row count is at +0x28 and the rows are 0x18-byte entries at +0x20, with the row pointer at entry +0x08 (null until the native lookup loads the row). The +0x08 count and +0x58 row-pointer array above are for 1.0.0.3576 and earlier. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. on 1.0.0.3840 the function is at 0x73F21D0 (found from the game code).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVItemGroupInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3 CC",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game code alone on 1.0.0.3840 vs 1.0.0.3732: vtable slot 2 (same code as before) stores RCX to the global"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 44 8B 40 50 45 85 C0 74 ?? 0F B7 4B 08 48 8B 50 48",
+          "ops": [
+            "call",
+            "add 8",
+            "expect 48 8B 0D ?? ?? ?? ??",
+            "rip 3 7"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked: the same number of code references to the global as on 1.0.0.3576"
+        },
+        {
+          "pattern": "4C 8B 1D ?? ?? ?? ?? 41 83 7B 6C 00 74 ?? 44 0F B7 13 41 8B 4B 68 85 C9 74 ?? 33 D2 41 8B C2 F7 F1 8B FA 48 C1 E7 08 49 03 7B 78",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "Codex static review of open-source mod patterns (laptop batch 6) (b6w1)"
+        },
+        {
+          "pattern": "rtti .?AVItemGroupInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "Slot 2 of pa::ItemGroupInfoManager stores RCX directly in this RIP-relative qword on both builds. The ordinal lookup called by slot 8 takes a u16 through RCX, loads the same manager pointer once, bounds the ordinal at manager+0x28, reads the row at entry+0x08 from the 0x18-byte entries at manager+0x20, and calls the loader that references \"ItemGroupInfo\" on a cache miss.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

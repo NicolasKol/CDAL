@@ -1,0 +1,7 @@
+{
+  "name": "Multi-File Kit",
+  "version": "1.0.0",
+  "author": "BSX Example",
+  "lua_api": 4,
+  "uses": ["ui"]
+}

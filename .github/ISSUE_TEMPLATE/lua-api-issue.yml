@@ -1,0 +1,49 @@
+name: Lua API / Event issue
+description: Report a bug, crash, missing field, or unexpected behavior on a BSX Lua function, event, class, or alias
+title: "API issue: "
+labels: ["api-issue"]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: API kind
+      options:
+        - Function
+        - Event
+        - Class / Payload
+        - Alias
+    validations:
+      required: true
+  - type: input
+    id: symbol
+    attributes:
+      label: Symbol or event name
+      description: Exact BSX Lua function, event, class, or alias name (e.g. game.vfx.spawn or weapon_draw).
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game version
+      description: Game version / EXE build from the title menu or CDAL/hooks.log.
+    validations:
+      required: true
+  - type: input
+    id: cdal
+    attributes:
+      label: CDAL / BSX release
+      description: Installed CDAL, BSX, and BSX Lua versions (or zip filename).
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected, what happened instead, and any error or status line from BSX/bsx.log.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal script snippet & steps
+      description: Smallest script or steps needed to reproduce the issue, plus any BSX/bsx.log or CDAL/hooks.log snippet.

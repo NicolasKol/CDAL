@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "homing_seeker",
+  "name": "Arcane Homing Seeker",
+  "element": "Magic",
+  "cooldown": 0.75,
+  "mp_cost": 16,
+  "damage_mult": 1.05,
+  "sfx": "fireball",
+  "cast": {
+    "terms": ["fireball_loop", "magic", "arcane"],
+    "prefer_level": true,
+    "socket_prefs": ["hand_r", "weapon_r"],
+    "scale": 0.75,
+    "duration": 0.5
+  },
+  "motion": {
+    "mode": "homing",
+    "terms": ["fireball_loop", "shadow_vortex", "magic", "arcane"],
+    "prefer_level": true,
+    "speed": 20.0,
+    "turn_rate": 6.5,
+    "scale": 1.0,
+    "max_lifetime": 3.0,
+    "trail": {
+      "terms": ["fire_blade", "magic", "aura"],
+      "prefer_level": false,
+      "interval": 0.08,
+      "scale": 0.5
+    }
+  },
+  "impact": {
+    "terms": ["fireball_hit", "explosion", "magic"],
+    "prefer_level": false,
+    "scale": 1.25,
+    "duration": 1.8,
+    "radius": 4.2
+  },
+  "triggers": [{ "type": "battle_state" }]
+}

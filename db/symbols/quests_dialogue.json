@@ -1,0 +1,228 @@
+{
+  "symbols": [
+    {
+      "id": 3798,
+      "name": "ClientSelfQuestDialogActorComponent::IsSpeakingForActor",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX = client quest-dialogue component; RDX = valid actor; R8B controls inclusion of flagged entries. Returns Boolean AL. First checks valid current-dialogue identifiers at +0xCC/+0xD0 and actor-key match at +0xD4; with R8B zero, component byte +0x105 must also be zero. Otherwise scans two arrays of 0x80-byte entries, each containing a participant list of 0x10-byte entries, for actor key [RDX+0x60]. With R8B zero, entries with byte +0x3D != 0 are skipped. Not established: exact meanings of the exclusion flags, audible playback, synchronization, lifetime and safe direct calls. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. Same function as ClientSelfQuestDialogActorComponent::HasSpeakingActor (3782).",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientSelfQuestDialogActorComponent@pa@@",
+          "ops": [
+            "ptr 0x150",
+            "expect 48 89 5C 24 08 83 B9 CC 00 00 00 FF 41 0F B6 D8 4C 8B D1"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVClientSelfQuestDialogActorComponent@pa@@",
+          "ops": [
+            "ptr 0x150",
+            "expect 48 89 5C 24 08 83 B9 CC 00 00 00 FF"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Vtable slot 42 (+0x150) of ClientSelfQuestDialogActorComponent; called by ConditionData_IsSpeakingQuestDialog evaluate; body checks +0xCC/+0xD0/+0xD4 vs [rdx+0x60], +0x105 when R8B==0, scans 0x80-byte entries with byte +0x3D.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3799,
+      "name": "CommonQuestDialogActorComponent::GetEffectiveCategory",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX quest-dialog component; EDX actor key, obtained by checked callers from actor dword +0x60. Searches component map fields +0x68/+0x6C/+0x78/+0x80. For a found payload, returns override byte +0x11 when it is below 6, otherwise base byte +0x10. Returns zero if no entry exists. Result is in AL. Not established: category enum, whether zero means absent or a valid category in every consumer, thread, lifetime, or caller synchronization. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. Same function as QuestDialog::GetActorCategory (3786).",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_CheckQuestDialogCategory@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0x2BC",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 08 83 79 6C 00 44 8B C2 4C 8B D1 74 45 8B 49 68 85 C9 74 3E 33 D2 41 8B C0 F7 F1 44 8B DA 33 D2 49 C1 E3 08 4D 03 5A 78 41 8B 1B 85 DB 74 23 45 39 44 D3 08 75 16 41 8B 4C D3 0C",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called by ConditionData_CheckQuestDialogCategory evaluate: map lookup by key edx, returns byte +0x11 if <6 else byte +0x10, 0 if absent.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3800,
+      "name": "CommonQuestManager::GetQuestCompletionSeconds",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX = quest manager; RDX = pointer to u32 quest-definition ordinal. Returns the matching quest-state payload’s u64 +0x40 in RAX, or zero when no payload is found. This is the recorded completion calendar-seconds stamp, not elapsed time. It does not verify completion or acquire the manager lock. Not established: epoch, distinction between absent and legitimate zero stamps, thread and safe direct invocation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the quest definition comes from the table lookup on QuestInfoManager::PublishedPointerSlot (1926), and the key it uses for the state map is the definition's dword +0 (was +8, PF-074); the state map and the payload byte +0x48 are unchanged. RDX still points to the u32 ordinal. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_CompleteQuestTime@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0x106",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "40 53 48 83 EC 20 48 8B D9 48 8B CA E8 ?? ?? ?? ?? 83 7B 2C 00 74 4A 8B 4B 28 85 C9 74 43 44 8B 48 08 33 D2 41 8B C1 F7 F1",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        },
+        {
+          "pattern": "40 53 48 83 EC ?? 8B 12 48 8B D9 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 4C 8B 0D",
+          "ops": [],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the entry: the u32 ordinal read from [RDX], the quest table lookup"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Slot 21 of pa::ConditionData_CompleteQuestTime calls this function for the quest's completion stamp.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 3801,
+      "name": "CommonQuestManager::HasStartedMission",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX quest manager; DX u16 MissionInfo ordinal. Resolves MissionInfo and its QuestInfo association at +0x28. If QuestInfo word +0x22 equals the mission ordinal, delegates to the quest state-2-or-5 test. Otherwise looks up the mission’s definition key in the manager’s mission map and tests payload byte +0x2C for 2 or 5. Returns bool in AL. Not established: semantic field name of QuestInfo +0x22, complete state enum, thread, lifetime, or arbitrary-call safety. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. 1.0.0.3840: moved; existing RTTI signature resolves it.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_PlayingMission@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0xB7",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 08 66 89 54 24 10 57 48 83 EC 20 48 8B F9 0F B7 DA 48 8D 4C 24 38 E8 ?? ?? ?? ?? 48 8D 48 28 E8 ?? ?? ?? ??",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Compares QuestInfo word +0x22 with the mission ordinal; equal -> jumps to quest started test (3802), else mission map lookup and byte +0x2C == 2 or 5.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3802,
+      "name": "CommonQuestManager::HasStartedQuest",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the quest manager; EDX is a u32 QuestInfo ordinal. Resolves the definition, uses its dword +8 as the state-map key, and returns AL=true when the matching state payload byte +0x48 is 2 or 5. Missing map entries return false. This includes completed quests. Not established: exact enum spelling for state 2, caller lock suitability, lifetime, or arbitrary-thread safety; definition lookup may load data. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the quest definition comes from the table lookup on QuestInfoManager::PublishedPointerSlot (1926), and the key it uses for the state map is the definition's dword +0 (was +8, PF-074); the state map and the payload byte +0x48 are unchanged. EDX is still the ordinal by value. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_PlayingQuest@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0xB5",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "89 54 24 10 53 48 83 EC 20 48 8B D9 48 8D 4C 24 38 E8 ?? ?? ?? ?? 83 7B 2C 00 74 48 8B 4B 28 85 C9 74 41 44 8B 48 08 33 D2 41 8B C1 F7 F1 44 8B D2 33 D2 49 C1 E2 08 4C 03 53 38 45 8B 1A 45 85 DB 74 21 45 39 4C D2 08 75 13 41 8B 4C D2 0C 48 8B 43 40 4C 8B 04 C8 45 39 48 04 74 0F FF C2 41 3B D3 72 DF 32 C0 48 83 C4 20 5B C3 49 83 C0 08",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        },
+        {
+          "pattern": "40 53 48 83 EC 20 48 8B D9 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 4C 8B 0D ?? ?? ?? ?? 48 85 C0 4C 0F 45 C8 83 7B 2C 00 74 48 8B 4B 28 85 C9 74 41 45 8B 09 33 D2 41 8B C1 F7 F1 44 8B D2 33 D2 49 C1 E2 08 4C 03 53 38 45 8B 1A 45 85 DB 74 22 90 45 39 4C D2 08 75 13 41 8B 4C D2 0C 48 8B 43 40 4C 8B 04 C8 45 39 48 04 74 0F FF C2 41 3B D3 72 DF 32 C0 48 83 C4 20 5B C3 49 83 C0 08 74 F2 41 0F B6 40 48 3C 02 74 04 3C 05 75",
+          "ops": [],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the whole 1.0.0.3840 body, the quest table global and calls left open"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Slot 21 of pa::ConditionData_PlayingQuest calls this function with the quest ordinal in EDX.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 3803,
+      "name": "CommonQuestManager::IsQuestComplete",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX = quest manager; EDX = u32 quest-definition ordinal; AL = Boolean. Looks up the definition, uses its u32 +8 as a key in the manager’s quest-state map, and returns whether the matching payload’s state byte +0x48 equals 5. No matching payload returns false. Does not acquire the manager lock itself. Not established: safe caller/thread, lifetime and definition-lookup failure semantics; lookup can enter a missing-row path. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the quest definition comes from the table lookup on QuestInfoManager::PublishedPointerSlot (1926), and the key it uses for the state map is the definition's dword +0 (was +8, PF-074); the state map and the payload byte +0x48 are unchanged. EDX is still the ordinal by value. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_CompleteQuest@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0x99",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "89 54 24 10 53 48 83 EC 20 48 8B D9 48 8D 4C 24 38 E8 ?? ?? ?? ?? 83 7B 2C 00 74 48 8B 4B 28 85 C9 74 41 44 8B 48 08 33 D2 41 8B C1 F7 F1 33 C0 44 8B D2 49 C1 E2 08 4C 03 53 38 45 8B 1A 45 85 DB 74 21 45 39 4C C2 08 75 13 41 8B 54 C2 0C 48 8B 4B 40 4C 8B 04 D1 45 39 48 04 74 0F FF C0 41 3B C3 72 DF 32 C0 48 83 C4 20 5B C3 49 83 C0 08",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        },
+        {
+          "pattern": "40 53 48 83 EC 20 48 8B D9 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 4C 8B 0D ?? ?? ?? ?? 48 85 C0 4C 0F 45 C8 83 7B 2C 00 74 48 8B 4B 28 85 C9 74 41 45 8B 09 33 D2 41 8B C1 F7 F1 44 8B D2 33 D2 49 C1 E2 08 4C 03 53 38 45 8B 1A 45 85 DB 74 22 90 45 39 4C D2 08 75 13 41 8B 4C D2 0C 48 8B 43 40 4C 8B 04 C8 45 39 48 04 74 0F FF C2 41 3B D3 72 DF 32 C0 48 83 C4 20 5B C3 49 83 C0 08 74 F2 41 80 78 48 05 0F 94 C0 48 83",
+          "ops": [],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the whole 1.0.0.3840 body, the quest table global and calls left open"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Slot 21 of pa::ConditionData_CompleteQuest calls this function with the quest ordinal in EDX.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 3804,
+      "name": "CommonQuestManager::IsStageComplete",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX quest manager; EDX u32 StageInfo ordinal; R8B completion-type filter. Requires the StageInfo eligibility helper to succeed, finds the stage-state entry by definition key, and requires payload byte +0x2C == 5. Filter zero accepts any completion type; nonzero additionally requires payload +0x2D == R8B. Returns bool in AL. Not established: full eligibility meaning, completion-type enum, thread, lifetime, or arbitrary-call safety. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. 1.0.0.3840: moved; existing RTTI signature resolves it.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_CompleteStage@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0xBA",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 08 89 54 24 10 57 48 83 EC 20 48 8B D9 41 0F B6 F8 48 8D 4C 24 38 E8 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ?? 84 C0",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called by ConditionData_CompleteStage evaluate; filter R8B, byte +0x2C == 5 and, if filter nonzero, byte +0x2D == R8B.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3864,
+      "name": "CommonSequencerStageManager::FindStageByKey",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the live stage manager, RDX points to writable eight-byte output-handle storage, and R8D is the native 32-bit stage key/selector. Returns the output-storage pointer in RAX. It linearly searches the pointer array at manager +0x28, with uint32 count at +0x30, comparing each stage’s dword +0x78 with R8D. No match writes null. The first match is also rejected to null when its byte +0x15 is nonzero. Otherwise it stores the stage pointer, increments the uint32 reference count at stage +0x10 atomically when byte +0x14 is nonzero and nonatomically otherwise, then sets byte +0x16 to 1. It overwrites the output slot without releasing a previous value. Not established: arbitrary-thread safety, protection against concurrent array changes, manager lifetime, complete meanings of bytes +0x15/+0x16, or conversion from an external textual stage identifier. Native synchronization and matching handle release remain necessary. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_StagePlaying@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0xC7",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 54 24 10 48 83 ec 18 45 33 d2 44 89 14 24 48 8b 41 28 8b 49 30 4c 8d 0c c8",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched CommonSequencerStageManager::FindStageByKey prologue traversing stage pointers at +0x28/+0x30, checking +0x78 key and +0x15/+0x14 flags, and setting +0x16 = 1. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

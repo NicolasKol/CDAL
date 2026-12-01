@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cdal-tools"
+version = "0.8.0"
+description = "Crimson Desert Address Library tooling: signature resolution and database compilation"
+requires-python = ">=3.10"
+license = { text = "LicenseRef-CDAL-BSX-Source-Available-1.0" }
+
+[project.scripts]
+cdal = "cdal_tools.cli:main"
+
+[tool.setuptools]
+packages = ["cdal_tools"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

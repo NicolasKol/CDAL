@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "familiar_follow",
+  "name": "Arcane Familiar Follow",
+  "element": "Magic",
+  "cooldown": 0.8,
+  "mp_cost": 12,
+  "damage_mult": 0.0,
+  "sfx": "proc",
+  "cast": {
+    "terms": ["fire_blade_aura", "fire_blade", "aura", "magic"],
+    "prefer_level": true,
+    "socket_prefs": ["weapon_r", "hand_r", "gimmick_hand_r"],
+    "scale": 0.85,
+    "duration": 3.0
+  },
+  "motion": {
+    "mode": "follow",
+    "terms": ["fireball_loop", "holy_shield", "magic", "aura"],
+    "prefer_level": true,
+    "count": 2,
+    "follow_dist": 1.5,
+    "height": 1.45,
+    "duration": 4.0,
+    "scale": 0.8
+  },
+  "triggers": [{ "type": "weapon_draw", "drawn": true }]
+}

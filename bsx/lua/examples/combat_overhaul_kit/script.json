@@ -1,0 +1,8 @@
+{
+  "name": "Combat Overhaul Kit",
+  "version": "1.0.0",
+  "author": "BSX Example",
+  "lua_api": 8,
+  "changes": true,
+  "uses": ["combat", "player", "snapshots", "server_commands", "world", "ui"]
+}

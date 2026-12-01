@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "id": "meteor_ground_zone",
+  "name": "Meteor Ground Zone",
+  "element": "Fire",
+  "cooldown": 1.8,
+  "mp_cost": 40,
+  "damage_mult": 2.1,
+  "sfx": "meteor",
+  "jolt": 2.4,
+  "hitstop": 0.09,
+  "cast": {
+    "terms": ["fire_blade", "fire", "flame"],
+    "prefer_level": false,
+    "socket_prefs": ["hand_r", "weapon_r"],
+    "scale": 0.9,
+    "duration": 0.7
+  },
+  "motion": {
+    "mode": "straight",
+    "terms": ["meteor", "inferno", "fireball_loop", "fire_loop", "fire"],
+    "prefer_level": true,
+    "speed": 30.0,
+    "scale": 1.4,
+    "max_lifetime": 1.6,
+    "impact_radius": 5.6
+  },
+  "impact": {
+    "terms": ["fireball_hit", "explosion", "fire_boom", "fire"],
+    "prefer_level": false,
+    "scale": 1.8,
+    "duration": 2.4,
+    "radius": 5.6,
+    "sfx": "meteor",
+    "pitch": 0.9
+  },
+  "ground_zone": {
+    "terms": ["fireball_loop", "shadow_vortex", "fire_loop", "fire"],
+    "prefer_level": true,
+    "scale": 1.4,
+    "duration": 4.5,
+    "radius": 5.2,
+    "tick_interval": 0.55,
+    "damage_mult": 0.25
+  },
+  "triggers": [{ "type": "hotkey", "default": "alt+4" }]
+}

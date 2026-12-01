@@ -1,0 +1,27 @@
+{
+  "symbols": [
+    {
+      "id": 3943,
+      "name": "ActorTargetState::ContainsAggroKey",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the actor target-state component; RDX points to a uint32 actor key. It acquires the component owner’s read lock and scans two descriptors at component +0x120/+0x130. Each descriptor holds array pointer +0 and uint32 count +8; records have stride 0x14, with key at record +0. Returns AL=1 on either bucket’s key match, otherwise 0, releasing the lock on both paths. Not established: bucket category meanings, mutation policy, thread and safe reentrant lock acquisition. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 81 C3 20 01 00 00 4C 8D 43 20 49 3B D8 74 ?? 90 48 8B 03 8B 4B 08 48 8D 14 89",
+          "ops": [
+            "add -0x2F"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5c 24 10 57 48 83 ec 20 48 8b fa 48 8b d9 48 8b 41 08 48 8d 50 08 33 c9 48 85 c0 48 0f 44 d1 48 8b 12 48 8d 4c 24 30 e8 ?? ?? ?? ?? 90 48 81 c3 20 01 00 00",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched ActorTargetState::ContainsAggroKey prologue acquiring the owner's read lock and stepping into the +0x120/+0x130 0x14-byte-stride aggro buckets. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

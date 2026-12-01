@@ -1,0 +1,24 @@
+{
+  "schema_version": 4,
+  "description": "Showcase tweaks.json v4 pack overriding a recipe row and API 7 wind/fishing/parry scales safely.",
+  "recipes": {
+    "1": {
+      "name": "Sample Recipe Override",
+      "material_count_scale": 0.5
+    }
+  },
+  "gameplay": {
+    "wind_scale": 1.0,
+    "parry_range_scale": 1.0,
+    "fish_catch_multiplier": 1
+  },
+  "hooks": [
+    {
+      "channel": "on_wind",
+      "mult": 1.0,
+      "add": 0.0,
+      "priority": 0,
+      "enabled": true
+    }
+  ]
+}

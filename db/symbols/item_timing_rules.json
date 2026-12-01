@@ -1,0 +1,123 @@
+{
+  "symbols": [
+    {
+      "id": 1543,
+      "name": "ItemInfo::ChargeLimits",
+      "kind": "offset",
+      "description": "Byte offset of the first of three consecutive u32 values read from an ItemInfo row by ItemTiming::InitializeFromItem (1046). The indexed load at 1046 uses R10 for the definition row and RAX for the 0..2 selector, reading row+0x330+4*selector on 2976 or row+0x80+4*selector on 3392/3424/3446/3460/3462/3479, then storing the selected dword into timing state+4. The gameplay meaning and units are not established by that load. This is a borrowed definition with no ownership or atomic mutation contract. Offline evidence only; no in-game validation. See bsx/lua/recipes/r3-stacks.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. ItemInfo charge limits stay at row+0x80+4*selector; the function moved to 0x275BC00 (mov eax,[r8+rax*4+0x80]).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "0F B6 C0 41 8B 84 80 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 8B D7 89 43 04 E8",
+          "ops": [
+            "read u32 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function matched from 1.0.0.3732 by its body; checked by test-sig on both builds)"
+        },
+        {
+          "pattern": "0F B6 C1 41 8B 84 82 80 00 00 00 48 8D 4C 24 ?? 89 43 04 E8 ?? ?? ?? ??",
+          "ops": [
+            "read u32 7"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly (same operation on the same fields; see the patch-day evidence)"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? B0 01 48 8B 5C 24 30 48 8B 6C 24 38 48 8B 74 24 40 48 8B 7C 24 48",
+          "ops": [
+            "call",
+            "add 91",
+            "expect 41 8B 84 82 ?? ?? ?? ??",
+            "read u32 4"
+          ],
+          "source": "g3-stacks: unique native 1046 caller, 2976 definition-row indexed load; signature and operand checked in the image."
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? B0 01 48 8B 5C 24 30 48 8B 6C 24 38 48 8B 74 24 40 48 8B 7C 24 48",
+          "ops": [
+            "call",
+            "add 95",
+            "expect 41 8B 84 82 ?? ?? ?? ??",
+            "read u32 4"
+          ],
+          "source": "g3-stacks: unique native 1046 caller and definition-row indexed load on 3392/3424/3446/3460/3462/3479."
+        },
+        {
+          "pattern": "0F B6 C1 41 8B 84 82 ?? ?? ?? ?? 48 8D 4C 24 ?? 89 43 04 E8 ?? ?? ?? ?? 39 35 ?? ?? ?? ??",
+          "ops": [
+            "read u32 0x7"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "80 F9 03 72 ?? 41 8B C6 EB ?? 0F B6 C1 41 8B 84 82 ?? ?? ?? ?? 48 8D 4C 24 ?? 89 43 04",
+          "ops": [
+            "read u32 17"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 5, "how": "On 3663/3732 the initializer at 0x266E760/0x2670C10 bounds the selector to 0..2, loads the dword at [R10+RAX*4+0x80] from the ItemInfo lookup result, and stores it at [RBX+4]. The ItemInfo reader reads three 4-byte entries beginning at row+0x80 and names _maxChargedUseableCount on failure.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1544,
+      "name": "ItemInfo::CooldownTripletStorage",
+      "kind": "offset",
+      "description": "Offset of timing data selected by ItemTiming::InitializeFromItem (1046): three inline u64 values at ItemInfo+0x2C8 on 2976, or a nullable pointer at ItemInfo+0x1D8 to three u64 values on 3392/3424/3446/3460/3462/3479. On 2976 an indexed load reads [rdx+rax*8+0x2C8]. On later builds a called helper reads [rbx+0x1D8], and 1046 indexes its returned array. The ItemInfo reader's field failure message identifies _cooltime. Clock units and live ownership are not proven. The field is borrowed and its pointer may be null; a stored offset is not permission to call the helper or retain a row. Checked offline on all seven builds; no in-game validation. See bsx/lua/recipes/r3-stacks.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. On 1.0.0.3840 the ItemInfo reader still passes row+0x1E0 for _cooltime (PF-074 left it in place). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? B0 01 48 8B 5C 24 30 48 8B 6C 24 38 48 8B 74 24 40 48 8B 7C 24 48",
+          "ops": [
+            "call",
+            "add 154",
+            "expect 48 8B 84 C2 ?? ?? ?? ??",
+            "read u32 4"
+          ],
+          "source": "g3-stacks: unique native 1046 caller and inline 2976 indexed timing load."
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? B0 01 48 8B 5C 24 30 48 8B 6C 24 38 48 8B 74 24 40 48 8B 7C 24 48",
+          "ops": [
+            "call",
+            "add 154",
+            "call",
+            "add 104",
+            "expect 48 8B 83 ?? ?? ?? ??",
+            "read u32 3"
+          ],
+          "source": "g3-stacks: unique 1046 caller and timing-helper pointer member on 3392/3424/3446/3460/3462/3479."
+        },
+        {
+          "pattern": "48 8B C8 E8 ?? ?? ?? ?? 40 0F B6 CF 48 8B 04 C8 48 89 43 08 48 03 C5 48 8B 6C 24 ?? 48 89 43 10",
+          "ops": [
+            "add 3",
+            "call",
+            "read u32 0x6b"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "48 8B C8 E8 ?? ?? ?? ?? 40 0F B6 CF 48 8B 04 C8 48 89 43 08 48 03 C5 48 8B 6C 24 ?? 48 89 43 10",
+          "ops": [
+            "add 3",
+            "rip 1 5",
+            "add 0x68",
+            "expect 48 8B 83 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? 48 85 C0 48 0F 44 C1",
+            "read u32 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "str ItemInfo의 _cooltime를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x13",
+            "expect 48 8D 96",
+            "read u32 3"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the _cooltime read before ItemInfo's failure message, on 1.0.0.3732 and 1.0.0.3840"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "The ItemInfo reader passes the row field to the reader (lea rdx, [reg+N]) just before the failure message that names _cooltime; the signature starts from that message's one use.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    }
+  ]
+}

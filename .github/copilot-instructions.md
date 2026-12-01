@@ -1,0 +1,1 @@
+Read AGENTS.md at the repository root before suggesting or making changes. It has the rules for mods that use CDAL (no hardcoded game addresses, one `cdal::require` per feature, hooks through `cdal/hooks.hpp`, nothing in `DllMain`) and the steps for porting a mod, in docs/agents/PORTING.md.

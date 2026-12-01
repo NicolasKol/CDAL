@@ -1,0 +1,187 @@
+{
+  "symbols": [
+    {
+      "id": 630,
+      "name": "CharacterMovement::PhysicsBody",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by offline disassembly on 1.0.0.2976/3392/3424/3446/3460; no gameplay validation. Pointer member +0x2C0 of the movement-controller object supplied as RCX to SolveMotion (216), not an Actor member. SolveMotion loads this member and passes its pointee as RCX to PhysicsBody::IntegratePosition (48); Position (312) and LinearVelocity (313) belong to that pointee. CharacterMovement remains an analysis label. This establishes a native layout edge, not local-player identity, on-foot eligibility, reference ownership or thread safety. Do not cache the borrowed controller/body across callbacks or write either object from FRAME. See docs/research/MOVEMENT_SCALE.md. On 1.0.0.3663 the member is at +0x2D0 (0x10 later, like the other movement fields in the pitfalls register, PF-005); SolveMotion (216) still loads it the same way. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "49 8B F8 C5 F8 28 F1 4C 8B E9 48 8D 99 ?? ?? ?? ?? 48 8B 03",
+          "ops": [
+            "read u32 13"
+          ],
+          "source": "CDAL d8-movemap: unique SolveMotion owner/body extraction and downstream CALL 48 checked on all five permitted images; docs/research/MOVEMENT_SCALE.md."
+        },
+        {"pattern": "49 8B F8 C5 F8 28 F1 4C 8B E9 48 8D 99 ?? ?? ?? ?? 48 8B 03 C5 F8 57 C0 C4 E3 79 21 05 ?? ?? ?? ?? 10", "ops": ["read u32 13"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "SolveMotion forms the address of the controller's +0x2D0 member and dereferences it into RCX at the call to IntegratePosition. The callee saves RCX in RBX and reads and updates the position at [RBX+0x90].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 632,
+      "name": "ClientCharacterControlActorComponent::MovementController",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460. Borrowed movement-controller pointer at +0x140 of the native character-control component, reached through Actor::Components (195) and ActorComponents::CharacterControl (604). Its pointee is RCX to IntegrateDisplacement (633)/SolveMotion (216); that pointee's +0x2C0 member (630) leads to the physics body. The RTTI-identified client component constructor clears this member. The chain can identify a candidate controller/body belonging to an already validated controlled actor, but does not acquire ownership, prevent address reuse or distinguish walking from swimming, riding, falling, corrections or scripted movement. Never retain it across save/possession/component replacement. See docs/research/MOVEMENT_SCALE.md; walk_scale remains unavailable.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "C6 85 58 01 00 00 00 49 8B 40 68 48 8B 48 40 48 8D 85 58 01 00 00 48 89 44 24 20 4C 8D 4C 24 50 4C 8D 44 24 40 C4 C1 78 28 CB 48 8B 89 40 01 00 00 E8 ?? ?? ?? ??",
+          "ops": [
+            "read u32 45"
+          ],
+          "source": "CDAL d8-movemap: unique native controller member and call to IntegrateDisplacement, checked on all five images; docs/research/MOVEMENT_SCALE.md."
+        },
+        {
+          "pattern": "rtti .?AVClientCharacterControlActorComponent@pa@@",
+          "ops": [
+            "ptr 0x260",
+            "find_in_func 48 8B 8F ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8D 55 ??",
+            "read u32 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "The constructor that installs the pa::ClientCharacterControlActorComponent primary vtable clears [this+0x140], and slot 76 loads the same member into RCX for a controller routine. The native call to IntegrateDisplacement at 0x13B0934 / 0x13B24B4 also takes RCX from the component's +0x140, after following the actor's +0x68 and the component block's +0x40.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 633,
+      "name": "CharacterMovement::IntegrateDisplacement",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460. Native displacement wrapper: movement-controller RCX, float time step XMM1, readable float3 displacement R8, writable float3 output R9, writable byte pointer at entry RSP+0x28. It divides the input by the time step, supplies a native 0x40-byte result record to SolveMotion (216) with R9B and both stack flags zero, then derives output displacement from the body's before/after position and writes a separate comparison byte. No meaningful scalar-return or extra volatile-register contract is established, so prototype metadata is deliberately omitted. Do not treat the output byte as on-foot eligibility, fabricate the native controller, call from FRAME or scale the output after collision resolution. Other native paths call 216 directly, so this is not a proven complete walking hook. See docs/research/MOVEMENT_SCALE.md.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "C6 85 58 01 00 00 00 49 8B 40 68 48 8B 48 40 48 8D 85 58 01 00 00 48 89 44 24 20 4C 8D 4C 24 50 4C 8D 44 24 40 C4 C1 78 28 CB 48 8B 89 40 01 00 00 E8 ?? ?? ?? ??",
+          "ops": [
+            "add 49",
+            "call"
+          ],
+          "source": "CDAL d8-movemap: unique native actor caller, complete wrapper and its solver call checked on all five images; docs/research/MOVEMENT_SCALE.md."
+        },
+        {"pattern": "4C 8D 4D ?? 4C 8D 45 ?? C5 FA 10 4E 70 48 8B 89 ?? ?? ?? ?? E8 ?? ?? ?? ?? 80 7D ?? 00", "ops": ["add 0x14", "rip 1 5", "expect 4C 8B DC 49 89 5B ?? 49 89 73 ?? 57 48 81 EC"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The wrapper uses the RCX controller and scales the R8 float3 by 1/XMM1 before calling SolveMotion with a 0x40-byte result record, R9B zero, and zero in both stack flag bytes. It derives displacement from the body's before/after position and writes the three floats through the original R9 and the comparison byte through the pointer at entry RSP+0x28.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 634,
+      "name": "CharacterMovement::DispatchMode",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460. Byte at movement-controller+0x2ED on 2976, +0x2EE on the four later builds. Native dispatch distinguishes 0, 1, 2 and a default path; modes 0/1 reach different routines with several SolveMotion calls, while the mode-2 path changes shape after 2976. These are observed dispatch values, NOT a grounded/on-foot/mount/swimming enum. Do not force a mode or use mode zero alone to authorize walk_scale. Mode lifetime, locomotion classification and controlled-player thread ownership remain unresolved. See the per-build dispatch and caller tables in docs/research/MOVEMENT_SCALE.md. On 1.0.0.3663 the byte is at +0x2FE: the movement-controller fields moved by 0x10 (checked offline).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "48 8B 87 E1 02 00 00 48 8B 48 50 48 8B 01 FF 50 08 0F B6 8F ?? ?? ?? ?? 85 C9",
+          "ops": [
+            "read u32 20"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly (same operation on the same fields; see the patch-day evidence)"
+        },
+        {
+          "pattern": "48 8B 87 D1 02 00 00 48 8B 48 ?? 48 8B 01 FF 50 08 0F B6 8F ?? 02 00 00 85 C9",
+          "ops": [
+            "read u32 20"
+          ],
+          "source": "CDAL d8-movemap: unique native dispatch read; callback member +0x40/+0x50 and mode +0x2ED/+0x2EE checked on all five images; docs/research/MOVEMENT_SCALE.md."
+        },
+        {"pattern": "FF 50 08 0F B6 8F ?? ?? ?? ?? 85 C9 0F 84 ?? ?? ?? ?? 83 E9 01 0F 84 ?? ?? ?? ?? 83 F9 01 0F 85", "ops": ["read u32 6"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The dispatcher reads an unsigned byte at [RDI+0x2FE], with RDI holding the entry RCX controller. Its test, subtract and compare select the mode-0 call, the mode-1 call, the mode-2 path and the default continuation.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 635,
+      "name": "PhysicsBody::IntegratePosition_CopyStep",
+      "kind": "code",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460. movaps xmm0,xmm6 inside IntegratePosition (48), eight bytes before IntegratePosition_Delta (24). RBX is the physics body, R13 points at body+0x90, XMM6 is the current native step. The next subss xmm9,xmm8 subtracts XMM8 from the low float of XMM9 (remaining-time interpretation inferred), then 24 adds the position and 25 stores it. The step has already passed native collision/contact processing; later code writes the unmodified XMM6 to body+0xD0 and may iterate again. This is a mapping/observation anchor, not a safe speed policy: editing XMM0 can exceed the checked displacement and disagree with velocity bookkeeping, and this body does not establish controlled on-foot identity. Preserve all native cleanup and refuse walk_scale pending the gates in docs/research/MOVEMENT_SCALE.md. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460",
+      "signatures": [
+        {
+          "pattern": "0F 28 C6 F3 45 0F 5C C8 41 0F 58 45 00 41 0F 11 45 00 48 8B BB F8 00 00 00",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "0F 8C ?? ?? ?? ?? 0F 28 C6 F3 45 0F 5C C8 41 0F 58 45 00 41 0F 11 45 00 48 8B BB F8 00 00 00", "ops": ["add 6"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Inside IntegratePosition, MOVAPS copies the native XMM6 step into XMM0 immediately before SUBSS XMM9,XMM8, then ADDPS and MOVUPS update [R13], which points to body+0x90. The original XMM6 is later stored at body+0xD0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1000,
+      "name": "CharacterMovement::SolveMode0",
+      "kind": "function",
+      "description": "Mode-0 branch of the native character-movement dispatcher, checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is the movement controller and RDX points to native data with scalar floats read at +0 and +4; their complete role, other arguments and the return are unclassified. The dispatcher selects this entry for mode 0; the body calls CharacterMovement::SolveMotion (216) four times at distinct sites and PhysicsBody::IntegratePosition (48) once. These are static sites, not a promise every call executes. Walking, player ownership, thread and safe mutation are not established; see docs/research/MOVEMENT_SCALE.md. `CharacterMovement` is a descriptive analysis label inferred from the movement and physics call paths, not a recovered native class name.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 10 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 A8 F7 FF FF",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 1)"
+        },
+        {"pattern": "FF 50 08 0F B6 8F ?? ?? ?? ?? 85 C9 0F 84 ?? ?? ?? ?? 83 E9 01 0F 84 ?? ?? ?? ?? 83 F9 01 0F 85", "ops": ["add 0xC", "rip 2 6", "expect 48 8B D6 48 8B CF E8", "add 6", "rip 1 5", "expect 48 8B C4 48 89 58 ?? 55 56 57 41 54 41 55"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The dispatcher's zero-byte branch forwards the controller in RCX and the original RDX to this function entry. The body reads scalar floats at RDX+0 and RDX+4 through R15 and contains four direct SolveMotion calls and one direct IntegratePosition call.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1125,
+      "name": "NormalMovementMethod::UpdateWorker",
+      "kind": "function",
+      "description": "Movement-related worker called by slot 1 of the pa::NormalMovementMethod primary vtable and another native caller. Offline disassembly checked on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. The RTTI class identifies the caller's receiver; UpdateWorker is a descriptive name. The body reads a float at the second input +0x70, computes movement-related scalars including a value stored in receiver +0x50, acquires actor read scopes and, on one path, calls ClientRequest::SendVaryStatByAccInput (ID 415). The third input supplies additional native state. This is not a generic speed or stat mutation API; argument layout, timing, ownership and return semantics are not fully established.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 50 10 55 53 56 57 41 54 41 55 41 56 41 57 48 8D A8 E8 FE FF FF 48 81 EC D8 01 00 00 C5 F8 29 70 A8 C5 F8 29 78 98 C5 78 29 40 88 C5 78 29 88 78 FF FF FF C5 78 29 90 68 FF FF FF",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w3)"
+        },
+        {
+          "pattern": "rtti .?AVNormalMovementMethod@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "find_in_func E8 ?? ?? ?? ?? C5 F8 10 BB F0 00 00 00",
+            "rip 1 5",
+            "expect 48 8B C4 48 89 50 ?? 55 53 56 57 41 54"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Slot 1 of the RTTI-identified pa::NormalMovementMethod primary vtable calls this entry with the receiver in RCX and R8 supplying additional state. A second native caller at 0xBFDE90 / 0xBFE8E0 calls the same entry, whose prologue saves the third argument in R14.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1276,
+      "name": "NormalMovementMethod::PrepareMovementRecord",
+      "kind": "code",
+      "description": "Pre-call setup in NormalMovementMethod::UpdateWorker (ID 1125), checked offline on 2976/3392/3424/3446/3460/3462/3479. This is the 7-byte lea r9,[r13+0x104] on 2976 and lea r9,[r14+0x104] on later builds. RDI holds the worker receiver; R13 or R14 respectively holds its third entry argument. The following instructions pass the local 0x68-byte record at RBP-0x50 in R8 and the receiver in RCX to a helper; XMM1 holds the float read from the second entry argument+0x6C on 2976 or +0x70 on later builds. The helper clears the byte at R9 and can set it while updating the record. A mid hook runs before the lea and observes the native call setup; changing the destination or patching the instruction affects this calculation for all callers. The flag's meaning, record fields, ownership and calling context are not established. No in-game validation. On 1.0.0.3840 the instruction is lea r9,[r14+0x114] (displacement was 0x104): the third entry argument's field moved by 0x10. Same call setup otherwise.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "4D 8D 8E 14 01 00 00 4C 8D 45 B0 48 8B CF E8 ?? ?? ?? ?? C5 7A 10 55 C4",
+          "source": "1.0.0.3840 disassembly of NormalMovementMethod::UpdateWorker: lea r9,[r14+0x114]; lea r8,[rbp-0x50]; mov rcx,rdi; call helper; vmovss xmm10,[rbp-0x3c]. Only the +0x104 displacement became +0x114. test-sig: 0xC4B310 on 3840, not found on 3732"
+        },
+        {
+          "pattern": "4D 8D 8D 04 01 00 00 4C 8D 45 B0 48 8B CF E8 ?? ?? ?? ?? C5 7A 10 55 C4",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w5)"
+        },
+        {
+          "pattern": "4D 8D 8E 04 01 00 00 4C 8D 45 B0 48 8B CF E8 ?? ?? ?? ?? C5 7A 10 55 C4",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w5)"
+        },
+        {
+          "pattern": "rtti .?AVNormalMovementMethod@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "find_in_func E8 ?? ?? ?? ?? C5 F8 10 BB F0 00 00 00",
+            "rip 1 5",
+            "expect 48 8B C4 48 89 50 ?? 55 53 56 57 41 54",
+            "find_in_func 4D 8D 8E 04 01 00 00 4C 8D 45 ?? 48 8B CF E8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The seven-byte LEA in UpdateWorker computes R9 from its third entry argument plus 0x104, followed by LEAs and moves that pass the record at RBP-0x50 in R8 and the receiver in RCX, with XMM1 loaded from the second argument's +0x70. The called helper clears the byte through R9 and has paths that set it to one while updating the record.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

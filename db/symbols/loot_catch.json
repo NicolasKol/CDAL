@@ -1,0 +1,40 @@
+{
+  "symbols": [
+    {
+      "id": 1520,
+      "name": "LootCatch::QuantityReady",
+      "kind": "code",
+      "description": "Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. This is the lea rdx,[rbp+0x1D0] immediately after mov r8d,1 and before lea rcx,[rbp+0xB0] and a call to TrItemValue::Construct (145). R8 holds the quantity one that the constructor stores at item value +0x10. This is an instruction address, not a callable entry or proof of an inventory award. Desert Tooling's catch multiplier uses the preceding constant at this site; its creature classification and actual gameplay effects need separate checks. A rule here runs after the constant has loaded, so it can adjust R8 before the constructor. See bsx/lua/recipes/r2-loot.md. Used by Desert Tooling - Autoloot - Gather - Dispatch Rates (byte pattern; from CDAL's research records, commit f34ba283).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "41 B8 01 00 00 00 48 8D 95 ?? ?? ?? ?? 48 8D 8D ?? ?? ?? ?? E8 ?? ?? ?? ?? 90 48 8B 56 68",
+          "ops": [
+            "add 6"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: same site instruction, surrounding code 0.84 alike, described offsets present on both builds"
+        },
+        {
+          "pattern": "41 B8 01 00 00 00 48 8D 95 D0 01 00 00 48 8D 8D B0 00 00 00 E8 ?? ?? ?? ?? 90 49 8B 57 68 48 8B 42 20",
+          "ops": [
+            "add 6"
+          ],
+          "source": "r2-loot: game-image instructions and following context, unique on 2976/3392/3424/3446/3460/3462/3479; see bsx/lua/recipes/r2-loot.md."
+        },
+        {
+          "pattern": "rtti .?AVTrocTrPushCharacterToInventoryOnceTimer@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func 4C 8B 4C 24 ?? 4C 8B C3 48 8D 94 24 ?? ?? ?? ?? E8 ?? ?? ?? ?? 41 89 36",
+            "add 0x10",
+            "rip 1 5",
+            "find_in_func 41 B8 01 00 00 00 48 8D 95 D0 01 00 00 48 8D 8D B0 00 00 00 E8 ?? ?? ?? ?? 90 48 8B 56 68",
+            "add 0x6"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Slot 2 of the game's pa::TrocTrPushCharacterToInventoryOnceTimer vtable calls the routine containing this instruction at slot entry +0x95 on both builds. At the reported lea rdx,[rbp+0x1D0], mov r8d,1 has already run, and lea rcx,[rbp+0xB0] supplies the destination to TrItemValue::Construct, which copies the word from [RDX] to [RCX+0x08] and stores the 64-bit R8 quantity at [RCX+0x10].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

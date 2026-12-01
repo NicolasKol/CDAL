@@ -1,0 +1,7 @@
+{
+  "name": "World Inspector",
+  "version": "1.0.0",
+  "lua_api": 4,
+  "native": false,
+  "uses": ["ui", "player", "snapshots", "positions", "world", "bus"]
+}

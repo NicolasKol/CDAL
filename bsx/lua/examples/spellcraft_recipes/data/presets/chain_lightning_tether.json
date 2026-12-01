@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "chain_lightning_tether",
+  "name": "Chain Lightning Tether",
+  "element": "Storm",
+  "cooldown": 0.9,
+  "mp_cost": 24,
+  "damage_mult": 1.25,
+  "sfx": "lightning",
+  "jolt": 1.6,
+  "cast": {
+    "terms": ["lightning_arc", "lightning", "spark", "storm"],
+    "prefer_level": false,
+    "socket_prefs": ["gimmick_hand_r", "hand_r", "weapon_r"],
+    "scale": 0.9,
+    "duration": 0.7
+  },
+  "motion": {
+    "mode": "beam",
+    "terms": ["lightning_arc", "lightning", "thunder", "shock", "storm"],
+    "prefer_level": false,
+    "range": 35.0,
+    "duration": 1.5,
+    "scale": 1.15,
+    "source_socket_prefs": ["gimmick_hand_r", "hand_r", "weapon_r"],
+    "target_socket_prefs": ["spine", "chest", "bip01_spine1", "head"]
+  },
+  "impact": {
+    "terms": ["lightning_arc", "lightning", "spark"],
+    "prefer_level": false,
+    "scale": 1.2,
+    "duration": 1.4,
+    "radius": 4.0
+  },
+  "triggers": [{ "type": "hotkey", "default": "alt+2" }]
+}

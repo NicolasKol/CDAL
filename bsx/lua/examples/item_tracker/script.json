@@ -1,0 +1,26 @@
+{
+  "name": "Item Tracker",
+  "version": "1.0.0",
+  "lua_api": 3,
+  "needs_ids": [
+    "WorldSystem::sInstance",
+    "WorldSystem::ActorManager",
+    "ClientActorManager::ControlledActor",
+    "Actor::Components",
+    "ActorComponents::Inventory",
+    "pa::ClientInventoryActorComponent::vftable",
+    "InventoryHolder::Buckets",
+    "InventoryHolder::BucketCount",
+    "InventoryBucket::SlotCount",
+    "InventoryItem::Stride",
+    "InventoryItem::Row",
+    "InventoryItem::Amount",
+    "ItemInfoManager::sInstance",
+    "pa::ItemInfoManager::vftable",
+    "ItemInfoManager::sEmptyRow",
+    "DefinitionTable::Capacity",
+    "DefinitionTable::CachedRows",
+    "DefinitionRow::Key",
+    "DefinitionRow::InternalName"
+  ]
+}

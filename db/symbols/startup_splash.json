@@ -1,0 +1,22 @@
+{
+  "symbols": [
+    {
+      "id": 1500,
+      "name": "SplashScreen::FormatPathArgument",
+      "kind": "code",
+      "description": "Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. The mov edx,[rbp+0x140] immediately follows a RIP-relative LEA that loads R8 with the NUL-terminated UI/SplashScreen/SplashScreen_%#.png format string. The subsequent call receives that R8 pointer; RCX has been selected from a local buffer or a pointer at [rbp+0x138], and R9 points at [rbp+0x3B0]. The instruction itself loads EDX. This is a formatting-path witness, not a function entry, movie-write site, startup-timing guarantee or callable ABI. No-Intro-Splash changes the final character of the path in process memory; the ASI separately replaces movie stream writes. Whether an approved Lua script can install before either startup action is unverified; normal-phase Lua begins on its first FRAME. See bsx/lua/recipes/r1-interact.md. Used by No-Intro-Splash (Skip Startup - Splash Videos) (byte pattern; from CDAL's research records, commit 7c6bdc01).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "4C 8D 8D B0 03 00 00 4C 8D 05 ?? ?? ?? ?? 8B 95 40 01 00 00 E8 ?? ?? ?? ??",
+          "ops": [
+            "add 14"
+          ],
+          "source": "CDAL g1 interaction investigation: unique executable-section match and disassembly on the supplied 2976/3392 memory images and 3424/3446/3460/3462/3479 executables; bsx/lua/recipes/r1-interact.md."
+        },
+        {"pattern": "4C 8D 05 ?? ?? ?? ?? 8B 95 ?? ?? ?? ?? E8 ?? ?? ?? ?? E8 ?? ?? ?? ?? BA 10 00 00 00", "ops": ["add 0x7"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "In both images, the sole code reference to the NUL-terminated UI/SplashScreen/SplashScreen_%#.png loads R8 immediately before mov edx, dword ptr [rbp+0x140]. The next instruction calls 0x3AD340 on 3663 and 0x3AD750 on 3732 with that R8 pointer, R9 set to [rbp+0x3B0]'s address, and RCX selected between the local buffer at [rbp+0x30] and the nonzero pointer stored at [rbp+0x138].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

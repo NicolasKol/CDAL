@@ -1,0 +1,7 @@
+{
+  "name": "Weapon Enchants & VFX Studio",
+  "version": "4.0.0",
+  "lua_api": 8,
+  "changes": true,
+  "uses": ["ui", "player", "snapshots", "positions", "definitions", "world", "combat", "server_commands"]
+}

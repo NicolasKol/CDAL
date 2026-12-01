@@ -1,0 +1,533 @@
+{
+  "symbols": [
+    {
+      "id": 3527,
+      "name": "CharacterInfo::GetPriceList",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Gets a character info row's price list. RCX is the character info row; it returns in RAX the list the pointer at +0x2A8 points to, or a shared empty list when that pointer is null. The list has its entries at +0 and a u32 count at +8 (capacity +0xC); each entry is 0x18 bytes with the currency item row at +0 and the price qword at +8. The returned list belongs to the table. Same on 1.0.0.3576 and 1.0.0.3663. The calling thread is not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_CheckExistPrice@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0x2b",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8B 83 A8 02 00 00 48 8D 0D ?? ?? ?? ?? 48 85 C0 48 0F 44 C1 48 83 C4 20 5B C3",
+          "ops": [
+            "add -0x63",
+            "expect 40 53 48 83 EC 20 48 8B D9"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Returns [rcx+0x2A8], or the address of a static shared empty list when it is null (cmove); the FindCurrencyPrice function walks 0x18-byte entries with the count at +8 of the returned list.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3528,
+      "name": "CharacterInfo::FindCurrencyPrice",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Finds a character's price in a store's currency. RCX is the character info row, DX a store info row, R8 a pointer to a qword. The currency is the store info's word at +0x14 (`_exchangeItemInfoForBuy`), or the game's default currency when DX is 0xFFFF. It scans the price list (CharacterInfo::GetPriceList, ID 3527) for the first entry whose currency item matches (by the item's id at +8), writes that entry's price to *R8 and returns AL 1; with no match it returns AL 0 and leaves *R8 alone. Same on 1.0.0.3576 and 1.0.0.3663. Later price rules and the calling thread are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. moved to 0x2251F00 on 1.0.0.3840; same logic",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 41 56 48 83 EC 20 0F B7 D2 4D 8B F0 48 8B F9 81 FA FF FF 00 00 74 ??",
+          "source": "prologue of FindCurrencyPrice: 0xFFFF ordinal test, default-currency fallback, 24-byte entry loop; same flow as old 0x2197CE0"
+        },
+        {
+          "pattern": "4C 8D 44 24 ?? 41 0F B7 D6 48 8B C8 E8 ?? ?? ?? ?? 84 C0 74 ?? 48 8B 8D 28 08 00 00",
+          "ops": [
+            "add 12",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 18 48 89 7C 24 20 66 89 54 24 10 41 56 48 83 EC 20",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Takes the store row's word at +0x14 (or the default currency when dx==0xFFFF), calls GetPriceList, scans 24-byte entries comparing the currency item id at +8, on a match stores qword entry+8 into *r8 and returns 1, else 0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3529,
+      "name": "CharacterPrice::GetWantedAdjustedPrice",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Gets a seller's price with the wanted-level surcharge. RCX is a component (the game's caller passes [[seller+0x68]+0x30]), DL a wanted level, R8 a pointer to a qword. Under the read lock of the component's owner actor ([RCX+8]) it copies the qword at component+0x210; 0 returns AL 0 without writing. Otherwise it releases the lock, applies Price::ApplyWantedLevelSurcharge (ID 3530) to the copy and, when that succeeds, writes the result to *R8 and returns AL 1, else AL 0. Same on 1.0.0.3576 and 1.0.0.3663. The component's class, the final trade price and the calling thread are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. moved to 0x2416C70 on 1.0.0.3840",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 49 8B F8 0F B6 F2 48 8B D9 48 8B 41 08",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 20 49 8B F8 0F B6 F2 48 8B D9 48 8B 41 08 48 8D 50 08 33 C9 48 85 C0 48 0F 44 D1",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Takes the owner actor read lock ([rcx+8]), loads qword [rcx+0x210], returns 0 when zero; otherwise calls the level surcharge routine on a copy and, when it succeeds, writes the result to *r8 and returns 1.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3530,
+      "name": "Price::ApplyWantedLevelSurcharge",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Adds the wanted-level surcharge to a price. CL is the wanted level, RDX points to a signed 64-bit price changed in place. Level 0 returns AL 1 with the price unchanged. Levels 1 to 5 each take a signed rate from a global (other levels a rate of 0) and pass the price, the rate and rounding mode 1 to the game's checked fixed-point scaling; when that reports an error it returns AL 0 and leaves the price, otherwise it adds the result to the price and returns AL 1. Same on 1.0.0.3576 and 1.0.0.3663. Overflow of the final addition and the calling thread are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "40 53 48 83 EC ?? 48 8B DA 84 C9 0F 84 ?? ?? ?? ?? 45 33 C0 41 8B D0 0F B6 C9 83 E9 01",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "40 53 48 83 EC 50 48 8B DA 84 C9 0F 84 ?? ?? ?? ?? 45 33 C0 41 8B D0 0F B6 C9",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called by the wanted-price function with CL = level and RDX = pointer to the price copy; level 0 returns 1 untouched; levels 1..5 take a global rate, scale the price with a checked fixed-point routine and add the result.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3531,
+      "name": "CommonStoreActorComponent::AllowsWantedPrice",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Decides whether a store serves a customer with their bounty. RCX is the store component, RDX the NPC actor, R8W a store info row or 0xFFFF. It gets the wanted price of the component's owner ([RCX+8]) for the NPC's region and turns it into a tier 0 to 5 with five signed threshold globals. For a store row whose price-increase list (StoreInfo::PriceIncreasePercentList, ID 3538) is not empty it returns AL 1 when the signed qword at index tier is not negative, else 0; otherwise it returns AL 1 when a global tier limit is above the tier. It checks only that the list is not empty, not that it has an entry for the tier. Same on 1.0.0.3576 and 1.0.0.3663. The calling thread is not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the logic is the same; the store row is read through the table lookup and its price-increase list has its count at +0x48 (was +0x50) and its data at +0x40 (was +0x48), as StoreInfo's other fields moved (PF-074). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 89 D0 00 00 00 E8 ?? ?? ?? ?? 84 C0 75 04 B3 01 EB 02 32 DB",
+          "ops": [
+            "add 7",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 74 24 10 57 48 83 EC 20 48 8B 79 08 48 8B C2 48 8B C8 48 89 5C 24 30",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 48 8B 79 08 48 8B 4A 68 48 8D 54 24",
+          "ops": [],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the entry: the owner at [RCX+8] and the NPC's region"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The store's service check calls this function right after loading [rcx+0xD0]; the function reads the owner at [rcx+8], the NPC region and the store row's price-increase list.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 3532,
+      "name": "StoreInfo::FixedPrice",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Offset 0xE of the one-byte `_fixedPrice` flag in a StoreInfo row; the pricing code takes another branch when it is set. Which price rules it skips is not established. 0xE on 1.0.0.3576 and 1.0.0.3663. It is table data loaded from the game's store definitions; whether changing it at run time is safe, and whether it survives a table reload, are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _fixedPrice at +C there (the same string signature finds it). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 45 40 48 89 84 24 ?? ?? ?? ?? 48 8B 07 41 B8 08 00 00 00 48 8D 94 24 ?? ?? ?? ?? 48 8B CF",
+          "ops": [
+            "add -0x1ec",
+            "expect 48 8D 55 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str StoreInfo의 _fixedPrice를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x13",
+            "read u8 0"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): StoreInfo binary loader (one function per build, the one that prints the 'StoreInfo의 <field>를 읽어들이는데 실패했다.' messages): reads one byte into row+0xE immediately before the _fixedPrice failure message.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3533,
+      "name": "StoreInfo::ResetDay",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Offset 0x18 of the signed 32-bit `_resetDay` in a StoreInfo row. -1 means not set: when it and StoreInfo::ResetHour (ID 3534) are both -1 the stock is not reset that way; when only this one is -1 the reset uses 1. 0x18 on 1.0.0.3576 and 1.0.0.3663. The full calendar rule is not established. It is table data loaded from the game's store definitions; whether changing it at run time is safe, and whether it survives a table reload, are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _resetDay at +14 there (the same string signature finds it). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 45 40 48 89 84 24 ?? ?? ?? ?? 48 8B 07 41 B8 08 00 00 00 48 8D 94 24 ?? ?? ?? ?? 48 8B CF",
+          "ops": [
+            "add -0xd7",
+            "expect 48 8D 55 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str StoreInfo의 _resetDay를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x16",
+            "read u8 0"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): StoreInfo binary loader (one function per build, the one that prints the 'StoreInfo의 <field>를 읽어들이는데 실패했다.' messages): reads a 4-byte value into row+0x18 immediately before the _resetDay failure message.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3534,
+      "name": "StoreInfo::ResetHour",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Offset 0x1C of the signed 32-bit `_resetHour` in a StoreInfo row. -1 means not set; when only this one is -1 the reset uses 0, and when both reset fields are -1 there is no reset that way. 0x1C on 1.0.0.3576 and 1.0.0.3663. It is table data loaded from the game's store definitions; whether changing it at run time is safe, and whether it survives a table reload, are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _resetHour at +18 there (the same string signature finds it). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 45 40 48 89 84 24 ?? ?? ?? ?? 48 8B 07 41 B8 08 00 00 00 48 8D 94 24 ?? ?? ?? ?? 48 8B CF",
+          "ops": [
+            "add -0xb2",
+            "expect 48 8D 55 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str StoreInfo의 _resetHour를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x16",
+            "read u8 0"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): StoreInfo binary loader (one function per build, the one that prints the 'StoreInfo의 <field>를 읽어들이는데 실패했다.' messages): reads 4 bytes into row+0x1C immediately before the _resetHour failure message.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3535,
+      "name": "StoreInfo::SellableStockCount",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Offset 0x20 of the 4-byte `_sellableStockCount` in a StoreInfo row, read when the game builds the store's stock lists. It is the configured count, not a live remaining stock. 0x20 on 1.0.0.3576 and 1.0.0.3663. It is table data loaded from the game's store definitions; whether changing it at run time is safe, and whether it survives a table reload, are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _sellableStockCount at +1C there (the same string signature finds it). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 45 40 48 89 84 24 ?? ?? ?? ?? 48 8B 07 41 B8 08 00 00 00 48 8D 94 24 ?? ?? ?? ?? 48 8B CF",
+          "ops": [
+            "add -0x8d",
+            "expect 48 8D 55 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str StoreInfo의 _sellableStockCount를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x16",
+            "read u8 0"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): StoreInfo binary loader (one function per build, the one that prints the 'StoreInfo의 <field>를 읽어들이는데 실패했다.' messages): reads 4 bytes into row+0x20 immediately before the _sellableStockCount failure message.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3536,
+      "name": "StoreInfo::BuyableStockCount",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Offset 0x24 of the 4-byte `_buyableStockCount` in a StoreInfo row. ConditionData_IsExistStoreItemToSell::Evaluate (ID 3239) treats a nonzero value as the store having goods to sell, and stock-list code reads it. It is the configured count, not what is left of an item. 0x24 on 1.0.0.3576 and 1.0.0.3663. It is table data loaded from the game's store definitions; whether changing it at run time is safe, and whether it survives a table reload, are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _buyableStockCount at +20 there (the same string signature finds it). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 45 40 48 89 84 24 ?? ?? ?? ?? 48 8B 07 41 B8 08 00 00 00 48 8D 94 24 ?? ?? ?? ?? 48 8B CF",
+          "ops": [
+            "add -0x68",
+            "expect 48 8D 55 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str StoreInfo의 _buyableStockCount를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x16",
+            "read u8 0"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): StoreInfo binary loader (one function per build, the one that prints the 'StoreInfo의 <field>를 읽어들이는데 실패했다.' messages): reads 4 bytes into row+0x24 immediately before the _buyableStockCount failure message.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3537,
+      "name": "StoreInfo::SellPercents",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Offset 0x40 of `_sellPercents` in a StoreInfo row: one qword despite the plural name. A pricing function uses it when it is above 0 and otherwise takes a fallback, then passes it to the game's price arithmetic. Its units and the fallback are not established. 0x40 on 1.0.0.3576 and 1.0.0.3663. It is table data loaded from the game's store definitions; whether changing it at run time is safe, and whether it survives a table reload, are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _sellPercents at +38 there (the same string signature finds it). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 45 40 48 89 84 24 ?? ?? ?? ?? 48 8B 07 41 B8 08 00 00 00 48 8D 94 24 ?? ?? ?? ?? 48 8B CF",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str StoreInfo의 _sellPercents를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x26",
+            "read u8 0"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): StoreInfo binary loader (one function per build, the one that prints the 'StoreInfo의 <field>를 읽어들이는데 실패했다.' messages): reads 8 bytes (staged through a stack slot) into row+0x40 immediately before the _sellPercents failure message.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3538,
+      "name": "StoreInfo::PriceIncreasePercentList",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Offset 0x48 of the `_priceIncreasePercentList` list in a StoreInfo row: entry pointer at +0x48, u32 count at +0x50, capacity at +0x54, 8-byte signed entries. CommonStoreActorComponent::AllowsWantedPrice (ID 3531) reads the entry for the customer's wanted tier (0 to 5) and refuses service when it is negative. Whether every store lists six entries is not established. 0x48 on 1.0.0.3576 and 1.0.0.3663. It is table data loaded from the game's store definitions; whether changing it at run time is safe, and whether it survives a table reload, are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): on 1.0.0.3840 the list is at +0x40 (the row lost its 8-byte _stringKey, PF-074); the old str signature read without checking the instruction (PF-075) and gave 0x3, and was replaced.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 45 40 48 89 84 24 ?? ?? ?? ?? 48 8B 07 41 B8 08 00 00 00 48 8D 94 24 ?? ?? ?? ?? 48 8B CF",
+          "ops": [
+            "add 0x71",
+            "expect 48 8D 4D ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8B ?? ?? 48 8B 0C 06 48 C1 E9 3F 80 F1 01 EB",
+          "ops": [
+            "expect 48 8B ?? ??",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: an independent RE pass, checked again with diff-query on 1.0.0.3732 and 1.0.0.3840 (2026-11-28)"
+        },
+        {
+          "pattern": "str StoreInfo의 _priceIncreasePercentList를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0xDB",
+            "expect 49 8D 4E ?? E8",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: an independent RE pass, checked again with diff-query on 1.0.0.3732 and 1.0.0.3840 (2026-11-28)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Re-anchored on 1.0.0.3840 to signature 1 after the old game-code signature stopped finding it there: on 1.0.0.3840 the list is at +0x40 (the row lost its 8-byte _stringKey, PF-074); the old str signature read without checking the instruction (PF-075) and gave 0x3, and was replaced", "checked_builds": ["1.0.0.3663", "1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 3760,
+      "name": "CharacterPrice::AdjustedPriceOutput",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Instruction mov qword ptr [rdi],rax. Immediately before execution, RAX contains the successfully adjusted 64-bit quote and RDI is the original R8 output pointer. RBX retains the input component and ESI the level byte. This site is reached only after a nonzero base and successful adjustment. The next instruction sets AL=1: the enclosing function returns Boolean success, not the price in RAX. Not established: coverage of other price functions, currency display units, transaction outcome, full arithmetic policy, native owning-class name or calling thread. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 54 24 ?? 40 0F B6 CE E8 ?? ?? ?? ?? 84 C0 74 ?? 48 8B 44 24 ?? 48 89 07 B0 01",
+          "ops": [
+            "add 0x17"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "84 C0 74 ?? 48 8B 44 24 48 48 89 07 B0 01",
+          "ops": [
+            "add 9"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): The only mov [rdi],rax followed by mov al,1 in the wanted-price function: rax is the adjusted price after the surcharge routine succeeded, rdi the original r8 output pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3761,
+      "name": "CharacterPrice::BasePriceRead",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Instruction mov rax,qword ptr [rbx+0x210] in the quote function at 0x2343530 / 0x22D2C30. Before execution, the base scalar is in memory, not yet in RAX. RBX is the input component, RDI the caller’s qword output pointer, and ESI the zero-extended incoming wanted-level byte. The read occurs inside an acquired native read-lock scope. A zero base causes failure without writing the output. Not established: native RTTI class name (CharacterPrice is a descriptive grouping), scalar units, initialization/writer path, calling thread or safe field mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. CharacterPrice base price field moved from +0x210 to +0x218 on 1.0.0.3840 (address 0x2416CA7)",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 83 18 02 00 00 48 85 C0 75 ?? 48 8B 4C 24 ?? 48 8B 01 B2 01 FF 50 20",
+          "source": "base-price read inside GetWantedAdjustedPrice (0x2416C70): mov rax,[rbx+0x218]; test; jne; same code as old 0x23451E7 with the field moved from +0x210 to +0x218"
+        },
+        {
+          "pattern": "48 8B 83 10 02 00 00 48 85 C0 75 ?? 48 8B 4C 24 ?? 48 8B 01 B2 01 FF 50 20",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8B 83 10 02 00 00 48 85 C0 75 ?? 48 8B 4C 24 30 48 8B 01 B2 01 FF 50 20 32 C0",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): mov rax,[rbx+0x210] right after the owner read lock is taken, followed by test rax,rax / jne, and a failure path returning 0 when the base is zero.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3762,
+      "name": "StoreInfo::IsBlocked",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte configured _isBlocked member at StoreInfo row +0xA. It is a definition field, not a demonstrated complete test of whether a shop is currently usable. Not established: complete enforcement path, interaction with other availability conditions, live mutation behavior, lifetime or thread. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _isBlocked at +8 there (the same string signature finds it). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "66 89 45 08 48 8D 55 ?? 48 8B 07 41 BC 01 00 00 00 45 8B C4 48 8B CF FF 50 28",
+          "ops": [
+            "add 4",
+            "expect 48 8D 55 ??",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str StoreInfo의 _isBlocked를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x19",
+            "read u8 0"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): StoreInfo binary loader (one function per build, the one that prints the 'StoreInfo의 <field>를 읽어들이는데 실패했다.' messages): a 1-byte read into row+0xA immediately before the _isBlocked failure message (first byte field after the u16 key at +8).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3763,
+      "name": "StoreInfo::ReadBinary",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the binary reader; RDX is the destination StoreInfo row. Preserves them in RDI and RBP respectively. Reads the row’s keys, flags, store type, currency, reset settings, stock counts, sell-percent scalar and vectors. Returns AL=1 on success; field-read failures log a native field-specific diagnostic and return 0. Writes are incremental. Reader virtual slot +0x28 receives a destination in RDX and byte count in R8D. Not established: reader construction, destination initialization, cleanup after partial failure, reload timing, and safe calling thread. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. On 1.0.0.3840 the record has no _stringKey: the reader reads _staticInfoIndex in its place.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 53 55 56 57 41 54 41 56 41 57 48 83 EC ?? 4C 8B F2 48 8B F9 4C 8D 3D ?? ?? ?? ?? 4C 89 78 08 4C 8D 40 08 48 8B D1 48 8D 48 20 E8 ?? ?? ?? ?? 90 48 8B 07 41 B8 02 00 00 00",
+          "ops": [],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "str StoreInfo의 _key를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "48 8D 55 30 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 ?? 33 DB 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ??",
+          "ops": [
+            "add -0x2E5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str StoreInfo의 _stringKey를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21); moved to func_start by cdal migrate-signatures, checked on 3 builds"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "Scripted blind run from the name alone: the only function that loads StoreInfo's field-read failure messages (\"StoreInfo의 _<field>를 읽어들이는데 실패했다.\" and the like) is the stored address on 1.0.0.3663 and 1.0.0.3732. The signature starts from the one lea that loads one of them.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3764,
+      "name": "StoreInfo::ReducePriceByLootedDeadBody",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte StoreInfo member named _reducePriceByLootedDeadBody. The binary loader reads one byte directly into row+0x11. A native price path treats zero as disabled and also requires a separate nonzero caller-supplied flag before entering the corresponding adjustment branch. Not established: origin and full meaning of the consumer’s additional flag, complete adjustment/rounding semantics, row lifetime, thread, or safe mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _reducePriceByLootedDeadBody at +F there (the same string signature finds it). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "66 89 45 08 48 8D 55 ?? 48 8B 07 41 BC 01 00 00 00 45 8B C4 48 8B CF FF 50 28",
+          "ops": [
+            "add 0xF8",
+            "expect 48 8D 55 ?? 48 8B 07 45 8B C4",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str StoreInfo의 _reducePriceByLootedDeadBody를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x13",
+            "read u8 0"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): StoreInfo binary loader (one function per build, the one that prints the 'StoreInfo의 <field>를 읽어들이는데 실패했다.' messages): a 1-byte read into row+0x11 immediately before the _reducePriceByLootedDeadBody failure message.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3765,
+      "name": "StoreInfo::StoreType",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte _storeType discriminator at StoreInfo row +0x10. The native CheckStoreType condition compares it with the requested byte at condition +0x18, returning AL=0 for equality and AL=1 for inequality. Missing intermediary row references return AL=2. Not established: complete enum names/value mapping, row lifetime, thread or safe mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _storeType at +E there (the same string signature finds it). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "66 89 45 08 48 8D 55 ?? 48 8B 07 41 BC 01 00 00 00 45 8B C4 48 8B CF FF 50 28",
+          "ops": [
+            "add 0xD6",
+            "expect 48 8D 55 ?? 48 8B 07 45 8B C4",
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str StoreInfo의 _storeType를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x13",
+            "read u8 0"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): StoreInfo binary loader (one function per build, the one that prints the 'StoreInfo의 <field>를 읽어들이는데 실패했다.' messages): a 1-byte read into row+0x10 immediately before the _storeType failure message.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3766,
+      "name": "StoreInfoManager::sInstance",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Address of the global pointer slot holding the StoreInfoManager instance. Dereference the resolved address once to obtain the manager pointer. Primary vtable slot 2 stores its RCX instance into this slot; slot 3 clears it. This identifies the manager root, not a stable cross-build row-array layout. Not established: initialization/shutdown timing, synchronization, lifetime across reloads, or permission to traverse or mutate its storage from arbitrary threads. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. On 1.0.0.3840 the manager's vtable has 13 slots instead of 14 (the last one is gone, PF-074); slot 2 still stores RCX into this global and slot 3 clears it, and a second signature from a caller that loads the global for the table lookup gives the same address. The definition-table layout changed with it: the u32 row count is at +0x20, the entry array at +0x18, and each entry is 0x30 bytes with the row pointer at entry +0x20. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVStoreInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 1D ?? ?? ?? ?? 48 85 C0 48 0F 45 D8 0F B7 5B 12 0F B7 D3",
+          "ops": [
+            "rip 2 6"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): a caller that loads the manager global before the table lookup"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): StoreInfoManager vtable slot 2 is mov [rip+X],rcx; ret (stores the instance into a global) and slot 3 is mov qword [rip+X],0; ret (clears the same global).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

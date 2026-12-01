@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: LicenseRef-CDAL-BSX-Source-Available-1.0
+// Native World HUD: sample C++ BSX API 3 plugin consuming BSX.Overlay.UI/1 and BSX.World/1.
+// Build as target `world_hud` and copy world_hud.dll into <game>/bin64/BSX/plugins.
+#include <bsx/bsx.h>
+#include <bsx/ui.h>
+#include <bsx/world.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+
+namespace {
+const bsx_interface* g_bsx = nullptr;
+const bsx_overlay_ui_service_v1* g_ui = nullptr;
+const bsx_world_service_v1* g_world = nullptr;
+
+uint64_t g_panel_id = 0;
+uint64_t g_pos_widget = 0;
+uint64_t g_hp_widget = 0;
+uint64_t g_env_widget = 0;
+uint64_t g_heal_widget = 0;
+uint64_t g_frame_counter = 0;
+
+void update_status(const char* text) {
+    if (g_bsx && g_bsx->set_status && g_bsx->self) {
+        g_bsx->set_status(g_bsx->self, text);
+    }
+}
+
+void refresh_hud() {
+    if (!g_ui || !g_panel_id || !g_world) return;
+
+    bsx_world_player_state_v1 ps{};
+    ps.struct_size = sizeof(ps);
+    char err[256]{};
+    const bsx_result rc = g_world->snapshot_player_state(g_world->context, &ps, err, sizeof(err));
+    if (rc != BSX_OK) {
+        char buf[128]{};
+        std::snprintf(buf, sizeof(buf), "Pos: %s", err[0] ? err : "waiting for world");
+        g_ui->set_text(g_ui->context, g_panel_id, g_pos_widget, buf);
+        g_ui->set_value(g_ui->context, g_panel_id, g_hp_widget, 0, 0.0f, 0);
+        g_ui->set_text(g_ui->context, g_panel_id, g_hp_widget, "HP: -- / --");
+        g_ui->set_text(g_ui->context, g_panel_id, g_env_widget, "Actors: -- | Zone: --");
+        return;
+    }
+
+    char pos_buf[128]{};
+    if (ps.has_position) {
+        std::snprintf(pos_buf, sizeof(pos_buf), "Pos: (%.1f, %.1f, %.1f) yaw=%.0f",
+                      ps.position[0], ps.position[1], ps.position[2], ps.has_yaw ? ps.yaw_deg : 0.0);
+    } else {
+        std::snprintf(pos_buf, sizeof(pos_buf), "Pos: unavailable");
+    }
+    g_ui->set_text(g_ui->context, g_panel_id, g_pos_widget, pos_buf);
+
+    const char* zone = ps.in_town ? "town" : (ps.in_safe_zone ? "safe" : (ps.in_battle ? "combat" : "open"));
+    char env_buf[128]{};
+    std::snprintf(env_buf, sizeof(env_buf), "Actors: %u | Zone: %s | Row: %u",
+                  ps.actor_total_count, zone, ps.has_character_row ? ps.character_row : 0u);
+    g_ui->set_text(g_ui->context, g_panel_id, g_env_widget, env_buf);
+
+    bsx_world_stat_v1 hp{};
+    hp.struct_size = sizeof(hp);
+    if (g_world->read_stat(g_world->context, 0, 0, &hp, nullptr, 0) == BSX_OK && hp.max > 0) {
+        const float frac = (std::max)(0.0f, (std::min)(1.0f, static_cast<float>(hp.current) / static_cast<float>(hp.max)));
+        char hp_buf[128]{};
+        std::snprintf(hp_buf, sizeof(hp_buf), "HP: %lld / %lld",
+                      static_cast<long long>(hp.current), static_cast<long long>(hp.max));
+        g_ui->set_value(g_ui->context, g_panel_id, g_hp_widget, 0, frac, 0);
+        g_ui->set_text(g_ui->context, g_panel_id, g_hp_widget, hp_buf);
+    }
+}
+
+void on_ui_action(uint64_t panel_id, uint64_t widget_id, uint32_t kind,
+                  uint8_t, float, int32_t, const char*, void*) {
+    if (panel_id != g_panel_id || widget_id != g_heal_widget || kind != BSX_OVERLAY_UI_BUTTON) return;
+    if (!g_world) return;
+    bsx_world_stat_v1 hp{};
+    hp.struct_size = sizeof(hp);
+    char err[256]{};
+    if (g_world->read_stat(g_world->context, 0, 0, &hp, err, sizeof(err)) != BSX_OK) {
+        g_ui->set_text(g_ui->context, g_panel_id, g_env_widget, err[0] ? err : "HP read unavailable");
+        return;
+    }
+    const int64_t missing = hp.max - hp.current;
+    if (missing <= 0) {
+        g_ui->set_text(g_ui->context, g_panel_id, g_env_widget, "HP already full");
+        return;
+    }
+    const int64_t delta = (std::min)(int64_t{1000000}, missing);
+    if (g_world->queue_stat_add(g_world->context, 0, delta, err, sizeof(err)) == BSX_OK) {
+        g_ui->set_text(g_ui->context, g_panel_id, g_env_widget, "Native heal queued");
+        refresh_hud();
+    } else {
+        g_ui->set_text(g_ui->context, g_panel_id, g_env_widget, err[0] ? err : "Heal blocked");
+    }
+}
+
+void ensure_panel_and_services() {
+    if (!g_bsx || !g_bsx->get_service) return;
+    if (!g_world) {
+        const auto* w = static_cast<const bsx_world_service_v1*>(g_bsx->get_service(BSX_WORLD_SERVICE_V1));
+        if (w && w->struct_size >= sizeof(*w) && w->api_version >= 1) g_world = w;
+    }
+    if (!g_ui) {
+        const auto* u = static_cast<const bsx_overlay_ui_service_v1*>(g_bsx->get_service(BSX_OVERLAY_UI_SERVICE_V1));
+        if (u && u->struct_size >= sizeof(*u) && u->api_version >= 1) g_ui = u;
+    }
+    if (g_ui && !g_panel_id) {
+        if (g_ui->create_panel(g_ui->context, "NativeHUD", "Native World HUD", &g_panel_id) == BSX_OK && g_panel_id) {
+            (void)g_ui->add_text(g_ui->context, g_panel_id, "Pos: waiting for world", &g_pos_widget);
+            (void)g_ui->add_progress(g_ui->context, g_panel_id, 0.0f, "HP: -- / --", &g_hp_widget);
+            (void)g_ui->add_text(g_ui->context, g_panel_id, "Actors: -- | Zone: --", &g_env_widget);
+            (void)g_ui->add_button(g_ui->context, g_panel_id, "Full Heal (Native)", on_ui_action, nullptr, &g_heal_widget);
+        }
+    }
+    if (g_ui && g_world) {
+        update_status("on: overlay panel + world service");
+    } else if (!g_ui && !g_world) {
+        update_status("waiting: enable BSX.Overlay and BSX.Lua");
+    } else if (!g_ui) {
+        update_status("waiting: enable [Overlay] Enabled=1 for panel");
+    } else {
+        update_status("waiting: load BSX.Lua for BSX.World/1");
+    }
+}
+
+void on_plugins_loaded(uint32_t, const void*, void*) {
+    ensure_panel_and_services();
+}
+
+void on_frame(uint32_t, const void*, void*) {
+    ++g_frame_counter;
+    if (g_frame_counter == 1 || g_frame_counter % 30 == 0) {
+        refresh_hud();
+    }
+}
+
+void on_reset(uint32_t, const void*, void*) {
+    if (g_ui && g_panel_id) {
+        g_ui->set_text(g_ui->context, g_panel_id, g_pos_widget, "Pos: waiting for world");
+        g_ui->set_value(g_ui->context, g_panel_id, g_hp_widget, 0, 0.0f, 0);
+        g_ui->set_text(g_ui->context, g_panel_id, g_hp_widget, "HP: -- / --");
+    }
+}
+
+const bsx_plugin_info kInfo = {
+    sizeof(bsx_plugin_info),
+    BSX_API_VERSION,
+    "Native World HUD",
+    "1.0.0",
+    "CDAL",
+    nullptr,
+    0,
+    nullptr,
+    nullptr,
+    0,
+    3,
+};
+} // namespace
+
+extern "C" BSX_EXPORT const bsx_plugin_info* bsx_plugin_query(void) {
+    return &kInfo;
+}
+
+extern "C" BSX_EXPORT int bsx_plugin_load(const bsx_interface* iface) {
+    if (!iface || iface->struct_size < sizeof(*iface) || iface->api_version < 3) return 0;
+    g_bsx = iface;
+    g_ui = nullptr;
+    g_world = nullptr;
+    g_panel_id = 0;
+    g_frame_counter = 0;
+    ensure_panel_and_services();
+    (void)g_bsx->subscribe(g_bsx->self, BSX_EVENT_PLUGINS_LOADED, on_plugins_loaded, nullptr);
+    (void)g_bsx->subscribe(g_bsx->self, BSX_EVENT_FRAME, on_frame, nullptr);
+    (void)g_bsx->subscribe(g_bsx->self, BSX_EVENT_SAVE_LOAD, on_reset, nullptr);
+    (void)g_bsx->subscribe(g_bsx->self, BSX_EVENT_TITLE_SCREEN, on_reset, nullptr);
+    return 1;
+}
+
+extern "C" BSX_EXPORT void bsx_plugin_unload(void) {
+    if (g_ui && g_panel_id && g_ui->remove_panel) {
+        (void)g_ui->remove_panel(g_ui->context, g_panel_id);
+        g_panel_id = 0;
+    }
+}

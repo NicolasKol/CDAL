@@ -1,0 +1,43 @@
+LOAD format=1 phase=normal pid=100 tid=101 ms=0 process_ms=20000 tick_ms=100000 utc=2026-10-30T12:00:00.000Z api=2 bsx=0.2.0 build=synthetic build_matched=0 main_basis=first_FRAME loader_entry=not_exposed shutdown=process_detach
+VTABLE id=61 result=0 address=0x12340000 detail=ready
+PLAYER ids=1,193,194 result=0 global=0x7000 manager_offset=0x30 actor_offset=0x50 detail=ready
+SUBSCRIBE name=PLUGINS_LOADED id=1 result=0
+SUBSCRIBE name=FRAME id=2 result=0
+SUBSCRIBE name=SAVE_LOAD id=3 result=0
+SUBSCRIBE name=EQUIP id=4 result=0
+SUBSCRIBE name=UNEQUIP id=5 result=0
+SUBSCRIBE name=SAVE_LOADED id=6 result=0
+SUBSCRIBE name=EQUIP_APPLIED id=7 result=0
+SUBSCRIBE name=UNEQUIP_APPLIED id=8 result=0
+SUBSCRIBE name=WORLD_READY id=9 result=4
+SUBSCRIBE name=TITLE_SCREEN id=10 result=0
+SUBSCRIBE name=LOAD_REQUEST id=11 result=0
+SUBSCRIBE name=WEAPON_SWAP id=12 result=0
+SUBSCRIBE name=QUICK_SLOT_USE id=13 result=0
+SUBSCRIBE name=MOVIE id=14 result=0
+SUBSCRIBE name=BATTLE_STATE id=15 result=0
+EVENT name=PLUGINS_LOADED seq=1 tid=101 main=unknown main_tid=0 ms=16 event_count=1 data=0x0 payload=none
+EVENT name=TITLE_SCREEN seq=2 tid=101 main=unknown main_tid=0 ms=32 event_count=1 data=0x1000 struct_size=16 root=0x3000
+EVENT name=TITLE_SCREEN seq=3 tid=101 main=unknown main_tid=0 ms=48 event_count=2 data=0x1000 struct_size=16 root=0x3000
+EVENT name=TITLE_SCREEN seq=4 tid=101 main=unknown main_tid=0 ms=64 event_count=3 data=0x1000 struct_size=16 root=0x3000
+EVENT name=MOVIE seq=5 tid=103 main=unknown main_tid=0 ms=80 event_count=1 data=0x1000 struct_size=528 movie=0x6000 path_truncated=0 path=movie/logo.mp4
+EVENT name=FRAME seq=6 tid=100 main=yes main_tid=100 ms=96 event_count=1 data=0x1000 struct_size=16 frame=150
+EVENT name=FRAME seq=7 tid=100 main=yes main_tid=100 ms=112 event_count=2 data=0x1000 struct_size=16 frame=151
+EVENT name=FRAME seq=8 tid=100 main=yes main_tid=100 ms=128 event_count=3 data=0x1000 struct_size=16 frame=152
+EVENT name=LOAD_REQUEST seq=9 tid=100 main=yes main_tid=100 ms=144 event_count=1 data=0x1000 struct_size=24 manager=0x4000 requested_stage=8 previous_stage=6
+EVENT name=SAVE_LOAD seq=10 tid=102 main=no main_tid=100 ms=160 event_count=1 data=0x1000 struct_size=24 key=0x7FFFFFFFFFFFFFFF argument=1
+EVENT name=SAVE_LOADED seq=11 tid=100 main=yes main_tid=100 ms=176 event_count=1 data=0x1000 struct_size=32 argument=1 generation=1 key=0x7FFFFFFFFFFFFFFF actor=0x2000
+EVENT name=EQUIP seq=12 tid=100 main=yes main_tid=100 ms=192 event_count=1 data=0x1000 struct_size=24 equipment=0x3000 bucket=2 index=3 tag=4 vtable=0x12340000 expected_vtable=0x12340000 vtable_check=match
+EVENT name=EQUIP_APPLIED seq=13 tid=100 main=yes main_tid=100 ms=208 event_count=1 data=0x1000 struct_size=64 cause=0 generation=1 actor=0x2000 equipment=0x3000 tag=4 row=5 reserved=0 item_word0=0x6000 count=1 player_flags=3 vtable=0x12340000 expected_vtable=0x12340000 vtable_check=match controlled=0x2000 controlled_check=same
+EVENT name=UNEQUIP seq=14 tid=100 main=yes main_tid=100 ms=224 event_count=1 data=0x1000 struct_size=24 equipment=0x3000 bucket=65535 index=65535 tag=4
+EVENT name=UNEQUIP_APPLIED seq=15 tid=100 main=yes main_tid=100 ms=240 event_count=1 data=0x1000 struct_size=64 cause=0 generation=1 actor=0x2000 equipment=0x3000 tag=4 row=5 reserved=0 item_word0=0x6000 count=1 player_flags=3 controlled=0x2000 controlled_check=same
+EVENT name=WEAPON_SWAP seq=16 tid=100 main=yes main_tid=100 ms=256 event_count=1 data=0x1000 struct_size=24 equipment=0x3000 slot=1 slot2=2 vtable=0x12340000 expected_vtable=0x12340000 vtable_check=match
+EVENT name=QUICK_SLOT_USE seq=17 tid=100 main=yes main_tid=100 ms=272 event_count=1 data=0x1000 struct_size=40 holder=0x5000 actor=0x2000 storage=3 index=4 use_parameter=65535 amount=0x1 controlled=0x2000 controlled_check=same
+EVENT name=BATTLE_STATE seq=18 tid=100 main=yes main_tid=100 ms=288 event_count=1 data=0x1000 struct_size=24 hud=0x7100 in_battle=1
+EVENT name=FRAME seq=615 tid=100 main=yes main_tid=100 ms=9840 event_count=600 data=0x1000 struct_size=16 frame=749
+SUMMARY reason=periodic ms=9850 seq=615 write_errors=0 PLUGINS_LOADED=1 FRAME=600 SAVE_LOAD=1 EQUIP=1 UNEQUIP=1 SAVE_LOADED=1 EQUIP_APPLIED=1 UNEQUIP_APPLIED=1 WORLD_READY=0 TITLE_SCREEN=3 LOAD_REQUEST=1 WEAPON_SWAP=1 QUICK_SLOT_USE=1 MOVIE=1 BATTLE_STATE=1
+EVENT name=BATTLE_STATE seq=616 tid=100 main=yes main_tid=100 ms=9856 event_count=2 data=0x1000 struct_size=24 hud=0x7100 in_battle=0
+EVENT name=LOAD_REQUEST seq=617 tid=100 main=yes main_tid=100 ms=9872 event_count=2 data=0x1000 struct_size=24 manager=0x4000 requested_stage=8 previous_stage=8
+EVENT name=SAVE_LOAD seq=618 tid=100 main=yes main_tid=100 ms=9888 event_count=2 data=0x1000 struct_size=24 key=0x7FFFFFFFFFFFFFFF argument=2
+EVENT name=SAVE_LOADED seq=619 tid=100 main=yes main_tid=100 ms=9904 event_count=2 data=0x1000 struct_size=32 argument=2 generation=2 key=0x7FFFFFFFFFFFFFFF actor=0x2100
+SUMMARY reason=shutdown ms=9994 seq=624 write_errors=0 PLUGINS_LOADED=1 FRAME=605 SAVE_LOAD=2 EQUIP=1 UNEQUIP=1 SAVE_LOADED=2 EQUIP_APPLIED=1 UNEQUIP_APPLIED=1 WORLD_READY=0 TITLE_SCREEN=3 LOAD_REQUEST=2 WEAPON_SWAP=1 QUICK_SLOT_USE=1 MOVIE=1 BATTLE_STATE=2

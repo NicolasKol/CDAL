@@ -1,0 +1,128 @@
+{
+  "symbols": [
+    {
+      "id": 3821,
+      "name": "FriendlyDailyCount::GetLimitForReason",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Input is variation-reason byte in DL; incoming RCX is unused. Returns unsigned limit in EAX. Reasons 1,7 share one limit; 6,10,12 share another; 14, 17 and 2 each select separate limits. Other reasons return zero. The five global values captured in 3663 are respectively 5,3,1,1,1; these are runtime data, not constants established by the function. Not established: enum labels, configuration ownership/update synchronization and whether captured values apply in other sessions. The function itself performs no writes or locking. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_IsVaryableFriendly@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0x134",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "0F B6 C2 FF C8 83 F8 10 77 38",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Takes reason in DL, dec/cmp 0x10 jump table; returns one of five global dwords (1,7 share one; 6,10,12 share; 14; 17; 2), else 0. Sibling of the counter-selector at 0x20E5E60 (same switch shape); called with the same reason byte at the daily-limit check.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3822,
+      "name": "FriendlyDailyCount::LimitComparison",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Instruction is cmp dword ptr [rbx+8],edi, bytes 39 7B 08. RBX points to the selected daily counter; EDI is the unsigned limit returned for the variation reason; EAX holds current field-day number. Reached only after finding a record/counter and after the previous unsigned comparison did not find an older counter day. The following jb selects the allowed path. This site produces flags, not a function return; the enclosing condition eventually returns 0 allowed or 1 blocked. Not established: variation reason’s live register at this point, safe patching policy and caller thread. The owner read lock is still held; this is not a general maximum-friendliness check. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_IsVaryableFriendly@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0x17B",
+            "expect 39 7B 08 72 ??"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "8B 45 A0 39 45 C0 72 09 39 7B",
+          "ops": [
+            "add 0x8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): cmp [rbx+8],edi right after the counter-day jb; edi = result of the limit function (mov edi,eax after call 0x20E5EF0 with the variation-reason byte [rdi+0x18]); counter pointer rbx from 0x20E5E60. jb 0x24bb444 sets al=1.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3823,
+      "name": "FriendlyRecord::GetDailyCounterForReason",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is an NPC friendliness record; DL is variation reason. Returns a borrowed counter pointer in RAX: reasons 1,7 → record+0x20; 6,10,12 → +0x10; 14 → +0x30; 17 → +0x40; 2 → +0x50 only when byte record+4 is nonzero. Other cases return null. Each selected counter has a timestamp qword at +0 and unsigned daily count at +8. No mutation, allocation or locking occurs here. Not established: record lifetime, synchronization outside the demonstrated owner lock, reason labels and semantic name of record byte +4. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_IsVaryableFriendly@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0x142",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "0F B6 C2 4C 8B C1 FF C8 83 F8",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Jump-table on reason in DL: 1,7 -> r8+0x20; 6,10,12 -> +0x10; 14 -> +0x30; 17 -> +0x40; 2 -> +0x50 only if byte [r8+4]!=0; else null.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3867,
+      "name": "CommonFactionManager::GetAgreementType",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX=M, DX=first faction key, R8W=second faction key; returns the agreement code in AL. An unset key returns 5; equal keys return 3. Under the native lock it searches the first faction’s eight-byte relation records, reading second-faction key at +0 and agreement byte at +2. Agreement 4 requests group fallback: faction record +0x50 supplies each group key. Equal valid groups return 3; otherwise four group lists are searched, returning matching list index 0–3, or 0 when no list matches. Invalid group keys return 5. Not established: full symbolic meaning of agreement codes, symmetry, default-relation policy and row lifetime. The separate Friendly/Hostile string enum does not establish this function’s code meanings. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 89 88 01 00 00 44 0F B7 ?? 1A 48 8B 49 18 E8 ?? ?? ?? ?? 3C 05",
+          "ops": [
+            "add 0x10",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663) reached the body in protected code (0xB6A80C0 on 1.0.0.3663, 0xB2A1120 on 1.0.0.3732). The signature's caller sequence (mov rcx,[rcx+0x188]; movzx of the second faction key; mov rcx,[rcx+0x18]; call) calls the stored entry, a single jmp to that body (PF-045).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3868,
+      "name": "Friendly::FindNpcRecordForActor",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the friendliness component; RDX is the target actor. Returns a borrowed NPC friendliness record in RAX, or null. Resolves target CharacterInfo from status-component ordinal +0x30, and uses CharacterInfo dword +8 as the map key. Component fields +0x18/+0x1C/+0x28/+0x30 describe its hash storage. If CharacterInfo byte +0x48 is nonzero, returns the matching vector’s first-record pointer. Otherwise walks records of stride 0x78, matching record dword +0x60 against target actor dword +0x60. Not established: borrowed-pointer lifetime, CharacterInfo flag +0x48 semantics and exact identity-field type. No lock is acquired internally; the first-record path has no explicit count guard. Table lookup can involve lazy loading. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. 1.0.0.3840: moved; existing RTTI signature resolves it.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_IsVaryableFriendly@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0x11E",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8B 42 68",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Gets word [[rdx+0x68]+0x20]+0x30, looks CharacterInfo up, hashes dword +8 with div by table size, then byte +0x48 -> returns first-record pointer else walks stride 0x78 records matching dword +0x60 against [rdx+0x60]; null otherwise.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

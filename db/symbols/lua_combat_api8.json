@@ -1,0 +1,254 @@
+{
+  "symbols": [
+    {
+      "id": 6138,
+      "name": "UiCommandQueue::EnqueueNamedPanel",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Win64 function entry enqueuing command 0xD (open or close named UI panel). RCX = *([ID 6068] + 0x98) (double-dereferenced UI command queue pointer, checked offline with [rcx + 0x60] == 0 before calling), RDX = panel name string, R8 = auxiliary string, R9B = open flag (1 = open, 0 = close). Called at ID 1501 (UiPanelManager::OpenNamedPanel) + 0xB5 with R9B = 1 and by panel close paths with RDX = \"\", R8 = \"\", R9B = 0. Checked offline by disassembly on 1.0.0.3840 (2026-11-28).",
+      "seen_in": "1.0.0.3840",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 48 89 4C 24 08 57 41 54 41 55 41 56 41 57 48 83 EC 40 41 0F B6 D9 4D 8B F8 4C 8B F2 41 B0 01 48 8B",
+          "source": "Found from the game's code alone on 1.0.0.3840 (callee of ID 1501 UiPanelManager::OpenNamedPanel at +0xB5; allocates 0x20-byte command node with command byte 0xD at +0x8 and open flag at +0x9)."
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "Called directly by ID 1501 (UiPanelManager::OpenNamedPanel) at +0xB5 with rcx=[ID 6068]+0x98 and r9b=1; allocates UI command 0xD.",
+        "checked_builds": [
+          "1.0.0.3840"
+        ],
+        "agreed_runs": 2,
+        "tools": [
+          "rea",
+          "cdal disasm"
+        ]
+      }
+    },
+    {
+      "id": 6139,
+      "name": "ClientEquipSlotActorComponent::EquipAck",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Win64 function entry handling equipment acknowledgement updates on ClientEquipSlotActorComponent. Called by ID 5760 (TrocTrEquipItemAck::Receive) at +0x592. Reconciles [component + 0xA0] slot storage directly via the slot-copy helper instead of routing every update through ID 187 (InsertSlot). Checked offline by disassembly on 1.0.0.3840 (2026-11-28).",
+      "seen_in": "1.0.0.3840",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 20 44 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 00 FE FF FF 48 81 EC 00 03 00 00 4D 8B",
+          "source": "Found from the game's code alone on 1.0.0.3840 (callee of ID 5760 TrocTrEquipItemAck::Receive at +0x592)."
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "Called directly by ID 5760 (TrocTrEquipItemAck::Receive) at +0x592; copies server equip slot records into [rcx+0xA0].",
+        "checked_builds": [
+          "1.0.0.3840"
+        ],
+        "agreed_runs": 2,
+        "tools": [
+          "rea",
+          "cdal disasm"
+        ]
+      }
+    },
+    {
+      "id": 6140,
+      "name": "FieldTime::Tick_ScaleDelta",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "The 3-byte `add rdx, rax` (48 03 D0) inside ID 158 (FieldTime::Tick) where RDX holds the elapsed scaled game milliseconds (`(now - prev) * word [rdi+0x46]`) just before `FieldTime::DecodeProgressMilliseconds` (ID 320). MidHook-friendly site to scale or pause time-of-day progression. Checked offline by disassembly on 1.0.0.3840 (2026-11-28).",
+      "seen_in": "1.0.0.3840",
+      "signatures": [
+        {
+          "pattern": "48 8D 4F 30 E8 ?? ?? ?? ?? 49 8B D1 49 2B D2 0F B7 4F 46 48 0F AF D1 48 03 D0",
+          "ops": [
+            "add 0x17",
+            "expect 48 03 D0"
+          ],
+          "source": "Found from the game's code alone inside ID 158 FieldTime::Tick on 1.0.0.3840, immediately before the FieldTime::DecodeProgressMilliseconds call."
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "Inside FieldTime::Tick (ID 158) right after `imul rdx, rcx` and before `FieldTime::DecodeProgressMilliseconds` (ID 320); `add rdx, rax` (48 03 D0).",
+        "checked_builds": [
+          "1.0.0.3840"
+        ],
+        "agreed_runs": 2,
+        "tools": [
+          "rea",
+          "cdal disasm"
+        ]
+      }
+    },
+    {
+      "id": 6141,
+      "name": "WorldMap::FastTravelBlockedCheck",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "The 2-byte `test al, al` (84 C0) immediately before `je` in the WorldMap fast-travel handler calling ID 3450 (Travel::StartMapTravel). On entry AL comes from the fast-travel restriction predicate; zeroing RAX skips the disabled-button branch. Checked offline by disassembly on 1.0.0.3840 (2026-11-28).",
+      "seen_in": "1.0.0.3840",
+      "signatures": [
+        {
+          "pattern": "48 8B 88 90 00 00 00 48 8B 89 40 12 00 00 E8 ?? ?? ?? ?? 84 C0 74 ?? 48 8B 8E 80 06 00 00",
+          "ops": [
+            "add 0x13",
+            "expect 84 C0"
+          ],
+          "source": "Found from the game's code alone in the WorldMap fast-travel handler (caller of ID 3450 Travel::StartMapTravel) on 1.0.0.3840."
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "Inside the WorldMap handler immediately upstream of ID 3450 (Travel::StartMapTravel); `test al, al; je` checks the fast-travel gate return.",
+        "checked_builds": [
+          "1.0.0.3840"
+        ],
+        "agreed_runs": 2,
+        "tools": [
+          "rea",
+          "cdal disasm"
+        ]
+      }
+    },
+    {
+      "id": 6142,
+      "name": "ServerSkillActorComponent::RemoveBuff",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Slot 48 (+0x180) of pa::ServerSkillActorComponent::vftable (ID 6088). ABI: void* fn(ServerSkillActorComponent* rcx, i32* out_err rdx, const u32* p_buff_uid r8, bool send_unapply r9b). Acquires actor write scope, searches [rcx+0x58] (0x150-stride BuffRecord array, count [rcx+0x60]) by u32 uid at record+0x130, removes via swap-last, and queues unapply packet if send_unapply is nonzero. Checked offline by disassembly on 1.0.0.3840 (2026-11-28).",
+      "seen_in": "1.0.0.3840",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D AC 24 70 FE FF FF 48 81 EC 90 02 00 00 45 0F B6 F9 49 8B D8 4C 8B",
+          "source": "Found from the game's code alone on 1.0.0.3840 (prologues slot 48 +0x180 of pa::ServerSkillActorComponent)."
+        },
+        {
+          "pattern": "rtti .?AVServerSkillActorComponent@pa@@",
+          "ops": [
+            "ptr 0x180",
+            "expect 48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54"
+          ],
+          "source": "RTTI vtable lookup for .?AVServerSkillActorComponent@pa@@ slot 48 (+0x180) on 1.0.0.3840 with prologue expect."
+        }
+      ],
+      "game_code": {
+        "signature": 1,
+        "how": "RTTI vtable of pa::ServerSkillActorComponent (ID 6088) slot 48 (+0x180) adjacent to ApplyBuff (ID 5464, slot 47); removes BuffRecord by u32 uid (+0x130).",
+        "checked_builds": [
+          "1.0.0.3840"
+        ],
+        "agreed_runs": 2,
+        "tools": [
+          "rea",
+          "cdal disasm"
+        ]
+      }
+    },
+    {
+      "id": 6143,
+      "name": "BuffRecord::Construct",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Default-constructs a 0x150-byte BuffRecord in RCX (zero-initializes fields, sets uid=-1/+0x60=-1, word +0xA8=0xFFFF, float +0x1C=1.0f, etc.) and returns RCX. Called by RemoveBuff (ID 6142), ApplyBuffAck (ID 6144), and UnapplyBuffAck (ID 6145). Checked offline by disassembly on 1.0.0.3840 (2026-11-28).",
+      "seen_in": "1.0.0.3840",
+      "signatures": [
+        {
+          "pattern": "33 D2 48 C7 C0 FF FF FF FF C5 F9 EF C0 C5 F8 11 01 48 89 41 60 66 89 81 A8 00 00 00",
+          "source": "Found from the game's code alone on 1.0.0.3840 (first call inside ServerSkillActorComponent::RemoveBuff and ApplyBuffAck)."
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "First callee of ID 6142 (RemoveBuff), ID 6144 (ApplyBuffAck), and ID 6145 (UnapplyBuffAck); initializes a 0x150-byte BuffRecord.",
+        "checked_builds": [
+          "1.0.0.3840"
+        ],
+        "agreed_runs": 2,
+        "tools": [
+          "rea",
+          "cdal disasm"
+        ]
+      }
+    },
+    {
+      "id": 6144,
+      "name": "ClientSkillActorComponent::ApplyBuffAck",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Client acknowledgement handler adding or updating a buff record on ClientSkillActorComponent ([[actor+0x68]+0xF0]). ABI: i32* fn(ClientSkillActorComponent* rcx, i32* out_err rdx, const TrocBuffAckInfo* r8). Copies wire record into a local BuffRecord via BuffRecord::CopyFromAck (skill_key +0x00, buff_key +0x04, skill_level +0x08, buff_index +0x0C, uid +0x10). Checked offline by disassembly on 1.0.0.3840 (2026-11-28).",
+      "seen_in": "1.0.0.3840",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 41 54 41 55 41 56 41 57 48 8D AC 24 50 FD FF FF 48 81 EC B0 03 00 00 4C 8B F2 4C 8B E9 33 FF 89",
+          "source": "Found from the game's code alone on 1.0.0.3840 (constructs BuffRecord, calls CopyFromAck, adds client buff record)."
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "Called by client buff ack packet receiver after resolving actor [[actor+0x68]+0xF0]; calls BuffRecord::Construct (ID 6143) and CopyFromAck.",
+        "checked_builds": [
+          "1.0.0.3840"
+        ],
+        "agreed_runs": 2,
+        "tools": [
+          "rea",
+          "cdal disasm"
+        ]
+      }
+    },
+    {
+      "id": 6145,
+      "name": "ClientSkillActorComponent::UnapplyBuffAck",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Client acknowledgement handler removing a buff record from ClientSkillActorComponent ([[actor+0x68]+0xF0]). ABI: i32* fn(ClientSkillActorComponent* rcx, i32* out_err rdx, const TrocBuffAckInfo* r8). Decodes local BuffRecord from r8 (uid at +0x10, skill_key at +0x00, buff_key at +0x04) via BuffRecord::CopyFromAck. Checked offline by disassembly on 1.0.0.3840 (2026-11-28).",
+      "seen_in": "1.0.0.3840",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D AC 24 90 FD FF FF 48 81 EC 70 03 00 00 49 8B D8 48 8B F2 48 8B F9",
+          "source": "Found from the game's code alone on 1.0.0.3840 (constructs BuffRecord, calls CopyFromAck, removes client buff record)."
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "Called by client unapply-buff ack packet receiver on [[actor+0x68]+0xF0]; calls BuffRecord::Construct (ID 6143) and CopyFromAck.",
+        "checked_builds": [
+          "1.0.0.3840"
+        ],
+        "agreed_runs": 2,
+        "tools": [
+          "rea",
+          "cdal disasm"
+        ]
+      }
+    },
+    {
+      "id": 6146,
+      "name": "ClientPhysicsActorComponent::EnqueueImpulse",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Relocated body of the physics impulse helper called through [[actor+0x68]+0x68] by ClientApplyPhysicsImpulseBuffProcessor (at +0x42A). ABI: void fn(ClientPhysicsComponent* rcx, const ImpulseRequest* rdx). rdx+0x04..+0x0C holds float[3] impulse delta, rdx+0x9C..+0xA4 origin vec3, rdx+0xA8 scalar multiplier, rdx+0xB4 flag. Checked offline by disassembly on 1.0.0.3840 (2026-11-28).",
+      "seen_in": "1.0.0.3840",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D AC 24 70 FF FF FF 48 81 EC 90 01 00 00 49 89 D6 49 89 CF 31 FF 89",
+          "source": "Found from the game's code alone on 1.0.0.3840 (callee reached through jmp thunk from ClientApplyPhysicsImpulseBuffProcessor; calls PhysicsManager::ApplyImpulse)."
+        }
+      ],
+      "game_code": {
+        "signature": 0,
+        "how": "Body reached via direct tail jump from ClientApplyPhysicsImpulseBuffProcessor's call on [[actor+0x68]+0x68]; calls PhysicsManager::ApplyImpulse.",
+        "checked_builds": [
+          "1.0.0.3840"
+        ],
+        "agreed_runs": 2,
+        "tools": [
+          "rea",
+          "cdal disasm"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,262 @@
+{
+  "symbols": [
+    {
+      "id": 670,
+      "name": "StatusComponent::ApplySkillResources",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460; no in-game validation. Native skill-resource consumer, shared by the skill owner list (671) and the separately resolved driver list (672). Observed inputs: stat container in RCX, pointer to native u16 skill selector in RDX, native resource-vector header in R8, apply/remove byte in R9B. The container is reached through actor components 195/197/198; it is not the actor or status component itself. The function copies 0x18-byte UseResourceStat records, processes native effect overrides and branches on 674. Non-regenerating entries are applied only on the apply path after native amount/modifier calculation; 2976 calls ApplyStatDelta (10), while later builds inline its HP selection and call the ordinary mutator directly. Regenerating entries reach a native contribution ledger and ApplyStaminaNet (77); later builds first aggregate them. No complete public prototype, controlled-player equality, caller thread, all-action coverage or safe FRAME invocation is established. Observation anchor only: do not mutate shared definitions, replace its vector, call it from Lua, or scale both rate installation and removal with a changing current factor. Removal matches the stored contribution amount; reset can otherwise leave an unmatched contribution. Keep game.rules.stamina_cost_scale unavailable. docs/research/STAMINA.md records the exact five-build calls, ledger and live acceptance requirements.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 54 24 ?? 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? B8 90 19 00 00",
+          "ops": [],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "4C 8D 80 A8 00 00 00 45 0F B6 CE 48 8B D7 48 8B CB E8 ?? ?? ?? ??",
+          "ops": [
+            "add 17",
+            "call"
+          ],
+          "source": "d10-staminamap: unique native consumer call or named UseResourceStat parser witness; all variants tested against all five images, including misses. Disassembly, caller provenance and signatures in docs/research/STAMINA.md."
+        },
+        {
+          "pattern": "4C 8D 80 A8 00 00 00 45 0F B6 CE 48 8B D7 48 8B CB E8 ?? ?? ?? ?? 48 8B CF",
+          "ops": [
+            "add 0x11",
+            "rip 1 5",
+            "expect 48 89 5C 24 ?? 48 89 54 24 ?? 55 56 57 41 54 41 55 41 56 41 57"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The owner and separately scoped driver paths pass stat containers from the actor component chain in RCX, the same u16 skill-selector pointer in RDX, SkillInfo+0xA8 or +0xC8 in R8, and the apply/remove byte in R9B to this entry. It copies 0x18-byte rows and merges effect rows before branching on the byte at row+4 into the apply-only delta and aggregated contribution paths.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 671,
+      "name": "SkillInfo::UseResourceStatList",
+      "kind": "offset",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460. Embedded SkillInfo _useResourceStatList header at offset 0xA8, not a pointer member to dereference as a header. Header +0 holds the element pointer, +8 the u32 count, +0xC the u32 capacity; element stride 0x18. The row parser diagnostic names this field and the native skill-owner caller passes its address to 670 on all five builds. Elements contain 673/674/675 plus native stat-type and modifier selectors. Shared, lazily materialized definition data: no player ownership, writer synchronization, generation or restoration contract is established. Stamina Master rewrites these rows globally on its old layout; do not reproduce that as a controlled-player policy or walk a borrowed cache from Lua. See docs/research/STAMINA.md. Used by Stamina Master (byte pattern; from CDAL's research records, commit 91bf9d06). On 1.0.0.3840 SkillInfo::_useResourceStatList is at +0xA0 (was +0xA8); the consumer now computes it with add r8,0xA0 instead of lea r8,[rax+0xA8].",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "49 81 C0 A0 00 00 00 45 0F B6 CE 48 8B D7 48 8B CB E8 ?? ?? ?? ??",
+          "ops": [
+            "read u32 3"
+          ],
+          "source": "native skill-owner caller 0x3051580 passes row+0xA0 (cmovne r8; add r8,0xA0) to the stat-list consumer (670, 0x19E4C70); the row parser string _useResourceStatList is in 0x18074D0. Checked on 3840 (1 match); not found on 3732 (old signatures cover it)"
+        },
+        {
+          "pattern": "4C 8D 80 A8 00 00 00 45 0F B6 CE 48 8B D7 48 8B CB E8 ?? ?? ?? ??",
+          "ops": [
+            "read u32 3"
+          ],
+          "source": "d10-staminamap: unique native consumer call or named UseResourceStat parser witness; all variants tested against all five images, including misses. Disassembly, caller provenance and signatures in docs/research/STAMINA.md."
+        },
+        {
+          "pattern": "4C 8D 80 A8 00 00 00 45 0F B6 CE 48 8B D7 48 8B CB E8 ?? ?? ?? ?? 48 8B CF",
+          "ops": [
+            "read u32 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The Korean SkillInfo _useResourceStatList diagnostic is the failure branch for the reader called with LEA RDX,[RDI+0xA8]. The reader appends 0x18-byte rows using the embedded pointer/count/capacity header, and the owner caller passes that header's address in R8 to the shared consumer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 672,
+      "name": "SkillInfo::UseDriverResourceStatList",
+      "kind": "offset",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460. Embedded SkillInfo _useDriverResourceStatList header at offset 0xC8. Same native pointer/count/capacity header and 0x18-byte UseResourceStat stride as 671. The native caller separately resolves a driver actor through a native scope and passes that actor's stat container and this list to 670; it is not necessarily the same actor as the skill owner or the controlled client. A zero count bypasses that driver path. Preserve scope validity and release, and never substitute a mount/name/value fingerprint for controlled identity. Shared definition writes affect other consumers and actors; no Lua access or mutation permission is supplied. See docs/research/STAMINA.md. Used by Stamina Master (byte pattern; from CDAL's research records, commit 91bf9d06). On 1.0.0.3840 SkillInfo::_useDriverResourceStatList is at +0xC0 (was +0xC8).",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "49 81 C0 C0 00 00 00 45 0F B6 CE 48 8B D7 48 8B CB E8 ?? ?? ?? ??",
+          "ops": [
+            "read u32 3"
+          ],
+          "source": "second call site in 0x3051580 passes row+0xC0 to 670 (0x19E4C70) for the driver actor. Checked on 3840 (1 match); not found on 3732 (old signatures cover it)"
+        },
+        {
+          "pattern": "4C 8D 80 C8 00 00 00 45 0F B6 CE 48 8B D7 48 8B CB E8 ?? ?? ?? ??",
+          "ops": [
+            "read u32 3"
+          ],
+          "source": "d10-staminamap: unique native consumer call or named UseResourceStat parser witness; all variants tested against all five images, including misses. Disassembly, caller provenance and signatures in docs/research/STAMINA.md."
+        },
+        {
+          "pattern": "4C 8D 80 C8 00 00 00 45 0F B6 CE 48 8B D7 48 8B CB E8 ?? ?? ?? ?? 90 4C 89 65 ??",
+          "ops": [
+            "read u32 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The Korean SkillInfo _useDriverResourceStatList diagnostic guards the same vector reader at SkillInfo+0xC8. The caller checks count at +0xD0, resolves the driver separately, and passes the +0xC8 header and that actor's stat container to the shared consumer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 673,
+      "name": "UseResourceStat::StatusInfo",
+      "kind": "offset",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460. u16 native StatusInfo selector at +2 in a 0x18-byte UseResourceStat record. The serialized _statusInfo reader resolves it through a native definition-key reader, and 670 forwards it into native stat calculation/application. This is not the SkillInfo row ordinal, a universal numeric stamina constant, the external serialized StatusInfo key or an actor identity. The default constructor uses 0xFFFF. Require separately established live stamina-definition identity; do not assume the 17 or 22 values embedded by different supplied mods are portable. Signature variants include the subsequent bool, signed amount and modifier-key reads to exclude other similarly shaped parsers. See docs/research/STAMINA.md. Used by Stamina Master (byte pattern; from CDAL's research records, commit 91bf9d06).",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "48 8D 57 02 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8B 03 48 8D 57 04 41 B8 01 00 00 00 48 8B CB FF 50 08 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8B 03 48 8D 57 08 41 B8 08 00 00 00 48 8B CB FF 50 08 84 C0 75 0C 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 10 48 8B CB E8 ?? ?? ?? ??",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "d10-staminamap: unique native consumer call or named UseResourceStat parser witness; all variants tested against all five images, including misses. Disassembly, caller provenance and signatures in docs/research/STAMINA.md."
+        },
+        {
+          "pattern": "48 8D 57 02 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8D 57 04 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8D 57 08 48 8B 03 41 B8 08 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8D 57 10 48 8B CB E8 ?? ?? ?? ??",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "d10-staminamap: unique native consumer call or named UseResourceStat parser witness; all variants tested against all five images, including misses. Disassembly, caller provenance and signatures in docs/research/STAMINA.md."
+        },
+        {"pattern": "66 89 6C 24 ?? C6 44 24 ?? 03 E8 ?? ?? ?? ?? 84 C0 74 ?? 8B 4B 08 8B 43 0C", "ops": ["add 0xA", "rip 1 5", "add 0x56", "expect 48 8D 57 02 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 ?? 48 8D 0D ?? ?? ?? ?? EB ?? 48 8D 57 04 48 8B 03", "read u8 3"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The Korean UseResourceStat _statusInfo diagnostic follows the definition-key reader passed record+2, which resolves a serialized key and stores a u16 selector there or 0xFFFF. The consumer forwards the same copied word to the one-off calculator and the rate path.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 674,
+      "name": "UseResourceStat::IsRegen",
+      "kind": "offset",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460. One-byte _isRegen member at +4 in a 0x18-byte UseResourceStat record, default zero. Native 670 tests it before the one-off versus ongoing-rate paths. Nonzero means a rate contribution, not necessarily positive recovery: a negative VaryStatAmount can represent continuous drain. Both installation and removal feed native bookkeeping; removing a contribution matches its stored amount. Later builds aggregate regenerating records before applying them. This flag alone does not prove stamina, a controlled player, an action type or a safe mutation site. Keep recovery, hold/deadline logic and native contribution matching intact. See docs/research/STAMINA.md. Used by Stamina Master (byte pattern; from CDAL's research records, commit 91bf9d06).",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "48 8D 57 02 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8B 03 48 8D 57 04 41 B8 01 00 00 00 48 8B CB FF 50 08 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8B 03 48 8D 57 08 41 B8 08 00 00 00 48 8B CB FF 50 08 84 C0 75 0C 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 10 48 8B CB E8 ?? ?? ?? ??",
+          "ops": [
+            "read u8 31"
+          ],
+          "source": "d10-staminamap: unique native consumer call or named UseResourceStat parser witness; all variants tested against all five images, including misses. Disassembly, caller provenance and signatures in docs/research/STAMINA.md."
+        },
+        {
+          "pattern": "48 8D 57 02 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8D 57 04 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8D 57 08 48 8B 03 41 B8 08 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8D 57 10 48 8B CB E8 ?? ?? ?? ??",
+          "ops": [
+            "read u8 28"
+          ],
+          "source": "d10-staminamap: unique native consumer call or named UseResourceStat parser witness; all variants tested against all five images, including misses. Disassembly, caller provenance and signatures in docs/research/STAMINA.md."
+        },
+        {"pattern": "66 89 6C 24 ?? C6 44 24 ?? 03 E8 ?? ?? ?? ?? 84 C0 74 ?? 8B 4B 08 8B 43 0C", "ops": ["add 0xA", "rip 1 5", "add 0x56", "expect 48 8D 57 02 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 ?? 48 8D 0D ?? ?? ?? ?? EB ?? 48 8D 57 04 48 8B 03", "read u8 0x1C"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The Korean UseResourceStat _isRegen diagnostic follows a one-byte read into record+4. The consumer tests this byte to aggregate ongoing contributions, and a zero flag reaches the apply-only amount calculation.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 675,
+      "name": "UseResourceStat::VaryStatAmount",
+      "kind": "offset",
+      "description": "Checked offline on 1.0.0.2976/3392/3424/3446/3460. Signed i64 _varyStatAmount at +8 in a 0x18-byte UseResourceStat record, default zero. The parser reads exactly eight bytes. 670 uses it as input to native one-off amount/modifier calculation when 674 is zero, or to native ongoing-rate contribution processing when nonzero; it is not an already clamped final cost and is not a current/max stat value. Native increase/decrease StatusInfo selectors at +0x10/+0x12 remain part of the calculation. Negative, positive and zero values must retain their native distinctions. Stamina Master applies integer percentages to this member in shared definitions; dynamic replacement of the amount can break matching removal in the native ledger. No shared-row writes or Lua cost policy are authorized. See docs/research/STAMINA.md. Used by Stamina Master (byte pattern; from CDAL's research records, commit 91bf9d06).",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "48 8D 57 02 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8B 03 48 8D 57 04 41 B8 01 00 00 00 48 8B CB FF 50 08 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8B 03 48 8D 57 08 41 B8 08 00 00 00 48 8B CB FF 50 08 84 C0 75 0C 48 8D 0D ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 57 10 48 8B CB E8 ?? ?? ?? ??",
+          "ops": [
+            "add 60",
+            "expect 48 8D 57 08",
+            "read u8 3"
+          ],
+          "source": "d10-staminamap: unique native consumer call or named UseResourceStat parser witness; all variants tested against all five images, including misses. Disassembly, caller provenance and signatures in docs/research/STAMINA.md."
+        },
+        {
+          "pattern": "48 8D 57 02 48 8B CB E8 ?? ?? ?? ?? 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8D 57 04 48 8B 03 41 B8 01 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8D 57 08 48 8B 03 41 B8 08 00 00 00 48 8B CB FF 50 28 84 C0 75 09 48 8D 0D ?? ?? ?? ?? EB ?? 48 8D 57 10 48 8B CB E8 ?? ?? ?? ??",
+          "ops": [
+            "add 57",
+            "expect 48 8D 57 08",
+            "read u8 3"
+          ],
+          "source": "d10-staminamap: unique native consumer call or named UseResourceStat parser witness; all variants tested against all five images, including misses. Disassembly, caller provenance and signatures in docs/research/STAMINA.md."
+        },
+        {"pattern": "66 89 6C 24 ?? C6 44 24 ?? 03 E8 ?? ?? ?? ?? 84 C0 74 ?? 8B 4B 08 8B 43 0C", "ops": ["add 0xA", "rip 1 5", "add 0x8F", "expect 48 8D 57 08 48 8B 03 41 B8 08 00 00 00 48 8B CB FF 50 28 84 C0 75 ?? 48 8D 0D ?? ?? ?? ?? EB ?? 48 8D 57 10 48 8B CB E8 ?? ?? ?? ??", "read u8 3"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The Korean UseResourceStat _varyStatAmount diagnostic follows an eight-byte read into record+8. The consumer sends that qword in R9 to the signed one-off amount calculation and sums it for ongoing contributions.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1562,
+      "name": "SkillResource::OneOffAmount_Hook",
+      "kind": "code",
+      "description": "One-off skill-resource calculation call in StatusComponent::ApplySkillResources (670), after its non-rate branch. Before this call R8 points to the copied u16 StatusInfo selector and R9 holds the signed raw amount; the called helper reads the selector and copies the amount into its output before applying native modifiers. On 2976 the source record is based on RDI, and on later checked builds it is based on RSI. The site does not cover continuous rate contributions or every action. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no gameplay validation.",
+      "seen_in": "1.0.0.2976/1.0.0.3392/1.0.0.3424/1.0.0.3446/1.0.0.3460/1.0.0.3462/1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "4C 8B 4F F6 4C 8D 47 F0 48 8D 55 18 49 8B CE E8 ?? ?? ?? ?? 90",
+          "ops": [
+            "add 15"
+          ],
+          "source": "r4-stamina: native instruction sequence checked uniquely on all seven supplied images."
+        },
+        {
+          "pattern": "4C 8B 4E F6 4C 8D 46 F0 48 8D 55 38 49 8B CE E8 ?? ?? ?? ?? 90",
+          "ops": [
+            "add 15"
+          ],
+          "source": "r4-stamina: native instruction sequence checked uniquely on all seven supplied images."
+        },
+        {"pattern": "4C 8B 4E F6 4C 8D 46 F0 48 8D 55 ?? 49 8B CE E8 ?? ?? ?? ?? 90 48 8B 8D ?? ?? ?? ?? 48 8B 01", "ops": ["add 0xF"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "On the zero-_isRegen apply path, the call follows LEA R8,[RSI-0x10] and MOV R9,[RSI-0xA], which select the copied row's +2 selector and +8 signed amount. The callee reads the word through R8 and copies R9 to output+8 before modifier processing.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1563,
+      "name": "StatDefinitions::StaminaSelector",
+      "kind": "offset",
+      "description": "Offset of the unsigned 16-bit Stamina selector in the runtime known-stat definition object. The named initializer stores a lookup result at +0xE6; its failure path refers to Stamina. Select StatDefinitions::ClientRoot (252), dereference its slot, then pointers at root+0, holder+8 and data+0x10 before reading this member. 0xFFFF means unresolved. The signature deliberately requires the checked 0xE6 operand and refuses if that layout changes. Checked on 2976/3392/3424/3446/3460/3462/3479; the runtime selector and gameplay behavior remain unverified. On 1.0.0.3663 the store is at +0xC6: the initializer's neighbouring selector stores moved by -0x20 as well (+0xE0/+0xEA to +0xC0/+0xCA; checked offline).",
+      "seen_in": "1.0.0.2976/1.0.0.3392/1.0.0.3424/1.0.0.3446/1.0.0.3460/1.0.0.3462/1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "0F B7 00 66 41 89 87 C6 00 00 00 66 41 3B C5 74 ?? 48 8B 0D ?? ?? ?? ??",
+          "ops": [
+            "read u32 7"
+          ],
+          "source": "Codex proposal (pass 3), 1.0.0.3663, checked by disassembly (same operation; see the patch-day evidence)"
+        },
+        {
+          "pattern": "0F B7 00 66 41 89 87 E6 00 00 00 66 41 3B C5 74 ?? 48 8B 0D ?? ?? ?? ??",
+          "ops": [
+            "read u32 7"
+          ],
+          "source": "r4-stamina: native instruction sequence checked uniquely on all seven supplied images."
+        },
+        {"pattern": "rtti .?AVStatusInfoManager@pa@@", "ops": ["ptr 0x40", "add 0x765", "expect 66 45 89 AF C6 00 00 00 48 8B 05 ?? ?? ?? ?? 48 8B 08 48 8D 45 ?? 48 89 44 24 ?? 48 8D 05 ?? ?? ?? ??", "add 0x33", "expect 66 41 89 87 C6 00 00 00 66 41 3B C5", "read u32 4"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "pa::StatusInfoManager primary vtable slot 8 stores the lookup's u16 selector at +0xC6. The paired 0xFFFF store and sentinel check branch to the Korean [StatusInfo] missing-Stamina diagnostic.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1564,
+      "name": "StatEntry::EvaluatedRateCoefficient_Hook",
+      "kind": "code",
+      "description": "In StatEntry::GetValueAt (157), the test r8,r8 immediately after conversion of the evaluated rate coefficient into signed R11. RBX is the StatEntry from entry RCX; its u16 at +0 is the definition selector. The coefficient represents the aggregate signed rate after native conversion, not a separate drain contribution. The caller may belong to any actor and the site is reached only on the native time-advancing path. Changing R11 changes the time-evaluated result, not the stored rate. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no gameplay validation. Used by Player Status Modifier (Updated) (byte pattern; from CDAL's research records, commit f34ba283).",
+      "seen_in": "1.0.0.2976/1.0.0.3392/1.0.0.3424/1.0.0.3446/1.0.0.3460/1.0.0.3462/1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "C4 E1 FB 2A 43 10 C5 FB 5E D3 C5 F8 57 C0 C4 E1 FB 2A 05 ?? ?? ?? ?? C5 FB 5E CB C5 EB 5E D1 C5 EB 59 DB C4 61 FB 2C DB 4D 85 C0 74 ??",
+          "ops": [
+            "add 40"
+          ],
+          "source": "r4-stamina: checked native rate-coefficient conversion on all seven supplied images."
+        },
+        {"pattern": "C5 FB 5E CB C5 EB 5E D1 C5 EB 59 DB C4 61 FB 2C DB 4D 85 C0 74 ?? 48 8D 4B 28 4C 3B C6 73 ??", "ops": ["add 0x11"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "On the time-advancing path of the stat evaluator, RBX preserves entry RCX and the definition helper reads its word at +0. VCVTTSD2SI puts the normalized aggregate coefficient in signed R11 immediately before TEST R8,R8, and the evaluator subsequently multiplies elapsed time by R11.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1565,
+      "name": "StatEntry::ImmediateDelta_Hook",
+      "kind": "code",
+      "description": "In StatEntry::ApplyDelta (223), mov rcx,[rsp+0x58] after the call to GetValueAt (157). RSI is the StatEntry and RBX is the signed immediate delta; the next instruction adds that delta to the evaluated value. The entry's u16 at +0 is its definition selector. The function has already passed the original nonzero-delta branch and evaluated the value. The original updated player-status mod changes RBX here after its own actor and stat-entry selection. This site can be reached for non-player actors. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no gameplay validation. Used by Player Status Modifier (Updated) (byte pattern; from CDAL's research records, commit f34ba283).",
+      "seen_in": "1.0.0.2976/1.0.0.3392/1.0.0.3424/1.0.0.3446/1.0.0.3460/1.0.0.3462/1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B 4C 24 58 4C 8D 04 19 48 C1 EB 3F 84 DB 74 ?? 48 8B 46 28 48 39 C1",
+          "ops": [],
+          "source": "r4-stamina: checked native immediate-delta instructions on all seven supplied images."
+        },
+        {"pattern": "4C 8D 4C 24 ?? 49 89 D0 48 8D 54 24 ?? E8 ?? ?? ?? ?? 48 8B 4C 24 ?? 4C 8D 04 19 48 C1 EB 3F", "ops": ["add 0x12", "expect 48 8B 4C 24 58"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The delta routine saves StatEntry RCX in RSI and signed delta R8 in RBX, then reaches the evaluator only through the nonzero-delta branch. MOV RCX,[RSP+0x58] immediately retrieves the evaluator's output and the next instruction adds RBX with LEA R8,[RCX+RBX].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

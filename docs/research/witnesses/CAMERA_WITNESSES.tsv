@@ -1,0 +1,1691 @@
+build	label	rva	bytes	decoded
+2976	direction_signature	38ED96B	c5 7a 11 89 d4 00 00 00	vmovss dword ptr [rcx + 0xd4], xmm9
+2976	direction_signature	38ED973	c5 7a 11 91 d8 00 00 00	vmovss dword ptr [rcx + 0xd8], xmm10
+2976	direction_signature	38ED97B	c5 7a 11 99 dc 00 00 00	vmovss dword ptr [rcx + 0xdc], xmm11
+2976	renderer_vtable_signature	3B3E20A	48 8d 05 07 25 1e 02	lea rax, [rip + 0x21e2507]
+2976	renderer_vtable_signature	3B3E211	48 89 07	mov qword ptr [rdi], rax
+2976	renderer_vtable_signature	3B3E214	49 8b 46 20	mov rax, qword ptr [r14 + 0x20]
+2976	renderer_vtable_signature	3B3E218	48 89 87 b0 02 00 00	mov qword ptr [rdi + 0x2b0], rax
+2976	compose_signature	38EDC3A	c5 f8 11 5d e0	vmovups xmmword ptr [rbp - 0x20], xmm3
+2976	compose_signature	38EDC3F	c5 f8 11 55 f0	vmovups xmmword ptr [rbp - 0x10], xmm2
+2976	compose_signature	38EDC44	c5 f8 11 4d 00	vmovups xmmword ptr [rbp], xmm1
+2976	compose_signature	38EDC49	c5 f8 11 45 10	vmovups xmmword ptr [rbp + 0x10], xmm0
+2976	compose_signature	38EDC4E	e8 ad 01 00 00	call 0x38ede00
+2976	fov_read_signature	38EEE19	c5 fa 10 83 9c 00 00 00	vmovss xmm0, dword ptr [rbx + 0x9c]
+2976	fov_read_signature	38EEE21	c5 78 2f f0	vcomiss xmm14, xmm0
+2976	fov_read_signature	38EEE25	72 0a	jb 0x38eee31
+2976	fov_read_signature	38EEE27	c5 fa 10 25 cd 3e 48 02	vmovss xmm4, dword ptr [rip + 0x2483ecd]
+2976	fov_read_signature	38EEE2F	eb 08	jmp 0x38eee39
+2976	distance_signature	11B88C0	40 53	push rbx
+2976	distance_signature	11B88C2	48 83 ec 20	sub rsp, 0x20
+2976	distance_signature	11B88C6	c5 fa 10 81 e0 01 00 00	vmovss xmm0, dword ptr [rcx + 0x1e0]
+2976	distance_signature	11B88CE	c5 fa 10 0d a2 33 b1 05	vmovss xmm1, dword ptr [rip + 0x5b133a2]
+2976	distance_signature	11B88D6	c5 f8 2f c1	vcomiss xmm0, xmm1
+2976	distance_signature	11B88DA	48 8b d9	mov rbx, rcx
+2976	camera_transform_signature	38B7110	48 89 5c 24 08	mov qword ptr [rsp + 8], rbx
+2976	camera_transform_signature	38B7115	57	push rdi
+2976	camera_transform_signature	38B7116	48 81 ec b0 00 00 00	sub rsp, 0xb0
+2976	camera_transform_signature	38B711D	48 8b 81 e0 00 00 00	mov rax, qword ptr [rcx + 0xe0]
+2976	camera_transform_signature	38B7124	48 8b fa	mov rdi, rdx
+2976	camera_transform_signature	38B7127	48 8b d9	mov rbx, rcx
+2976	pose_signature	38ED860	48 81 ec 88 00 00 00	sub rsp, 0x88
+2976	pose_signature	38ED867	c5 fc 10 02	vmovups ymm0, ymmword ptr [rdx]
+2976	pose_signature	38ED86B	c5 fc 11 41 48	vmovups ymmword ptr [rcx + 0x48], ymm0
+2976	pose_signature	38ED870	c5 fc 10 4a 20	vmovups ymm1, ymmword ptr [rdx + 0x20]
+2976	pose_signature	38ED875	c5 fa 10 2d d3 84 48 02	vmovss xmm5, dword ptr [rip + 0x24884d3]
+2976	existing_1_0	366CD9	80 b8 69 01 00 00 00	cmp byte ptr [rax + 0x169], 0
+2976	existing_1_0	366CE0	75 35	jne 0x366d17
+2976	existing_1_0	366CE2	48 8b 05 a7 24 a0 06	mov rax, qword ptr [rip + 0x6a024a7]
+2976	existing_1_0	366CE9	48 8b 88 d8 00 00 00	mov rcx, qword ptr [rax + 0xd8]
+2976	existing_1_1	3619D0	48 89 5c 24 08	mov qword ptr [rsp + 8], rbx
+2976	existing_1_1	3619D5	48 89 6c 24 10	mov qword ptr [rsp + 0x10], rbp
+2976	existing_1_1	3619DA	48 89 74 24 18	mov qword ptr [rsp + 0x18], rsi
+2976	existing_1_1	3619DF	57	push rdi
+2976	existing_1_1	3619E0	48 83 ec 50	sub rsp, 0x50
+2976	existing_1_1	3619E4	33 ed	xor ebp, ebp
+2976	existing_193_0	39A0F8	48 8b 0d 91 f0 9c 06	mov rcx, qword ptr [rip + 0x69cf091]
+2976	existing_193_0	39A0FF	48 8b 49 30	mov rcx, qword ptr [rcx + 0x30]
+2976	existing_193_0	39A103	e8 d8 a3 51 00	call 0x8b44e0
+2976	existing_193_0	39A108	90	nop 
+2976	existing_193_0	39A109	41 be 01 00 00 00	mov r14d, 1
+2976	existing_194_0	39A0F8	48 8b 0d 91 f0 9c 06	mov rcx, qword ptr [rip + 0x69cf091]
+2976	existing_194_0	39A0FF	48 8b 49 30	mov rcx, qword ptr [rcx + 0x30]
+2976	existing_194_0	39A103	e8 d8 a3 51 00	call 0x8b44e0
+2976	existing_194_0	39A108	90	nop 
+2976	existing_194_0	39A109	41 be 01 00 00 00	mov r14d, 1
+2976	existing_186_0	C27401	c4 c1 78 28 cc	vmovaps xmm1, xmm12
+2976	existing_186_0	C27406	48 8b cf	mov rcx, rdi
+2976	existing_186_0	C27409	e8 62 f3 ff ff	call 0xc26770
+2976	existing_186_0	C2740E	90	nop 
+2976	existing_186_0	C2740F	4c 89 65 f0	mov qword ptr [rbp - 0x10], r12
+2976	existing_186_0	C27413	48 8d 4d f0	lea rcx, [rbp - 0x10]
+2976	existing_512_0	2D14367	48 8b 05 c2 8b f7 03	mov rax, qword ptr [rip + 0x3f78bc2]
+2976	existing_512_0	2D1436E	c5 fb 10 b0 c8 00 00 00	vmovsd xmm6, qword ptr [rax + 0xc8]
+2976	existing_512_0	2D14376	8b 98 d0 00 00 00	mov ebx, dword ptr [rax + 0xd0]
+2976	existing_512_0	2D1437C	48 8b ce	mov rcx, rsi
+2976	existing_513_0	38ED954	c4 c1 7b 10 00	vmovsd xmm0, qword ptr [r8]
+2976	existing_513_0	38ED959	c5 fb 11 81 c8 00 00 00	vmovsd qword ptr [rcx + 0xc8], xmm0
+2976	existing_513_0	38ED961	41 8b 40 08	mov eax, dword ptr [r8 + 8]
+2976	existing_513_0	38ED965	89 81 d0 00 00 00	mov dword ptr [rcx + 0xd0], eax
+2976	existing_514_0	38EDC53	48 8b 83 a0 02 00 00	mov rax, qword ptr [rbx + 0x2a0]
+2976	existing_514_0	38EDC5A	48 8d 54 24 60	lea rdx, [rsp + 0x60]
+2976	existing_514_0	38EDC5F	48 85 c0	test rax, rax
+2976	existing_514_0	38EDC62	48 8d 48 d8	lea rcx, [rax - 0x28]
+2976	existing_514_0	38EDC66	48 0f 44 cf	cmove rcx, rdi
+2976	pose_basis_sources	38ED8E0	c5 7a 10 4a 08	vmovss xmm9, dword ptr [rdx + 8]
+2976	pose_basis_sources	38ED8E5	c5 7a 10 52 18	vmovss xmm10, dword ptr [rdx + 0x18]
+2976	pose_basis_sources	38ED8EA	c5 7a 10 5a 28	vmovss xmm11, dword ptr [rdx + 0x28]
+2976	pose_cache_stores	38ED954	c4 c1 7b 10 00	vmovsd xmm0, qword ptr [r8]
+2976	pose_cache_stores	38ED959	c5 fb 11 81 c8 00 00 00	vmovsd qword ptr [rcx + 0xc8], xmm0
+2976	pose_cache_stores	38ED961	41 8b 40 08	mov eax, dword ptr [r8 + 8]
+2976	pose_cache_stores	38ED965	89 81 d0 00 00 00	mov dword ptr [rcx + 0xd0], eax
+2976	pose_cache_stores	38ED96B	c5 7a 11 89 d4 00 00 00	vmovss dword ptr [rcx + 0xd4], xmm9
+2976	pose_cache_stores	38ED973	c5 7a 11 91 d8 00 00 00	vmovss dword ptr [rcx + 0xd8], xmm10
+2976	pose_cache_stores	38ED97B	c5 7a 11 99 dc 00 00 00	vmovss dword ptr [rcx + 0xdc], xmm11
+2976	vtable_slot_8	5D20720	c0 f0 8e 43 01 00 00 00	absolute function pointer
+2976	vtable_slot_10	5D20728	b0 bb b4 43 01 00 00 00	absolute function pointer
+2976	vtable_slot_50	5D20768	30 da 8e 43 01 00 00 00	absolute function pointer
+2976	vtable_slot_58	5D20770	40 e9 b4 43 01 00 00 00	absolute function pointer
+2976	frame_block_writer	3B4E979	48 8b 81 28 04 00 00	mov rax, qword ptr [rcx + 0x428]
+2976	frame_block_writer	3B4E980	c5 fa 10 05 2c 47 22 02	vmovss xmm0, dword ptr [rip + 0x222472c]
+2976	frame_block_writer	3B4E988	c5 fa 11 90 60 08 00 00	vmovss dword ptr [rax + 0x860], xmm2
+2976	frame_block_writer	3B4E990	48 8b 81 28 04 00 00	mov rax, qword ptr [rcx + 0x428]
+2976	frame_block_writer	3B4E997	c7 80 64 08 00 00 00 00 00 00	mov dword ptr [rax + 0x864], 0
+2976	vtable_slot_270	5D20988	60 d8 8e 43 01 00 00 00	absolute function pointer
+2976	compose_entry	38EDE00	48 8b c4	mov rax, rsp
+2976	compose_entry	38EDE03	4c 89 40 18	mov qword ptr [rax + 0x18], r8
+2976	compose_entry	38EDE07	48 89 50 10	mov qword ptr [rax + 0x10], rdx
+2976	compose_entry	38EDE0B	48 89 48 08	mov qword ptr [rax + 8], rcx
+2976	compose_entry	38EDE0F	55	push rbp
+2976	compose_entry	38EDE10	53	push rbx
+2976	compose_entry	38EDE11	56	push rsi
+2976	compose_entry	38EDE12	57	push rdi
+2976	compose_entry	38EDE13	41 55	push r13
+2976	compose_entry	38EDE15	48 8d a8 c8 fd ff ff	lea rbp, [rax - 0x238]
+2976	compose_entry	38EDE1C	48 81 ec 10 03 00 00	sub rsp, 0x310
+2976	compose_entry	38EDE23	48 8b f2	mov rsi, rdx
+2976	compose_entry	38EDE26	49 8b d9	mov rbx, r9
+2976	compose_entry	38EDE29	8b 91 c0 01 00 00	mov edx, dword ptr [rcx + 0x1c0]
+2976	compose_entry	38EDE2F	49 8b f8	mov rdi, r8
+2976	compose_entry	38EDE32	89 54 24 60	mov dword ptr [rsp + 0x60], edx
+2976	compose_entry	38EDE36	4c 8b e9	mov r13, rcx
+2976	compose_entry	38EDE39	85 d2	test edx, edx
+2976	fov_copy	38EE03E	b8 9c 00 00 00	mov eax, 0x9c
+2976	fov_copy	38EE043	48 0f 44 c8	cmove rcx, rax
+2976	fov_copy	38EE047	8b 01	mov eax, dword ptr [rcx]
+2976	fov_copy	38EE049	89 83 9c 00 00 00	mov dword ptr [rbx + 0x9c], eax
+2976	fov_copy	38EE04F	48 8b 07	mov rax, qword ptr [rdi]
+2976	fov_copy	38EE052	48 85 c0	test rax, rax
+2976	fov_copy	38EE055	48 8d 88 8c 00 00 00	lea rcx, [rax + 0x8c]
+2976	fov_blend	38EE62C	c5 ea 58 db	vaddss xmm3, xmm2, xmm3
+2976	fov_blend	38EE630	c5 fa 11 9b 9c 00 00 00	vmovss dword ptr [rbx + 0x9c], xmm3
+2976	fov_blend	38EE638	48 8b 0f	mov rcx, qword ptr [rdi]
+2976	fov_blend	38EE63B	c5 fa 10 9b b4 00 00 00	vmovss xmm3, dword ptr [rbx + 0xb4]
+2976	fov_blend	38EE643	48 85 c9	test rcx, rcx
+2976	fov_perspective_read	38EEE19	c5 fa 10 83 9c 00 00 00	vmovss xmm0, dword ptr [rbx + 0x9c]
+2976	fov_perspective_read	38EEE21	c5 78 2f f0	vcomiss xmm14, xmm0
+2976	fov_perspective_read	38EEE25	72 0a	jb 0x38eee31
+2976	fov_perspective_read	38EEE27	c5 fa 10 25 cd 3e 48 02	vmovss xmm4, dword ptr [rip + 0x2483ecd]
+2976	fov_perspective_read	38EEE2F	eb 08	jmp 0x38eee39
+2976	fov_perspective_read	38EEE31	c5 fa 59 25 c3 3e 48 02	vmulss xmm4, xmm0, dword ptr [rip + 0x2483ec3]
+2976	fov_perspective_read	38EEE39	c5 fa 10 9b b4 00 00 00	vmovss xmm3, dword ptr [rbx + 0xb4]
+2976	fov_perspective_read	38EEE41	c5 f0 57 c9	vxorps xmm1, xmm1, xmm1
+2976	fov_perspective_read	38EEE45	c5 f2 2a 8b 80 00 00 00	vcvtsi2ss xmm1, xmm1, dword ptr [rbx + 0x80]
+2976	fov_perspective_read	38EEE4D	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+2976	fov_perspective_read	38EEE51	c5 fa 2a 43 7c	vcvtsi2ss xmm0, xmm0, dword ptr [rbx + 0x7c]
+2976	fov_perspective_read	38EEE56	c5 f2 5e d0	vdivss xmm2, xmm1, xmm0
+2976	fov_perspective_read	38EEE5A	c5 da 5f 0d 9a 3e 48 02	vmaxss xmm1, xmm4, dword ptr [rip + 0x2483e9a]
+2976	fov_perspective_read	38EEE62	c5 fa 11 5c 24 20	vmovss dword ptr [rsp + 0x20], xmm3
+2976	fov_perspective_read	38EEE68	48 8b cf	mov rcx, rdi
+2976	fov_perspective_read	38EEE6B	c5 f8 77	vzeroupper 
+2976	fov_perspective_read	38EEE6E	e8 1d 94 9c fd	call 0x12b8290
+2976	fov_perspective_read	38EEE73	e9 97 00 00 00	jmp 0x38eef0f
+2976	projection_math	12B8290	40 53	push rbx
+2976	projection_math	12B8292	48 83 ec 40	sub rsp, 0x40
+2976	projection_math	12B8296	c5 f2 59 05 96 ac ab 04	vmulss xmm0, xmm1, dword ptr [rip + 0x4abac96]
+2976	projection_math	12B829E	c5 f8 29 74 24 30	vmovaps xmmword ptr [rsp + 0x30], xmm6
+2976	projection_math	12B82A4	c5 f8 29 7c 24 20	vmovaps xmmword ptr [rsp + 0x20], xmm7
+2976	projection_math	12B82AA	c5 f8 28 fa	vmovaps xmm7, xmm2
+2976	projection_math	12B82AE	c5 f8 28 f3	vmovaps xmm6, xmm3
+2976	projection_math	12B82B2	48 8b d9	mov rbx, rcx
+2976	projection_math	12B82B5	e8 ba 0c 5e 03	call 0x4898f74
+2976	projection_math	12B82BA	c5 fa 10 5c 24 70	vmovss xmm3, dword ptr [rsp + 0x70]
+2976	projection_math	12B82C0	c5 f8 2e f3	vucomiss xmm6, xmm3
+2976	projection_math	12B82C4	c5 fa 10 0d e8 ad ab 04	vmovss xmm1, dword ptr [rip + 0x4abade8]
+2976	projection_math	12B82CC	c5 f2 5e e0	vdivss xmm4, xmm1, xmm0
+2976	projection_math	12B82D0	7a 06	jp 0x12b82d8
+2976	projection_math	12B82D2	75 04	jne 0x12b82d8
+2976	projection_math	12B82D4	b0 01	mov al, 1
+2976	projection_math	12B82D6	eb 02	jmp 0x12b82da
+2976	projection_math	12B82D8	32 c0	xor al, al
+2976	projection_math	12B82DA	33 c9	xor ecx, ecx
+2976	projection_math	12B82DC	48 c7 43 2c 00 00 80 3f	mov qword ptr [rbx + 0x2c], 0x3f800000
+2976	projection_math	12B82E4	48 89 4b 04	mov qword ptr [rbx + 4], rcx
+2976	projection_math	12B82E8	48 89 4b 0c	mov qword ptr [rbx + 0xc], rcx
+2976	projection_math	12B82EC	48 89 4b 18	mov qword ptr [rbx + 0x18], rcx
+2976	projection_math	12B82F0	48 89 4b 20	mov qword ptr [rbx + 0x20], rcx
+2976	projection_math	12B82F4	89 4b 34	mov dword ptr [rbx + 0x34], ecx
+2976	projection_math	12B82F7	89 4b 3c	mov dword ptr [rbx + 0x3c], ecx
+2976	projection_math	12B82FA	c5 da 59 c7	vmulss xmm0, xmm4, xmm7
+2976	projection_math	12B82FE	c5 fa 11 03	vmovss dword ptr [rbx], xmm0
+2976	projection_math	12B8302	c5 fa 11 63 14	vmovss dword ptr [rbx + 0x14], xmm4
+2976	projection_math	12B8307	c5 ca 5c d3	vsubss xmm2, xmm6, xmm3
+2976	projection_math	12B830B	84 c0	test al, al
+2976	projection_math	12B830D	74 20	je 0x12b832f
+2976	projection_math	12B830F	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+2976	projection_math	12B8313	c5 fa 11 43 28	vmovss dword ptr [rbx + 0x28], xmm0
+2976	projection_math	12B8318	c5 fa 11 73 38	vmovss dword ptr [rbx + 0x38], xmm6
+2976	projection_math	12B831D	c5 f8 28 74 24 30	vmovaps xmm6, xmmword ptr [rsp + 0x30]
+2976	projection_math	12B8323	c5 f8 28 7c 24 20	vmovaps xmm7, xmmword ptr [rsp + 0x20]
+2976	projection_math	12B8329	48 83 c4 40	add rsp, 0x40
+2976	projection_math	12B832D	5b	pop rbx
+2976	projection_math	12B832E	c3	ret 
+2976	projection_math	12B832F	c5 f8 28 7c 24 20	vmovaps xmm7, xmmword ptr [rsp + 0x20]
+2976	projection_math	12B8335	c5 ca 5e c2	vdivss xmm0, xmm6, xmm2
+2976	projection_math	12B8339	c5 fa 11 43 28	vmovss dword ptr [rbx + 0x28], xmm0
+2976	projection_math	12B833E	c5 c8 57 05 0a da ab 04	vxorps xmm0, xmm6, xmmword ptr [rip + 0x4abda0a]
+2976	projection_math	12B8346	c5 f8 28 74 24 30	vmovaps xmm6, xmmword ptr [rsp + 0x30]
+2976	projection_math	12B834C	c5 fa 59 cb	vmulss xmm1, xmm0, xmm3
+2976	projection_math	12B8350	c5 f2 5e d2	vdivss xmm2, xmm1, xmm2
+2976	projection_math	12B8354	c5 fa 11 53 38	vmovss dword ptr [rbx + 0x38], xmm2
+2976	projection_math	12B8359	48 83 c4 40	add rsp, 0x40
+2976	projection_math	12B835D	5b	pop rbx
+2976	projection_math	12B835E	c3	ret 
+2976	distance_body	11B88C0	40 53	push rbx
+2976	distance_body	11B88C2	48 83 ec 20	sub rsp, 0x20
+2976	distance_body	11B88C6	c5 fa 10 81 e0 01 00 00	vmovss xmm0, dword ptr [rcx + 0x1e0]
+2976	distance_body	11B88CE	c5 fa 10 0d a2 33 b1 05	vmovss xmm1, dword ptr [rip + 0x5b133a2]
+2976	distance_body	11B88D6	c5 f8 2f c1	vcomiss xmm0, xmm1
+2976	distance_body	11B88DA	48 8b d9	mov rbx, rcx
+2976	distance_body	11B88DD	76 15	jbe 0x11b88f4
+2976	distance_body	11B88DF	8b 81 d8 01 00 00	mov eax, dword ptr [rcx + 0x1d8]
+2976	distance_body	11B88E5	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+2976	distance_body	11B88E9	c4 e1 fa 2a c0	vcvtsi2ss xmm0, xmm0, rax
+2976	distance_body	11B88EE	48 83 c4 20	add rsp, 0x20
+2976	distance_body	11B88F2	5b	pop rbx
+2976	distance_body	11B88F3	c3	ret 
+2976	distance_body	11B88F4	c5 fa 5e c1	vdivss xmm0, xmm0, xmm1
+2976	distance_body	11B88F8	c5 fa 5d 15 b4 a7 bb 04	vminss xmm2, xmm0, dword ptr [rip + 0x4bba7b4]
+2976	distance_body	11B8900	c5 f0 57 c9	vxorps xmm1, xmm1, xmm1
+2976	distance_body	11B8904	c5 f2 5f ca	vmaxss xmm1, xmm1, xmm2
+2976	distance_body	11B8908	b1 05	mov cl, 5
+2976	distance_body	11B890A	e8 f1 ce 16 00	call 0x1325800
+2976	distance_body	11B890F	8b 83 d8 01 00 00	mov eax, dword ptr [rbx + 0x1d8]
+2976	distance_body	11B8915	c5 f0 57 c9	vxorps xmm1, xmm1, xmm1
+2976	distance_body	11B8919	c4 e1 f2 2a c8	vcvtsi2ss xmm1, xmm1, rax
+2976	distance_body	11B891E	c5 f2 5c 93 dc 01 00 00	vsubss xmm2, xmm1, dword ptr [rbx + 0x1dc]
+2976	distance_body	11B8926	c5 fa 59 c2	vmulss xmm0, xmm0, xmm2
+2976	distance_body	11B892A	c5 fa 58 83 dc 01 00 00	vaddss xmm0, xmm0, dword ptr [rbx + 0x1dc]
+2976	distance_body	11B8932	48 83 c4 20	add rsp, 0x20
+2976	distance_body	11B8936	5b	pop rbx
+2976	distance_body	11B8937	c3	ret 
+2976	distance_script_caller	11B9498	48 8b 88 40 03 00 00	mov rcx, qword ptr [rax + 0x340]
+2976	distance_script_caller	11B949F	e8 1c f4 ff ff	call 0x11b88c0
+2976	distance_script_caller	11B94A4	c5 f8 28 d0	vmovaps xmm2, xmm0
+2976	distance_script_caller	11B94A8	48 8d 55 10	lea rdx, [rbp + 0x10]
+2976	camera_transform_entry	38B7110	48 89 5c 24 08	mov qword ptr [rsp + 8], rbx
+2976	camera_transform_entry	38B7115	57	push rdi
+2976	camera_transform_entry	38B7116	48 81 ec b0 00 00 00	sub rsp, 0xb0
+2976	camera_transform_entry	38B711D	48 8b 81 e0 00 00 00	mov rax, qword ptr [rcx + 0xe0]
+2976	camera_transform_entry	38B7124	48 8b fa	mov rdi, rdx
+2976	camera_transform_entry	38B7127	48 8b d9	mov rbx, rcx
+2976	camera_transform_entry	38B712A	48 85 c0	test rax, rax
+2976	camera_transform_entry	38B712D	0f 84 0e 01 00 00	je 0x38b7241
+2976	camera_transform_entry	38B7133	48 8b 40 08	mov rax, qword ptr [rax + 8]
+2976	camera_transform_entry	38B7137	48 85 c0	test rax, rax
+2976	camera_transform_entry	38B713A	0f 84 01 01 00 00	je 0x38b7241
+2976	camera_transform_entry	38B7140	80 78 15 00	cmp byte ptr [rax + 0x15], 0
+2976	camera_transform_entry	38B7144	0f 85 f7 00 00 00	jne 0x38b7241
+2976	camera_to_scene	38B7203	48 8b 83 e0 00 00 00	mov rax, qword ptr [rbx + 0xe0]
+2976	camera_to_scene	38B720A	41 b1 01	mov r9b, 1
+2976	camera_to_scene	38B720D	89 54 24 78	mov dword ptr [rsp + 0x78], edx
+2976	camera_to_scene	38B7211	45 0f b6 c1	movzx r8d, r9b
+2976	camera_to_scene	38B7215	c5 fc 11 44 24 50	vmovups ymmword ptr [rsp + 0x50], ymm0
+2976	camera_to_scene	38B721B	c5 fb 11 4c 24 70	vmovsd qword ptr [rsp + 0x70], xmm1
+2976	camera_to_scene	38B7221	48 8b 50 08	mov rdx, qword ptr [rax + 8]
+2976	camera_to_scene	38B7225	33 c0	xor eax, eax
+2976	camera_to_scene	38B7227	48 85 d2	test rdx, rdx
+2976	camera_to_scene	38B722A	48 8d 4a d8	lea rcx, [rdx - 0x28]
+2976	camera_to_scene	38B722E	48 0f 44 c8	cmove rcx, rax
+2976	camera_to_scene	38B7232	48 8d 54 24 50	lea rdx, [rsp + 0x50]
+2976	camera_to_scene	38B7237	c5 f8 77	vzeroupper 
+2976	camera_to_scene	38B723A	e8 01 d9 e1 fe	call 0x26d4b40
+2976	camera_to_scene	38B723F	eb 19	jmp 0x38b725a
+2976	scene_setter_entry	26D4B40	48 8b c4	mov rax, rsp
+2976	scene_setter_entry	26D4B43	48 89 58 08	mov qword ptr [rax + 8], rbx
+2976	scene_setter_entry	26D4B47	48 89 68 10	mov qword ptr [rax + 0x10], rbp
+2976	scene_setter_entry	26D4B4B	48 89 70 18	mov qword ptr [rax + 0x18], rsi
+2976	scene_setter_entry	26D4B4F	57	push rdi
+2976	scene_setter_entry	26D4B50	48 81 ec e0 00 00 00	sub rsp, 0xe0
+2976	scene_setter_entry	26D4B57	c5 f8 29 70 e8	vmovaps xmmword ptr [rax - 0x18], xmm6
+2976	scene_setter_entry	26D4B5C	c5 f8 29 78 d8	vmovaps xmmword ptr [rax - 0x28], xmm7
+2976	scene_setter_entry	26D4B61	c5 78 29 40 c8	vmovaps xmmword ptr [rax - 0x38], xmm8
+2976	scene_setter_entry	26D4B66	41 0f b6 e8	movzx ebp, r8b
+2976	scene_setter_entry	26D4B6A	48 8b da	mov rbx, rdx
+2976	scene_setter_entry	26D4B6D	4c 8b c2	mov r8, rdx
+2976	scene_setter_entry	26D4B70	41 0f b6 f1	movzx esi, r9b
+2976	scene_setter_entry	26D4B74	c5 78 29 48 b8	vmovaps xmmword ptr [rax - 0x48], xmm9
+2976	scene_setter_entry	26D4B79	48 8d 54 24 30	lea rdx, [rsp + 0x30]
+2976	scene_setter_entry	26D4B7E	48 8b f9	mov rdi, rcx
+2976	scene_setter_entry	26D4B81	c5 78 29 50 a8	vmovaps xmmword ptr [rax - 0x58], xmm10
+2976	scene_setter_entry	26D4B86	e8 55 f4 ff ff	call 0x26d3fe0
+2976	scene_setter_entry	26D4B8B	c5 fa 10 74 24 40	vmovss xmm6, dword ptr [rsp + 0x40]
+2976	scene_setter_entry	26D4B91	c5 fa 10 7c 24 3c	vmovss xmm7, dword ptr [rsp + 0x3c]
+2976	scene_setter_entry	26D4B97	c5 7a 10 44 24 44	vmovss xmm8, dword ptr [rsp + 0x44]
+2976	scene_setter_entry	26D4B9D	c5 7a 10 4c 24 48	vmovss xmm9, dword ptr [rsp + 0x48]
+2976	scene_setter_entry	26D4BA3	c5 7a 10 15 09 e5 69 03	vmovss xmm10, dword ptr [rip + 0x369e509]
+2976	scene_setter_entry	26D4BAB	c5 ca 59 ce	vmulss xmm1, xmm6, xmm6
+2976	scene_setter_entry	26D4BAF	c5 c2 59 c7	vmulss xmm0, xmm7, xmm7
+2976	scene_setter_entry	26D4BB3	c5 f2 58 d0	vaddss xmm2, xmm1, xmm0
+2976	scene_setter_entry	26D4BB7	c4 c1 3a 59 c8	vmulss xmm1, xmm8, xmm8
+2976	scene_setter_entry	26D4BBC	c5 ea 58 d9	vaddss xmm3, xmm2, xmm1
+2976	scene_setter_entry	26D4BC0	c4 c1 32 59 c1	vmulss xmm0, xmm9, xmm9
+2976	scene_setter_entry	26D4BC5	c5 e2 58 c8	vaddss xmm1, xmm3, xmm0
+2976	PhotoCamera_world_getter	38B7270	40 53	push rbx
+2976	PhotoCamera_world_getter	38B7272	48 83 ec 50	sub rsp, 0x50
+2976	PhotoCamera_world_getter	38B7276	48 8b da	mov rbx, rdx
+2976	PhotoCamera_world_getter	38B7279	48 8d 54 24 20	lea rdx, [rsp + 0x20]
+2976	PhotoCamera_world_getter	38B727E	e8 5d 00 00 00	call 0x38b72e0
+2976	PhotoCamera_world_getter	38B7283	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+2976	PhotoCamera_world_getter	38B7287	0f bf 48 28	movsx ecx, word ptr [rax + 0x28]
+2976	PhotoCamera_world_getter	38B728B	c5 fa 2a c1	vcvtsi2ss xmm0, xmm0, ecx
+2976	PhotoCamera_world_getter	38B728F	c5 fa 59 05 5d c4 4b 02	vmulss xmm0, xmm0, dword ptr [rip + 0x24bc45d]
+2976	PhotoCamera_world_getter	38B7297	c5 fa 58 48 1c	vaddss xmm1, xmm0, dword ptr [rax + 0x1c]
+2976	PhotoCamera_world_getter	38B729C	0f bf 48 2a	movsx ecx, word ptr [rax + 0x2a]
+2976	PhotoCamera_world_getter	38B72A0	c5 fa 11 0b	vmovss dword ptr [rbx], xmm1
+2976	PhotoCamera_world_getter	38B72A4	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+2976	PhotoCamera_world_getter	38B72A8	c5 fa 58 40 20	vaddss xmm0, xmm0, dword ptr [rax + 0x20]
+2976	PhotoCamera_world_getter	38B72AD	c5 f0 57 c9	vxorps xmm1, xmm1, xmm1
+2976	PhotoCamera_world_getter	38B72B1	c5 f2 2a c9	vcvtsi2ss xmm1, xmm1, ecx
+2976	PhotoCamera_world_getter	38B72B5	c5 fa 11 43 04	vmovss dword ptr [rbx + 4], xmm0
+2976	PhotoCamera_world_getter	38B72BA	c5 f2 59 05 32 c4 4b 02	vmulss xmm0, xmm1, dword ptr [rip + 0x24bc432]
+2976	PhotoCamera_world_getter	38B72C2	c5 fa 58 50 24	vaddss xmm2, xmm0, dword ptr [rax + 0x24]
+2976	PhotoCamera_world_getter	38B72C7	c5 fa 11 53 08	vmovss dword ptr [rbx + 8], xmm2
+2976	PhotoCamera_world_getter	38B72CC	48 8b c3	mov rax, rbx
+2976	PhotoCamera_world_getter	38B72CF	48 83 c4 50	add rsp, 0x50
+2976	PhotoCamera_world_getter	38B72D3	5b	pop rbx
+2976	PhotoCamera_world_getter	38B72D4	c3	ret 
+2976	PhotoCamera_world_getter	38B72D5	cc	int3 
+2976	PhotoCamera_world_getter	38B72D6	cc	int3 
+2976	PhotoCamera_world_getter	38B72D7	cc	int3 
+2976	FreeCamCamera_world_getter	38B7270	40 53	push rbx
+2976	FreeCamCamera_world_getter	38B7272	48 83 ec 50	sub rsp, 0x50
+2976	FreeCamCamera_world_getter	38B7276	48 8b da	mov rbx, rdx
+2976	FreeCamCamera_world_getter	38B7279	48 8d 54 24 20	lea rdx, [rsp + 0x20]
+2976	FreeCamCamera_world_getter	38B727E	e8 5d 00 00 00	call 0x38b72e0
+2976	FreeCamCamera_world_getter	38B7283	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+2976	FreeCamCamera_world_getter	38B7287	0f bf 48 28	movsx ecx, word ptr [rax + 0x28]
+2976	FreeCamCamera_world_getter	38B728B	c5 fa 2a c1	vcvtsi2ss xmm0, xmm0, ecx
+2976	FreeCamCamera_world_getter	38B728F	c5 fa 59 05 5d c4 4b 02	vmulss xmm0, xmm0, dword ptr [rip + 0x24bc45d]
+2976	FreeCamCamera_world_getter	38B7297	c5 fa 58 48 1c	vaddss xmm1, xmm0, dword ptr [rax + 0x1c]
+2976	FreeCamCamera_world_getter	38B729C	0f bf 48 2a	movsx ecx, word ptr [rax + 0x2a]
+2976	FreeCamCamera_world_getter	38B72A0	c5 fa 11 0b	vmovss dword ptr [rbx], xmm1
+2976	FreeCamCamera_world_getter	38B72A4	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+2976	FreeCamCamera_world_getter	38B72A8	c5 fa 58 40 20	vaddss xmm0, xmm0, dword ptr [rax + 0x20]
+2976	FreeCamCamera_world_getter	38B72AD	c5 f0 57 c9	vxorps xmm1, xmm1, xmm1
+2976	FreeCamCamera_world_getter	38B72B1	c5 f2 2a c9	vcvtsi2ss xmm1, xmm1, ecx
+2976	FreeCamCamera_world_getter	38B72B5	c5 fa 11 43 04	vmovss dword ptr [rbx + 4], xmm0
+2976	FreeCamCamera_world_getter	38B72BA	c5 f2 59 05 32 c4 4b 02	vmulss xmm0, xmm1, dword ptr [rip + 0x24bc432]
+2976	FreeCamCamera_world_getter	38B72C2	c5 fa 58 50 24	vaddss xmm2, xmm0, dword ptr [rax + 0x24]
+2976	FreeCamCamera_world_getter	38B72C7	c5 fa 11 53 08	vmovss dword ptr [rbx + 8], xmm2
+2976	FreeCamCamera_world_getter	38B72CC	48 8b c3	mov rax, rbx
+2976	FreeCamCamera_world_getter	38B72CF	48 83 c4 50	add rsp, 0x50
+2976	FreeCamCamera_world_getter	38B72D3	5b	pop rbx
+2976	FreeCamCamera_world_getter	38B72D4	c3	ret 
+2976	FreeCamCamera_world_getter	38B72D5	cc	int3 
+2976	FreeCamCamera_world_getter	38B72D6	cc	int3 
+2976	FreeCamCamera_world_getter	38B72D7	cc	int3 
+2976	viewupdate_compose_call	38EDC3A	c5 f8 11 5d e0	vmovups xmmword ptr [rbp - 0x20], xmm3
+2976	viewupdate_compose_call	38EDC3F	c5 f8 11 55 f0	vmovups xmmword ptr [rbp - 0x10], xmm2
+2976	viewupdate_compose_call	38EDC44	c5 f8 11 4d 00	vmovups xmmword ptr [rbp], xmm1
+2976	viewupdate_compose_call	38EDC49	c5 f8 11 45 10	vmovups xmmword ptr [rbp + 0x10], xmm0
+2976	viewupdate_compose_call	38EDC4E	e8 ad 01 00 00	call 0x38ede00
+2976	viewupdate_compose_call	38EDC53	48 8b 83 a0 02 00 00	mov rax, qword ptr [rbx + 0x2a0]
+2976	viewupdate_compose_call	38EDC5A	48 8d 54 24 60	lea rdx, [rsp + 0x60]
+2976	viewupdate_compose_call	38EDC5F	48 85 c0	test rax, rax
+2976	player_after_apply	C27401	c4 c1 78 28 cc	vmovaps xmm1, xmm12
+2976	player_after_apply	C27406	48 8b cf	mov rcx, rdi
+2976	player_after_apply	C27409	e8 62 f3 ff ff	call 0xc26770
+2976	player_after_apply	C2740E	90	nop 
+2976	player_after_apply	C2740F	4c 89 65 f0	mov qword ptr [rbp - 0x10], r12
+2976	player_after_apply	C27413	48 8d 4d f0	lea rcx, [rbp - 0x10]
+3392	direction_signature	3BBF5AB	c5 7a 11 89 d4 00 00 00	vmovss dword ptr [rcx + 0xd4], xmm9
+3392	direction_signature	3BBF5B3	c5 7a 11 91 d8 00 00 00	vmovss dword ptr [rcx + 0xd8], xmm10
+3392	direction_signature	3BBF5BB	c5 7a 11 99 dc 00 00 00	vmovss dword ptr [rcx + 0xdc], xmm11
+3392	renderer_vtable_signature	3E1836A	48 8d 05 2f 3a 2c 02	lea rax, [rip + 0x22c3a2f]
+3392	renderer_vtable_signature	3E18371	48 89 07	mov qword ptr [rdi], rax
+3392	renderer_vtable_signature	3E18374	49 8b 46 20	mov rax, qword ptr [r14 + 0x20]
+3392	renderer_vtable_signature	3E18378	48 89 87 b8 02 00 00	mov qword ptr [rdi + 0x2b8], rax
+3392	compose_signature	3BBFA7A	c5 f8 11 5d a0	vmovups xmmword ptr [rbp - 0x60], xmm3
+3392	compose_signature	3BBFA7F	c5 f8 11 55 b0	vmovups xmmword ptr [rbp - 0x50], xmm2
+3392	compose_signature	3BBFA84	c5 f8 11 4d c0	vmovups xmmword ptr [rbp - 0x40], xmm1
+3392	compose_signature	3BBFA89	c5 f8 11 45 d0	vmovups xmmword ptr [rbp - 0x30], xmm0
+3392	compose_signature	3BBFA8E	e8 ed 01 00 00	call 0x3bbfc80
+3392	fov_read_signature	3BC0DDD	c5 fa 10 83 9c 00 00 00	vmovss xmm0, dword ptr [rbx + 0x9c]
+3392	fov_read_signature	3BC0DE5	c5 78 2f f0	vcomiss xmm14, xmm0
+3392	fov_read_signature	3BC0DE9	72 0a	jb 0x3bc0df5
+3392	fov_read_signature	3BC0DEB	c5 fa 10 25 89 f7 56 02	vmovss xmm4, dword ptr [rip + 0x256f789]
+3392	fov_read_signature	3BC0DF3	eb 08	jmp 0x3bc0dfd
+3392	distance_signature	1388E20	40 53	push rbx
+3392	distance_signature	1388E22	48 83 ec 20	sub rsp, 0x20
+3392	distance_signature	1388E26	c5 fa 10 81 fc 01 00 00	vmovss xmm0, dword ptr [rcx + 0x1fc]
+3392	distance_signature	1388E2E	c5 fa 10 0d 02 14 d8 05	vmovss xmm1, dword ptr [rip + 0x5d81402]
+3392	distance_signature	1388E36	c5 f8 2f c1	vcomiss xmm0, xmm1
+3392	distance_signature	1388E3A	48 8b d9	mov rbx, rcx
+3392	camera_transform_signature	3B88D20	48 89 5c 24 08	mov qword ptr [rsp + 8], rbx
+3392	camera_transform_signature	3B88D25	57	push rdi
+3392	camera_transform_signature	3B88D26	48 81 ec b0 00 00 00	sub rsp, 0xb0
+3392	camera_transform_signature	3B88D2D	48 8b 81 e8 00 00 00	mov rax, qword ptr [rcx + 0xe8]
+3392	camera_transform_signature	3B88D34	48 8b fa	mov rdi, rdx
+3392	camera_transform_signature	3B88D37	48 8b d9	mov rbx, rcx
+3392	pose_signature	3BBF4A0	48 81 ec 88 00 00 00	sub rsp, 0x88
+3392	pose_signature	3BBF4A7	c5 fc 10 02	vmovups ymm0, ymmword ptr [rdx]
+3392	pose_signature	3BBF4AB	c5 fc 11 41 48	vmovups ymmword ptr [rcx + 0x48], ymm0
+3392	pose_signature	3BBF4B0	c5 fc 10 4a 20	vmovups ymm1, ymmword ptr [rdx + 0x20]
+3392	pose_signature	3BBF4B5	c5 fa 10 2d a3 41 57 02	vmovss xmm5, dword ptr [rip + 0x25741a3]
+3392	existing_1_0	3AFBA9	80 b8 79 01 00 00 00	cmp byte ptr [rax + 0x179], 0
+3392	existing_1_0	3AFBB0	75 35	jne 0x3afbe7
+3392	existing_1_0	3AFBB2	48 8b 05 07 d0 df 06	mov rax, qword ptr [rip + 0x6dfd007]
+3392	existing_1_0	3AFBB9	48 8b 88 d8 00 00 00	mov rcx, qword ptr [rax + 0xd8]
+3392	existing_1_1	3AA8F0	48 89 5c 24 08	mov qword ptr [rsp + 8], rbx
+3392	existing_1_1	3AA8F5	48 89 6c 24 10	mov qword ptr [rsp + 0x10], rbp
+3392	existing_1_1	3AA8FA	48 89 74 24 18	mov qword ptr [rsp + 0x18], rsi
+3392	existing_1_1	3AA8FF	57	push rdi
+3392	existing_1_1	3AA900	48 83 ec 50	sub rsp, 0x50
+3392	existing_1_1	3AA904	33 ed	xor ebp, ebp
+3392	existing_193_0	3EAC28	48 8b 0d 91 1f dc 06	mov rcx, qword ptr [rip + 0x6dc1f91]
+3392	existing_193_0	3EAC2F	48 8b 49 30	mov rcx, qword ptr [rcx + 0x30]
+3392	existing_193_0	3EAC33	e8 88 15 5b 00	call 0x99c1c0
+3392	existing_193_0	3EAC38	90	nop 
+3392	existing_193_0	3EAC39	41 be 01 00 00 00	mov r14d, 1
+3392	existing_194_0	3EAC28	48 8b 0d 91 1f dc 06	mov rcx, qword ptr [rip + 0x6dc1f91]
+3392	existing_194_0	3EAC2F	48 8b 49 30	mov rcx, qword ptr [rcx + 0x30]
+3392	existing_194_0	3EAC33	e8 88 15 5b 00	call 0x99c1c0
+3392	existing_194_0	3EAC38	90	nop 
+3392	existing_194_0	3EAC39	41 be 01 00 00 00	mov r14d, 1
+3392	existing_186_0	D56692	c4 c1 78 28 cc	vmovaps xmm1, xmm12
+3392	existing_186_0	D56697	48 8b cf	mov rcx, rdi
+3392	existing_186_0	D5669A	e8 61 f4 ff ff	call 0xd55b00
+3392	existing_186_0	D5669F	90	nop 
+3392	existing_186_0	D566A0	4c 89 74 24 50	mov qword ptr [rsp + 0x50], r14
+3392	existing_186_0	D566A5	48 8d 4c 24 50	lea rcx, [rsp + 0x50]
+3392	existing_512_0	2FB56C7	48 8b 05 9a 39 11 04	mov rax, qword ptr [rip + 0x411399a]
+3392	existing_512_0	2FB56CE	c5 fb 10 b0 c8 00 00 00	vmovsd xmm6, qword ptr [rax + 0xc8]
+3392	existing_512_0	2FB56D6	8b 98 d0 00 00 00	mov ebx, dword ptr [rax + 0xd0]
+3392	existing_512_0	2FB56DC	48 8b ce	mov rcx, rsi
+3392	existing_513_0	3BBF594	c4 c1 7b 10 00	vmovsd xmm0, qword ptr [r8]
+3392	existing_513_0	3BBF599	c5 fb 11 81 c8 00 00 00	vmovsd qword ptr [rcx + 0xc8], xmm0
+3392	existing_513_0	3BBF5A1	41 8b 40 08	mov eax, dword ptr [r8 + 8]
+3392	existing_513_0	3BBF5A5	89 81 d0 00 00 00	mov dword ptr [rcx + 0xd0], eax
+3392	existing_514_0	3BBFAC0	48 8b 83 a0 02 00 00	mov rax, qword ptr [rbx + 0x2a0]
+3392	existing_514_0	3BBFAC7	48 8d 54 24 60	lea rdx, [rsp + 0x60]
+3392	existing_514_0	3BBFACC	48 85 c0	test rax, rax
+3392	existing_514_0	3BBFACF	48 8d 48 d8	lea rcx, [rax - 0x28]
+3392	existing_514_0	3BBFAD3	48 0f 44 cf	cmove rcx, rdi
+3392	pose_basis_sources	3BBF520	c5 7a 10 4a 08	vmovss xmm9, dword ptr [rdx + 8]
+3392	pose_basis_sources	3BBF525	c5 7a 10 52 18	vmovss xmm10, dword ptr [rdx + 0x18]
+3392	pose_basis_sources	3BBF52A	c5 7a 10 5a 28	vmovss xmm11, dword ptr [rdx + 0x28]
+3392	pose_cache_stores	3BBF594	c4 c1 7b 10 00	vmovsd xmm0, qword ptr [r8]
+3392	pose_cache_stores	3BBF599	c5 fb 11 81 c8 00 00 00	vmovsd qword ptr [rcx + 0xc8], xmm0
+3392	pose_cache_stores	3BBF5A1	41 8b 40 08	mov eax, dword ptr [r8 + 8]
+3392	pose_cache_stores	3BBF5A5	89 81 d0 00 00 00	mov dword ptr [rcx + 0xd0], eax
+3392	pose_cache_stores	3BBF5AB	c5 7a 11 89 d4 00 00 00	vmovss dword ptr [rcx + 0xd4], xmm9
+3392	pose_cache_stores	3BBF5B3	c5 7a 11 91 d8 00 00 00	vmovss dword ptr [rcx + 0xd8], xmm10
+3392	pose_cache_stores	3BBF5BB	c5 7a 11 99 dc 00 00 00	vmovss dword ptr [rcx + 0xdc], xmm11
+3392	vtable_slot_8	60DBDA8	80 10 bc 43 01 00 00 00	absolute function pointer
+3392	vtable_slot_10	60DBDB0	70 5d e2 43 01 00 00 00	absolute function pointer
+3392	vtable_slot_50	60DBDF0	70 f6 bb 43 01 00 00 00	absolute function pointer
+3392	vtable_slot_58	60DBDF8	d0 89 e2 43 01 00 00 00	absolute function pointer
+3392	frame_block_writer	3E28A09	48 8b 81 30 04 00 00	mov rax, qword ptr [rcx + 0x430]
+3392	frame_block_writer	3E28A10	c5 fa 10 05 28 7f 30 02	vmovss xmm0, dword ptr [rip + 0x2307f28]
+3392	frame_block_writer	3E28A18	c5 fa 11 90 60 08 00 00	vmovss dword ptr [rax + 0x860], xmm2
+3392	frame_block_writer	3E28A20	48 8b 81 30 04 00 00	mov rax, qword ptr [rcx + 0x430]
+3392	frame_block_writer	3E28A27	c7 80 64 08 00 00 00 00 00 00	mov dword ptr [rax + 0x864], 0
+3392	vtable_slot_270	60DC010	a0 f4 bb 43 01 00 00 00	absolute function pointer
+3392	compose_entry	3BBFC80	48 8b c4	mov rax, rsp
+3392	compose_entry	3BBFC83	4c 89 40 18	mov qword ptr [rax + 0x18], r8
+3392	compose_entry	3BBFC87	48 89 50 10	mov qword ptr [rax + 0x10], rdx
+3392	compose_entry	3BBFC8B	48 89 48 08	mov qword ptr [rax + 8], rcx
+3392	compose_entry	3BBFC8F	55	push rbp
+3392	compose_entry	3BBFC90	53	push rbx
+3392	compose_entry	3BBFC91	57	push rdi
+3392	compose_entry	3BBFC92	41 56	push r14
+3392	compose_entry	3BBFC94	48 8d a8 b8 fd ff ff	lea rbp, [rax - 0x248]
+3392	compose_entry	3BBFC9B	48 81 ec 28 03 00 00	sub rsp, 0x328
+3392	compose_entry	3BBFCA2	4c 8b f2	mov r14, rdx
+3392	compose_entry	3BBFCA5	49 8b d9	mov rbx, r9
+3392	compose_entry	3BBFCA8	8b 91 c0 01 00 00	mov edx, dword ptr [rcx + 0x1c0]
+3392	compose_entry	3BBFCAE	49 8b f8	mov rdi, r8
+3392	compose_entry	3BBFCB1	89 54 24 60	mov dword ptr [rsp + 0x60], edx
+3392	compose_entry	3BBFCB5	85 d2	test edx, edx
+3392	compose_entry	3BBFCB7	0f 84 47 12 00 00	je 0x3bc0f04
+3392	fov_copy	3BBFEDB	b8 9c 00 00 00	mov eax, 0x9c
+3392	fov_copy	3BBFEE0	48 0f 44 c8	cmove rcx, rax
+3392	fov_copy	3BBFEE4	8b 01	mov eax, dword ptr [rcx]
+3392	fov_copy	3BBFEE6	89 83 9c 00 00 00	mov dword ptr [rbx + 0x9c], eax
+3392	fov_copy	3BBFEEC	48 8b 07	mov rax, qword ptr [rdi]
+3392	fov_copy	3BBFEEF	48 85 c0	test rax, rax
+3392	fov_copy	3BBFEF2	48 8d 88 8c 00 00 00	lea rcx, [rax + 0x8c]
+3392	fov_blend	3BC050A	c5 ea 58 db	vaddss xmm3, xmm2, xmm3
+3392	fov_blend	3BC050E	c5 fa 11 9b 9c 00 00 00	vmovss dword ptr [rbx + 0x9c], xmm3
+3392	fov_blend	3BC0516	48 8b 0f	mov rcx, qword ptr [rdi]
+3392	fov_blend	3BC0519	c5 fa 10 9b b4 00 00 00	vmovss xmm3, dword ptr [rbx + 0xb4]
+3392	fov_blend	3BC0521	48 85 c9	test rcx, rcx
+3392	fov_perspective_read	3BC0DDD	c5 fa 10 83 9c 00 00 00	vmovss xmm0, dword ptr [rbx + 0x9c]
+3392	fov_perspective_read	3BC0DE5	c5 78 2f f0	vcomiss xmm14, xmm0
+3392	fov_perspective_read	3BC0DE9	72 0a	jb 0x3bc0df5
+3392	fov_perspective_read	3BC0DEB	c5 fa 10 25 89 f7 56 02	vmovss xmm4, dword ptr [rip + 0x256f789]
+3392	fov_perspective_read	3BC0DF3	eb 08	jmp 0x3bc0dfd
+3392	fov_perspective_read	3BC0DF5	c5 fa 59 25 7f f7 56 02	vmulss xmm4, xmm0, dword ptr [rip + 0x256f77f]
+3392	fov_perspective_read	3BC0DFD	c5 fa 10 9b b4 00 00 00	vmovss xmm3, dword ptr [rbx + 0xb4]
+3392	fov_perspective_read	3BC0E05	c5 f0 57 c9	vxorps xmm1, xmm1, xmm1
+3392	fov_perspective_read	3BC0E09	c5 f2 2a 8b 80 00 00 00	vcvtsi2ss xmm1, xmm1, dword ptr [rbx + 0x80]
+3392	fov_perspective_read	3BC0E11	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3392	fov_perspective_read	3BC0E15	c5 fa 2a 43 7c	vcvtsi2ss xmm0, xmm0, dword ptr [rbx + 0x7c]
+3392	fov_perspective_read	3BC0E1A	c5 f2 5e d0	vdivss xmm2, xmm1, xmm0
+3392	fov_perspective_read	3BC0E1E	c5 da 5f 0d 56 f7 56 02	vmaxss xmm1, xmm4, dword ptr [rip + 0x256f756]
+3392	fov_perspective_read	3BC0E26	c5 fa 11 5c 24 20	vmovss dword ptr [rsp + 0x20], xmm3
+3392	fov_perspective_read	3BC0E2C	48 8b cf	mov rcx, rdi
+3392	fov_perspective_read	3BC0E2F	c5 f8 77	vzeroupper 
+3392	fov_perspective_read	3BC0E32	e8 29 17 8d fd	call 0x1492560
+3392	fov_perspective_read	3BC0E37	e9 97 00 00 00	jmp 0x3bc0ed3
+3392	projection_math	1492560	40 53	push rbx
+3392	projection_math	1492562	48 83 ec 40	sub rsp, 0x40
+3392	projection_math	1492566	c5 f2 59 05 4a e2 c9 04	vmulss xmm0, xmm1, dword ptr [rip + 0x4c9e24a]
+3392	projection_math	149256E	c5 f8 29 74 24 30	vmovaps xmmword ptr [rsp + 0x30], xmm6
+3392	projection_math	1492574	c5 f8 29 7c 24 20	vmovaps xmmword ptr [rsp + 0x20], xmm7
+3392	projection_math	149257A	c5 f8 28 fa	vmovaps xmm7, xmm2
+3392	projection_math	149257E	c5 f8 28 f3	vmovaps xmm6, xmm3
+3392	projection_math	1492582	48 8b d9	mov rbx, rcx
+3392	projection_math	1492585	e8 7a ad 70 03	call 0x4b9d304
+3392	projection_math	149258A	c5 fa 10 5c 24 70	vmovss xmm3, dword ptr [rsp + 0x70]
+3392	projection_math	1492590	c5 f8 2e f3	vucomiss xmm6, xmm3
+3392	projection_math	1492594	c5 fa 10 0d a4 e3 c9 04	vmovss xmm1, dword ptr [rip + 0x4c9e3a4]
+3392	projection_math	149259C	c5 f2 5e e0	vdivss xmm4, xmm1, xmm0
+3392	projection_math	14925A0	7a 06	jp 0x14925a8
+3392	projection_math	14925A2	75 04	jne 0x14925a8
+3392	projection_math	14925A4	b0 01	mov al, 1
+3392	projection_math	14925A6	eb 02	jmp 0x14925aa
+3392	projection_math	14925A8	32 c0	xor al, al
+3392	projection_math	14925AA	33 c9	xor ecx, ecx
+3392	projection_math	14925AC	48 c7 43 2c 00 00 80 3f	mov qword ptr [rbx + 0x2c], 0x3f800000
+3392	projection_math	14925B4	48 89 4b 04	mov qword ptr [rbx + 4], rcx
+3392	projection_math	14925B8	48 89 4b 0c	mov qword ptr [rbx + 0xc], rcx
+3392	projection_math	14925BC	48 89 4b 18	mov qword ptr [rbx + 0x18], rcx
+3392	projection_math	14925C0	48 89 4b 20	mov qword ptr [rbx + 0x20], rcx
+3392	projection_math	14925C4	89 4b 34	mov dword ptr [rbx + 0x34], ecx
+3392	projection_math	14925C7	89 4b 3c	mov dword ptr [rbx + 0x3c], ecx
+3392	projection_math	14925CA	c5 da 59 c7	vmulss xmm0, xmm4, xmm7
+3392	projection_math	14925CE	c5 fa 11 03	vmovss dword ptr [rbx], xmm0
+3392	projection_math	14925D2	c5 fa 11 63 14	vmovss dword ptr [rbx + 0x14], xmm4
+3392	projection_math	14925D7	c5 ca 5c d3	vsubss xmm2, xmm6, xmm3
+3392	projection_math	14925DB	84 c0	test al, al
+3392	projection_math	14925DD	74 20	je 0x14925ff
+3392	projection_math	14925DF	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3392	projection_math	14925E3	c5 fa 11 43 28	vmovss dword ptr [rbx + 0x28], xmm0
+3392	projection_math	14925E8	c5 fa 11 73 38	vmovss dword ptr [rbx + 0x38], xmm6
+3392	projection_math	14925ED	c5 f8 28 74 24 30	vmovaps xmm6, xmmword ptr [rsp + 0x30]
+3392	projection_math	14925F3	c5 f8 28 7c 24 20	vmovaps xmm7, xmmword ptr [rsp + 0x20]
+3392	projection_math	14925F9	48 83 c4 40	add rsp, 0x40
+3392	projection_math	14925FD	5b	pop rbx
+3392	projection_math	14925FE	c3	ret 
+3392	projection_math	14925FF	c5 f8 28 7c 24 20	vmovaps xmm7, xmmword ptr [rsp + 0x20]
+3392	projection_math	1492605	c5 ca 5e c2	vdivss xmm0, xmm6, xmm2
+3392	projection_math	1492609	c5 fa 11 43 28	vmovss dword ptr [rbx + 0x28], xmm0
+3392	projection_math	149260E	c5 c8 57 05 4a 10 ca 04	vxorps xmm0, xmm6, xmmword ptr [rip + 0x4ca104a]
+3392	projection_math	1492616	c5 f8 28 74 24 30	vmovaps xmm6, xmmword ptr [rsp + 0x30]
+3392	projection_math	149261C	c5 fa 59 cb	vmulss xmm1, xmm0, xmm3
+3392	projection_math	1492620	c5 f2 5e d2	vdivss xmm2, xmm1, xmm2
+3392	projection_math	1492624	c5 fa 11 53 38	vmovss dword ptr [rbx + 0x38], xmm2
+3392	projection_math	1492629	48 83 c4 40	add rsp, 0x40
+3392	projection_math	149262D	5b	pop rbx
+3392	projection_math	149262E	c3	ret 
+3392	distance_body	1388E20	40 53	push rbx
+3392	distance_body	1388E22	48 83 ec 20	sub rsp, 0x20
+3392	distance_body	1388E26	c5 fa 10 81 fc 01 00 00	vmovss xmm0, dword ptr [rcx + 0x1fc]
+3392	distance_body	1388E2E	c5 fa 10 0d 02 14 d8 05	vmovss xmm1, dword ptr [rip + 0x5d81402]
+3392	distance_body	1388E36	c5 f8 2f c1	vcomiss xmm0, xmm1
+3392	distance_body	1388E3A	48 8b d9	mov rbx, rcx
+3392	distance_body	1388E3D	76 15	jbe 0x1388e54
+3392	distance_body	1388E3F	8b 81 f4 01 00 00	mov eax, dword ptr [rcx + 0x1f4]
+3392	distance_body	1388E45	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3392	distance_body	1388E49	c4 e1 fa 2a c0	vcvtsi2ss xmm0, xmm0, rax
+3392	distance_body	1388E4E	48 83 c4 20	add rsp, 0x20
+3392	distance_body	1388E52	5b	pop rbx
+3392	distance_body	1388E53	c3	ret 
+3392	distance_body	1388E54	c5 fa 5e c1	vdivss xmm0, xmm0, xmm1
+3392	distance_body	1388E58	c5 fa 5d 15 e0 7a da 04	vminss xmm2, xmm0, dword ptr [rip + 0x4da7ae0]
+3392	distance_body	1388E60	c5 f0 57 c9	vxorps xmm1, xmm1, xmm1
+3392	distance_body	1388E64	c5 f2 5f ca	vmaxss xmm1, xmm1, xmm2
+3392	distance_body	1388E68	b1 05	mov cl, 5
+3392	distance_body	1388E6A	e8 b1 66 17 00	call 0x14ff520
+3392	distance_body	1388E6F	8b 83 f4 01 00 00	mov eax, dword ptr [rbx + 0x1f4]
+3392	distance_body	1388E75	c5 f0 57 c9	vxorps xmm1, xmm1, xmm1
+3392	distance_body	1388E79	c4 e1 f2 2a c8	vcvtsi2ss xmm1, xmm1, rax
+3392	distance_body	1388E7E	c5 f2 5c 93 f8 01 00 00	vsubss xmm2, xmm1, dword ptr [rbx + 0x1f8]
+3392	distance_body	1388E86	c5 fa 59 c2	vmulss xmm0, xmm0, xmm2
+3392	distance_body	1388E8A	c5 fa 58 83 f8 01 00 00	vaddss xmm0, xmm0, dword ptr [rbx + 0x1f8]
+3392	distance_body	1388E92	48 83 c4 20	add rsp, 0x20
+3392	distance_body	1388E96	5b	pop rbx
+3392	distance_body	1388E97	c3	ret 
+3392	distance_script_caller	1389B05	48 8b 88 40 03 00 00	mov rcx, qword ptr [rax + 0x340]
+3392	distance_script_caller	1389B0C	e8 0f f3 ff ff	call 0x1388e20
+3392	distance_script_caller	1389B11	c5 f8 28 d0	vmovaps xmm2, xmm0
+3392	distance_script_caller	1389B15	48 8d 55 10	lea rdx, [rbp + 0x10]
+3392	camera_transform_entry	3B88D20	48 89 5c 24 08	mov qword ptr [rsp + 8], rbx
+3392	camera_transform_entry	3B88D25	57	push rdi
+3392	camera_transform_entry	3B88D26	48 81 ec b0 00 00 00	sub rsp, 0xb0
+3392	camera_transform_entry	3B88D2D	48 8b 81 e8 00 00 00	mov rax, qword ptr [rcx + 0xe8]
+3392	camera_transform_entry	3B88D34	48 8b fa	mov rdi, rdx
+3392	camera_transform_entry	3B88D37	48 8b d9	mov rbx, rcx
+3392	camera_transform_entry	3B88D3A	48 85 c0	test rax, rax
+3392	camera_transform_entry	3B88D3D	0f 84 0e 01 00 00	je 0x3b88e51
+3392	camera_transform_entry	3B88D43	48 8b 40 08	mov rax, qword ptr [rax + 8]
+3392	camera_transform_entry	3B88D47	48 85 c0	test rax, rax
+3392	camera_transform_entry	3B88D4A	0f 84 01 01 00 00	je 0x3b88e51
+3392	camera_transform_entry	3B88D50	80 78 15 00	cmp byte ptr [rax + 0x15], 0
+3392	camera_transform_entry	3B88D54	0f 85 f7 00 00 00	jne 0x3b88e51
+3392	camera_to_scene	3B88E13	48 8b 83 e8 00 00 00	mov rax, qword ptr [rbx + 0xe8]
+3392	camera_to_scene	3B88E1A	41 b1 01	mov r9b, 1
+3392	camera_to_scene	3B88E1D	89 54 24 78	mov dword ptr [rsp + 0x78], edx
+3392	camera_to_scene	3B88E21	45 0f b6 c1	movzx r8d, r9b
+3392	camera_to_scene	3B88E25	c5 fc 11 44 24 50	vmovups ymmword ptr [rsp + 0x50], ymm0
+3392	camera_to_scene	3B88E2B	c5 fb 11 4c 24 70	vmovsd qword ptr [rsp + 0x70], xmm1
+3392	camera_to_scene	3B88E31	48 8b 50 08	mov rdx, qword ptr [rax + 8]
+3392	camera_to_scene	3B88E35	33 c0	xor eax, eax
+3392	camera_to_scene	3B88E37	48 85 d2	test rdx, rdx
+3392	camera_to_scene	3B88E3A	48 8d 4a d8	lea rcx, [rdx - 0x28]
+3392	camera_to_scene	3B88E3E	48 0f 44 c8	cmove rcx, rax
+3392	camera_to_scene	3B88E42	48 8d 54 24 50	lea rdx, [rsp + 0x50]
+3392	camera_to_scene	3B88E47	c5 f8 77	vzeroupper 
+3392	camera_to_scene	3B88E4A	e8 31 36 d7 fe	call 0x28fc480
+3392	camera_to_scene	3B88E4F	eb 19	jmp 0x3b88e6a
+3392	scene_setter_entry	28FC480	48 8b c4	mov rax, rsp
+3392	scene_setter_entry	28FC483	48 89 58 08	mov qword ptr [rax + 8], rbx
+3392	scene_setter_entry	28FC487	48 89 68 10	mov qword ptr [rax + 0x10], rbp
+3392	scene_setter_entry	28FC48B	48 89 70 18	mov qword ptr [rax + 0x18], rsi
+3392	scene_setter_entry	28FC48F	57	push rdi
+3392	scene_setter_entry	28FC490	48 81 ec e0 00 00 00	sub rsp, 0xe0
+3392	scene_setter_entry	28FC497	c5 f8 29 70 e8	vmovaps xmmword ptr [rax - 0x18], xmm6
+3392	scene_setter_entry	28FC49C	c5 f8 29 78 d8	vmovaps xmmword ptr [rax - 0x28], xmm7
+3392	scene_setter_entry	28FC4A1	c5 78 29 40 c8	vmovaps xmmword ptr [rax - 0x38], xmm8
+3392	scene_setter_entry	28FC4A6	41 0f b6 e8	movzx ebp, r8b
+3392	scene_setter_entry	28FC4AA	48 8b da	mov rbx, rdx
+3392	scene_setter_entry	28FC4AD	4c 8b c2	mov r8, rdx
+3392	scene_setter_entry	28FC4B0	41 0f b6 f1	movzx esi, r9b
+3392	scene_setter_entry	28FC4B4	c5 78 29 48 b8	vmovaps xmmword ptr [rax - 0x48], xmm9
+3392	scene_setter_entry	28FC4B9	48 8d 54 24 30	lea rdx, [rsp + 0x30]
+3392	scene_setter_entry	28FC4BE	48 8b f9	mov rdi, rcx
+3392	scene_setter_entry	28FC4C1	c5 78 29 50 a8	vmovaps xmmword ptr [rax - 0x58], xmm10
+3392	scene_setter_entry	28FC4C6	e8 55 f4 ff ff	call 0x28fb920
+3392	scene_setter_entry	28FC4CB	c5 fa 10 74 24 40	vmovss xmm6, dword ptr [rsp + 0x40]
+3392	scene_setter_entry	28FC4D1	c5 fa 10 7c 24 3c	vmovss xmm7, dword ptr [rsp + 0x3c]
+3392	scene_setter_entry	28FC4D7	c5 7a 10 44 24 44	vmovss xmm8, dword ptr [rsp + 0x44]
+3392	scene_setter_entry	28FC4DD	c5 7a 10 4c 24 48	vmovss xmm9, dword ptr [rsp + 0x48]
+3392	scene_setter_entry	28FC4E3	c5 7a 10 15 55 44 83 03	vmovss xmm10, dword ptr [rip + 0x3834455]
+3392	scene_setter_entry	28FC4EB	c5 ca 59 ce	vmulss xmm1, xmm6, xmm6
+3392	scene_setter_entry	28FC4EF	c5 c2 59 c7	vmulss xmm0, xmm7, xmm7
+3392	scene_setter_entry	28FC4F3	c5 f2 58 d0	vaddss xmm2, xmm1, xmm0
+3392	scene_setter_entry	28FC4F7	c4 c1 3a 59 c8	vmulss xmm1, xmm8, xmm8
+3392	scene_setter_entry	28FC4FC	c5 ea 58 d9	vaddss xmm3, xmm2, xmm1
+3392	scene_setter_entry	28FC500	c4 c1 32 59 c1	vmulss xmm0, xmm9, xmm9
+3392	scene_setter_entry	28FC505	c5 e2 58 c8	vaddss xmm1, xmm3, xmm0
+3392	PhotoCamera_world_getter	3B88E80	40 53	push rbx
+3392	PhotoCamera_world_getter	3B88E82	48 83 ec 50	sub rsp, 0x50
+3392	PhotoCamera_world_getter	3B88E86	48 8b da	mov rbx, rdx
+3392	PhotoCamera_world_getter	3B88E89	48 8d 54 24 20	lea rdx, [rsp + 0x20]
+3392	PhotoCamera_world_getter	3B88E8E	e8 5d 00 00 00	call 0x3b88ef0
+3392	PhotoCamera_world_getter	3B88E93	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3392	PhotoCamera_world_getter	3B88E97	0f bf 48 28	movsx ecx, word ptr [rax + 0x28]
+3392	PhotoCamera_world_getter	3B88E9B	c5 fa 2a c1	vcvtsi2ss xmm0, xmm0, ecx
+3392	PhotoCamera_world_getter	3B88E9F	c5 fa 59 05 19 81 5a 02	vmulss xmm0, xmm0, dword ptr [rip + 0x25a8119]
+3392	PhotoCamera_world_getter	3B88EA7	c5 fa 58 48 1c	vaddss xmm1, xmm0, dword ptr [rax + 0x1c]
+3392	PhotoCamera_world_getter	3B88EAC	0f bf 48 2a	movsx ecx, word ptr [rax + 0x2a]
+3392	PhotoCamera_world_getter	3B88EB0	c5 fa 11 0b	vmovss dword ptr [rbx], xmm1
+3392	PhotoCamera_world_getter	3B88EB4	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3392	PhotoCamera_world_getter	3B88EB8	c5 fa 58 40 20	vaddss xmm0, xmm0, dword ptr [rax + 0x20]
+3392	PhotoCamera_world_getter	3B88EBD	c5 f0 57 c9	vxorps xmm1, xmm1, xmm1
+3392	PhotoCamera_world_getter	3B88EC1	c5 f2 2a c9	vcvtsi2ss xmm1, xmm1, ecx
+3392	PhotoCamera_world_getter	3B88EC5	c5 fa 11 43 04	vmovss dword ptr [rbx + 4], xmm0
+3392	PhotoCamera_world_getter	3B88ECA	c5 f2 59 05 ee 80 5a 02	vmulss xmm0, xmm1, dword ptr [rip + 0x25a80ee]
+3392	PhotoCamera_world_getter	3B88ED2	c5 fa 58 50 24	vaddss xmm2, xmm0, dword ptr [rax + 0x24]
+3392	PhotoCamera_world_getter	3B88ED7	c5 fa 11 53 08	vmovss dword ptr [rbx + 8], xmm2
+3392	PhotoCamera_world_getter	3B88EDC	48 8b c3	mov rax, rbx
+3392	PhotoCamera_world_getter	3B88EDF	48 83 c4 50	add rsp, 0x50
+3392	PhotoCamera_world_getter	3B88EE3	5b	pop rbx
+3392	PhotoCamera_world_getter	3B88EE4	c3	ret 
+3392	PhotoCamera_world_getter	3B88EE5	cc	int3 
+3392	PhotoCamera_world_getter	3B88EE6	cc	int3 
+3392	PhotoCamera_world_getter	3B88EE7	cc	int3 
+3392	FreeCamCamera_world_getter	3B88E80	40 53	push rbx
+3392	FreeCamCamera_world_getter	3B88E82	48 83 ec 50	sub rsp, 0x50
+3392	FreeCamCamera_world_getter	3B88E86	48 8b da	mov rbx, rdx
+3392	FreeCamCamera_world_getter	3B88E89	48 8d 54 24 20	lea rdx, [rsp + 0x20]
+3392	FreeCamCamera_world_getter	3B88E8E	e8 5d 00 00 00	call 0x3b88ef0
+3392	FreeCamCamera_world_getter	3B88E93	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3392	FreeCamCamera_world_getter	3B88E97	0f bf 48 28	movsx ecx, word ptr [rax + 0x28]
+3392	FreeCamCamera_world_getter	3B88E9B	c5 fa 2a c1	vcvtsi2ss xmm0, xmm0, ecx
+3392	FreeCamCamera_world_getter	3B88E9F	c5 fa 59 05 19 81 5a 02	vmulss xmm0, xmm0, dword ptr [rip + 0x25a8119]
+3392	FreeCamCamera_world_getter	3B88EA7	c5 fa 58 48 1c	vaddss xmm1, xmm0, dword ptr [rax + 0x1c]
+3392	FreeCamCamera_world_getter	3B88EAC	0f bf 48 2a	movsx ecx, word ptr [rax + 0x2a]
+3392	FreeCamCamera_world_getter	3B88EB0	c5 fa 11 0b	vmovss dword ptr [rbx], xmm1
+3392	FreeCamCamera_world_getter	3B88EB4	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3392	FreeCamCamera_world_getter	3B88EB8	c5 fa 58 40 20	vaddss xmm0, xmm0, dword ptr [rax + 0x20]
+3392	FreeCamCamera_world_getter	3B88EBD	c5 f0 57 c9	vxorps xmm1, xmm1, xmm1
+3392	FreeCamCamera_world_getter	3B88EC1	c5 f2 2a c9	vcvtsi2ss xmm1, xmm1, ecx
+3392	FreeCamCamera_world_getter	3B88EC5	c5 fa 11 43 04	vmovss dword ptr [rbx + 4], xmm0
+3392	FreeCamCamera_world_getter	3B88ECA	c5 f2 59 05 ee 80 5a 02	vmulss xmm0, xmm1, dword ptr [rip + 0x25a80ee]
+3392	FreeCamCamera_world_getter	3B88ED2	c5 fa 58 50 24	vaddss xmm2, xmm0, dword ptr [rax + 0x24]
+3392	FreeCamCamera_world_getter	3B88ED7	c5 fa 11 53 08	vmovss dword ptr [rbx + 8], xmm2
+3392	FreeCamCamera_world_getter	3B88EDC	48 8b c3	mov rax, rbx
+3392	FreeCamCamera_world_getter	3B88EDF	48 83 c4 50	add rsp, 0x50
+3392	FreeCamCamera_world_getter	3B88EE3	5b	pop rbx
+3392	FreeCamCamera_world_getter	3B88EE4	c3	ret 
+3392	FreeCamCamera_world_getter	3B88EE5	cc	int3 
+3392	FreeCamCamera_world_getter	3B88EE6	cc	int3 
+3392	FreeCamCamera_world_getter	3B88EE7	cc	int3 
+3392	viewupdate_compose_call	3BBFA7A	c5 f8 11 5d a0	vmovups xmmword ptr [rbp - 0x60], xmm3
+3392	viewupdate_compose_call	3BBFA7F	c5 f8 11 55 b0	vmovups xmmword ptr [rbp - 0x50], xmm2
+3392	viewupdate_compose_call	3BBFA84	c5 f8 11 4d c0	vmovups xmmword ptr [rbp - 0x40], xmm1
+3392	viewupdate_compose_call	3BBFA89	c5 f8 11 45 d0	vmovups xmmword ptr [rbp - 0x30], xmm0
+3392	viewupdate_compose_call	3BBFA8E	e8 ed 01 00 00	call 0x3bbfc80
+3392	viewupdate_compose_call	3BBFA93	40 38 3d ee f2 5c 03	cmp byte ptr [rip + 0x35cf2ee], dil
+3392	viewupdate_compose_call	3BBFA9A	74 24	je 0x3bbfac0
+3392	viewupdate_compose_call	3BBFA9C	40 38 3d 35 f3 5c 03	cmp byte ptr [rip + 0x35cf335], dil
+3392	viewupdate_compose_call	3BBFAA3	75 1b	jne 0x3bbfac0
+3392	player_after_apply	D56692	c4 c1 78 28 cc	vmovaps xmm1, xmm12
+3392	player_after_apply	D56697	48 8b cf	mov rcx, rdi
+3392	player_after_apply	D5669A	e8 61 f4 ff ff	call 0xd55b00
+3392	player_after_apply	D5669F	90	nop 
+3392	player_after_apply	D566A0	4c 89 74 24 50	mov qword ptr [rsp + 0x50], r14
+3392	player_after_apply	D566A5	48 8d 4c 24 50	lea rcx, [rsp + 0x50]
+3446	direction_signature	3BC24BB	c5 7a 11 89 d4 00 00 00	vmovss dword ptr [rcx + 0xd4], xmm9
+3446	direction_signature	3BC24C3	c5 7a 11 91 d8 00 00 00	vmovss dword ptr [rcx + 0xd8], xmm10
+3446	direction_signature	3BC24CB	c5 7a 11 99 dc 00 00 00	vmovss dword ptr [rcx + 0xdc], xmm11
+3446	renderer_vtable_signature	3E1B52A	48 8d 05 df 46 2c 02	lea rax, [rip + 0x22c46df]
+3446	renderer_vtable_signature	3E1B531	48 89 07	mov qword ptr [rdi], rax
+3446	renderer_vtable_signature	3E1B534	49 8b 46 20	mov rax, qword ptr [r14 + 0x20]
+3446	renderer_vtable_signature	3E1B538	48 89 87 b8 02 00 00	mov qword ptr [rdi + 0x2b8], rax
+3446	compose_signature	3BC298A	c5 f8 11 5d a0	vmovups xmmword ptr [rbp - 0x60], xmm3
+3446	compose_signature	3BC298F	c5 f8 11 55 b0	vmovups xmmword ptr [rbp - 0x50], xmm2
+3446	compose_signature	3BC2994	c5 f8 11 4d c0	vmovups xmmword ptr [rbp - 0x40], xmm1
+3446	compose_signature	3BC2999	c5 f8 11 45 d0	vmovups xmmword ptr [rbp - 0x30], xmm0
+3446	compose_signature	3BC299E	e8 ed 01 00 00	call 0x3bc2b90
+3446	fov_read_signature	3BC3CED	c5 fa 10 83 9c 00 00 00	vmovss xmm0, dword ptr [rbx + 0x9c]
+3446	fov_read_signature	3BC3CF5	c5 78 2f f0	vcomiss xmm14, xmm0
+3446	fov_read_signature	3BC3CF9	72 0a	jb 0x3bc3d05
+3446	fov_read_signature	3BC3CFB	c5 fa 10 25 31 09 57 02	vmovss xmm4, dword ptr [rip + 0x2570931]
+3446	fov_read_signature	3BC3D03	eb 08	jmp 0x3bc3d0d
+3446	distance_signature	138A9E0	40 53	push rbx
+3446	distance_signature	138A9E2	48 83 ec 20	sub rsp, 0x20
+3446	distance_signature	138A9E6	c5 fa 10 81 fc 01 00 00	vmovss xmm0, dword ptr [rcx + 0x1fc]
+3446	distance_signature	138A9EE	c5 fa 10 0d 62 46 d8 05	vmovss xmm1, dword ptr [rip + 0x5d84662]
+3446	distance_signature	138A9F6	c5 f8 2f c1	vcomiss xmm0, xmm1
+3446	distance_signature	138A9FA	48 8b d9	mov rbx, rcx
+3446	camera_transform_signature	3B8BC30	48 89 5c 24 08	mov qword ptr [rsp + 8], rbx
+3446	camera_transform_signature	3B8BC35	57	push rdi
+3446	camera_transform_signature	3B8BC36	48 81 ec b0 00 00 00	sub rsp, 0xb0
+3446	camera_transform_signature	3B8BC3D	48 8b 81 e8 00 00 00	mov rax, qword ptr [rcx + 0xe8]
+3446	camera_transform_signature	3B8BC44	48 8b fa	mov rdi, rdx
+3446	camera_transform_signature	3B8BC47	48 8b d9	mov rbx, rcx
+3446	pose_signature	3BC23B0	48 81 ec 88 00 00 00	sub rsp, 0x88
+3446	pose_signature	3BC23B7	c5 fc 10 02	vmovups ymm0, ymmword ptr [rdx]
+3446	pose_signature	3BC23BB	c5 fc 11 41 48	vmovups ymmword ptr [rcx + 0x48], ymm0
+3446	pose_signature	3BC23C0	c5 fc 10 4a 20	vmovups ymm1, ymmword ptr [rdx + 0x20]
+3446	pose_signature	3BC23C5	c5 fa 10 2d 53 53 57 02	vmovss xmm5, dword ptr [rip + 0x2575353]
+3446	existing_1_0	3AFCE9	80 b8 79 01 00 00 00	cmp byte ptr [rax + 0x179], 0
+3446	existing_1_0	3AFCF0	75 35	jne 0x3afd27
+3446	existing_1_0	3AFCF2	48 8b 05 47 1d e0 06	mov rax, qword ptr [rip + 0x6e01d47]
+3446	existing_1_0	3AFCF9	48 8b 88 d8 00 00 00	mov rcx, qword ptr [rax + 0xd8]
+3446	existing_1_1	3AAA30	48 89 5c 24 08	mov qword ptr [rsp + 8], rbx
+3446	existing_1_1	3AAA35	48 89 6c 24 10	mov qword ptr [rsp + 0x10], rbp
+3446	existing_1_1	3AAA3A	48 89 74 24 18	mov qword ptr [rsp + 0x18], rsi
+3446	existing_1_1	3AAA3F	57	push rdi
+3446	existing_1_1	3AAA40	48 83 ec 50	sub rsp, 0x50
+3446	existing_1_1	3AAA44	33 ed	xor ebp, ebp
+3446	existing_193_0	3EAD68	48 8b 0d d1 6c dc 06	mov rcx, qword ptr [rip + 0x6dc6cd1]
+3446	existing_193_0	3EAD6F	48 8b 49 30	mov rcx, qword ptr [rcx + 0x30]
+3446	existing_193_0	3EAD73	e8 38 1d 5b 00	call 0x99cab0
+3446	existing_193_0	3EAD78	90	nop 
+3446	existing_193_0	3EAD79	41 be 01 00 00 00	mov r14d, 1
+3446	existing_194_0	3EAD68	48 8b 0d d1 6c dc 06	mov rcx, qword ptr [rip + 0x6dc6cd1]
+3446	existing_194_0	3EAD6F	48 8b 49 30	mov rcx, qword ptr [rcx + 0x30]
+3446	existing_194_0	3EAD73	e8 38 1d 5b 00	call 0x99cab0
+3446	existing_194_0	3EAD78	90	nop 
+3446	existing_194_0	3EAD79	41 be 01 00 00 00	mov r14d, 1
+3446	existing_186_0	D56F52	c4 c1 78 28 cc	vmovaps xmm1, xmm12
+3446	existing_186_0	D56F57	48 8b cf	mov rcx, rdi
+3446	existing_186_0	D56F5A	e8 61 f4 ff ff	call 0xd563c0
+3446	existing_186_0	D56F5F	90	nop 
+3446	existing_186_0	D56F60	4c 89 74 24 50	mov qword ptr [rsp + 0x50], r14
+3446	existing_186_0	D56F65	48 8d 4c 24 50	lea rcx, [rsp + 0x50]
+3446	existing_512_0	2FB8997	48 8b 05 0a 55 11 04	mov rax, qword ptr [rip + 0x411550a]
+3446	existing_512_0	2FB899E	c5 fb 10 b0 c8 00 00 00	vmovsd xmm6, qword ptr [rax + 0xc8]
+3446	existing_512_0	2FB89A6	8b 98 d0 00 00 00	mov ebx, dword ptr [rax + 0xd0]
+3446	existing_512_0	2FB89AC	48 8b ce	mov rcx, rsi
+3446	existing_513_0	3BC24A4	c4 c1 7b 10 00	vmovsd xmm0, qword ptr [r8]
+3446	existing_513_0	3BC24A9	c5 fb 11 81 c8 00 00 00	vmovsd qword ptr [rcx + 0xc8], xmm0
+3446	existing_513_0	3BC24B1	41 8b 40 08	mov eax, dword ptr [r8 + 8]
+3446	existing_513_0	3BC24B5	89 81 d0 00 00 00	mov dword ptr [rcx + 0xd0], eax
+3446	existing_514_0	3BC29D0	48 8b 83 a0 02 00 00	mov rax, qword ptr [rbx + 0x2a0]
+3446	existing_514_0	3BC29D7	48 8d 54 24 60	lea rdx, [rsp + 0x60]
+3446	existing_514_0	3BC29DC	48 85 c0	test rax, rax
+3446	existing_514_0	3BC29DF	48 8d 48 d8	lea rcx, [rax - 0x28]
+3446	existing_514_0	3BC29E3	48 0f 44 cf	cmove rcx, rdi
+3446	pose_basis_sources	3BC2430	c5 7a 10 4a 08	vmovss xmm9, dword ptr [rdx + 8]
+3446	pose_basis_sources	3BC2435	c5 7a 10 52 18	vmovss xmm10, dword ptr [rdx + 0x18]
+3446	pose_basis_sources	3BC243A	c5 7a 10 5a 28	vmovss xmm11, dword ptr [rdx + 0x28]
+3446	pose_cache_stores	3BC24A4	c4 c1 7b 10 00	vmovsd xmm0, qword ptr [r8]
+3446	pose_cache_stores	3BC24A9	c5 fb 11 81 c8 00 00 00	vmovsd qword ptr [rcx + 0xc8], xmm0
+3446	pose_cache_stores	3BC24B1	41 8b 40 08	mov eax, dword ptr [r8 + 8]
+3446	pose_cache_stores	3BC24B5	89 81 d0 00 00 00	mov dword ptr [rcx + 0xd0], eax
+3446	pose_cache_stores	3BC24BB	c5 7a 11 89 d4 00 00 00	vmovss dword ptr [rcx + 0xd4], xmm9
+3446	pose_cache_stores	3BC24C3	c5 7a 11 91 d8 00 00 00	vmovss dword ptr [rcx + 0xd8], xmm10
+3446	pose_cache_stores	3BC24CB	c5 7a 11 99 dc 00 00 00	vmovss dword ptr [rcx + 0xdc], xmm11
+3446	vtable_slot_8	60DFC18	90 3f bc 43 01 00 00 00	absolute function pointer
+3446	vtable_slot_10	60DFC20	30 8f e2 43 01 00 00 00	absolute function pointer
+3446	vtable_slot_50	60DFC60	80 25 bc 43 01 00 00 00	absolute function pointer
+3446	vtable_slot_58	60DFC68	90 bb e2 43 01 00 00 00	absolute function pointer
+3446	frame_block_writer	3E2BBC9	48 8b 81 30 04 00 00	mov rax, qword ptr [rcx + 0x430]
+3446	frame_block_writer	3E2BBD0	c5 fa 10 05 28 8e 30 02	vmovss xmm0, dword ptr [rip + 0x2308e28]
+3446	frame_block_writer	3E2BBD8	c5 fa 11 90 60 08 00 00	vmovss dword ptr [rax + 0x860], xmm2
+3446	frame_block_writer	3E2BBE0	48 8b 81 30 04 00 00	mov rax, qword ptr [rcx + 0x430]
+3446	frame_block_writer	3E2BBE7	c7 80 64 08 00 00 00 00 00 00	mov dword ptr [rax + 0x864], 0
+3446	vtable_slot_270	60DFE80	b0 23 bc 43 01 00 00 00	absolute function pointer
+3446	compose_entry	3BC2B90	48 8b c4	mov rax, rsp
+3446	compose_entry	3BC2B93	4c 89 40 18	mov qword ptr [rax + 0x18], r8
+3446	compose_entry	3BC2B97	48 89 50 10	mov qword ptr [rax + 0x10], rdx
+3446	compose_entry	3BC2B9B	48 89 48 08	mov qword ptr [rax + 8], rcx
+3446	compose_entry	3BC2B9F	55	push rbp
+3446	compose_entry	3BC2BA0	53	push rbx
+3446	compose_entry	3BC2BA1	57	push rdi
+3446	compose_entry	3BC2BA2	41 56	push r14
+3446	compose_entry	3BC2BA4	48 8d a8 b8 fd ff ff	lea rbp, [rax - 0x248]
+3446	compose_entry	3BC2BAB	48 81 ec 28 03 00 00	sub rsp, 0x328
+3446	compose_entry	3BC2BB2	4c 8b f2	mov r14, rdx
+3446	compose_entry	3BC2BB5	49 8b d9	mov rbx, r9
+3446	compose_entry	3BC2BB8	8b 91 c0 01 00 00	mov edx, dword ptr [rcx + 0x1c0]
+3446	compose_entry	3BC2BBE	49 8b f8	mov rdi, r8
+3446	compose_entry	3BC2BC1	89 54 24 60	mov dword ptr [rsp + 0x60], edx
+3446	compose_entry	3BC2BC5	85 d2	test edx, edx
+3446	compose_entry	3BC2BC7	0f 84 47 12 00 00	je 0x3bc3e14
+3446	fov_copy	3BC2DEB	b8 9c 00 00 00	mov eax, 0x9c
+3446	fov_copy	3BC2DF0	48 0f 44 c8	cmove rcx, rax
+3446	fov_copy	3BC2DF4	8b 01	mov eax, dword ptr [rcx]
+3446	fov_copy	3BC2DF6	89 83 9c 00 00 00	mov dword ptr [rbx + 0x9c], eax
+3446	fov_copy	3BC2DFC	48 8b 07	mov rax, qword ptr [rdi]
+3446	fov_copy	3BC2DFF	48 85 c0	test rax, rax
+3446	fov_copy	3BC2E02	48 8d 88 8c 00 00 00	lea rcx, [rax + 0x8c]
+3446	fov_blend	3BC341A	c5 ea 58 db	vaddss xmm3, xmm2, xmm3
+3446	fov_blend	3BC341E	c5 fa 11 9b 9c 00 00 00	vmovss dword ptr [rbx + 0x9c], xmm3
+3446	fov_blend	3BC3426	48 8b 0f	mov rcx, qword ptr [rdi]
+3446	fov_blend	3BC3429	c5 fa 10 9b b4 00 00 00	vmovss xmm3, dword ptr [rbx + 0xb4]
+3446	fov_blend	3BC3431	48 85 c9	test rcx, rcx
+3446	fov_perspective_read	3BC3CED	c5 fa 10 83 9c 00 00 00	vmovss xmm0, dword ptr [rbx + 0x9c]
+3446	fov_perspective_read	3BC3CF5	c5 78 2f f0	vcomiss xmm14, xmm0
+3446	fov_perspective_read	3BC3CF9	72 0a	jb 0x3bc3d05
+3446	fov_perspective_read	3BC3CFB	c5 fa 10 25 31 09 57 02	vmovss xmm4, dword ptr [rip + 0x2570931]
+3446	fov_perspective_read	3BC3D03	eb 08	jmp 0x3bc3d0d
+3446	fov_perspective_read	3BC3D05	c5 fa 59 25 27 09 57 02	vmulss xmm4, xmm0, dword ptr [rip + 0x2570927]
+3446	fov_perspective_read	3BC3D0D	c5 fa 10 9b b4 00 00 00	vmovss xmm3, dword ptr [rbx + 0xb4]
+3446	fov_perspective_read	3BC3D15	c5 f0 57 c9	vxorps xmm1, xmm1, xmm1
+3446	fov_perspective_read	3BC3D19	c5 f2 2a 8b 80 00 00 00	vcvtsi2ss xmm1, xmm1, dword ptr [rbx + 0x80]
+3446	fov_perspective_read	3BC3D21	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3446	fov_perspective_read	3BC3D25	c5 fa 2a 43 7c	vcvtsi2ss xmm0, xmm0, dword ptr [rbx + 0x7c]
+3446	fov_perspective_read	3BC3D2A	c5 f2 5e d0	vdivss xmm2, xmm1, xmm0
+3446	fov_perspective_read	3BC3D2E	c5 da 5f 0d fe 08 57 02	vmaxss xmm1, xmm4, dword ptr [rip + 0x25708fe]
+3446	fov_perspective_read	3BC3D36	c5 fa 11 5c 24 20	vmovss dword ptr [rsp + 0x20], xmm3
+3446	fov_perspective_read	3BC3D3C	48 8b cf	mov rcx, rdi
+3446	fov_perspective_read	3BC3D3F	c5 f8 77	vzeroupper 
+3446	fov_perspective_read	3BC3D42	e8 59 04 8d fd	call 0x14941a0
+3446	fov_perspective_read	3BC3D47	e9 97 00 00 00	jmp 0x3bc3de3
+3446	projection_math	14941A0	40 53	push rbx
+3446	projection_math	14941A2	48 83 ec 40	sub rsp, 0x40
+3446	projection_math	14941A6	c5 f2 59 05 ca 06 ca 04	vmulss xmm0, xmm1, dword ptr [rip + 0x4ca06ca]
+3446	projection_math	14941AE	c5 f8 29 74 24 30	vmovaps xmmword ptr [rsp + 0x30], xmm6
+3446	projection_math	14941B4	c5 f8 29 7c 24 20	vmovaps xmmword ptr [rsp + 0x20], xmm7
+3446	projection_math	14941BA	c5 f8 28 fa	vmovaps xmm7, xmm2
+3446	projection_math	14941BE	c5 f8 28 f3	vmovaps xmm6, xmm3
+3446	projection_math	14941C2	48 8b d9	mov rbx, rcx
+3446	projection_math	14941C5	e8 fa c3 70 03	call 0x4ba05c4
+3446	projection_math	14941CA	c5 fa 10 5c 24 70	vmovss xmm3, dword ptr [rsp + 0x70]
+3446	projection_math	14941D0	c5 f8 2e f3	vucomiss xmm6, xmm3
+3446	projection_math	14941D4	c5 fa 10 0d 24 08 ca 04	vmovss xmm1, dword ptr [rip + 0x4ca0824]
+3446	projection_math	14941DC	c5 f2 5e e0	vdivss xmm4, xmm1, xmm0
+3446	projection_math	14941E0	7a 06	jp 0x14941e8
+3446	projection_math	14941E2	75 04	jne 0x14941e8
+3446	projection_math	14941E4	b0 01	mov al, 1
+3446	projection_math	14941E6	eb 02	jmp 0x14941ea
+3446	projection_math	14941E8	32 c0	xor al, al
+3446	projection_math	14941EA	33 c9	xor ecx, ecx
+3446	projection_math	14941EC	48 c7 43 2c 00 00 80 3f	mov qword ptr [rbx + 0x2c], 0x3f800000
+3446	projection_math	14941F4	48 89 4b 04	mov qword ptr [rbx + 4], rcx
+3446	projection_math	14941F8	48 89 4b 0c	mov qword ptr [rbx + 0xc], rcx
+3446	projection_math	14941FC	48 89 4b 18	mov qword ptr [rbx + 0x18], rcx
+3446	projection_math	1494200	48 89 4b 20	mov qword ptr [rbx + 0x20], rcx
+3446	projection_math	1494204	89 4b 34	mov dword ptr [rbx + 0x34], ecx
+3446	projection_math	1494207	89 4b 3c	mov dword ptr [rbx + 0x3c], ecx
+3446	projection_math	149420A	c5 da 59 c7	vmulss xmm0, xmm4, xmm7
+3446	projection_math	149420E	c5 fa 11 03	vmovss dword ptr [rbx], xmm0
+3446	projection_math	1494212	c5 fa 11 63 14	vmovss dword ptr [rbx + 0x14], xmm4
+3446	projection_math	1494217	c5 ca 5c d3	vsubss xmm2, xmm6, xmm3
+3446	projection_math	149421B	84 c0	test al, al
+3446	projection_math	149421D	74 20	je 0x149423f
+3446	projection_math	149421F	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3446	projection_math	1494223	c5 fa 11 43 28	vmovss dword ptr [rbx + 0x28], xmm0
+3446	projection_math	1494228	c5 fa 11 73 38	vmovss dword ptr [rbx + 0x38], xmm6
+3446	projection_math	149422D	c5 f8 28 74 24 30	vmovaps xmm6, xmmword ptr [rsp + 0x30]
+3446	projection_math	1494233	c5 f8 28 7c 24 20	vmovaps xmm7, xmmword ptr [rsp + 0x20]
+3446	projection_math	1494239	48 83 c4 40	add rsp, 0x40
+3446	projection_math	149423D	5b	pop rbx
+3446	projection_math	149423E	c3	ret 
+3446	projection_math	149423F	c5 f8 28 7c 24 20	vmovaps xmm7, xmmword ptr [rsp + 0x20]
+3446	projection_math	1494245	c5 ca 5e c2	vdivss xmm0, xmm6, xmm2
+3446	projection_math	1494249	c5 fa 11 43 28	vmovss dword ptr [rbx + 0x28], xmm0
+3446	projection_math	149424E	c5 c8 57 05 ca 34 ca 04	vxorps xmm0, xmm6, xmmword ptr [rip + 0x4ca34ca]
+3446	projection_math	1494256	c5 f8 28 74 24 30	vmovaps xmm6, xmmword ptr [rsp + 0x30]
+3446	projection_math	149425C	c5 fa 59 cb	vmulss xmm1, xmm0, xmm3
+3446	projection_math	1494260	c5 f2 5e d2	vdivss xmm2, xmm1, xmm2
+3446	projection_math	1494264	c5 fa 11 53 38	vmovss dword ptr [rbx + 0x38], xmm2
+3446	projection_math	1494269	48 83 c4 40	add rsp, 0x40
+3446	projection_math	149426D	5b	pop rbx
+3446	projection_math	149426E	c3	ret 
+3446	distance_body	138A9E0	40 53	push rbx
+3446	distance_body	138A9E2	48 83 ec 20	sub rsp, 0x20
+3446	distance_body	138A9E6	c5 fa 10 81 fc 01 00 00	vmovss xmm0, dword ptr [rcx + 0x1fc]
+3446	distance_body	138A9EE	c5 fa 10 0d 62 46 d8 05	vmovss xmm1, dword ptr [rip + 0x5d84662]
+3446	distance_body	138A9F6	c5 f8 2f c1	vcomiss xmm0, xmm1
+3446	distance_body	138A9FA	48 8b d9	mov rbx, rcx
+3446	distance_body	138A9FD	76 15	jbe 0x138aa14
+3446	distance_body	138A9FF	8b 81 f4 01 00 00	mov eax, dword ptr [rcx + 0x1f4]
+3446	distance_body	138AA05	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3446	distance_body	138AA09	c4 e1 fa 2a c0	vcvtsi2ss xmm0, xmm0, rax
+3446	distance_body	138AA0E	48 83 c4 20	add rsp, 0x20
+3446	distance_body	138AA12	5b	pop rbx
+3446	distance_body	138AA13	c3	ret 
+3446	distance_body	138AA14	c5 fa 5e c1	vdivss xmm0, xmm0, xmm1
+3446	distance_body	138AA18	c5 fa 5d 15 e0 9f da 04	vminss xmm2, xmm0, dword ptr [rip + 0x4da9fe0]
+3446	distance_body	138AA20	c5 f0 57 c9	vxorps xmm1, xmm1, xmm1
+3446	distance_body	138AA24	c5 f2 5f ca	vmaxss xmm1, xmm1, xmm2
+3446	distance_body	138AA28	b1 05	mov cl, 5
+3446	distance_body	138AA2A	e8 31 67 17 00	call 0x1501160
+3446	distance_body	138AA2F	8b 83 f4 01 00 00	mov eax, dword ptr [rbx + 0x1f4]
+3446	distance_body	138AA35	c5 f0 57 c9	vxorps xmm1, xmm1, xmm1
+3446	distance_body	138AA39	c4 e1 f2 2a c8	vcvtsi2ss xmm1, xmm1, rax
+3446	distance_body	138AA3E	c5 f2 5c 93 f8 01 00 00	vsubss xmm2, xmm1, dword ptr [rbx + 0x1f8]
+3446	distance_body	138AA46	c5 fa 59 c2	vmulss xmm0, xmm0, xmm2
+3446	distance_body	138AA4A	c5 fa 58 83 f8 01 00 00	vaddss xmm0, xmm0, dword ptr [rbx + 0x1f8]
+3446	distance_body	138AA52	48 83 c4 20	add rsp, 0x20
+3446	distance_body	138AA56	5b	pop rbx
+3446	distance_body	138AA57	c3	ret 
+3446	distance_script_caller	138B6C5	48 8b 88 40 03 00 00	mov rcx, qword ptr [rax + 0x340]
+3446	distance_script_caller	138B6CC	e8 0f f3 ff ff	call 0x138a9e0
+3446	distance_script_caller	138B6D1	c5 f8 28 d0	vmovaps xmm2, xmm0
+3446	distance_script_caller	138B6D5	48 8d 55 10	lea rdx, [rbp + 0x10]
+3446	camera_transform_entry	3B8BC30	48 89 5c 24 08	mov qword ptr [rsp + 8], rbx
+3446	camera_transform_entry	3B8BC35	57	push rdi
+3446	camera_transform_entry	3B8BC36	48 81 ec b0 00 00 00	sub rsp, 0xb0
+3446	camera_transform_entry	3B8BC3D	48 8b 81 e8 00 00 00	mov rax, qword ptr [rcx + 0xe8]
+3446	camera_transform_entry	3B8BC44	48 8b fa	mov rdi, rdx
+3446	camera_transform_entry	3B8BC47	48 8b d9	mov rbx, rcx
+3446	camera_transform_entry	3B8BC4A	48 85 c0	test rax, rax
+3446	camera_transform_entry	3B8BC4D	0f 84 0e 01 00 00	je 0x3b8bd61
+3446	camera_transform_entry	3B8BC53	48 8b 40 08	mov rax, qword ptr [rax + 8]
+3446	camera_transform_entry	3B8BC57	48 85 c0	test rax, rax
+3446	camera_transform_entry	3B8BC5A	0f 84 01 01 00 00	je 0x3b8bd61
+3446	camera_transform_entry	3B8BC60	80 78 15 00	cmp byte ptr [rax + 0x15], 0
+3446	camera_transform_entry	3B8BC64	0f 85 f7 00 00 00	jne 0x3b8bd61
+3446	camera_to_scene	3B8BD23	48 8b 83 e8 00 00 00	mov rax, qword ptr [rbx + 0xe8]
+3446	camera_to_scene	3B8BD2A	41 b1 01	mov r9b, 1
+3446	camera_to_scene	3B8BD2D	89 54 24 78	mov dword ptr [rsp + 0x78], edx
+3446	camera_to_scene	3B8BD31	45 0f b6 c1	movzx r8d, r9b
+3446	camera_to_scene	3B8BD35	c5 fc 11 44 24 50	vmovups ymmword ptr [rsp + 0x50], ymm0
+3446	camera_to_scene	3B8BD3B	c5 fb 11 4c 24 70	vmovsd qword ptr [rsp + 0x70], xmm1
+3446	camera_to_scene	3B8BD41	48 8b 50 08	mov rdx, qword ptr [rax + 8]
+3446	camera_to_scene	3B8BD45	33 c0	xor eax, eax
+3446	camera_to_scene	3B8BD47	48 85 d2	test rdx, rdx
+3446	camera_to_scene	3B8BD4A	48 8d 4a d8	lea rcx, [rdx - 0x28]
+3446	camera_to_scene	3B8BD4E	48 0f 44 c8	cmove rcx, rax
+3446	camera_to_scene	3B8BD52	48 8d 54 24 50	lea rdx, [rsp + 0x50]
+3446	camera_to_scene	3B8BD57	c5 f8 77	vzeroupper 
+3446	camera_to_scene	3B8BD5A	e8 61 2b d7 fe	call 0x28fe8c0
+3446	camera_to_scene	3B8BD5F	eb 19	jmp 0x3b8bd7a
+3446	scene_setter_entry	28FE8C0	48 8b c4	mov rax, rsp
+3446	scene_setter_entry	28FE8C3	48 89 58 08	mov qword ptr [rax + 8], rbx
+3446	scene_setter_entry	28FE8C7	48 89 68 10	mov qword ptr [rax + 0x10], rbp
+3446	scene_setter_entry	28FE8CB	48 89 70 18	mov qword ptr [rax + 0x18], rsi
+3446	scene_setter_entry	28FE8CF	57	push rdi
+3446	scene_setter_entry	28FE8D0	48 81 ec e0 00 00 00	sub rsp, 0xe0
+3446	scene_setter_entry	28FE8D7	c5 f8 29 70 e8	vmovaps xmmword ptr [rax - 0x18], xmm6
+3446	scene_setter_entry	28FE8DC	c5 f8 29 78 d8	vmovaps xmmword ptr [rax - 0x28], xmm7
+3446	scene_setter_entry	28FE8E1	c5 78 29 40 c8	vmovaps xmmword ptr [rax - 0x38], xmm8
+3446	scene_setter_entry	28FE8E6	41 0f b6 e8	movzx ebp, r8b
+3446	scene_setter_entry	28FE8EA	48 8b da	mov rbx, rdx
+3446	scene_setter_entry	28FE8ED	4c 8b c2	mov r8, rdx
+3446	scene_setter_entry	28FE8F0	41 0f b6 f1	movzx esi, r9b
+3446	scene_setter_entry	28FE8F4	c5 78 29 48 b8	vmovaps xmmword ptr [rax - 0x48], xmm9
+3446	scene_setter_entry	28FE8F9	48 8d 54 24 30	lea rdx, [rsp + 0x30]
+3446	scene_setter_entry	28FE8FE	48 8b f9	mov rdi, rcx
+3446	scene_setter_entry	28FE901	c5 78 29 50 a8	vmovaps xmmword ptr [rax - 0x58], xmm10
+3446	scene_setter_entry	28FE906	e8 55 f4 ff ff	call 0x28fdd60
+3446	scene_setter_entry	28FE90B	c5 fa 10 74 24 40	vmovss xmm6, dword ptr [rsp + 0x40]
+3446	scene_setter_entry	28FE911	c5 fa 10 7c 24 3c	vmovss xmm7, dword ptr [rsp + 0x3c]
+3446	scene_setter_entry	28FE917	c5 7a 10 44 24 44	vmovss xmm8, dword ptr [rsp + 0x44]
+3446	scene_setter_entry	28FE91D	c5 7a 10 4c 24 48	vmovss xmm9, dword ptr [rsp + 0x48]
+3446	scene_setter_entry	28FE923	c5 7a 10 15 d5 60 83 03	vmovss xmm10, dword ptr [rip + 0x38360d5]
+3446	scene_setter_entry	28FE92B	c5 ca 59 ce	vmulss xmm1, xmm6, xmm6
+3446	scene_setter_entry	28FE92F	c5 c2 59 c7	vmulss xmm0, xmm7, xmm7
+3446	scene_setter_entry	28FE933	c5 f2 58 d0	vaddss xmm2, xmm1, xmm0
+3446	scene_setter_entry	28FE937	c4 c1 3a 59 c8	vmulss xmm1, xmm8, xmm8
+3446	scene_setter_entry	28FE93C	c5 ea 58 d9	vaddss xmm3, xmm2, xmm1
+3446	scene_setter_entry	28FE940	c4 c1 32 59 c1	vmulss xmm0, xmm9, xmm9
+3446	scene_setter_entry	28FE945	c5 e2 58 c8	vaddss xmm1, xmm3, xmm0
+3446	PhotoCamera_world_getter	3B8BD90	40 53	push rbx
+3446	PhotoCamera_world_getter	3B8BD92	48 83 ec 50	sub rsp, 0x50
+3446	PhotoCamera_world_getter	3B8BD96	48 8b da	mov rbx, rdx
+3446	PhotoCamera_world_getter	3B8BD99	48 8d 54 24 20	lea rdx, [rsp + 0x20]
+3446	PhotoCamera_world_getter	3B8BD9E	e8 5d 00 00 00	call 0x3b8be00
+3446	PhotoCamera_world_getter	3B8BDA3	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3446	PhotoCamera_world_getter	3B8BDA7	0f bf 48 28	movsx ecx, word ptr [rax + 0x28]
+3446	PhotoCamera_world_getter	3B8BDAB	c5 fa 2a c1	vcvtsi2ss xmm0, xmm0, ecx
+3446	PhotoCamera_world_getter	3B8BDAF	c5 fa 59 05 c9 92 5a 02	vmulss xmm0, xmm0, dword ptr [rip + 0x25a92c9]
+3446	PhotoCamera_world_getter	3B8BDB7	c5 fa 58 48 1c	vaddss xmm1, xmm0, dword ptr [rax + 0x1c]
+3446	PhotoCamera_world_getter	3B8BDBC	0f bf 48 2a	movsx ecx, word ptr [rax + 0x2a]
+3446	PhotoCamera_world_getter	3B8BDC0	c5 fa 11 0b	vmovss dword ptr [rbx], xmm1
+3446	PhotoCamera_world_getter	3B8BDC4	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3446	PhotoCamera_world_getter	3B8BDC8	c5 fa 58 40 20	vaddss xmm0, xmm0, dword ptr [rax + 0x20]
+3446	PhotoCamera_world_getter	3B8BDCD	c5 f0 57 c9	vxorps xmm1, xmm1, xmm1
+3446	PhotoCamera_world_getter	3B8BDD1	c5 f2 2a c9	vcvtsi2ss xmm1, xmm1, ecx
+3446	PhotoCamera_world_getter	3B8BDD5	c5 fa 11 43 04	vmovss dword ptr [rbx + 4], xmm0
+3446	PhotoCamera_world_getter	3B8BDDA	c5 f2 59 05 9e 92 5a 02	vmulss xmm0, xmm1, dword ptr [rip + 0x25a929e]
+3446	PhotoCamera_world_getter	3B8BDE2	c5 fa 58 50 24	vaddss xmm2, xmm0, dword ptr [rax + 0x24]
+3446	PhotoCamera_world_getter	3B8BDE7	c5 fa 11 53 08	vmovss dword ptr [rbx + 8], xmm2
+3446	PhotoCamera_world_getter	3B8BDEC	48 8b c3	mov rax, rbx
+3446	PhotoCamera_world_getter	3B8BDEF	48 83 c4 50	add rsp, 0x50
+3446	PhotoCamera_world_getter	3B8BDF3	5b	pop rbx
+3446	PhotoCamera_world_getter	3B8BDF4	c3	ret 
+3446	PhotoCamera_world_getter	3B8BDF5	cc	int3 
+3446	PhotoCamera_world_getter	3B8BDF6	cc	int3 
+3446	PhotoCamera_world_getter	3B8BDF7	cc	int3 
+3446	FreeCamCamera_world_getter	3B8BD90	40 53	push rbx
+3446	FreeCamCamera_world_getter	3B8BD92	48 83 ec 50	sub rsp, 0x50
+3446	FreeCamCamera_world_getter	3B8BD96	48 8b da	mov rbx, rdx
+3446	FreeCamCamera_world_getter	3B8BD99	48 8d 54 24 20	lea rdx, [rsp + 0x20]
+3446	FreeCamCamera_world_getter	3B8BD9E	e8 5d 00 00 00	call 0x3b8be00
+3446	FreeCamCamera_world_getter	3B8BDA3	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3446	FreeCamCamera_world_getter	3B8BDA7	0f bf 48 28	movsx ecx, word ptr [rax + 0x28]
+3446	FreeCamCamera_world_getter	3B8BDAB	c5 fa 2a c1	vcvtsi2ss xmm0, xmm0, ecx
+3446	FreeCamCamera_world_getter	3B8BDAF	c5 fa 59 05 c9 92 5a 02	vmulss xmm0, xmm0, dword ptr [rip + 0x25a92c9]
+3446	FreeCamCamera_world_getter	3B8BDB7	c5 fa 58 48 1c	vaddss xmm1, xmm0, dword ptr [rax + 0x1c]
+3446	FreeCamCamera_world_getter	3B8BDBC	0f bf 48 2a	movsx ecx, word ptr [rax + 0x2a]
+3446	FreeCamCamera_world_getter	3B8BDC0	c5 fa 11 0b	vmovss dword ptr [rbx], xmm1
+3446	FreeCamCamera_world_getter	3B8BDC4	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3446	FreeCamCamera_world_getter	3B8BDC8	c5 fa 58 40 20	vaddss xmm0, xmm0, dword ptr [rax + 0x20]
+3446	FreeCamCamera_world_getter	3B8BDCD	c5 f0 57 c9	vxorps xmm1, xmm1, xmm1
+3446	FreeCamCamera_world_getter	3B8BDD1	c5 f2 2a c9	vcvtsi2ss xmm1, xmm1, ecx
+3446	FreeCamCamera_world_getter	3B8BDD5	c5 fa 11 43 04	vmovss dword ptr [rbx + 4], xmm0
+3446	FreeCamCamera_world_getter	3B8BDDA	c5 f2 59 05 9e 92 5a 02	vmulss xmm0, xmm1, dword ptr [rip + 0x25a929e]
+3446	FreeCamCamera_world_getter	3B8BDE2	c5 fa 58 50 24	vaddss xmm2, xmm0, dword ptr [rax + 0x24]
+3446	FreeCamCamera_world_getter	3B8BDE7	c5 fa 11 53 08	vmovss dword ptr [rbx + 8], xmm2
+3446	FreeCamCamera_world_getter	3B8BDEC	48 8b c3	mov rax, rbx
+3446	FreeCamCamera_world_getter	3B8BDEF	48 83 c4 50	add rsp, 0x50
+3446	FreeCamCamera_world_getter	3B8BDF3	5b	pop rbx
+3446	FreeCamCamera_world_getter	3B8BDF4	c3	ret 
+3446	FreeCamCamera_world_getter	3B8BDF5	cc	int3 
+3446	FreeCamCamera_world_getter	3B8BDF6	cc	int3 
+3446	FreeCamCamera_world_getter	3B8BDF7	cc	int3 
+3446	viewupdate_compose_call	3BC298A	c5 f8 11 5d a0	vmovups xmmword ptr [rbp - 0x60], xmm3
+3446	viewupdate_compose_call	3BC298F	c5 f8 11 55 b0	vmovups xmmword ptr [rbp - 0x50], xmm2
+3446	viewupdate_compose_call	3BC2994	c5 f8 11 4d c0	vmovups xmmword ptr [rbp - 0x40], xmm1
+3446	viewupdate_compose_call	3BC2999	c5 f8 11 45 d0	vmovups xmmword ptr [rbp - 0x30], xmm0
+3446	viewupdate_compose_call	3BC299E	e8 ed 01 00 00	call 0x3bc2b90
+3446	viewupdate_compose_call	3BC29A3	40 38 3d 5e 12 5d 03	cmp byte ptr [rip + 0x35d125e], dil
+3446	viewupdate_compose_call	3BC29AA	74 24	je 0x3bc29d0
+3446	viewupdate_compose_call	3BC29AC	40 38 3d a5 12 5d 03	cmp byte ptr [rip + 0x35d12a5], dil
+3446	viewupdate_compose_call	3BC29B3	75 1b	jne 0x3bc29d0
+3446	player_after_apply	D56F52	c4 c1 78 28 cc	vmovaps xmm1, xmm12
+3446	player_after_apply	D56F57	48 8b cf	mov rcx, rdi
+3446	player_after_apply	D56F5A	e8 61 f4 ff ff	call 0xd563c0
+3446	player_after_apply	D56F5F	90	nop 
+3446	player_after_apply	D56F60	4c 89 74 24 50	mov qword ptr [rsp + 0x50], r14
+3446	player_after_apply	D56F65	48 8d 4c 24 50	lea rcx, [rsp + 0x50]
+3460	direction_signature	3BC5FEB	c5 7a 11 89 d4 00 00 00	vmovss dword ptr [rcx + 0xd4], xmm9
+3460	direction_signature	3BC5FF3	c5 7a 11 91 d8 00 00 00	vmovss dword ptr [rcx + 0xd8], xmm10
+3460	direction_signature	3BC5FFB	c5 7a 11 99 dc 00 00 00	vmovss dword ptr [rcx + 0xdc], xmm11
+3460	renderer_vtable_signature	3E1F05A	48 8d 05 df 51 2c 02	lea rax, [rip + 0x22c51df]
+3460	renderer_vtable_signature	3E1F061	48 89 07	mov qword ptr [rdi], rax
+3460	renderer_vtable_signature	3E1F064	49 8b 46 20	mov rax, qword ptr [r14 + 0x20]
+3460	renderer_vtable_signature	3E1F068	48 89 87 b8 02 00 00	mov qword ptr [rdi + 0x2b8], rax
+3460	compose_signature	3BC64BA	c5 f8 11 5d a0	vmovups xmmword ptr [rbp - 0x60], xmm3
+3460	compose_signature	3BC64BF	c5 f8 11 55 b0	vmovups xmmword ptr [rbp - 0x50], xmm2
+3460	compose_signature	3BC64C4	c5 f8 11 4d c0	vmovups xmmword ptr [rbp - 0x40], xmm1
+3460	compose_signature	3BC64C9	c5 f8 11 45 d0	vmovups xmmword ptr [rbp - 0x30], xmm0
+3460	compose_signature	3BC64CE	e8 ed 01 00 00	call 0x3bc66c0
+3460	fov_read_signature	3BC781D	c5 fa 10 83 9c 00 00 00	vmovss xmm0, dword ptr [rbx + 0x9c]
+3460	fov_read_signature	3BC7825	c5 78 2f f0	vcomiss xmm14, xmm0
+3460	fov_read_signature	3BC7829	72 0a	jb 0x3bc7835
+3460	fov_read_signature	3BC782B	c5 fa 10 25 d9 10 57 02	vmovss xmm4, dword ptr [rip + 0x25710d9]
+3460	fov_read_signature	3BC7833	eb 08	jmp 0x3bc783d
+3460	distance_signature	138DAF0	40 53	push rbx
+3460	distance_signature	138DAF2	48 83 ec 20	sub rsp, 0x20
+3460	distance_signature	138DAF6	c5 fa 10 81 fc 01 00 00	vmovss xmm0, dword ptr [rcx + 0x1fc]
+3460	distance_signature	138DAFE	c5 fa 10 0d a2 57 d8 05	vmovss xmm1, dword ptr [rip + 0x5d857a2]
+3460	distance_signature	138DB06	c5 f8 2f c1	vcomiss xmm0, xmm1
+3460	distance_signature	138DB0A	48 8b d9	mov rbx, rcx
+3460	camera_transform_signature	3B8F760	48 89 5c 24 08	mov qword ptr [rsp + 8], rbx
+3460	camera_transform_signature	3B8F765	57	push rdi
+3460	camera_transform_signature	3B8F766	48 81 ec b0 00 00 00	sub rsp, 0xb0
+3460	camera_transform_signature	3B8F76D	48 8b 81 e8 00 00 00	mov rax, qword ptr [rcx + 0xe8]
+3460	camera_transform_signature	3B8F774	48 8b fa	mov rdi, rdx
+3460	camera_transform_signature	3B8F777	48 8b d9	mov rbx, rcx
+3460	pose_signature	3BC5EE0	48 81 ec 88 00 00 00	sub rsp, 0x88
+3460	pose_signature	3BC5EE7	c5 fc 10 02	vmovups ymm0, ymmword ptr [rdx]
+3460	pose_signature	3BC5EEB	c5 fc 11 41 48	vmovups ymmword ptr [rcx + 0x48], ymm0
+3460	pose_signature	3BC5EF0	c5 fc 10 4a 20	vmovups ymm1, ymmword ptr [rdx + 0x20]
+3460	pose_signature	3BC5EF5	c5 fa 10 2d 03 5b 57 02	vmovss xmm5, dword ptr [rip + 0x2575b03]
+3460	existing_1_0	3B0169	80 b8 79 01 00 00 00	cmp byte ptr [rax + 0x179], 0
+3460	existing_1_0	3B0170	75 35	jne 0x3b01a7
+3460	existing_1_0	3B0172	48 8b 05 27 5b e0 06	mov rax, qword ptr [rip + 0x6e05b27]
+3460	existing_1_0	3B0179	48 8b 88 d8 00 00 00	mov rcx, qword ptr [rax + 0xd8]
+3460	existing_1_1	3AAEB0	48 89 5c 24 08	mov qword ptr [rsp + 8], rbx
+3460	existing_1_1	3AAEB5	48 89 6c 24 10	mov qword ptr [rsp + 0x10], rbp
+3460	existing_1_1	3AAEBA	48 89 74 24 18	mov qword ptr [rsp + 0x18], rsi
+3460	existing_1_1	3AAEBF	57	push rdi
+3460	existing_1_1	3AAEC0	48 83 ec 50	sub rsp, 0x50
+3460	existing_1_1	3AAEC4	33 ed	xor ebp, ebp
+3460	existing_193_0	3EB1E8	48 8b 0d b1 aa dc 06	mov rcx, qword ptr [rip + 0x6dcaab1]
+3460	existing_193_0	3EB1EF	48 8b 49 30	mov rcx, qword ptr [rcx + 0x30]
+3460	existing_193_0	3EB1F3	e8 08 24 5b 00	call 0x99d600
+3460	existing_193_0	3EB1F8	90	nop 
+3460	existing_193_0	3EB1F9	41 be 01 00 00 00	mov r14d, 1
+3460	existing_194_0	3EB1E8	48 8b 0d b1 aa dc 06	mov rcx, qword ptr [rip + 0x6dcaab1]
+3460	existing_194_0	3EB1EF	48 8b 49 30	mov rcx, qword ptr [rcx + 0x30]
+3460	existing_194_0	3EB1F3	e8 08 24 5b 00	call 0x99d600
+3460	existing_194_0	3EB1F8	90	nop 
+3460	existing_194_0	3EB1F9	41 be 01 00 00 00	mov r14d, 1
+3460	existing_186_0	D58392	c4 c1 78 28 cc	vmovaps xmm1, xmm12
+3460	existing_186_0	D58397	48 8b cf	mov rcx, rdi
+3460	existing_186_0	D5839A	e8 61 f4 ff ff	call 0xd57800
+3460	existing_186_0	D5839F	90	nop 
+3460	existing_186_0	D583A0	4c 89 74 24 50	mov qword ptr [rsp + 0x50], r14
+3460	existing_186_0	D583A5	48 8d 4c 24 50	lea rcx, [rsp + 0x50]
+3460	existing_512_0	2FBC4E7	48 8b 05 c2 5a 11 04	mov rax, qword ptr [rip + 0x4115ac2]
+3460	existing_512_0	2FBC4EE	c5 fb 10 b0 c8 00 00 00	vmovsd xmm6, qword ptr [rax + 0xc8]
+3460	existing_512_0	2FBC4F6	8b 98 d0 00 00 00	mov ebx, dword ptr [rax + 0xd0]
+3460	existing_512_0	2FBC4FC	48 8b ce	mov rcx, rsi
+3460	existing_513_0	3BC5FD4	c4 c1 7b 10 00	vmovsd xmm0, qword ptr [r8]
+3460	existing_513_0	3BC5FD9	c5 fb 11 81 c8 00 00 00	vmovsd qword ptr [rcx + 0xc8], xmm0
+3460	existing_513_0	3BC5FE1	41 8b 40 08	mov eax, dword ptr [r8 + 8]
+3460	existing_513_0	3BC5FE5	89 81 d0 00 00 00	mov dword ptr [rcx + 0xd0], eax
+3460	existing_514_0	3BC6500	48 8b 83 a0 02 00 00	mov rax, qword ptr [rbx + 0x2a0]
+3460	existing_514_0	3BC6507	48 8d 54 24 60	lea rdx, [rsp + 0x60]
+3460	existing_514_0	3BC650C	48 85 c0	test rax, rax
+3460	existing_514_0	3BC650F	48 8d 48 d8	lea rcx, [rax - 0x28]
+3460	existing_514_0	3BC6513	48 0f 44 cf	cmove rcx, rdi
+3460	pose_basis_sources	3BC5F60	c5 7a 10 4a 08	vmovss xmm9, dword ptr [rdx + 8]
+3460	pose_basis_sources	3BC5F65	c5 7a 10 52 18	vmovss xmm10, dword ptr [rdx + 0x18]
+3460	pose_basis_sources	3BC5F6A	c5 7a 10 5a 28	vmovss xmm11, dword ptr [rdx + 0x28]
+3460	pose_cache_stores	3BC5FD4	c4 c1 7b 10 00	vmovsd xmm0, qword ptr [r8]
+3460	pose_cache_stores	3BC5FD9	c5 fb 11 81 c8 00 00 00	vmovsd qword ptr [rcx + 0xc8], xmm0
+3460	pose_cache_stores	3BC5FE1	41 8b 40 08	mov eax, dword ptr [r8 + 8]
+3460	pose_cache_stores	3BC5FE5	89 81 d0 00 00 00	mov dword ptr [rcx + 0xd0], eax
+3460	pose_cache_stores	3BC5FEB	c5 7a 11 89 d4 00 00 00	vmovss dword ptr [rcx + 0xd4], xmm9
+3460	pose_cache_stores	3BC5FF3	c5 7a 11 91 d8 00 00 00	vmovss dword ptr [rcx + 0xd8], xmm10
+3460	pose_cache_stores	3BC5FFB	c5 7a 11 99 dc 00 00 00	vmovss dword ptr [rcx + 0xdc], xmm11
+3460	vtable_slot_8	60E4248	c0 7a bc 43 01 00 00 00	absolute function pointer
+3460	vtable_slot_10	60E4250	60 ca e2 43 01 00 00 00	absolute function pointer
+3460	vtable_slot_50	60E4290	b0 60 bc 43 01 00 00 00	absolute function pointer
+3460	vtable_slot_58	60E4298	c0 f6 e2 43 01 00 00 00	absolute function pointer
+3460	frame_block_writer	3E2F6F9	48 8b 81 30 04 00 00	mov rax, qword ptr [rcx + 0x430]
+3460	frame_block_writer	3E2F700	c5 fa 10 05 d0 95 30 02	vmovss xmm0, dword ptr [rip + 0x23095d0]
+3460	frame_block_writer	3E2F708	c5 fa 11 90 60 08 00 00	vmovss dword ptr [rax + 0x860], xmm2
+3460	frame_block_writer	3E2F710	48 8b 81 30 04 00 00	mov rax, qword ptr [rcx + 0x430]
+3460	frame_block_writer	3E2F717	c7 80 64 08 00 00 00 00 00 00	mov dword ptr [rax + 0x864], 0
+3460	vtable_slot_270	60E44B0	e0 5e bc 43 01 00 00 00	absolute function pointer
+3460	compose_entry	3BC66C0	48 8b c4	mov rax, rsp
+3460	compose_entry	3BC66C3	4c 89 40 18	mov qword ptr [rax + 0x18], r8
+3460	compose_entry	3BC66C7	48 89 50 10	mov qword ptr [rax + 0x10], rdx
+3460	compose_entry	3BC66CB	48 89 48 08	mov qword ptr [rax + 8], rcx
+3460	compose_entry	3BC66CF	55	push rbp
+3460	compose_entry	3BC66D0	53	push rbx
+3460	compose_entry	3BC66D1	57	push rdi
+3460	compose_entry	3BC66D2	41 56	push r14
+3460	compose_entry	3BC66D4	48 8d a8 b8 fd ff ff	lea rbp, [rax - 0x248]
+3460	compose_entry	3BC66DB	48 81 ec 28 03 00 00	sub rsp, 0x328
+3460	compose_entry	3BC66E2	4c 8b f2	mov r14, rdx
+3460	compose_entry	3BC66E5	49 8b d9	mov rbx, r9
+3460	compose_entry	3BC66E8	8b 91 c0 01 00 00	mov edx, dword ptr [rcx + 0x1c0]
+3460	compose_entry	3BC66EE	49 8b f8	mov rdi, r8
+3460	compose_entry	3BC66F1	89 54 24 60	mov dword ptr [rsp + 0x60], edx
+3460	compose_entry	3BC66F5	85 d2	test edx, edx
+3460	compose_entry	3BC66F7	0f 84 47 12 00 00	je 0x3bc7944
+3460	fov_copy	3BC691B	b8 9c 00 00 00	mov eax, 0x9c
+3460	fov_copy	3BC6920	48 0f 44 c8	cmove rcx, rax
+3460	fov_copy	3BC6924	8b 01	mov eax, dword ptr [rcx]
+3460	fov_copy	3BC6926	89 83 9c 00 00 00	mov dword ptr [rbx + 0x9c], eax
+3460	fov_copy	3BC692C	48 8b 07	mov rax, qword ptr [rdi]
+3460	fov_copy	3BC692F	48 85 c0	test rax, rax
+3460	fov_copy	3BC6932	48 8d 88 8c 00 00 00	lea rcx, [rax + 0x8c]
+3460	fov_blend	3BC6F4A	c5 ea 58 db	vaddss xmm3, xmm2, xmm3
+3460	fov_blend	3BC6F4E	c5 fa 11 9b 9c 00 00 00	vmovss dword ptr [rbx + 0x9c], xmm3
+3460	fov_blend	3BC6F56	48 8b 0f	mov rcx, qword ptr [rdi]
+3460	fov_blend	3BC6F59	c5 fa 10 9b b4 00 00 00	vmovss xmm3, dword ptr [rbx + 0xb4]
+3460	fov_blend	3BC6F61	48 85 c9	test rcx, rcx
+3460	fov_perspective_read	3BC781D	c5 fa 10 83 9c 00 00 00	vmovss xmm0, dword ptr [rbx + 0x9c]
+3460	fov_perspective_read	3BC7825	c5 78 2f f0	vcomiss xmm14, xmm0
+3460	fov_perspective_read	3BC7829	72 0a	jb 0x3bc7835
+3460	fov_perspective_read	3BC782B	c5 fa 10 25 d9 10 57 02	vmovss xmm4, dword ptr [rip + 0x25710d9]
+3460	fov_perspective_read	3BC7833	eb 08	jmp 0x3bc783d
+3460	fov_perspective_read	3BC7835	c5 fa 59 25 cf 10 57 02	vmulss xmm4, xmm0, dword ptr [rip + 0x25710cf]
+3460	fov_perspective_read	3BC783D	c5 fa 10 9b b4 00 00 00	vmovss xmm3, dword ptr [rbx + 0xb4]
+3460	fov_perspective_read	3BC7845	c5 f0 57 c9	vxorps xmm1, xmm1, xmm1
+3460	fov_perspective_read	3BC7849	c5 f2 2a 8b 80 00 00 00	vcvtsi2ss xmm1, xmm1, dword ptr [rbx + 0x80]
+3460	fov_perspective_read	3BC7851	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3460	fov_perspective_read	3BC7855	c5 fa 2a 43 7c	vcvtsi2ss xmm0, xmm0, dword ptr [rbx + 0x7c]
+3460	fov_perspective_read	3BC785A	c5 f2 5e d0	vdivss xmm2, xmm1, xmm0
+3460	fov_perspective_read	3BC785E	c5 da 5f 0d a6 10 57 02	vmaxss xmm1, xmm4, dword ptr [rip + 0x25710a6]
+3460	fov_perspective_read	3BC7866	c5 fa 11 5c 24 20	vmovss dword ptr [rsp + 0x20], xmm3
+3460	fov_perspective_read	3BC786C	48 8b cf	mov rcx, rdi
+3460	fov_perspective_read	3BC786F	c5 f8 77	vzeroupper 
+3460	fov_perspective_read	3BC7872	e8 39 fa 8c fd	call 0x14972b0
+3460	fov_perspective_read	3BC7877	e9 97 00 00 00	jmp 0x3bc7913
+3460	projection_math	14972B0	40 53	push rbx
+3460	projection_math	14972B2	48 83 ec 40	sub rsp, 0x40
+3460	projection_math	14972B6	c5 f2 59 05 92 18 ca 04	vmulss xmm0, xmm1, dword ptr [rip + 0x4ca1892]
+3460	projection_math	14972BE	c5 f8 29 74 24 30	vmovaps xmmword ptr [rsp + 0x30], xmm6
+3460	projection_math	14972C4	c5 f8 29 7c 24 20	vmovaps xmmword ptr [rsp + 0x20], xmm7
+3460	projection_math	14972CA	c5 f8 28 fa	vmovaps xmm7, xmm2
+3460	projection_math	14972CE	c5 f8 28 f3	vmovaps xmm6, xmm3
+3460	projection_math	14972D2	48 8b d9	mov rbx, rcx
+3460	projection_math	14972D5	e8 1a ce 70 03	call 0x4ba40f4
+3460	projection_math	14972DA	c5 fa 10 5c 24 70	vmovss xmm3, dword ptr [rsp + 0x70]
+3460	projection_math	14972E0	c5 f8 2e f3	vucomiss xmm6, xmm3
+3460	projection_math	14972E4	c5 fa 10 0d ec 19 ca 04	vmovss xmm1, dword ptr [rip + 0x4ca19ec]
+3460	projection_math	14972EC	c5 f2 5e e0	vdivss xmm4, xmm1, xmm0
+3460	projection_math	14972F0	7a 06	jp 0x14972f8
+3460	projection_math	14972F2	75 04	jne 0x14972f8
+3460	projection_math	14972F4	b0 01	mov al, 1
+3460	projection_math	14972F6	eb 02	jmp 0x14972fa
+3460	projection_math	14972F8	32 c0	xor al, al
+3460	projection_math	14972FA	33 c9	xor ecx, ecx
+3460	projection_math	14972FC	48 c7 43 2c 00 00 80 3f	mov qword ptr [rbx + 0x2c], 0x3f800000
+3460	projection_math	1497304	48 89 4b 04	mov qword ptr [rbx + 4], rcx
+3460	projection_math	1497308	48 89 4b 0c	mov qword ptr [rbx + 0xc], rcx
+3460	projection_math	149730C	48 89 4b 18	mov qword ptr [rbx + 0x18], rcx
+3460	projection_math	1497310	48 89 4b 20	mov qword ptr [rbx + 0x20], rcx
+3460	projection_math	1497314	89 4b 34	mov dword ptr [rbx + 0x34], ecx
+3460	projection_math	1497317	89 4b 3c	mov dword ptr [rbx + 0x3c], ecx
+3460	projection_math	149731A	c5 da 59 c7	vmulss xmm0, xmm4, xmm7
+3460	projection_math	149731E	c5 fa 11 03	vmovss dword ptr [rbx], xmm0
+3460	projection_math	1497322	c5 fa 11 63 14	vmovss dword ptr [rbx + 0x14], xmm4
+3460	projection_math	1497327	c5 ca 5c d3	vsubss xmm2, xmm6, xmm3
+3460	projection_math	149732B	84 c0	test al, al
+3460	projection_math	149732D	74 20	je 0x149734f
+3460	projection_math	149732F	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3460	projection_math	1497333	c5 fa 11 43 28	vmovss dword ptr [rbx + 0x28], xmm0
+3460	projection_math	1497338	c5 fa 11 73 38	vmovss dword ptr [rbx + 0x38], xmm6
+3460	projection_math	149733D	c5 f8 28 74 24 30	vmovaps xmm6, xmmword ptr [rsp + 0x30]
+3460	projection_math	1497343	c5 f8 28 7c 24 20	vmovaps xmm7, xmmword ptr [rsp + 0x20]
+3460	projection_math	1497349	48 83 c4 40	add rsp, 0x40
+3460	projection_math	149734D	5b	pop rbx
+3460	projection_math	149734E	c3	ret 
+3460	projection_math	149734F	c5 f8 28 7c 24 20	vmovaps xmm7, xmmword ptr [rsp + 0x20]
+3460	projection_math	1497355	c5 ca 5e c2	vdivss xmm0, xmm6, xmm2
+3460	projection_math	1497359	c5 fa 11 43 28	vmovss dword ptr [rbx + 0x28], xmm0
+3460	projection_math	149735E	c5 c8 57 05 9a 46 ca 04	vxorps xmm0, xmm6, xmmword ptr [rip + 0x4ca469a]
+3460	projection_math	1497366	c5 f8 28 74 24 30	vmovaps xmm6, xmmword ptr [rsp + 0x30]
+3460	projection_math	149736C	c5 fa 59 cb	vmulss xmm1, xmm0, xmm3
+3460	projection_math	1497370	c5 f2 5e d2	vdivss xmm2, xmm1, xmm2
+3460	projection_math	1497374	c5 fa 11 53 38	vmovss dword ptr [rbx + 0x38], xmm2
+3460	projection_math	1497379	48 83 c4 40	add rsp, 0x40
+3460	projection_math	149737D	5b	pop rbx
+3460	projection_math	149737E	c3	ret 
+3460	distance_body	138DAF0	40 53	push rbx
+3460	distance_body	138DAF2	48 83 ec 20	sub rsp, 0x20
+3460	distance_body	138DAF6	c5 fa 10 81 fc 01 00 00	vmovss xmm0, dword ptr [rcx + 0x1fc]
+3460	distance_body	138DAFE	c5 fa 10 0d a2 57 d8 05	vmovss xmm1, dword ptr [rip + 0x5d857a2]
+3460	distance_body	138DB06	c5 f8 2f c1	vcomiss xmm0, xmm1
+3460	distance_body	138DB0A	48 8b d9	mov rbx, rcx
+3460	distance_body	138DB0D	76 15	jbe 0x138db24
+3460	distance_body	138DB0F	8b 81 f4 01 00 00	mov eax, dword ptr [rcx + 0x1f4]
+3460	distance_body	138DB15	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3460	distance_body	138DB19	c4 e1 fa 2a c0	vcvtsi2ss xmm0, xmm0, rax
+3460	distance_body	138DB1E	48 83 c4 20	add rsp, 0x20
+3460	distance_body	138DB22	5b	pop rbx
+3460	distance_body	138DB23	c3	ret 
+3460	distance_body	138DB24	c5 fa 5e c1	vdivss xmm0, xmm0, xmm1
+3460	distance_body	138DB28	c5 fa 5d 15 a8 b1 da 04	vminss xmm2, xmm0, dword ptr [rip + 0x4dab1a8]
+3460	distance_body	138DB30	c5 f0 57 c9	vxorps xmm1, xmm1, xmm1
+3460	distance_body	138DB34	c5 f2 5f ca	vmaxss xmm1, xmm1, xmm2
+3460	distance_body	138DB38	b1 05	mov cl, 5
+3460	distance_body	138DB3A	e8 31 67 17 00	call 0x1504270
+3460	distance_body	138DB3F	8b 83 f4 01 00 00	mov eax, dword ptr [rbx + 0x1f4]
+3460	distance_body	138DB45	c5 f0 57 c9	vxorps xmm1, xmm1, xmm1
+3460	distance_body	138DB49	c4 e1 f2 2a c8	vcvtsi2ss xmm1, xmm1, rax
+3460	distance_body	138DB4E	c5 f2 5c 93 f8 01 00 00	vsubss xmm2, xmm1, dword ptr [rbx + 0x1f8]
+3460	distance_body	138DB56	c5 fa 59 c2	vmulss xmm0, xmm0, xmm2
+3460	distance_body	138DB5A	c5 fa 58 83 f8 01 00 00	vaddss xmm0, xmm0, dword ptr [rbx + 0x1f8]
+3460	distance_body	138DB62	48 83 c4 20	add rsp, 0x20
+3460	distance_body	138DB66	5b	pop rbx
+3460	distance_body	138DB67	c3	ret 
+3460	distance_script_caller	138E7D5	48 8b 88 40 03 00 00	mov rcx, qword ptr [rax + 0x340]
+3460	distance_script_caller	138E7DC	e8 0f f3 ff ff	call 0x138daf0
+3460	distance_script_caller	138E7E1	c5 f8 28 d0	vmovaps xmm2, xmm0
+3460	distance_script_caller	138E7E5	48 8d 55 10	lea rdx, [rbp + 0x10]
+3460	camera_transform_entry	3B8F760	48 89 5c 24 08	mov qword ptr [rsp + 8], rbx
+3460	camera_transform_entry	3B8F765	57	push rdi
+3460	camera_transform_entry	3B8F766	48 81 ec b0 00 00 00	sub rsp, 0xb0
+3460	camera_transform_entry	3B8F76D	48 8b 81 e8 00 00 00	mov rax, qword ptr [rcx + 0xe8]
+3460	camera_transform_entry	3B8F774	48 8b fa	mov rdi, rdx
+3460	camera_transform_entry	3B8F777	48 8b d9	mov rbx, rcx
+3460	camera_transform_entry	3B8F77A	48 85 c0	test rax, rax
+3460	camera_transform_entry	3B8F77D	0f 84 0e 01 00 00	je 0x3b8f891
+3460	camera_transform_entry	3B8F783	48 8b 40 08	mov rax, qword ptr [rax + 8]
+3460	camera_transform_entry	3B8F787	48 85 c0	test rax, rax
+3460	camera_transform_entry	3B8F78A	0f 84 01 01 00 00	je 0x3b8f891
+3460	camera_transform_entry	3B8F790	80 78 15 00	cmp byte ptr [rax + 0x15], 0
+3460	camera_transform_entry	3B8F794	0f 85 f7 00 00 00	jne 0x3b8f891
+3460	camera_to_scene	3B8F853	48 8b 83 e8 00 00 00	mov rax, qword ptr [rbx + 0xe8]
+3460	camera_to_scene	3B8F85A	41 b1 01	mov r9b, 1
+3460	camera_to_scene	3B8F85D	89 54 24 78	mov dword ptr [rsp + 0x78], edx
+3460	camera_to_scene	3B8F861	45 0f b6 c1	movzx r8d, r9b
+3460	camera_to_scene	3B8F865	c5 fc 11 44 24 50	vmovups ymmword ptr [rsp + 0x50], ymm0
+3460	camera_to_scene	3B8F86B	c5 fb 11 4c 24 70	vmovsd qword ptr [rsp + 0x70], xmm1
+3460	camera_to_scene	3B8F871	48 8b 50 08	mov rdx, qword ptr [rax + 8]
+3460	camera_to_scene	3B8F875	33 c0	xor eax, eax
+3460	camera_to_scene	3B8F877	48 85 d2	test rdx, rdx
+3460	camera_to_scene	3B8F87A	48 8d 4a d8	lea rcx, [rdx - 0x28]
+3460	camera_to_scene	3B8F87E	48 0f 44 c8	cmove rcx, rax
+3460	camera_to_scene	3B8F882	48 8d 54 24 50	lea rdx, [rsp + 0x50]
+3460	camera_to_scene	3B8F887	c5 f8 77	vzeroupper 
+3460	camera_to_scene	3B8F88A	e8 01 26 d7 fe	call 0x2901e90
+3460	camera_to_scene	3B8F88F	eb 19	jmp 0x3b8f8aa
+3460	scene_setter_entry	2901E90	48 8b c4	mov rax, rsp
+3460	scene_setter_entry	2901E93	48 89 58 08	mov qword ptr [rax + 8], rbx
+3460	scene_setter_entry	2901E97	48 89 68 10	mov qword ptr [rax + 0x10], rbp
+3460	scene_setter_entry	2901E9B	48 89 70 18	mov qword ptr [rax + 0x18], rsi
+3460	scene_setter_entry	2901E9F	57	push rdi
+3460	scene_setter_entry	2901EA0	48 81 ec e0 00 00 00	sub rsp, 0xe0
+3460	scene_setter_entry	2901EA7	c5 f8 29 70 e8	vmovaps xmmword ptr [rax - 0x18], xmm6
+3460	scene_setter_entry	2901EAC	c5 f8 29 78 d8	vmovaps xmmword ptr [rax - 0x28], xmm7
+3460	scene_setter_entry	2901EB1	c5 78 29 40 c8	vmovaps xmmword ptr [rax - 0x38], xmm8
+3460	scene_setter_entry	2901EB6	41 0f b6 e8	movzx ebp, r8b
+3460	scene_setter_entry	2901EBA	48 8b da	mov rbx, rdx
+3460	scene_setter_entry	2901EBD	4c 8b c2	mov r8, rdx
+3460	scene_setter_entry	2901EC0	41 0f b6 f1	movzx esi, r9b
+3460	scene_setter_entry	2901EC4	c5 78 29 48 b8	vmovaps xmmword ptr [rax - 0x48], xmm9
+3460	scene_setter_entry	2901EC9	48 8d 54 24 30	lea rdx, [rsp + 0x30]
+3460	scene_setter_entry	2901ECE	48 8b f9	mov rdi, rcx
+3460	scene_setter_entry	2901ED1	c5 78 29 50 a8	vmovaps xmmword ptr [rax - 0x58], xmm10
+3460	scene_setter_entry	2901ED6	e8 55 f4 ff ff	call 0x2901330
+3460	scene_setter_entry	2901EDB	c5 fa 10 74 24 40	vmovss xmm6, dword ptr [rsp + 0x40]
+3460	scene_setter_entry	2901EE1	c5 fa 10 7c 24 3c	vmovss xmm7, dword ptr [rsp + 0x3c]
+3460	scene_setter_entry	2901EE7	c5 7a 10 44 24 44	vmovss xmm8, dword ptr [rsp + 0x44]
+3460	scene_setter_entry	2901EED	c5 7a 10 4c 24 48	vmovss xmm9, dword ptr [rsp + 0x48]
+3460	scene_setter_entry	2901EF3	c5 7a 10 15 dd 6d 83 03	vmovss xmm10, dword ptr [rip + 0x3836ddd]
+3460	scene_setter_entry	2901EFB	c5 ca 59 ce	vmulss xmm1, xmm6, xmm6
+3460	scene_setter_entry	2901EFF	c5 c2 59 c7	vmulss xmm0, xmm7, xmm7
+3460	scene_setter_entry	2901F03	c5 f2 58 d0	vaddss xmm2, xmm1, xmm0
+3460	scene_setter_entry	2901F07	c4 c1 3a 59 c8	vmulss xmm1, xmm8, xmm8
+3460	scene_setter_entry	2901F0C	c5 ea 58 d9	vaddss xmm3, xmm2, xmm1
+3460	scene_setter_entry	2901F10	c4 c1 32 59 c1	vmulss xmm0, xmm9, xmm9
+3460	scene_setter_entry	2901F15	c5 e2 58 c8	vaddss xmm1, xmm3, xmm0
+3460	PhotoCamera_world_getter	3B8F8C0	40 53	push rbx
+3460	PhotoCamera_world_getter	3B8F8C2	48 83 ec 50	sub rsp, 0x50
+3460	PhotoCamera_world_getter	3B8F8C6	48 8b da	mov rbx, rdx
+3460	PhotoCamera_world_getter	3B8F8C9	48 8d 54 24 20	lea rdx, [rsp + 0x20]
+3460	PhotoCamera_world_getter	3B8F8CE	e8 5d 00 00 00	call 0x3b8f930
+3460	PhotoCamera_world_getter	3B8F8D3	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3460	PhotoCamera_world_getter	3B8F8D7	0f bf 48 28	movsx ecx, word ptr [rax + 0x28]
+3460	PhotoCamera_world_getter	3B8F8DB	c5 fa 2a c1	vcvtsi2ss xmm0, xmm0, ecx
+3460	PhotoCamera_world_getter	3B8F8DF	c5 fa 59 05 71 9a 5a 02	vmulss xmm0, xmm0, dword ptr [rip + 0x25a9a71]
+3460	PhotoCamera_world_getter	3B8F8E7	c5 fa 58 48 1c	vaddss xmm1, xmm0, dword ptr [rax + 0x1c]
+3460	PhotoCamera_world_getter	3B8F8EC	0f bf 48 2a	movsx ecx, word ptr [rax + 0x2a]
+3460	PhotoCamera_world_getter	3B8F8F0	c5 fa 11 0b	vmovss dword ptr [rbx], xmm1
+3460	PhotoCamera_world_getter	3B8F8F4	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3460	PhotoCamera_world_getter	3B8F8F8	c5 fa 58 40 20	vaddss xmm0, xmm0, dword ptr [rax + 0x20]
+3460	PhotoCamera_world_getter	3B8F8FD	c5 f0 57 c9	vxorps xmm1, xmm1, xmm1
+3460	PhotoCamera_world_getter	3B8F901	c5 f2 2a c9	vcvtsi2ss xmm1, xmm1, ecx
+3460	PhotoCamera_world_getter	3B8F905	c5 fa 11 43 04	vmovss dword ptr [rbx + 4], xmm0
+3460	PhotoCamera_world_getter	3B8F90A	c5 f2 59 05 46 9a 5a 02	vmulss xmm0, xmm1, dword ptr [rip + 0x25a9a46]
+3460	PhotoCamera_world_getter	3B8F912	c5 fa 58 50 24	vaddss xmm2, xmm0, dword ptr [rax + 0x24]
+3460	PhotoCamera_world_getter	3B8F917	c5 fa 11 53 08	vmovss dword ptr [rbx + 8], xmm2
+3460	PhotoCamera_world_getter	3B8F91C	48 8b c3	mov rax, rbx
+3460	PhotoCamera_world_getter	3B8F91F	48 83 c4 50	add rsp, 0x50
+3460	PhotoCamera_world_getter	3B8F923	5b	pop rbx
+3460	PhotoCamera_world_getter	3B8F924	c3	ret 
+3460	PhotoCamera_world_getter	3B8F925	cc	int3 
+3460	PhotoCamera_world_getter	3B8F926	cc	int3 
+3460	PhotoCamera_world_getter	3B8F927	cc	int3 
+3460	FreeCamCamera_world_getter	3B8F8C0	40 53	push rbx
+3460	FreeCamCamera_world_getter	3B8F8C2	48 83 ec 50	sub rsp, 0x50
+3460	FreeCamCamera_world_getter	3B8F8C6	48 8b da	mov rbx, rdx
+3460	FreeCamCamera_world_getter	3B8F8C9	48 8d 54 24 20	lea rdx, [rsp + 0x20]
+3460	FreeCamCamera_world_getter	3B8F8CE	e8 5d 00 00 00	call 0x3b8f930
+3460	FreeCamCamera_world_getter	3B8F8D3	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3460	FreeCamCamera_world_getter	3B8F8D7	0f bf 48 28	movsx ecx, word ptr [rax + 0x28]
+3460	FreeCamCamera_world_getter	3B8F8DB	c5 fa 2a c1	vcvtsi2ss xmm0, xmm0, ecx
+3460	FreeCamCamera_world_getter	3B8F8DF	c5 fa 59 05 71 9a 5a 02	vmulss xmm0, xmm0, dword ptr [rip + 0x25a9a71]
+3460	FreeCamCamera_world_getter	3B8F8E7	c5 fa 58 48 1c	vaddss xmm1, xmm0, dword ptr [rax + 0x1c]
+3460	FreeCamCamera_world_getter	3B8F8EC	0f bf 48 2a	movsx ecx, word ptr [rax + 0x2a]
+3460	FreeCamCamera_world_getter	3B8F8F0	c5 fa 11 0b	vmovss dword ptr [rbx], xmm1
+3460	FreeCamCamera_world_getter	3B8F8F4	c5 f8 57 c0	vxorps xmm0, xmm0, xmm0
+3460	FreeCamCamera_world_getter	3B8F8F8	c5 fa 58 40 20	vaddss xmm0, xmm0, dword ptr [rax + 0x20]
+3460	FreeCamCamera_world_getter	3B8F8FD	c5 f0 57 c9	vxorps xmm1, xmm1, xmm1
+3460	FreeCamCamera_world_getter	3B8F901	c5 f2 2a c9	vcvtsi2ss xmm1, xmm1, ecx
+3460	FreeCamCamera_world_getter	3B8F905	c5 fa 11 43 04	vmovss dword ptr [rbx + 4], xmm0
+3460	FreeCamCamera_world_getter	3B8F90A	c5 f2 59 05 46 9a 5a 02	vmulss xmm0, xmm1, dword ptr [rip + 0x25a9a46]
+3460	FreeCamCamera_world_getter	3B8F912	c5 fa 58 50 24	vaddss xmm2, xmm0, dword ptr [rax + 0x24]
+3460	FreeCamCamera_world_getter	3B8F917	c5 fa 11 53 08	vmovss dword ptr [rbx + 8], xmm2
+3460	FreeCamCamera_world_getter	3B8F91C	48 8b c3	mov rax, rbx
+3460	FreeCamCamera_world_getter	3B8F91F	48 83 c4 50	add rsp, 0x50
+3460	FreeCamCamera_world_getter	3B8F923	5b	pop rbx
+3460	FreeCamCamera_world_getter	3B8F924	c3	ret 
+3460	FreeCamCamera_world_getter	3B8F925	cc	int3 
+3460	FreeCamCamera_world_getter	3B8F926	cc	int3 
+3460	FreeCamCamera_world_getter	3B8F927	cc	int3 
+3460	viewupdate_compose_call	3BC64BA	c5 f8 11 5d a0	vmovups xmmword ptr [rbp - 0x60], xmm3
+3460	viewupdate_compose_call	3BC64BF	c5 f8 11 55 b0	vmovups xmmword ptr [rbp - 0x50], xmm2
+3460	viewupdate_compose_call	3BC64C4	c5 f8 11 4d c0	vmovups xmmword ptr [rbp - 0x40], xmm1
+3460	viewupdate_compose_call	3BC64C9	c5 f8 11 45 d0	vmovups xmmword ptr [rbp - 0x30], xmm0
+3460	viewupdate_compose_call	3BC64CE	e8 ed 01 00 00	call 0x3bc66c0
+3460	viewupdate_compose_call	3BC64D3	40 38 3d 8e 19 5d 03	cmp byte ptr [rip + 0x35d198e], dil
+3460	viewupdate_compose_call	3BC64DA	74 24	je 0x3bc6500
+3460	viewupdate_compose_call	3BC64DC	40 38 3d d5 19 5d 03	cmp byte ptr [rip + 0x35d19d5], dil
+3460	viewupdate_compose_call	3BC64E3	75 1b	jne 0x3bc6500
+3460	player_after_apply	D58392	c4 c1 78 28 cc	vmovaps xmm1, xmm12
+3460	player_after_apply	D58397	48 8b cf	mov rcx, rdi
+3460	player_after_apply	D5839A	e8 61 f4 ff ff	call 0xd57800
+3460	player_after_apply	D5839F	90	nop 
+3460	player_after_apply	D583A0	4c 89 74 24 50	mov qword ptr [rsp + 0x50], r14
+3460	player_after_apply	D583A5	48 8d 4c 24 50	lea rcx, [rsp + 0x50]
+2976	pose_saved	38ED860	48 81 ec 88 00 00 00	sub rsp, 0x88
+2976	pose_saved	38ED867	c5 fc 10 02	vmovups ymm0, ymmword ptr [rdx]
+2976	pose_saved	38ED86B	c5 fc 11 41 48	vmovups ymmword ptr [rcx + 0x48], ymm0
+2976	pose_saved	38ED870	c5 fc 10 4a 20	vmovups ymm1, ymmword ptr [rdx + 0x20]
+2976	pose_saved	38ED875	c5 fa 10 2d d3 84 48 02	vmovss xmm5, dword ptr [rip + 0x24884d3]
+2976	pose_saved	38ED87D	48 8b 84 24 b8 00 00 00	mov rax, qword ptr [rsp + 0xb8]
+2976	pose_saved	38ED885	c5 fc 11 49 68	vmovups ymmword ptr [rcx + 0x68], ymm1
+2976	pose_saved	38ED88A	c5 f8 29 74 24 70	vmovaps xmmword ptr [rsp + 0x70], xmm6
+2976	pose_saved	38ED890	c5 f8 29 7c 24 60	vmovaps xmmword ptr [rsp + 0x60], xmm7
+2976	pose_saved	38ED896	c5 fa 10 78 04	vmovss xmm7, dword ptr [rax + 4]
+2976	pose_saved	38ED89B	c5 fa 10 30	vmovss xmm6, dword ptr [rax]
+2976	pose_saved	38ED89F	c5 c2 59 4a 10	vmulss xmm1, xmm7, dword ptr [rdx + 0x10]
+2976	pose_saved	38ED8A4	c5 ca 59 02	vmulss xmm0, xmm6, dword ptr [rdx]
+2976	pose_saved	38ED8A8	c5 f2 58 d0	vaddss xmm2, xmm1, xmm0
+2976	pose_saved	38ED8AC	c5 78 29 44 24 50	vmovaps xmmword ptr [rsp + 0x50], xmm8
+2976	pose_saved	38ED8B2	c5 7a 10 40 08	vmovss xmm8, dword ptr [rax + 8]
+2976	pose_saved	38ED8B7	c5 ba 59 4a 20	vmulss xmm1, xmm8, dword ptr [rdx + 0x20]
+2976	pose_saved	38ED8BC	c5 ea 58 c1	vaddss xmm0, xmm2, xmm1
+2976	pose_saved	38ED8C0	c5 ca 59 4a 04	vmulss xmm1, xmm6, dword ptr [rdx + 4]
+2976	pose_saved	38ED8C5	c5 f8 57 e5	vxorps xmm4, xmm0, xmm5
+2976	pose_saved	38ED8C9	c5 c2 59 42 14	vmulss xmm0, xmm7, dword ptr [rdx + 0x14]
+2976	pose_saved	38ED8CE	c5 78 29 4c 24 40	vmovaps xmmword ptr [rsp + 0x40], xmm9
+2976	pose_saved	38ED8D4	c5 78 29 54 24 30	vmovaps xmmword ptr [rsp + 0x30], xmm10
+2976	pose_saved	38ED8DA	c5 78 29 5c 24 20	vmovaps xmmword ptr [rsp + 0x20], xmm11
+2976	pose_saved	38ED8E0	c5 7a 10 4a 08	vmovss xmm9, dword ptr [rdx + 8]
+2976	pose_saved	38ED8E5	c5 7a 10 52 18	vmovss xmm10, dword ptr [rdx + 0x18]
+2976	pose_saved	38ED8EA	c5 7a 10 5a 28	vmovss xmm11, dword ptr [rdx + 0x28]
+2976	pose_saved	38ED8EF	c5 f2 58 d0	vaddss xmm2, xmm1, xmm0
+2976	pose_saved	38ED8F3	c5 ba 59 4a 24	vmulss xmm1, xmm8, dword ptr [rdx + 0x24]
+2976	pose_saved	38ED8F8	c5 ea 58 c1	vaddss xmm0, xmm2, xmm1
+2976	pose_saved	38ED8FC	c5 f8 57 dd	vxorps xmm3, xmm0, xmm5
+2976	pose_saved	38ED900	c5 fc 10 02	vmovups ymm0, ymmword ptr [rdx]
+2976	pose_saved	38ED904	c5 fc 11 81 88 00 00 00	vmovups ymmword ptr [rcx + 0x88], ymm0
+2976	pose_saved	38ED90C	c5 fc 10 4a 20	vmovups ymm1, ymmword ptr [rdx + 0x20]
+2976	pose_saved	38ED911	48 8b 94 24 c0 00 00 00	mov rdx, qword ptr [rsp + 0xc0]
+2976	pose_saved	38ED919	c5 fc 11 89 a8 00 00 00	vmovups ymmword ptr [rcx + 0xa8], ymm1
+2976	pose_saved	38ED921	c5 fa 11 a1 b8 00 00 00	vmovss dword ptr [rcx + 0xb8], xmm4
+2976	pose_saved	38ED929	c5 fa 11 99 bc 00 00 00	vmovss dword ptr [rcx + 0xbc], xmm3
+2976	pose_saved	38ED931	c4 c1 4a 59 c1	vmulss xmm0, xmm6, xmm9
+2976	pose_saved	38ED936	c4 c1 42 59 ca	vmulss xmm1, xmm7, xmm10
+2976	pose_saved	38ED93B	c5 f2 58 d0	vaddss xmm2, xmm1, xmm0
+2976	pose_saved	38ED93F	c4 c1 3a 59 cb	vmulss xmm1, xmm8, xmm11
+2976	pose_saved	38ED944	c5 ea 58 d1	vaddss xmm2, xmm2, xmm1
+2976	pose_saved	38ED948	c5 e8 57 c5	vxorps xmm0, xmm2, xmm5
+2976	pose_saved	38ED94C	c5 fa 11 81 c0 00 00 00	vmovss dword ptr [rcx + 0xc0], xmm0
+2976	pose_saved	38ED954	c4 c1 7b 10 00	vmovsd xmm0, qword ptr [r8]
+2976	pose_saved	38ED959	c5 fb 11 81 c8 00 00 00	vmovsd qword ptr [rcx + 0xc8], xmm0
+2976	pose_saved	38ED961	41 8b 40 08	mov eax, dword ptr [r8 + 8]
+2976	pose_saved	38ED965	89 81 d0 00 00 00	mov dword ptr [rcx + 0xd0], eax
+2976	pose_saved	38ED96B	c5 7a 11 89 d4 00 00 00	vmovss dword ptr [rcx + 0xd4], xmm9
+2976	pose_saved	38ED973	c5 7a 11 91 d8 00 00 00	vmovss dword ptr [rcx + 0xd8], xmm10
+2976	pose_saved	38ED97B	c5 7a 11 99 dc 00 00 00	vmovss dword ptr [rcx + 0xdc], xmm11
+2976	pose_saved	38ED983	41 8b 01	mov eax, dword ptr [r9]
+2976	pose_saved	38ED986	89 81 e0 00 00 00	mov dword ptr [rcx + 0xe0], eax
+2976	pose_saved	38ED98C	41 8b 41 04	mov eax, dword ptr [r9 + 4]
+2976	pose_saved	38ED990	89 81 e4 00 00 00	mov dword ptr [rcx + 0xe4], eax
+2976	pose_saved	38ED996	41 8b 41 08	mov eax, dword ptr [r9 + 8]
+2976	pose_saved	38ED99A	89 81 e8 00 00 00	mov dword ptr [rcx + 0xe8], eax
+3392	pose_saved	3BBF4A0	48 81 ec 88 00 00 00	sub rsp, 0x88
+3392	pose_saved	3BBF4A7	c5 fc 10 02	vmovups ymm0, ymmword ptr [rdx]
+3392	pose_saved	3BBF4AB	c5 fc 11 41 48	vmovups ymmword ptr [rcx + 0x48], ymm0
+3392	pose_saved	3BBF4B0	c5 fc 10 4a 20	vmovups ymm1, ymmword ptr [rdx + 0x20]
+3392	pose_saved	3BBF4B5	c5 fa 10 2d a3 41 57 02	vmovss xmm5, dword ptr [rip + 0x25741a3]
+3392	pose_saved	3BBF4BD	48 8b 84 24 b8 00 00 00	mov rax, qword ptr [rsp + 0xb8]
+3392	pose_saved	3BBF4C5	c5 fc 11 49 68	vmovups ymmword ptr [rcx + 0x68], ymm1
+3392	pose_saved	3BBF4CA	c5 f8 29 74 24 70	vmovaps xmmword ptr [rsp + 0x70], xmm6
+3392	pose_saved	3BBF4D0	c5 f8 29 7c 24 60	vmovaps xmmword ptr [rsp + 0x60], xmm7
+3392	pose_saved	3BBF4D6	c5 fa 10 78 04	vmovss xmm7, dword ptr [rax + 4]
+3392	pose_saved	3BBF4DB	c5 fa 10 30	vmovss xmm6, dword ptr [rax]
+3392	pose_saved	3BBF4DF	c5 c2 59 4a 10	vmulss xmm1, xmm7, dword ptr [rdx + 0x10]
+3392	pose_saved	3BBF4E4	c5 ca 59 02	vmulss xmm0, xmm6, dword ptr [rdx]
+3392	pose_saved	3BBF4E8	c5 f2 58 d0	vaddss xmm2, xmm1, xmm0
+3392	pose_saved	3BBF4EC	c5 78 29 44 24 50	vmovaps xmmword ptr [rsp + 0x50], xmm8
+3392	pose_saved	3BBF4F2	c5 7a 10 40 08	vmovss xmm8, dword ptr [rax + 8]
+3392	pose_saved	3BBF4F7	c5 ba 59 4a 20	vmulss xmm1, xmm8, dword ptr [rdx + 0x20]
+3392	pose_saved	3BBF4FC	c5 ea 58 c1	vaddss xmm0, xmm2, xmm1
+3392	pose_saved	3BBF500	c5 ca 59 4a 04	vmulss xmm1, xmm6, dword ptr [rdx + 4]
+3392	pose_saved	3BBF505	c5 f8 57 e5	vxorps xmm4, xmm0, xmm5
+3392	pose_saved	3BBF509	c5 c2 59 42 14	vmulss xmm0, xmm7, dword ptr [rdx + 0x14]
+3392	pose_saved	3BBF50E	c5 78 29 4c 24 40	vmovaps xmmword ptr [rsp + 0x40], xmm9
+3392	pose_saved	3BBF514	c5 78 29 54 24 30	vmovaps xmmword ptr [rsp + 0x30], xmm10
+3392	pose_saved	3BBF51A	c5 78 29 5c 24 20	vmovaps xmmword ptr [rsp + 0x20], xmm11
+3392	pose_saved	3BBF520	c5 7a 10 4a 08	vmovss xmm9, dword ptr [rdx + 8]
+3392	pose_saved	3BBF525	c5 7a 10 52 18	vmovss xmm10, dword ptr [rdx + 0x18]
+3392	pose_saved	3BBF52A	c5 7a 10 5a 28	vmovss xmm11, dword ptr [rdx + 0x28]
+3392	pose_saved	3BBF52F	c5 f2 58 d0	vaddss xmm2, xmm1, xmm0
+3392	pose_saved	3BBF533	c5 ba 59 4a 24	vmulss xmm1, xmm8, dword ptr [rdx + 0x24]
+3392	pose_saved	3BBF538	c5 ea 58 c1	vaddss xmm0, xmm2, xmm1
+3392	pose_saved	3BBF53C	c5 f8 57 dd	vxorps xmm3, xmm0, xmm5
+3392	pose_saved	3BBF540	c5 fc 10 02	vmovups ymm0, ymmword ptr [rdx]
+3392	pose_saved	3BBF544	c5 fc 11 81 88 00 00 00	vmovups ymmword ptr [rcx + 0x88], ymm0
+3392	pose_saved	3BBF54C	c5 fc 10 4a 20	vmovups ymm1, ymmword ptr [rdx + 0x20]
+3392	pose_saved	3BBF551	48 8b 94 24 c0 00 00 00	mov rdx, qword ptr [rsp + 0xc0]
+3392	pose_saved	3BBF559	c5 fc 11 89 a8 00 00 00	vmovups ymmword ptr [rcx + 0xa8], ymm1
+3392	pose_saved	3BBF561	c5 fa 11 a1 b8 00 00 00	vmovss dword ptr [rcx + 0xb8], xmm4
+3392	pose_saved	3BBF569	c5 fa 11 99 bc 00 00 00	vmovss dword ptr [rcx + 0xbc], xmm3
+3392	pose_saved	3BBF571	c4 c1 4a 59 c1	vmulss xmm0, xmm6, xmm9
+3392	pose_saved	3BBF576	c4 c1 42 59 ca	vmulss xmm1, xmm7, xmm10
+3392	pose_saved	3BBF57B	c5 f2 58 d0	vaddss xmm2, xmm1, xmm0
+3392	pose_saved	3BBF57F	c4 c1 3a 59 cb	vmulss xmm1, xmm8, xmm11
+3392	pose_saved	3BBF584	c5 ea 58 d1	vaddss xmm2, xmm2, xmm1
+3392	pose_saved	3BBF588	c5 e8 57 c5	vxorps xmm0, xmm2, xmm5
+3392	pose_saved	3BBF58C	c5 fa 11 81 c0 00 00 00	vmovss dword ptr [rcx + 0xc0], xmm0
+3392	pose_saved	3BBF594	c4 c1 7b 10 00	vmovsd xmm0, qword ptr [r8]
+3392	pose_saved	3BBF599	c5 fb 11 81 c8 00 00 00	vmovsd qword ptr [rcx + 0xc8], xmm0
+3392	pose_saved	3BBF5A1	41 8b 40 08	mov eax, dword ptr [r8 + 8]
+3392	pose_saved	3BBF5A5	89 81 d0 00 00 00	mov dword ptr [rcx + 0xd0], eax
+3392	pose_saved	3BBF5AB	c5 7a 11 89 d4 00 00 00	vmovss dword ptr [rcx + 0xd4], xmm9
+3392	pose_saved	3BBF5B3	c5 7a 11 91 d8 00 00 00	vmovss dword ptr [rcx + 0xd8], xmm10
+3392	pose_saved	3BBF5BB	c5 7a 11 99 dc 00 00 00	vmovss dword ptr [rcx + 0xdc], xmm11
+3392	pose_saved	3BBF5C3	41 8b 01	mov eax, dword ptr [r9]
+3392	pose_saved	3BBF5C6	89 81 e0 00 00 00	mov dword ptr [rcx + 0xe0], eax
+3392	pose_saved	3BBF5CC	41 8b 41 04	mov eax, dword ptr [r9 + 4]
+3392	pose_saved	3BBF5D0	89 81 e4 00 00 00	mov dword ptr [rcx + 0xe4], eax
+3392	pose_saved	3BBF5D6	41 8b 41 08	mov eax, dword ptr [r9 + 8]
+3392	pose_saved	3BBF5DA	89 81 e8 00 00 00	mov dword ptr [rcx + 0xe8], eax
+3424	pose_saved	3BC0AB0	48 81 ec 88 00 00 00	sub rsp, 0x88
+3424	pose_saved	3BC0AB7	c5 fc 10 02	vmovups ymm0, ymmword ptr [rdx]
+3424	pose_saved	3BC0ABB	c5 fc 11 41 48	vmovups ymmword ptr [rcx + 0x48], ymm0
+3424	pose_saved	3BC0AC0	c5 fc 10 4a 20	vmovups ymm1, ymmword ptr [rdx + 0x20]
+3424	pose_saved	3BC0AC5	c5 fa 10 2d d3 4b 57 02	vmovss xmm5, dword ptr [rip + 0x2574bd3]
+3424	pose_saved	3BC0ACD	48 8b 84 24 b8 00 00 00	mov rax, qword ptr [rsp + 0xb8]
+3424	pose_saved	3BC0AD5	c5 fc 11 49 68	vmovups ymmword ptr [rcx + 0x68], ymm1
+3424	pose_saved	3BC0ADA	c5 f8 29 74 24 70	vmovaps xmmword ptr [rsp + 0x70], xmm6
+3424	pose_saved	3BC0AE0	c5 f8 29 7c 24 60	vmovaps xmmword ptr [rsp + 0x60], xmm7
+3424	pose_saved	3BC0AE6	c5 fa 10 78 04	vmovss xmm7, dword ptr [rax + 4]
+3424	pose_saved	3BC0AEB	c5 fa 10 30	vmovss xmm6, dword ptr [rax]
+3424	pose_saved	3BC0AEF	c5 c2 59 4a 10	vmulss xmm1, xmm7, dword ptr [rdx + 0x10]
+3424	pose_saved	3BC0AF4	c5 ca 59 02	vmulss xmm0, xmm6, dword ptr [rdx]
+3424	pose_saved	3BC0AF8	c5 f2 58 d0	vaddss xmm2, xmm1, xmm0
+3424	pose_saved	3BC0AFC	c5 78 29 44 24 50	vmovaps xmmword ptr [rsp + 0x50], xmm8
+3424	pose_saved	3BC0B02	c5 7a 10 40 08	vmovss xmm8, dword ptr [rax + 8]
+3424	pose_saved	3BC0B07	c5 ba 59 4a 20	vmulss xmm1, xmm8, dword ptr [rdx + 0x20]
+3424	pose_saved	3BC0B0C	c5 ea 58 c1	vaddss xmm0, xmm2, xmm1
+3424	pose_saved	3BC0B10	c5 ca 59 4a 04	vmulss xmm1, xmm6, dword ptr [rdx + 4]
+3424	pose_saved	3BC0B15	c5 f8 57 e5	vxorps xmm4, xmm0, xmm5
+3424	pose_saved	3BC0B19	c5 c2 59 42 14	vmulss xmm0, xmm7, dword ptr [rdx + 0x14]
+3424	pose_saved	3BC0B1E	c5 78 29 4c 24 40	vmovaps xmmword ptr [rsp + 0x40], xmm9
+3424	pose_saved	3BC0B24	c5 78 29 54 24 30	vmovaps xmmword ptr [rsp + 0x30], xmm10
+3424	pose_saved	3BC0B2A	c5 78 29 5c 24 20	vmovaps xmmword ptr [rsp + 0x20], xmm11
+3424	pose_saved	3BC0B30	c5 7a 10 4a 08	vmovss xmm9, dword ptr [rdx + 8]
+3424	pose_saved	3BC0B35	c5 7a 10 52 18	vmovss xmm10, dword ptr [rdx + 0x18]
+3424	pose_saved	3BC0B3A	c5 7a 10 5a 28	vmovss xmm11, dword ptr [rdx + 0x28]
+3424	pose_saved	3BC0B3F	c5 f2 58 d0	vaddss xmm2, xmm1, xmm0
+3424	pose_saved	3BC0B43	c5 ba 59 4a 24	vmulss xmm1, xmm8, dword ptr [rdx + 0x24]
+3424	pose_saved	3BC0B48	c5 ea 58 c1	vaddss xmm0, xmm2, xmm1
+3424	pose_saved	3BC0B4C	c5 f8 57 dd	vxorps xmm3, xmm0, xmm5
+3424	pose_saved	3BC0B50	c5 fc 10 02	vmovups ymm0, ymmword ptr [rdx]
+3424	pose_saved	3BC0B54	c5 fc 11 81 88 00 00 00	vmovups ymmword ptr [rcx + 0x88], ymm0
+3424	pose_saved	3BC0B5C	c5 fc 10 4a 20	vmovups ymm1, ymmword ptr [rdx + 0x20]
+3424	pose_saved	3BC0B61	48 8b 94 24 c0 00 00 00	mov rdx, qword ptr [rsp + 0xc0]
+3424	pose_saved	3BC0B69	c5 fc 11 89 a8 00 00 00	vmovups ymmword ptr [rcx + 0xa8], ymm1
+3424	pose_saved	3BC0B71	c5 fa 11 a1 b8 00 00 00	vmovss dword ptr [rcx + 0xb8], xmm4
+3424	pose_saved	3BC0B79	c5 fa 11 99 bc 00 00 00	vmovss dword ptr [rcx + 0xbc], xmm3
+3424	pose_saved	3BC0B81	c4 c1 4a 59 c1	vmulss xmm0, xmm6, xmm9
+3424	pose_saved	3BC0B86	c4 c1 42 59 ca	vmulss xmm1, xmm7, xmm10
+3424	pose_saved	3BC0B8B	c5 f2 58 d0	vaddss xmm2, xmm1, xmm0
+3424	pose_saved	3BC0B8F	c4 c1 3a 59 cb	vmulss xmm1, xmm8, xmm11
+3424	pose_saved	3BC0B94	c5 ea 58 d1	vaddss xmm2, xmm2, xmm1
+3424	pose_saved	3BC0B98	c5 e8 57 c5	vxorps xmm0, xmm2, xmm5
+3424	pose_saved	3BC0B9C	c5 fa 11 81 c0 00 00 00	vmovss dword ptr [rcx + 0xc0], xmm0
+3424	pose_saved	3BC0BA4	c4 c1 7b 10 00	vmovsd xmm0, qword ptr [r8]
+3424	pose_saved	3BC0BA9	c5 fb 11 81 c8 00 00 00	vmovsd qword ptr [rcx + 0xc8], xmm0
+3424	pose_saved	3BC0BB1	41 8b 40 08	mov eax, dword ptr [r8 + 8]
+3424	pose_saved	3BC0BB5	89 81 d0 00 00 00	mov dword ptr [rcx + 0xd0], eax
+3424	pose_saved	3BC0BBB	c5 7a 11 89 d4 00 00 00	vmovss dword ptr [rcx + 0xd4], xmm9
+3424	pose_saved	3BC0BC3	c5 7a 11 91 d8 00 00 00	vmovss dword ptr [rcx + 0xd8], xmm10
+3424	pose_saved	3BC0BCB	c5 7a 11 99 dc 00 00 00	vmovss dword ptr [rcx + 0xdc], xmm11
+3424	pose_saved	3BC0BD3	41 8b 01	mov eax, dword ptr [r9]
+3424	pose_saved	3BC0BD6	89 81 e0 00 00 00	mov dword ptr [rcx + 0xe0], eax
+3424	pose_saved	3BC0BDC	41 8b 41 04	mov eax, dword ptr [r9 + 4]
+3424	pose_saved	3BC0BE0	89 81 e4 00 00 00	mov dword ptr [rcx + 0xe4], eax
+3424	pose_saved	3BC0BE6	41 8b 41 08	mov eax, dword ptr [r9 + 8]
+3424	pose_saved	3BC0BEA	89 81 e8 00 00 00	mov dword ptr [rcx + 0xe8], eax
+3446	pose_saved	3BC23B0	48 81 ec 88 00 00 00	sub rsp, 0x88
+3446	pose_saved	3BC23B7	c5 fc 10 02	vmovups ymm0, ymmword ptr [rdx]
+3446	pose_saved	3BC23BB	c5 fc 11 41 48	vmovups ymmword ptr [rcx + 0x48], ymm0
+3446	pose_saved	3BC23C0	c5 fc 10 4a 20	vmovups ymm1, ymmword ptr [rdx + 0x20]
+3446	pose_saved	3BC23C5	c5 fa 10 2d 53 53 57 02	vmovss xmm5, dword ptr [rip + 0x2575353]
+3446	pose_saved	3BC23CD	48 8b 84 24 b8 00 00 00	mov rax, qword ptr [rsp + 0xb8]
+3446	pose_saved	3BC23D5	c5 fc 11 49 68	vmovups ymmword ptr [rcx + 0x68], ymm1
+3446	pose_saved	3BC23DA	c5 f8 29 74 24 70	vmovaps xmmword ptr [rsp + 0x70], xmm6
+3446	pose_saved	3BC23E0	c5 f8 29 7c 24 60	vmovaps xmmword ptr [rsp + 0x60], xmm7
+3446	pose_saved	3BC23E6	c5 fa 10 78 04	vmovss xmm7, dword ptr [rax + 4]
+3446	pose_saved	3BC23EB	c5 fa 10 30	vmovss xmm6, dword ptr [rax]
+3446	pose_saved	3BC23EF	c5 c2 59 4a 10	vmulss xmm1, xmm7, dword ptr [rdx + 0x10]
+3446	pose_saved	3BC23F4	c5 ca 59 02	vmulss xmm0, xmm6, dword ptr [rdx]
+3446	pose_saved	3BC23F8	c5 f2 58 d0	vaddss xmm2, xmm1, xmm0
+3446	pose_saved	3BC23FC	c5 78 29 44 24 50	vmovaps xmmword ptr [rsp + 0x50], xmm8
+3446	pose_saved	3BC2402	c5 7a 10 40 08	vmovss xmm8, dword ptr [rax + 8]
+3446	pose_saved	3BC2407	c5 ba 59 4a 20	vmulss xmm1, xmm8, dword ptr [rdx + 0x20]
+3446	pose_saved	3BC240C	c5 ea 58 c1	vaddss xmm0, xmm2, xmm1
+3446	pose_saved	3BC2410	c5 ca 59 4a 04	vmulss xmm1, xmm6, dword ptr [rdx + 4]
+3446	pose_saved	3BC2415	c5 f8 57 e5	vxorps xmm4, xmm0, xmm5
+3446	pose_saved	3BC2419	c5 c2 59 42 14	vmulss xmm0, xmm7, dword ptr [rdx + 0x14]
+3446	pose_saved	3BC241E	c5 78 29 4c 24 40	vmovaps xmmword ptr [rsp + 0x40], xmm9
+3446	pose_saved	3BC2424	c5 78 29 54 24 30	vmovaps xmmword ptr [rsp + 0x30], xmm10
+3446	pose_saved	3BC242A	c5 78 29 5c 24 20	vmovaps xmmword ptr [rsp + 0x20], xmm11
+3446	pose_saved	3BC2430	c5 7a 10 4a 08	vmovss xmm9, dword ptr [rdx + 8]
+3446	pose_saved	3BC2435	c5 7a 10 52 18	vmovss xmm10, dword ptr [rdx + 0x18]
+3446	pose_saved	3BC243A	c5 7a 10 5a 28	vmovss xmm11, dword ptr [rdx + 0x28]
+3446	pose_saved	3BC243F	c5 f2 58 d0	vaddss xmm2, xmm1, xmm0
+3446	pose_saved	3BC2443	c5 ba 59 4a 24	vmulss xmm1, xmm8, dword ptr [rdx + 0x24]
+3446	pose_saved	3BC2448	c5 ea 58 c1	vaddss xmm0, xmm2, xmm1
+3446	pose_saved	3BC244C	c5 f8 57 dd	vxorps xmm3, xmm0, xmm5
+3446	pose_saved	3BC2450	c5 fc 10 02	vmovups ymm0, ymmword ptr [rdx]
+3446	pose_saved	3BC2454	c5 fc 11 81 88 00 00 00	vmovups ymmword ptr [rcx + 0x88], ymm0
+3446	pose_saved	3BC245C	c5 fc 10 4a 20	vmovups ymm1, ymmword ptr [rdx + 0x20]
+3446	pose_saved	3BC2461	48 8b 94 24 c0 00 00 00	mov rdx, qword ptr [rsp + 0xc0]
+3446	pose_saved	3BC2469	c5 fc 11 89 a8 00 00 00	vmovups ymmword ptr [rcx + 0xa8], ymm1
+3446	pose_saved	3BC2471	c5 fa 11 a1 b8 00 00 00	vmovss dword ptr [rcx + 0xb8], xmm4
+3446	pose_saved	3BC2479	c5 fa 11 99 bc 00 00 00	vmovss dword ptr [rcx + 0xbc], xmm3
+3446	pose_saved	3BC2481	c4 c1 4a 59 c1	vmulss xmm0, xmm6, xmm9
+3446	pose_saved	3BC2486	c4 c1 42 59 ca	vmulss xmm1, xmm7, xmm10
+3446	pose_saved	3BC248B	c5 f2 58 d0	vaddss xmm2, xmm1, xmm0
+3446	pose_saved	3BC248F	c4 c1 3a 59 cb	vmulss xmm1, xmm8, xmm11
+3446	pose_saved	3BC2494	c5 ea 58 d1	vaddss xmm2, xmm2, xmm1
+3446	pose_saved	3BC2498	c5 e8 57 c5	vxorps xmm0, xmm2, xmm5
+3446	pose_saved	3BC249C	c5 fa 11 81 c0 00 00 00	vmovss dword ptr [rcx + 0xc0], xmm0
+3446	pose_saved	3BC24A4	c4 c1 7b 10 00	vmovsd xmm0, qword ptr [r8]
+3446	pose_saved	3BC24A9	c5 fb 11 81 c8 00 00 00	vmovsd qword ptr [rcx + 0xc8], xmm0
+3446	pose_saved	3BC24B1	41 8b 40 08	mov eax, dword ptr [r8 + 8]
+3446	pose_saved	3BC24B5	89 81 d0 00 00 00	mov dword ptr [rcx + 0xd0], eax
+3446	pose_saved	3BC24BB	c5 7a 11 89 d4 00 00 00	vmovss dword ptr [rcx + 0xd4], xmm9
+3446	pose_saved	3BC24C3	c5 7a 11 91 d8 00 00 00	vmovss dword ptr [rcx + 0xd8], xmm10
+3446	pose_saved	3BC24CB	c5 7a 11 99 dc 00 00 00	vmovss dword ptr [rcx + 0xdc], xmm11
+3446	pose_saved	3BC24D3	41 8b 01	mov eax, dword ptr [r9]
+3446	pose_saved	3BC24D6	89 81 e0 00 00 00	mov dword ptr [rcx + 0xe0], eax
+3446	pose_saved	3BC24DC	41 8b 41 04	mov eax, dword ptr [r9 + 4]
+3446	pose_saved	3BC24E0	89 81 e4 00 00 00	mov dword ptr [rcx + 0xe4], eax
+3446	pose_saved	3BC24E6	41 8b 41 08	mov eax, dword ptr [r9 + 8]
+3446	pose_saved	3BC24EA	89 81 e8 00 00 00	mov dword ptr [rcx + 0xe8], eax
+3460	pose_saved	3BC5EE0	48 81 ec 88 00 00 00	sub rsp, 0x88
+3460	pose_saved	3BC5EE7	c5 fc 10 02	vmovups ymm0, ymmword ptr [rdx]
+3460	pose_saved	3BC5EEB	c5 fc 11 41 48	vmovups ymmword ptr [rcx + 0x48], ymm0
+3460	pose_saved	3BC5EF0	c5 fc 10 4a 20	vmovups ymm1, ymmword ptr [rdx + 0x20]
+3460	pose_saved	3BC5EF5	c5 fa 10 2d 03 5b 57 02	vmovss xmm5, dword ptr [rip + 0x2575b03]
+3460	pose_saved	3BC5EFD	48 8b 84 24 b8 00 00 00	mov rax, qword ptr [rsp + 0xb8]
+3460	pose_saved	3BC5F05	c5 fc 11 49 68	vmovups ymmword ptr [rcx + 0x68], ymm1
+3460	pose_saved	3BC5F0A	c5 f8 29 74 24 70	vmovaps xmmword ptr [rsp + 0x70], xmm6
+3460	pose_saved	3BC5F10	c5 f8 29 7c 24 60	vmovaps xmmword ptr [rsp + 0x60], xmm7
+3460	pose_saved	3BC5F16	c5 fa 10 78 04	vmovss xmm7, dword ptr [rax + 4]
+3460	pose_saved	3BC5F1B	c5 fa 10 30	vmovss xmm6, dword ptr [rax]
+3460	pose_saved	3BC5F1F	c5 c2 59 4a 10	vmulss xmm1, xmm7, dword ptr [rdx + 0x10]
+3460	pose_saved	3BC5F24	c5 ca 59 02	vmulss xmm0, xmm6, dword ptr [rdx]
+3460	pose_saved	3BC5F28	c5 f2 58 d0	vaddss xmm2, xmm1, xmm0
+3460	pose_saved	3BC5F2C	c5 78 29 44 24 50	vmovaps xmmword ptr [rsp + 0x50], xmm8
+3460	pose_saved	3BC5F32	c5 7a 10 40 08	vmovss xmm8, dword ptr [rax + 8]
+3460	pose_saved	3BC5F37	c5 ba 59 4a 20	vmulss xmm1, xmm8, dword ptr [rdx + 0x20]
+3460	pose_saved	3BC5F3C	c5 ea 58 c1	vaddss xmm0, xmm2, xmm1
+3460	pose_saved	3BC5F40	c5 ca 59 4a 04	vmulss xmm1, xmm6, dword ptr [rdx + 4]
+3460	pose_saved	3BC5F45	c5 f8 57 e5	vxorps xmm4, xmm0, xmm5
+3460	pose_saved	3BC5F49	c5 c2 59 42 14	vmulss xmm0, xmm7, dword ptr [rdx + 0x14]
+3460	pose_saved	3BC5F4E	c5 78 29 4c 24 40	vmovaps xmmword ptr [rsp + 0x40], xmm9
+3460	pose_saved	3BC5F54	c5 78 29 54 24 30	vmovaps xmmword ptr [rsp + 0x30], xmm10
+3460	pose_saved	3BC5F5A	c5 78 29 5c 24 20	vmovaps xmmword ptr [rsp + 0x20], xmm11
+3460	pose_saved	3BC5F60	c5 7a 10 4a 08	vmovss xmm9, dword ptr [rdx + 8]
+3460	pose_saved	3BC5F65	c5 7a 10 52 18	vmovss xmm10, dword ptr [rdx + 0x18]
+3460	pose_saved	3BC5F6A	c5 7a 10 5a 28	vmovss xmm11, dword ptr [rdx + 0x28]
+3460	pose_saved	3BC5F6F	c5 f2 58 d0	vaddss xmm2, xmm1, xmm0
+3460	pose_saved	3BC5F73	c5 ba 59 4a 24	vmulss xmm1, xmm8, dword ptr [rdx + 0x24]
+3460	pose_saved	3BC5F78	c5 ea 58 c1	vaddss xmm0, xmm2, xmm1
+3460	pose_saved	3BC5F7C	c5 f8 57 dd	vxorps xmm3, xmm0, xmm5
+3460	pose_saved	3BC5F80	c5 fc 10 02	vmovups ymm0, ymmword ptr [rdx]
+3460	pose_saved	3BC5F84	c5 fc 11 81 88 00 00 00	vmovups ymmword ptr [rcx + 0x88], ymm0
+3460	pose_saved	3BC5F8C	c5 fc 10 4a 20	vmovups ymm1, ymmword ptr [rdx + 0x20]
+3460	pose_saved	3BC5F91	48 8b 94 24 c0 00 00 00	mov rdx, qword ptr [rsp + 0xc0]
+3460	pose_saved	3BC5F99	c5 fc 11 89 a8 00 00 00	vmovups ymmword ptr [rcx + 0xa8], ymm1
+3460	pose_saved	3BC5FA1	c5 fa 11 a1 b8 00 00 00	vmovss dword ptr [rcx + 0xb8], xmm4
+3460	pose_saved	3BC5FA9	c5 fa 11 99 bc 00 00 00	vmovss dword ptr [rcx + 0xbc], xmm3
+3460	pose_saved	3BC5FB1	c4 c1 4a 59 c1	vmulss xmm0, xmm6, xmm9
+3460	pose_saved	3BC5FB6	c4 c1 42 59 ca	vmulss xmm1, xmm7, xmm10
+3460	pose_saved	3BC5FBB	c5 f2 58 d0	vaddss xmm2, xmm1, xmm0
+3460	pose_saved	3BC5FBF	c4 c1 3a 59 cb	vmulss xmm1, xmm8, xmm11
+3460	pose_saved	3BC5FC4	c5 ea 58 d1	vaddss xmm2, xmm2, xmm1
+3460	pose_saved	3BC5FC8	c5 e8 57 c5	vxorps xmm0, xmm2, xmm5
+3460	pose_saved	3BC5FCC	c5 fa 11 81 c0 00 00 00	vmovss dword ptr [rcx + 0xc0], xmm0
+3460	pose_saved	3BC5FD4	c4 c1 7b 10 00	vmovsd xmm0, qword ptr [r8]
+3460	pose_saved	3BC5FD9	c5 fb 11 81 c8 00 00 00	vmovsd qword ptr [rcx + 0xc8], xmm0
+3460	pose_saved	3BC5FE1	41 8b 40 08	mov eax, dword ptr [r8 + 8]
+3460	pose_saved	3BC5FE5	89 81 d0 00 00 00	mov dword ptr [rcx + 0xd0], eax
+3460	pose_saved	3BC5FEB	c5 7a 11 89 d4 00 00 00	vmovss dword ptr [rcx + 0xd4], xmm9
+3460	pose_saved	3BC5FF3	c5 7a 11 91 d8 00 00 00	vmovss dword ptr [rcx + 0xd8], xmm10
+3460	pose_saved	3BC5FFB	c5 7a 11 99 dc 00 00 00	vmovss dword ptr [rcx + 0xdc], xmm11
+3460	pose_saved	3BC6003	41 8b 01	mov eax, dword ptr [r9]
+3460	pose_saved	3BC6006	89 81 e0 00 00 00	mov dword ptr [rcx + 0xe0], eax
+3460	pose_saved	3BC600C	41 8b 41 04	mov eax, dword ptr [r9 + 4]
+3460	pose_saved	3BC6010	89 81 e4 00 00 00	mov dword ptr [rcx + 0xe4], eax
+3460	pose_saved	3BC6016	41 8b 41 08	mov eax, dword ptr [r9 + 8]
+3460	pose_saved	3BC601A	89 81 e8 00 00 00	mov dword ptr [rcx + 0xe8], eax

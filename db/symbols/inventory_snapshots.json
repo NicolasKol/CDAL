@@ -1,0 +1,38 @@
+{
+  "symbols": [
+    {
+      "id": 540,
+      "name": "InventoryBucket::Tag",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by disassembly on 2976/3392/3424/3446/3460. Unsigned 16-bit external bucket tag at +0x10, compared with Inventory::GetItem's DX argument while walking InventoryHolder::Buckets. This is not the bucket-array ordinal or the equipment slot tag. Observe through the controlled actor's own holder with bounded, guarded copies and array/owner rechecks; no storage transfer or mutation permission is implied.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "4D 8B 01 66 41 39 50 ?? 74 ?? 49 83 C1 08 4C 3B C9 75 ??",
+          "ops": ["add 3", "read u8 4"],
+          "source": "CDAL d7-inv: unique GetItem bucket comparison on all five supplied images; see bsx/lua/READS_CONTRACT.md. Offline only."
+        },
+        {"pattern": "4D 8B 01 66 41 39 50 ?? 74 ?? 49 83 C1 08 4C 3B C9 75 ?? 48 8B 05 ?? ?? ?? ?? 48 83 C4 ?? C3", "ops": ["read u8 0x7"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "On 3663 and 3732, GetItem at 0x23687F0 and 0x236A320 walks the holder pointer array at +0x18 using the count at +0x20 and compares incoming DX with the bucket word at +0x10. After the match it bounds-checks the separate R8W item index and indexes 0xC8-byte records.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 541,
+      "name": "InventoryItem::ItemNo",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by disassembly on 2976/3392/3424/3446/3460. Native unsigned 64-bit ItemNo at +0 in both 0xC8 inventory and 0xD0 equipment record prefixes. The DB converter labels source +0x20 as ItemNo, passes it in RDX to the item constructor, and native copy preserves the first word. A common reader selects GetItem or a tagged equipment record before loading this word. Distinct from the u16 definition row and external ItemKey; UINT64_MAX is the constructor's unassigned value. Copy as a decimal string. This establishes the member's identity, not universal uniqueness, allocation/reuse or persistent save/load guarantees; reject ambiguous/sentinel identities before any request and keep the outfits example session-only.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "48 8B 00 EB ?? 45 0F B7 C7 66 41 39 36 66 45 0F 45 06 48 8B 87 ?? 00 00 00 48 8B 48 08",
+          "ops": ["expect 48 8B 00", "read u8 2"],
+          "source": "CDAL d7-inv: all-five-build checked item reader. Exact ModRM 00 encodes [rax] with zero displacement; the recipe returns that encoded zero, not an unrelated immediate. DB constructor/copy and ItemNo diagnostics independently establish meaning."
+        },
+        {"pattern": "4C 8B 6C 24 ?? 49 8B 45 ?? 48 89 45 ?? 41 0F B7 5D 08 66 89 9D ?? ?? ?? ?? 0F B7 BD ?? ?? ?? ??", "ops": ["read u8 0x8"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The DB load diagnostic names the qword at source +0x20 ItemNo, and the converter passes it in RDX to a constructor that stores it at [RCX], where default construction writes UINT64_MAX and native copy preserves the qword. The shared reader at 0xAC53B0 and 0xAC5C60 loads +0 from either GetItem or a 0xD0-stride equipment record selected by its +0xC8 tag, and the signature reads the explicit zero displacement in the copied inventory record reader.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

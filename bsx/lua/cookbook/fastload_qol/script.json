@@ -1,0 +1,7 @@
+{
+  "name": "FastLoad Companion QoL",
+  "version": "1.0.0",
+  "lua_api": 7,
+  "changes": true,
+  "uses": ["ui", "world", "positions"]
+}

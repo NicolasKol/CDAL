@@ -1,0 +1,89 @@
+{
+  "symbols": [
+    {
+      "id": 510,
+      "name": "ClientTransformSyncActorComponent::Owner",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460: owner actor pointer at +8 in ClientTransformSyncActorComponent, read by the field-entry handler before its actor operations. Safe Lua checks this back-pointer against the controlled actor, the component vtable and the repeated actor/component path. Borrowed observation only; no ownership, lock or world-readiness guarantee. See bsx/lua/READS_CONTRACT.md, Player and camera positions.",
+      "signatures": [
+        {
+          "pattern": "48 8B 79 08 48 8D 50 B0 E8 ?? ?? ?? ?? 90",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "CDAL d6-pos: five-build field-entry owner witness; bsx/lua/READS_CONTRACT.md"
+        },
+        {
+          "pattern": "rtti .?AVClientTransformSyncActorComponent@pa@@",
+          "ops": [
+            "ptr 0x18",
+            "find_in_func 4C 89 41 ?? 4D 85 C0 75 ?? 48 8D 05 ?? ?? ?? ??",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "The component's RTTI vtable slot +0x18 assigns R8 to [RCX+8] at 0x2669789 (3663) and 0x266BC39 (3732), after checking whether the slot is already assigned. Slot +0xC0 reads it into R13 at 0xB32C7C and 0xB335BC, then uses the actor's handle at +0x8 and its array and count at +0xB0/+0xB8.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 511,
+      "name": "TransformSnapshot::RelativeFrame",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460: inline relative transform at +0x38 inside the 0x78-byte TransformSnapshot (311), not a pointer. Its packed layout is scale XYZ float3 +0, quaternion XYZW float4 +0xC, local XYZ float3 +0x1C, signed int16 X/Z sectors +0x28/+0x2A. The local record at snapshot+0 uses the same layout. GetPackedPosition scales and rotates the local position including 1000-unit sectors, then adds this record's origin including its sectors. Safe Lua copies twice and performs only local arithmetic; no native getter/lock. Facing and compass/metre interpretation are not established. See bsx/lua/READS_CONTRACT.md.",
+      "signatures": [{
+        "pattern": "48 8D 51 38 89 44 24 68 C5 FB 11 74 24 60 48 8B CA",
+        "ops": ["read u8 3"],
+        "source": "CDAL d6-pos: five-build Transform::Get relative-record operand and packed-position conversion"
+      },
+        {"pattern": "C5 FB 10 71 20 48 8D 51 ?? 89 44 24 ?? C5 FB 11 74 24 ?? 48 8B CA C5 FC 11 44 24 ?? C5 FC 11 44 24 ??", "ops": ["read u8 8"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The world-transform routines at 0x3E4950 (3663) and 0x3E4D60 (3732) copy the local packed transform from snapshot+0 and pass the inline address snapshot+0x38 to the transform composer, then expand signed X/Z sector indices with the 1000.0 multiplier. The serializers at 0xAD98D10 and 0xA8F3760 also read both inline records and their sector pairs at +0x28/+0x2A and +0x60/+0x62.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 512,
+      "name": "ViewRenderer::sInstance",
+      "kind": "data",
+      "description": "Checked offline on 2976/3392/3424/3446/3460: global pointer slot publishing the view renderer; dereference once. Its CameraPosition is a copied float3 from the selected camera's world-position getter, already including origin/sector resolution. ViewRenderer is an inferred role name, not an RTTI class. This is the cached rendering observation, which may lag camera selection or gameplay; it is not PlayerCameraComponentScript and must not be used as a world-ready predicate. Safe Lua requires a controlled player and repeats the root/vptr/active-camera/position checks. See bsx/lua/READS_CONTRACT.md. Used by CrimsonDesertTelemetry (byte pattern; from CDAL's research records, commit f89f9dd0).",
+      "signatures": [{
+        "pattern": "48 8B 05 ?? ?? ?? ?? C5 FB 10 B0 C8 00 00 00 8B 98 D0 00 00 00",
+        "ops": ["rip 3 7"],
+        "source": "CDAL d6-pos: existing telemetry survey pattern used as a lead; singleton publication, native read, selected-camera update and cache writer independently checked on five binaries"
+      },
+        {"pattern": "48 8B 05 ?? ?? ?? ?? C5 FB 10 B0 C8 00 00 00 8B 98 D0 00 00 00 48 8B CE E8 ?? ?? ?? ??", "ops": ["rip 3 7"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The renderer constructors store their object pointer from RDI into the RIP-relative global at 0x3EA4AC3 (3663) and 0x3EA8FB3 (3732). The readers at 0x302CB37 and 0x3031087 load that slot once and read the resulting object's camera XYZ at +0xC8/+0xD0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 513,
+      "name": "ViewRenderer::CameraPosition",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460: cached world-space camera XYZ float3 at view renderer +0xC8. The writer copies R8[0..11] after the selected-camera virtual +0x2B8 getter, separately from local coordinates and sector-origin parameters. Do not add an origin a second time. Observe using guarded double copies and stable renderer/active-camera identity; no ownership or atomicity. May lag the selected camera. See bsx/lua/READS_CONTRACT.md.",
+      "signatures": [{
+        "pattern": "C4 C1 7B 10 00 C5 FB 11 81 C8 00 00 00 41 8B 40 08 89 81 D0 00 00 00",
+        "ops": ["read u32 9"],
+        "source": "CDAL d6-pos: unique five-build cache writer, first instruction vmovsd xmm0,[r8]"
+      },
+        {"pattern": "C4 C1 7B 10 00 C5 FB 11 81 ?? ?? ?? ?? 41 8B 40 08 89 81 D0 00 00 00 C5 7A 11 89 D4 00 00 00", "ops": ["read u32 9"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The renderer update passes the camera virtual +0x2B8 output buffer in R8 to renderer virtual +0x270, whose writer at 0x3C46760 (3663) and 0x3C4ACB0 (3732) copies R8[0..11] to RCX+0xC8 and RCX+0xD0. The +0x2B8 implementation shared by the RTTI-named FreeCamCamera and PhotoCamera adds the signed X/Z sector contributions before returning XYZ.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 514,
+      "name": "ViewRenderer::ActiveCameraReference",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked offline on 2976/3392/3424/3446/3460: selected camera reference/subobject pointer at view renderer +0x2A0. The native view update adjusts this borrowed reference by -0x28 and calls virtual +0x2B8 for world XYZ before writing CameraPosition. Safe Lua only checks the reference is nonzero and unchanged; it does not dereference, adjust, retain, or call it. Stable identity does not guarantee a fresh or atomic camera cache. See bsx/lua/READS_CONTRACT.md.",
+      "signatures": [{
+        "pattern": "48 8B 83 A0 02 00 00 48 8D 54 24 ?? 48 85 C0 48 8D 48 D8 48 0F 44 CF 48 8B 01 FF 90 B8 02 00 00",
+        "ops": ["read u32 3"],
+        "source": "CDAL d6-pos: unique five-build selected-camera read in the view update"
+      },
+        {"pattern": "48 8B 83 ?? ?? ?? ?? 48 8D 54 24 ?? 48 85 C0 48 8D 48 D8 48 0F 44 CF 48 8B 01 FF 90 B8 02 00 00", "ops": ["read u32 3"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The renderer update loads the selected reference from [RBX+0x2A0] at 0x3C46D80 (3663) and 0x3C4B2D0 (3732), adjusts the nonzero pointer by -0x28 into RCX, and calls virtual +0x2B8 with the XYZ output buffer in RDX. FreeCamCamera and PhotoCamera RTTI identify their camera subobject at +0x28 on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

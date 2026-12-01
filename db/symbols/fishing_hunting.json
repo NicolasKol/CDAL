@@ -1,0 +1,550 @@
+{
+  "symbols": [
+    {
+      "id": 3833,
+      "name": "CharacterInfo::GetTrapFoodData",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX=CharacterInfo definition. Returns its pointer at +0x328 in RAX when nonnull; otherwise returns a shared zero-initialized 0x20-byte fallback record. Includes guarded initialization of that fallback. No additional incoming argument is consumed. Not established: definition lifetime and safe calling phase; the returned fallback is shared, not caller-owned storage. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ?? 48 8B 08 8B 40 08 48 8D 14 41",
+          "ops": [
+            "add 8",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "40 53 48 83 EC 20 48 8B D9 B9 9C 00 00 00 65 48 8B 04 25 58 00 00 00 48 8B 10 8B 04 11 39 05 ?? ?? ?? ?? 7E 4A",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Callee of the trap-selection function: returns [rcx+0x328] if nonnull else a static fallback record after a guarded one-time init.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3834,
+      "name": "CharacterInfo::IsFarmAnimal",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte field in a CharacterInfo row. Zero means the farm-animal condition fails; any nonzero value makes it pass. This is definition data, not an actor’s ownership or taming state. Not established: definition lifetime, reload behavior and safe mutation timing. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _isFarmAnimal at +38 there. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8D 56 3C 48 8B 07 41 B8 01 00 00 00 48 8B CF FF 50 28 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? E9",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8D 56 3C 48 8B 07 41 B8 01 00 00 00 48 8B CF FF 50 28 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 56 3D",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        },
+        {
+          "pattern": "str CharacterInfo의 _isFarmAnimal를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x17",
+            "expect 48 8D ??",
+            "read u8 3"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the _isFarmAnimal read before CharacterInfo's failure message, on 1.0.0.3732 and 1.0.0.3840"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The CharacterInfo reader passes the row field to the reader (lea rdx, [reg+N]) just before the failure message that names _isFarmAnimal; the signature starts from that message's one use.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 3835,
+      "name": "ClientGimmickActorComponent::SelectTrapTarget",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX=gimmick component, whose +8 is its owner actor; RDX=writable status dword; R8=SelectTrapTarget handler data, including a tribe selector at +0x58. Enumerates nearby actors, filters horizontal distance and tribe ancestry, obtains each candidate's TrapFoodData, applies the bait-dependent chance, and dispatches a native action to qualifying candidates. Returns the status pointer; early exits and the normal exit write status 0. Not established: complete handler/action layouts, thread, ownership across dispatch and whether any dispatched action completes a catch. Status 0 does not establish completion. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): on 1.0.0.3840 it moved from slot 135 to slot 137 (+0x448); the bare prologue signature matched 0x9780B0 and was dropped.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientGimmickActorComponent@pa@@",
+          "ops": [
+            "ptr 0x438",
+            "expect 48 8B C4 4C 89 40 18 48 89 50 10 55 53 56 57 41 54 41 55"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVClientGimmickActorComponent@pa@@",
+          "ops": [
+            "ptr 0x448",
+            "expect 48 8B C4 4C 89 40 18 48 89 50 10 55 53 56 57 41 54 41 55"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: an independent RE pass, checked again with diff-query on 1.0.0.3732 and 1.0.0.3840 (2026-11-28)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Re-anchored on 1.0.0.3840 to signature 1 after the old game-code signature stopped finding it there: on 1.0.0.3840 it moved from slot 135 to slot 137 (+0x448); the bare prologue signature matched 0x9780B0 and was dropped", "checked_builds": ["1.0.0.3663", "1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 3836,
+      "name": "ClientGimmickActorComponent::TrapChanceCompare",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Address of the three-byte instruction cmp rdi,rax. RDI holds the signed 64-bit effective threshold: default rate plus applicable preferred-food bonus. RAX holds the random integer in [1,1000000]. The following signed jl skips this candidate when threshold < draw. Flags are produced by this instruction, not yet established on entry to the hook site. Not established: calling thread, downstream capture success and surrounding object lifetimes. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. On 1.0.0.3840 the compare is cmp rsi, rax: the threshold is in RSI, not RDI. BSX's hook checks these bytes before it installs and finds 48 3B F8 there, so its trap chance hook stays off on this build until BSX learns the new register. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 3B F8 7C ?? C7 44 24 ?? FF FF 00 00 8B 05 ?? ?? ?? ?? 89 44 24 ?? 8B 05 ?? ?? ?? ??",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 69 10 FD 43 03 00 81 C2 C3 9E 26 00 69 CA FD 43 03 00 81 C1 C3 9E 26 00 89 08 81 E1 00 00 FF FF C1 EA 10 0B CA B8 83 DE 1B 43 F7 E1 C1 EA 12 69 C2 40 42 0F 00 2B C8 8B C1 48 FF C0 48",
+          "ops": [
+            "add 0x41"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        },
+        {
+          "pattern": "48 3B F0 7C ?? C7 44 24 ?? FF FF 00 00 8B 05",
+          "ops": [],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): cmp rsi, rax before the jl of the trap chance"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): cmp rdi,rax (48 3B F8) directly after the LCG draw reduced mod 1000000 then inc rax; followed by jl skipping the candidate. rdi = default rate [food+0x10] plus preferred-food bonus [food+0x18].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3837,
+      "name": "FishingScript::CheckFishableGimmickFromCatch",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX=actor; RDX=native script descriptor/context whose first qword supplies the actor lookup context. Reads the caught-target key under the actor lock. Returns AL=true only when the key resolves, target category byte [target+0x88]+1 equals 7, and the downstream state accessor returns 2. Releases its native scope before returning. Not established: complete descriptor ABI, meaning of every downstream state, calling thread and safe invocation outside its native scope. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 48 8B F2 48 8B D9 33 FF 48 8D 51 08",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 50 48 8B F2 48 8B D9 33 FF",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Found through the script-condition registration table (function pointer loaded just before each ScriptCondition_<name> string in one registrar; same layout on both builds). Body: key at [[actor+0x68]+0x70]+0x38, target category [+0x88]+1==7, state accessor ==2.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3838,
+      "name": "FishingScript::CheckFishingResult",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the actor; RDX is the descriptor. Recomputes the reason, then maps reason 1→Success, reasons 2–5→Cancel, and 0 or values above 5→None. Returns AL indicating equality between that category’s interned symbol and [[descriptor+0x20]]. Recalculation can write the cached reason. Not established: inventory award completion, complete evaluator side effects, thread and descriptor lifetime. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "40 53 48 83 EC ?? 48 8B DA E8 ?? ?? ?? ?? 0F B6 C0 48 8D 15 ?? ?? ?? ?? 45 33 C0 83 F8 05",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "40 53 48 83 EC 20 48 8B DA E8 ?? ?? ?? ?? 0F B6 C0",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Found through the script-condition registration table (function pointer loaded just before each ScriptCondition_<name> string in one registrar; same layout on both builds). Body: evaluator, reasons 1->Success, 2-5->Cancel, else None; compares symbol with [[desc+0x20]].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3839,
+      "name": "FishingScript::CheckFishingResultReason",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the actor; RDX is the script descriptor. Recomputes the fishing reason through the native evaluator. Returns AL=false for reason 6; otherwise compares the reason’s interned symbol with the u32 at [[descriptor+0x20]]. This call can update the cached reason at [descriptor+0x30]+0x90. Not established: every evaluator side effect, all geometrical reason rules, thread and valid context lifetime. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "40 53 48 83 EC ?? 48 8B DA E8 ?? ?? ?? ?? 3C 06 75 ?? 32 C0 48 83 C4 ?? 5B C3",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "40 53 48 83 EC 20 48 8B DA E8 ?? ?? ?? ?? 3C 06",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Found through the script-condition registration table (function pointer loaded just before each ScriptCondition_<name> string in one registrar; same layout on both builds). Body: evaluator; reason 6 -> false; compares symbol table entry to [[desc+0x20]].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3840,
+      "name": "FishingScript::CheckSuccessCatchByFishing",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is an actor. Acquires its read-lock scope, reads the u32 catch key at [[actor+0x68]+0x70]+0x38, releases the lock and returns AL=true exactly when that key is nonzero. No second argument is read. Not established: whether the item has been awarded, catch-key lifetime, valid calling thread and external-call safety. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 43 68 48 8B 48 70 8B 59 38 48 8B 4C 24 ?? 48 8B 01 B2 01 FF 50 20 85 DB 0F 95 C0",
+          "ops": [
+            "add -0x24"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "40 53 48 83 EC 20 48 8B D9 48 8D 51 08 33 C0 48 85 C9 48 0F 44 D0 48 8B 12 48 8D 4C 24 30 E8 ?? ?? ?? ?? 90 48 8B 43 68 48 8B 48 70",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Found through the script-condition registration table (function pointer loaded just before each ScriptCondition_<name> string in one registrar; same layout on both builds). Body: read-lock scope, u32 at [[actor+0x68]+0x70]+0x38, returns nonzero.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3841,
+      "name": "FishingScript::IsFishingInterrupted",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RDX is the descriptor. Loads context [RDX+0x30]. When context byte +0x98 and dword +0xA8 are both nonzero, writes reason byte +0x90 = 3 and returns AL=true. Otherwise returns false without that write. Not established: independent meanings of fields +0x98 and +0xA8, thread and context lifetime. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 4A 30 80 B9 98 00 00 00 00 74 ?? 83 B9 A8 00 00 00 00 74 ?? C6 81 90 00 00 00 03",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8B 4A 30 80 B9 98 00 00 00 00 74 13",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Found through the script-condition registration table (function pointer loaded just before each ScriptCondition_<name> string in one registrar; same layout on both builds). Body: [rdx+0x30] ctx, byte +0x98 and dword +0xA8 nonzero -> writes +0x90=3, returns 1.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3842,
+      "name": "FishingScript::LastFishingResultReason",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RDX is the script descriptor; incoming RCX is unused. Reads cached reason byte at [descriptor+0x30]+0x90. Returns AL=false for 6; otherwise compares ReasonSymbolTable[reason] with the requested u32 symbol at [[descriptor+0x20]]. It returns a Boolean comparison, not the reason number. Not established: context lifetime, initialization and safe access outside native script evaluation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 42 30 4C 8B C2 0F B6 88 90 00 00 00 80 F9 06 75 ?? 32 C0 C3",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8B 42 30 4C 8B C2 0F B6 88 90 00 00 00",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Found through the script-condition registration table (function pointer loaded just before each ScriptCondition_<name> string in one registrar; same layout on both builds). Body: reads cached reason [ctx+0x90], 6->false, else compares symbol table[reason] to [[desc+0x20]].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3843,
+      "name": "TrapFoodData::DefaultChanceRate",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Eight-byte default trap-selection threshold. The consumer treats it as signed 64-bit and compares the resulting threshold against a random draw from 1 through 1,000,000. Preferred-food bonus may be added before comparison. Not established: authored allowed range, overflow policy, safe mutation timing and actual capture completion. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "41 5E 5F 5E 5D 5B C3 48 8D 56 10 48 8B 07 41 B8 08 00 00 00 48 8B CF FF 50 28 84 C0 75 ?? 48 8D",
+          "ops": [
+            "read u8 10"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8D 8D 40 09 00 00 E8 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ?? 48 8B 78 10 45 84 ED 75 54",
+          "ops": [
+            "read u8 23"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): TrapFoodData [rax+0x10] loaded into rdi (the default threshold), later compared with the 1..1000000 draw.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3844,
+      "name": "TrapFoodData::LikeFoodAppendRate",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Eight-byte chance bonus in TrapFoodData. Added to the default chance when the native bait selector has the tested type and its u16 key matches an entry in the record's preferred-food list. Uses the same 1,000,000-scale comparison as the default chance. Not established: full bait-selector enum, allowed range, overflow policy and safe write timing. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. 1.0.0.3840: offset unchanged (0x18); old pattern broke because the register changed.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 03 ?? 18 E8 ?? ?? ?? ?? 69 10 FD 43 03 00 81 C2 C3 9E 26 00",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "add reg,[rax+0x18] chance bonus before the LCG constants; register changed from rdi to rsi"
+        },
+        {
+          "pattern": "48 03 78 18 E8 ?? ?? ?? ?? 69 10 FD 43 03 00 81 C2 C3 9E 26 00",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8D 8D 40 09 00 00 E8 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ?? 48 03 78 18 E8 ?? ?? ?? ?? 69 10 FD 43 03 00",
+          "ops": [
+            "read u8 23"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): add rdi,[TrapFoodData+0x18] after a preferred-food list match.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3845,
+      "name": "TrocTrKillExceededFishInPondRepeatTimer::Execute",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Native transaction/timer callback with RDX pointing to writable u32 output status; returns that pointer in RAX. If its global counter is positive, decrements it and returns status zero. Otherwise sets the counter to 10, invokes the worker, copies its status, then resets the counter to zero. The observed constant 10 is not established as a duration. Not established: scheduling interval, exact meaning of the counter, complete removal semantics, execution thread and safe external invocation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrKillExceededFishInPondRepeatTimer@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 40 53 48 83 EC 20 8B 05"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 2 of TrocTrKillExceededFishInPondRepeatTimer vtable: if global counter >0, decrement and write status 0; else set counter 10, call worker, copy status, reset counter to 0; returns rdx.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3895,
+      "name": "AIOperatorValue_FishingReelPowerLevelFromEvent::Evaluate",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Virtual entry thunk. R8 points to event/context storage; R9 points to writable expression-result storage. The body zero-extends byte [R8+0x1CD], writes it as a dword at [R9], writes byte 1 at [R9+8], and returns AL=1. RCX and RDX are unused by this body. Not established: event ownership, lifetime, thread, result-tag meaning beyond the literal write, and fishing-event identity. The implementation performs no event-type validation or reel-power normalization. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVAIOperatorValue_FishingReelPowerLevelFromEvent@pa@@",
+          "ops": [
+            "ptr 0x30"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVAIOperatorValue_FishingReelPowerLevelFromEvent@pa@@",
+          "ops": [
+            "ptr 0x30",
+            "expect E9"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Vtable slot 6 of AIOperatorValue_FishingReelPowerLevelFromEvent is a jmp thunk to a body doing movzx eax,byte [r8+0x1CD]; mov [r9],eax; mov byte [r9+8],1; al=1.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3896,
+      "name": "CharacterInfo::TrapFoodData",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Pointer-sized optional trap-food field in a CharacterInfo definition. Read the pointer at definition+0x328 once. The native accessor returns that pointee when present, otherwise a separate empty/default object. Not established: definition publication, synchronization, lifetime and permission to mutate shared definitions. The raw member may be null even though the accessor returns a non-null default. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B C8 E8 ?? ?? ?? ?? 48 8B 08 8B 40 08 48 8D 14 41 48 3B CA 74 ?? 44 0F B7 C3",
+          "ops": [
+            "add 3",
+            "rip 1 5",
+            "add 0x6F",
+            "expect 48 8B 83 ?? ?? ?? ??",
+            "read u32 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8B 83 28 03 00 00 48 8D 0D ?? ?? ?? ?? 48 85 C0 48 0F 44 C1 48 83 C4 20 5B C3",
+          "ops": [
+            "read u32 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): mov rax,[rbx+0x328]; test; cmove to fallback in the TrapFoodData accessor. Also the CharacterInfo reader stores _trapFoodData at [rsi+0x328] (its failure string follows).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3897,
+      "name": "ClientActor::TestFishingLineTight",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is a client actor. Reads actor components at +0x68, component +0x40, its pointer +0x128, then that object's pointer +0x50. If the final pointer is null, returns AL=0. Otherwise tail-dispatches its virtual +0x48 with RCX=that object and RDX=original actor, forwarding its return. Not established: thread, pointer lifetime, safe calling phase, and the physical meaning of every downstream implementation. This entry itself does not calculate line tension. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientActor@pa@@",
+          "ops": [
+            "ptr 0x388",
+            "expect 48 8B 41 68 4C 8B C1 48 8B 50 40 48 8B 82 28 01 00 00 48"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8B 41 68 4C 8B C1 48 8B 50 40 48 8B 82 28 01 00 00 48 8B 48 50 48 85 C9 74 0A 48 8B 01 49 8B D0 48 FF 60 48 32 C0 C3",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Body: rax=[rcx+0x68]; rdx=[rax+0x40]; rax=[rdx+0x128]; rcx=[rax+0x50]; null -> xor al,al; else rdx=original actor, tail jmp [vtable+0x48].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3898,
+      "name": "FishingScript::CheckHookFail",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the actor; RDX is native script-call context. Retrieves a reference point through the actor's equipment/runtime chain, initially defaulting its coordinates to zero. Under an actor read scope, reads a u32 actor key from components +0x70, field +0x38. A zero key or unresolved actor returns true. Otherwise obtains that actor's position and returns true when the computed three-dimensional distance exceeds 3.0; the ordinary comparison path returns false otherwise. Not established: exact identity of the reference point, distance units, valid script-context construction, thread and safe calling phase. Missing reference-point lookup leaves the initialized zero vector. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 43 68 48 8B 58 70 8B 5B 38 48 8B 8C 24 ?? ?? ?? ?? 48 8B 01 B2 01 FF 50 20 85 DB 75 ??",
+          "ops": [
+            "add -0x109"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 10 48 89 70 18 57 48 81 EC C0 00 00 00 C5 F8 29 70 E8 C5 F8 29 78 D8 C5 78 29 40 C8 48 8B FA",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Found through the ScriptCondition_CheckHookFail registration (function pointer loaded just before the string, same layout on both builds); body zero-inits three floats, walks [actor+0x68]+0x40 equipment chain and computes a distance.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3899,
+      "name": "FishingScript::ReasonSymbolTable",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Inline array of six four-byte native indexed-string symbols, without pointer indirection. Order: None, Success, Runaway, Obstacle, MoveAway, NearDistance. Native result-reason conditions use an enum byte as the index and compare the selected symbol with the dword script argument. They treat enum value 6 as unavailable. Not established: initialization ordering relative to plugins, concurrent publication and safe context lifetime. This is a symbol array, not an array of character pointers. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "0F B6 D0 4C 8D 05 ?? ?? ?? ?? 48 8B 43 20 8B 08 41 39 0C 90 0F 94 C0 48 83 C4 ?? 5B C3",
+          "ops": [
+            "add 3",
+            "rip 3 7"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "40 53 48 83 EC 20 48 8B DA E8 ?? ?? ?? ?? 3C 06 75 08 32 C0 48 83 C4 20 5B C3 0F B6 D0 4C 8D 05 ?? ?? ?? ??",
+          "ops": [
+            "add 0x1d",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Table referenced by lea r8 in CheckFishingResultReason and indexed by reason byte *4 (reason 6 excluded); dword symbol array.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3900,
+      "name": "Friendly::CheckFeedEligibility",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is a Friendly component, RDX writable u32 status, R8 the actor being tested, R9W an inventory-container selector. Returns RAX=the status pointer. Validates actor kind and native context, derives native field time, acquires the Friendly owner's read scope, then checks a matching owned-mercenary timestamp at record +0x148 or friendly-record timestamp at +0x68. A future timestamp rejects. It then searches the owner's inventory for suitable food for the tested actor's CharacterInfo row. Successful eligibility writes zero; failures write native error values. Not established: universal applicability to every feeding route, real-time units, caller thread and lifetime. This observed path explicitly includes the camp-straw feeding error; eligibility does not establish consumption or completion. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "44 0F B7 88 ?? ?? ?? ?? 4C 8B C6 48 8D 54 24 ?? 48 8B 89 40 01 00 00 E8 ?? ?? ?? ??",
+          "ops": [
+            "add 23",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8B EC 48 81 EC 80 00 00 00 41",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): The function that loads the error global registered with the message about an abnormal trough/straw feeding time ('여물통 먹이 주기의 시간이 비정상입니다.'); it takes r9w, r8 actor, rdx status; dispatches on actor kind byte, calls the NPC-record finder (0x20E21C0) and rejects when a timestamp at record+0x68 is in the future.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3901,
+      "name": "GimmickEventHandlerData_SelectTrapTarget::Execute",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is handler data; RDX is result storage; R9 is the actor. Incoming R8 is overwritten. Resolves actor components +0x68, gimmick component +0x30, then calls that component's virtual +0x438 with RCX=component, RDX=original result pointer and R8=handler data. Returns the original result pointer in RAX. Not established: caller thread, complete handler-data lifetime, downstream completion and behavior of every component implementation. A returned result pointer does not establish a trap caught anything. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVGimmickEventHandlerData_SelectTrapTarget@pa@@",
+          "ops": [
+            "ptr 0x20",
+            "expect 40 53 48 83 EC 20 49 8B 41 68 4C 8B C1 48 8B DA 48 8B 48"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVGimmickEventHandlerData_SelectTrapTarget@pa@@",
+          "ops": [
+            "ptr 0x20",
+            "expect 40 53 48 83 EC 20 49 8B 41 68 4C 8B C1 48 8B DA"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 4 of GimmickEventHandlerData_SelectTrapTarget vtable: loads r9+0x68, [+0x30], calls virtual +0x438 with r8=rcx, returns rdx.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3902,
+      "name": "TrapFoodData::ReadOptional",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the native reader; RDX addresses the optional pointer slot. Reads a presence byte. When absent, returns AL=1 without clearing an existing slot. When present, allocates a zeroed 0x20-byte object if necessary, loads its food-row vector, then reads eight bytes into each rate field at +0x10 and +0x18. Returns AL=0 on observed read failures, AL=1 on success. Existing storage can be reused and partially modified before failure. Not established: allocation-failure guarantees, transactional rollback, ownership transfer, thread and a safe reload phase. Return true also covers absent optional data. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "B9 20 00 00 00 E8 ?? ?? ?? ?? 48 8B D8 48 89 84 24 ?? ?? ?? ?? 48 85 C0 74 ?? 48 89 28",
+          "ops": [
+            "add -0x6B"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "4C 8B DC 53 55 56 57 41 56 48 83 EC 60 4C 8B F2 48 8B F9 41 C6 43 08 00 48 8B 01 41 B8 01 00 00 00 49 8D 53 08 FF 50 28 84 C0 0F 84 ?? ?? ?? ?? 80 BC 24 90 00 00 00 00 0F 84 ?? ?? ?? ?? 49 8B 36 33 ED 48 85 F6 75 67",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): The function loading the Korean failure strings for TrapFoodData _defaultChanceRate/_likeFoodAppendRate/_likeFoodInfoList: reads presence byte, allocates 0x20 zeroed object when absent, reads rates.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3903,
+      "name": "TrapTargetSelection::SearchRadius",
+      "kind": "data",
+      "found_by": "cdal",
+      "description": "Address of a float value, read directly with no pointer dereference. Supplies the trap spatial query's radius and the squared horizontal-distance cutoff. Both captures contain 10.0. The final distance filter rejects squared distance greater than or equal to radius squared. Not established: physical units, supported range, global-variable update protocol and thread-safe mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. 1.0.0.3840: global moved; existing signature resolves it.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "C5 FA 10 1D ?? ?? ?? ?? C5 F8 28 D6 48 8D 54 24 ?? 48 8B 09 E8 ?? ?? ?? ??",
+          "ops": [
+            "rip 4 8"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "C5 FA 10 05 ?? ?? ?? ?? C5 7A 59 E0 48 8D 85 80 00 00 00 48 89 45 70",
+          "ops": [
+            "rip 4 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Float global (10.0 on both builds) loaded for both the query radius and the squared cutoff (vmulss x,x) in the trap target function.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

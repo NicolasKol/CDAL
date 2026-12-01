@@ -1,0 +1,8 @@
+{
+  "name": "API 7 Showcase",
+  "version": "1.0.0",
+  "author": "BSX Example",
+  "lua_api": 7,
+  "changes": true,
+  "uses": ["ui", "snapshots", "server_commands"]
+}

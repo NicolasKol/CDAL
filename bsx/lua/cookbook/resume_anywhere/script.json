@@ -1,0 +1,8 @@
+{
+  "name": "Resume Anywhere",
+  "version": "1.0.0",
+  "lua_api": 7,
+  "native": false,
+  "changes": true,
+  "uses": ["ui", "player", "snapshots", "positions", "world", "server_commands"]
+}

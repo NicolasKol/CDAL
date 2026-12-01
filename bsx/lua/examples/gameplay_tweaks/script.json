@@ -1,0 +1,12 @@
+{
+  "name": "Gameplay Tweaks",
+  "version": "1.0.0",
+  "lua_api": 4,
+  "native": false,
+  "changes": true,
+  "uses": ["ui", "player", "snapshots", "inventory", "definitions", "server_commands"],
+  "needs_ids": [
+    "ItemInfo::DisplayName",
+    "Localization::sTextPoolManager"
+  ]
+}

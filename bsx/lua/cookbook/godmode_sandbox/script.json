@@ -1,0 +1,9 @@
+{
+  "name": "God Mode & Sandbox",
+  "version": "1.0.0",
+  "author": "BSX Example",
+  "lua_api": 8,
+  "changes": true,
+  "uses": ["ui", "player", "snapshots", "server_commands"],
+  "needs_ids": []
+}

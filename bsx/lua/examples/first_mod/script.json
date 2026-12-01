@@ -1,0 +1,10 @@
+{
+  "name": "First Mod",
+  "version": "1.0.0",
+  "lua_api": 3,
+  "native": false,
+  "needs_ids": ["WorldSystem::sInstance", "WorldSystem::ActorManager", "ClientActorManager::ControlledActor",
+    "Actor::Components", "ActorComponents::Status", "CommonStatusActorComponent::StatContainer"],
+  "needs_plugins": [],
+  "packs": []
+}

@@ -1,0 +1,76 @@
+{
+  "symbols": [
+    {
+      "id": 4012,
+      "name": "GimmickActor::IsRootLocked",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "In this description A is the actor [context+0x828] and G the gimmick component [[A+0x68]+0x30]. RCX=valid gimmick actor. Returns Boolean AL. Reads dword G+0x2B4 under a read scope. If zero or equal to the owner actor’s +0x60 key, returns bit 2 of G+0x28E. Otherwise resolves that actor key through the native client/server-selected actor manager and reads the same bit from the resolved actor’s gimmick component. Failed actor resolution returns false. Not established: required execution thread, actor ownership/lifetime and whether external calls are safe. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. Same logic on 1.0.0.3840; the gimmick component dword read moved from +0x2B4 to +0x2C4 (the +0x28E bit offset is unchanged only if the caller code is unchanged; not re-verified).",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_IsRootGimmickLocked@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "expect E9 ?? ?? ?? ??",
+            "rip 1 5",
+            "add 0x1F",
+            "expect E8",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone on 1.0.0.3840 (RTTI vtable slot, checked on 1.0.0.3732 and 1.0.0.3840 with test-sig)"
+        },
+        {
+          "pattern": "rtti .?AVConditionData_IsRootGimmickLocked@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "expect E9 ?? ?? ?? ??",
+            "rip 1 5",
+            "add 0x1F",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVConditionData_IsRootGimmickLocked@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "call",
+            "add 0x1F",
+            "call"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called by the evaluate of ConditionData_IsRootGimmickLocked (after the kind==7 check); body reads [[a+0x68]+0x30], dword +0x2B4, compares to [owner+0x60] and resolves other actor through a manager.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4013,
+      "name": "TrocTrRetrievalAbyssArtifactOnceTimer::Dispatch",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RTTI slot 2. RCX is unused by this wrapper; RDX points to a writable u32 result; R8 points to an execution context. Reads the actor at [R8] and payload pointer at [R8+0x18]. Calls a native operation with RCX=[[actor+0x68]+0x150], RDX pointing to a temporary result, R8D=dword payload +7, R9B=1. It then writes zero to its own result and returns that output pointer in RAX, regardless of the callee’s result. Not established: complete selector meaning, callee effects, successful retrieval, reward persistence, thread and safe direct calls. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrRetrievalAbyssArtifactOnceTimer@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 40 53 48 83 EC 20 49 8B 00 48 8B DA 4D 8B 40 18 48 8D 54"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrRetrievalAbyssArtifactOnceTimer@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 40 53 48 83 EC 20 49 8B 00 48 8B DA 4D 8B 40 18"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RTTI slot 2 of TrocTrRetrievalAbyssArtifactOnceTimer: calls op with RCX=[[[R8]+0x68]+0x150], R8D=[payload+7], R9B=1, then writes 0 to [RDX] and returns RDX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

@@ -1,0 +1,749 @@
+{
+  "symbols": [
+    {
+      "id": 1900,
+      "name": "GimmickInfoManager::sInstance",
+      "kind": "data",
+      "description": "Global slot holding the GimmickInfo manager; dereference once. The native lookup that reads it reaches a constructor storing the RTTI-identified GimmickInfo vptr. Borrowed manager lifetime, locking and field snapshots are not promised. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Used by Crimson Desert Enhanced - DLC - Inventory Editor - Trainer - V11 (byte pattern; from CDAL's research records, commit 27037c21).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 48 85 C0 48 0F 45 C8 E8 ?? ?? ?? ?? 48 8B 08 8B 40 08 48 8D 14 81 48 3B CA 74 ?? 8B 84 24",
+          "ops": [
+            "rip 2 6"
+          ],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "4C 8B 1D ?? ?? ?? ?? 41 39 7B 54 74 ?? 45 8B 43 50 45 85 C0 74 ?? 33 D2 8B C1 41 F7 F0 44 8B C7",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "Codex proposal (pass 3), 1.0.0.3663, checked by disassembly (same operation; see the patch-day evidence)"
+        },
+        {
+          "pattern": "4C 8B 1D ?? ?? ?? ?? 45 39 7B 6C 74 ?? 45 8B 43 68 45 85 C0 74 ?? 8B 4D F0 33 D2 8B C1 41 F7 F0 45 8B C7 44 8B D2",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "Codex mapping review 2026-11-03 (overnight 01:015), re-resolved on eight builds"
+        },
+        {
+          "pattern": "4C 8B 1D ?? ?? ?? ?? 41 39 73 6C 74 ?? 45 8B 43 68 45 85 C0 74 ?? 8B 4C 24 70 33 D2 8B C1 41 F7 F0 44 8B C6 44 8B D2",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "Codex mapping review 2026-11-03 (overnight 01:015), re-resolved on eight builds"
+        },
+        {
+          "pattern": "rtti .?AVGimmickInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "Primary GimmickInfoManager slot 2 publishes RCX to this qword. The 16-bit-key lookup loads the same qword into RCX, and its lazy-load path reaches the constructor that writes the primary GimmickInfo vptr.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1901,
+      "name": "UiPhaseManager::CurrentScreen",
+      "kind": "offset",
+      "description": "Byte offset of the current screen value in the UI phase manager, read by the instruction at ID 1239 (0x2A on 2976, 0x32 on later builds). The value's enum meaning and a safe thread for reading it are not established. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. Unchanged at 0x32 on 1.0.0.3840; the old signatures failed only because the next instruction's displacement moved.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "44 0F B6 43 ?? 0F B6 53 ?? 48 8B 89 ?? ?? 00 00 E8 ?? ?? ?? ?? 90",
+          "ops": [
+            "read u8 4"
+          ],
+          "source": "written from the game's code alone on 1.0.0.3840 (disassembly checked against 1.0.0.3732); same instruction as ID 1239 (movzx r8d,[rbx+0x32]); only the displacement of the following manager-member load changed (0xB60 -> 0xB70), so it is wildcarded; resolves on both builds"
+        },
+        {
+          "pattern": "44 0F B6 43 2A 0F B6 53 28 48 8B 89 D8 0A 00 00 E8 ?? ?? ?? ?? 90",
+          "ops": [
+            "read u8 4"
+          ],
+          "source": "Codex mapping review 2026-11-03 (overnight 02:008), re-resolved on eight builds"
+        },
+        {
+          "pattern": "44 0F B6 43 32 0F B6 53 30 48 8B 89 60 0B 00 00 E8 ?? ?? ?? ?? 90",
+          "ops": [
+            "read u8 4"
+          ],
+          "source": "Codex mapping review 2026-11-03 (overnight 02:008), re-resolved on eight builds"
+        },
+        {
+          "pattern": "44 0F B6 43 ?? 0F B6 53 30 48 8B 89 60 0B 00 00 E8 ?? ?? ?? ?? 90 48 8D 45 ?? 48 8B 5D ??",
+          "ops": [
+            "read u8 4"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); two independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "48 8B 4B 10 44 0F B6 43 ?? 0F B6 53 30 48 8B 89 60 0B 00 00 E8 ?? ?? ?? ?? 90 48 8D",
+          "ops": [
+            "read u8 8"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "The UI phase transition reads the old byte at [RBX+0x32] as the R8 screen selector in dispatch that references title, characterselect, and photomode. It then stores the new selector in the same field and reloads it for the follow-up notification.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1902,
+      "name": "AppearanceBatchEntry::SlotTag",
+      "kind": "offset",
+      "description": "Offset of the u16 slot tag in an outer appearance batch entry (+0xD8 on every checked build). It is distinct from the inner record's +0xC8 field; other IDs with the value 0xD8 are not substitutes. The field is not a universal equipment-slot key. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Used by Shiryu Tatoo (byte pattern; from CDAL's research records, commit 27037c21).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "0F B7 83 ?? ?? ?? ?? 66 39 82 ?? ?? ?? ?? 74 ?? 48 81 C2",
+          "ops": [
+            "read u32 3"
+          ],
+          "source": "Codex mapping review 2026-11-03 (overnight 03:013, focused B04), re-resolved on eight builds"
+        },
+        {"pattern": "48 69 C8 D0 00 00 00 48 03 CA 48 3B D1 74 ?? 0F B7 83 ?? ?? ?? ?? 66 39 82 C8 00 00 00 74 ??", "ops": ["read u32 0x12"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The outer-entry walk reads a word from [RBX+0xD8] and matches it with [RDX+0xC8] while advancing the inner pointer by 0xD0. RBX is advanced by the outer stride of 0xF0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1903,
+      "name": "AppearanceBatchEntry::Stride",
+      "kind": "offset",
+      "description": "Size of one outer appearance batch entry (0xF0 on every checked build), read from the imul that indexes the batch. Distinct from the inner record stride 0xD0. Gear Hider and Shiryu Tatoo use this stride. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Used by Shiryu Tatoo, Gear Hider - Equipment Visibility Toggle for Armor Weapon Helmet and More (byte pattern; from CDAL's research records, commit 27037c21).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "49 8B 19 48 85 DB ?? ?? 8B 43 08 48 69 F8",
+          "ops": [
+            "read u32 14"
+          ],
+          "source": "Codex mapping review 2026-11-03 (port/focused B04), re-resolved on eight builds"
+        },
+        {"pattern": "48 69 F8 ?? ?? ?? ?? 48 03 39 48 8B 19 41 BD FF FF 00 00 48 3B DF 0F 84 ?? ?? ?? ?? 48 8B 86", "ops": ["read u32 3"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The same walk forms the outer end pointer with IMUL RDI,RAX,0xF0 plus the outer array base. It advances RBX by 0xF0 and matches each outer +0xD8 word with the inner +0xC8 word in a 0xD0-stride walk.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1904,
+      "name": "pa::uiCommonScript::UIGamePlayControlRootMiniMap::vftable",
+      "kind": "vtable",
+      "description": "Primary RTTI vtable of the minimap UI control. Waypoint Route checks objects against it; ID 1135 is a method in this table. Table identity does not establish a live UI owner or the world-map table (ID 714 stays separate). Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. On 1.0.0.3663 this vtable has 189 slots: one was added at the end (index 188), and the earlier slots kept their places, including slot 36 (MiniMap::UpdateView, 1135). Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. Used by Waypoint Route (byte pattern; from CDAL's research records, commit 27037c21).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootMiniMap@uiCommonScript@pa@@",
+          "source": "Codex mapping review 2026-11-03 (overnight 10:132), re-resolved on eight builds"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The MSVC locator with subobject offset zero names pa::uiCommonScript::UIGamePlayControlRootMiniMap and points back to its own RVA. The returned address starts the primary table at slot 0, with slot 36 an executable method.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1905,
+      "name": "CameraPreset::ParseCharacterPivot",
+      "kind": "function",
+      "description": "Parser entry for a camera preset's character pivot descriptor (CharacterKey/HeightRatio references). Character Creator Anywhere hooks it through descriptor 18. The output layout and full callback set are not reproduced. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Used by Character Creator Anywhere (byte pattern; from CDAL's research records, commit 27037c21).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 48 EC FF FF",
+          "source": "Codex mapping review 2026-11-03 (overnight 09:000), re-resolved on eight builds"
+        },
+        {"pattern": "0F 84 ?? ?? ?? ?? 66 0F 1F 44 00 00 49 8B D7 48 8D 4C 24 ?? C5 F8 77 E8 ?? ?? ?? ?? 84 C0", "ops": ["add 0x17", "call"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The XML dispatcher handling CharacterPivotHeight calls this entry with the node wrapper in RCX. The callee parses CharacterKey and HeightRatio and reports a missing CharacterKey for a PivotHeight node.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1906,
+      "name": "Unclassified::Copy64ByteBlocks",
+      "kind": "function",
+      "description": "Function that copies 64-byte blocks in a loop; Two Reasons (BodyPhysics) and Instant Surgery hook it. Their compiled masks miss 2976; the 2976 value comes from this ID's signature. No animation class, buffer ownership or ABI is asserted. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Used by Two Reasons - Ultimate Full-body Physics, Instant Surgery - Ultimate Body Editor (byte pattern; from CDAL's research records, commit 27037c21). moved to 0x324FD80 on 1.0.0.3840; layout of the function otherwise as before",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 54 41 55 41 56 41 57 48 83 EC 30 48 8B 9A 90 01 00 00 4C 8D 7A 40 8B 82 98 01 00 00 48 8B FA 0F BE B2 BC 02 00 00",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: same function as on 1.0.0.3732 (daemon function matching, body compared), prologue bytes with call/rip displacements wildcarded; unique on 1.0.0.3840"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 54 41 55 41 56 41 57 48 83 EC 30 48 8B 5A 70 4C 8D 7A 40 8B 42 78 48 8B FA 0F BE B2 9C 01 00 00 4C 8B E9 44 8B E6 48 8D 2C C3 48 3B DD 0F 84 ?? ?? ?? ?? 4E 8D 34 A5 20 00 00 00 0F 1F 40 00 49 8B 07 4C 8B 1B 4D 8B 95 ?? 03 00 00",
+          "source": "Codex mapping review 2026-11-03 (overnight 10:187), re-resolved on eight builds"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 54 41 55 41 56 41 57 48 83 EC 30 48 8B 5A 70 4C 8D 7A 40",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a bytes anchor for the stored address, checked by a second review (2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Anchored from the stored address (bytes): Disassembly confirms a function whose inner loop (0x30F9DC1..DEA) copies 64 bytes per iteration with two ymm vmovups load/store pairs (shl rdx,6; +0x40 dest stride), over a list at [rdx+0x70] count [rdx+0x78]. Single caller (call at +0x3E1 of 0x30F9440 / 0x30FD970), which is itself only reachable through a callback table without RTTI and has no string, so no better anchor was found; signature is the 36-byte prologue (no rel32 in it), unique on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1907,
+      "name": "Unclassified::RiderBranchCheck",
+      "kind": "function",
+      "description": "Function entry that Broomy and Speeder Bike both resolve (one from the entry bytes, one from the body minus 0x13), with three direct native callers on each build. The mods forward twelve argument slots and observe an error result; argument meanings and owner are unknown. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Used by Broomy, Speeder Bike (byte pattern; from CDAL's research records, commit 27037c21). Exact place, read on 1.0.0.3663 and 1.0.0.3732 on 2026-11-24 (where the text above says otherwise, this holds): Function entry at 0x2593A00 that tests two stack bool args then calls virtual +0x310 on the rider/this object (rcx) with r13=stack arg [rbp+0xa8]; has three direct callers in each build.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 10 4C 89 48 20 44 88 40 18 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8D 68 98 48 81 EC 30 01 00 00",
+          "source": "Codex mapping review 2026-11-03 (online rank 1), re-resolved on eight builds"
+        },
+        {
+          "pattern": "55 56 57 41 54 41 55 41 56 41 57 48 8D 68 98 48 81 EC 30 01 00 00 C5 F8 29 70 B8 C5 F8 29 78 A8 45 0F B6 F8 48 8B FA",
+          "ops": [
+            "add -0x13"
+          ],
+          "source": "Codex mapping review 2026-11-03 (online rank 1), re-resolved on eight builds"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 10 4C 89 48 20 44 88 40 18 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8D 68 98 48 81 EC 30 01 00 00 C5 F8 29 70 B8 C5 F8 29 78 A8 45 0F B6 F8 48 8B FA 48 8B D9 4C 8B AD A8 00 00 00 0F B6 B5 98 00 00 00 80 BD 90 00 00 00 00 75 22 40 84 F6 75 1D 48 8B 01 49 8B D5 FF 90 10 03 00 00",
+          "ops": [
+            "expect 48 8B C4 48 89 58 10"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3663 and 1.0.0.3732 (2026-11-24)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Anchor run (the 1.0.0.3732 address was given, 1.0.0.3663 was found without it): Function with 'mov rax,rsp' frame saving rcx/r8b/r9, loading 12 args from the stack ([rbp+0x90],[rbp+0x98],[rbp+0xa8]) and a call to vtable +0x310 on rcx; a 93-byte wildcarded prologue matches uniquely at the function entry on both builds, with three direct callers on each (3732: 0x20DF440, 0x25923C0, 0x2D757A0; 3663: 0x20DD820, 0x258FF30, 0x2D70D10).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1908,
+      "name": "Unclassified::ClientMoveItem",
+      "kind": "function",
+      "description": "Client inventory-move request function used by Private Storage Master, which passes the same actor key in both actor positions and treats error zero as sent, not as a completed move. 2976 has its own entry signature with eight callers; later builds have eleven. Eligibility, warehouse/player ownership and completion are unresolved; game.request.open_storage stays unavailable. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Used by Private Storage Master (byte pattern; from CDAL's research records, commit 27037c21). moved to 0xB4A520 on 1.0.0.3840; layout of the function otherwise as before",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "44 89 4C 24 20 44 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 38 F7 FF FF 48 81 EC C8 09 00 00",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: same function as on 1.0.0.3732 (daemon function matching, body compared), prologue bytes with call/rip displacements wildcarded; unique on 1.0.0.3840"
+        },
+        {
+          "pattern": "66 44 89 6C 24 ?? 44 8B CB 44 8B C7 48 8D 55 ?? 48 8B 89 B8 00 00 00 E8 ?? ?? ?? ?? 8B 5D ??",
+          "ops": [
+            "add 23",
+            "rip 1 5"
+          ],
+          "source": "Codex proposal (pass 3), 1.0.0.3663, checked by disassembly (same operation; see the patch-day evidence)"
+        },
+        {
+          "pattern": "44 89 4C 24 20 44 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 18 F7 FF FF 48 81 EC E8 09 00 00 4C 8B E2",
+          "source": "Codex mapping review 2026-11-03 (online rank 2, focused B02), re-resolved on eight builds"
+        },
+        {
+          "pattern": "48 8B C4 44 89 48 20 44 89 40 18 48 89 50 10 48 89 48 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D A8 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ??",
+          "source": "Codex mapping review 2026-11-03 (online rank 2, focused B02), re-resolved on eight builds"
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootMoveItem@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x3b0",
+            "add 0x21e",
+            "expect 48 8B 89 B8 00 00 00 E8 ?? ?? ?? ?? 8B 5D ?? 85 DB",
+            "add 7",
+            "call"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "MoveItem and Warehouse2 call this entry from primary slot 118, passing a result address in RDX and inventory selectors in R8D and R9D. The callee resolves both inventory contexts through the same lookup and has eleven direct callers in each build.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1909,
+      "name": "ClientNet::OnRecvPacket",
+      "kind": "function",
+      "description": "Packet receive entry that Multiplayer Together hooks on 2976 (its header names RVA 0x35CA00); found on later builds through a body witness minus 0x24. The mod itself activates only on 2976. Callback ABI, packet lifetime, thread and replay safety are not established; the send side is the existing ClientRequest::SendPacket. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Used by Multiplayer Together (byte pattern; from CDAL's research records, commit 27037c21).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "4D 8B F9 48 8B F2 4C 8B E9 0F B7 7D 77 8D 47 FD B9 D7 7F 00 00",
+          "ops": [
+            "add -0x24"
+          ],
+          "source": "Codex mapping review 2026-11-03 (online rank 3), re-resolved on eight builds"
+        },
+        {"pattern": "48 8D 05 ?? ?? ?? ?? 48 89 44 24 58 C7 44 24 50 01 00 00 00 8B 05 ?? ?? ?? ?? 89 44 24 48 48 89 74 24 40 C7 44 24 38 00 00 00 00 48 89 74 24 30 48 89 74 24 28 48 89 74 24 20 4C 8B CE 33 C9 E8 ?? ?? ?? ?? C6 87 10 01 00 00 01", "ops": ["add 0x4E", "rip 1 5", "add 0x353", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a string anchor for the stored address, checked by a second review (2026-11-21)"}
+      ],
+      "game_code": {"signature": 1, "how": "Anchored from the stored address (string): Anchor is the only reference to the string 'RunThread[%u] begin.' (0x597BEB8) in thread-proc 0x3A8950: lea of the string, rip to the call of the receive loop 0x3A8AC0 (+0x4E, rip 1 5), then the call at +0x353 inside it is the packet handler (rip 1 5). The target takes (this, session, ?, packet*) , reads a u16 packet id from [r15], range-checks id-3 <= 0x7fd7, calls virtual slots of a handler at [session+0x98], looks up the packet-id descriptor and dispatches; it has 4 callers all inside the receive loop and its helpers (plus one protector jmp stub). Pack", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1910,
+      "name": "TrocTrNak::Slot2",
+      "kind": "function",
+      "description": "Slot 2 of the primary pa::TrocTrNak vtable. The body reads a payload through R8+0x18, conditionally calls the stored LoadingManager::Finish, writes zero to the output object and returns it. Character lock Bypass uses this body as a witness to find the existing Finish hook. A conditional call does not mean loading succeeded. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Used by Character lock Bypass (byte pattern; from CDAL's research records, commit 27037c21).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrNak@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "Codex mapping review 2026-11-03 (online rank 4), re-resolved on eight builds"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrNak@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func 49 8B 78 18 48 8B DA 0F B7 4F 07",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 2 builds"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 57 48 83 EC ?? 49 8B 78 18",
+          "ops": [],
+          "source": "cdal migrate-signatures, written on 1.0.0.3732 as the fallback for cdal.dll before 0.9"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Primary TrocTrNak slot 2 reads the payload at [R8+0x18], switches on the word at payload +7, and passes the manager from owner +0x40 with DL=4 on the conditional call. It clears the output dword from RDX and returns the output pointer in RAX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1911,
+      "name": "pa::GlobalVariableFloat::vftable",
+      "kind": "vtable",
+      "description": "Primary RTTI vtable of global float setting records. Fixed Zoom's eight descriptor records and the Character Creator record behind ID 810 use this table; ID 810 is a float value address, not this vtable. The class is reusable for type checks; it does not make writing a setting safe. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Used by Fixed Zoom, Character Creator (byte pattern; from CDAL's research records, commit 27037c21).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVGlobalVariableFloat@pa@@",
+          "source": "Codex mapping review 2026-11-03 (port review:global-float:rtti), re-resolved on eight builds"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The offset-zero MSVC locator ties slot 0 of this primary vtable directly to the pa::GlobalVariableFloat type descriptor.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1912,
+      "name": "pa::GimmickEventHandlerData_SearchNearLevelGimmick::vftable",
+      "kind": "vtable",
+      "description": "Primary RTTI vtable of the SearchNearLevelGimmick event-handler data. Pirate Hat HUD checks objects against it. No live instance, slot meaning or lifetime is implied. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Used by Pirate King Hat HUD (byte pattern; from CDAL's research records, commit 27037c21).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVGimmickEventHandlerData_SearchNearLevelGimmick@pa@@",
+          "source": "Codex mapping review 2026-11-03 (port review:pirate:search-near-vtable), re-resolved on eight builds"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The offset-zero MSVC locator ties slot 0 of this primary vtable directly to the pa::GimmickEventHandlerData_SearchNearLevelGimmick type descriptor.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1913,
+      "name": "NormalMovementMethod::UpdateMovementRecordCall",
+      "kind": "code",
+      "description": "The E8 call at ID 1276 + 14 inside ID 1125, which calls the movement-record update helper (the next ID in this file). Broomy and Speeder Bike hook this call site. Hooking the helper's entry reaches its other caller too, so the two keep separate contracts. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Used by Broomy, Speeder Bike (byte pattern; from CDAL's research records, commit 27037c21).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? C5 7A 10 55 ?? C5 FA 10 0D",
+          "ops": [
+            "expect E8 ?? ?? ?? ?? C5 7A 10 55 C4 C5 FA 10 0D ?? ?? ?? ?? C5 FA 6F 1D"
+          ],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "4D 8D ?? 04 01 00 00 4C 8D 45 B0 48 8B CF E8 ?? ?? ?? ?? C5 7A 10 55 C4",
+          "ops": [
+            "add 14"
+          ],
+          "source": "Codex mapping review 2026-11-03 (focused A01), re-resolved on eight builds"
+        },
+        {
+          "pattern": "C5 FA 11 45 0C 48 89 5D 10 4D 8D 8E 04 01 00 00 4C 8D 45 B0 48 8B CF E8 ?? ?? ?? ?? C5 7A 10 55 C4",
+          "ops": [
+            "add 0x17",
+            "expect E8"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3663 and 1.0.0.3732, starting from the stored 1.0.0.3732 address (anchor run 2026-11-23)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Anchor run (the 1.0.0.3732 address was given, 1.0.0.3663 was found without it): The E8 call to 0xbff150 inside function 0xbff8b0 (3663: 0xbfee60), preceded by lea r9,[r14+0x104]; lea r8,[rbp-0x50]; mov rcx,rdi. The other caller (0xbfe720) sets up its arguments differently, so this pattern picks only this site. On 3663 the call targets the matching 0xbfe700.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1914,
+      "name": "Unclassified::MovementRecordUpdateHelper",
+      "kind": "function",
+      "description": "Target of the call at NormalMovementMethod::UpdateMovementRecordCall; it has two direct callers on every build. Mixed register observations are not a published prototype. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Used by Broomy, Speeder Bike (byte pattern; from CDAL's research records, commit 27037c21).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "4D 8D ?? 04 01 00 00 4C 8D 45 B0 48 8B CF E8 ?? ?? ?? ?? C5 7A 10 55 C4",
+          "ops": [
+            "add 14",
+            "call"
+          ],
+          "source": "Codex mapping review 2026-11-03 (focused A01), re-resolved on eight builds"
+        },
+        {
+          "pattern": "48 8B C4 4C 89 48 20 C5 FA 11 48 10 55 53 56 57 41 54 41 55 41 56 41 57 48 8D A8 28 FF FF FF 48 81 EC 98 01 00 00 C5 F8 29 70 A8 C5 F8 29 78 98 C5 78 29 40 88 C5 78 29 88 78 FF FF FF C5 78 29 90 68 FF FF FF C5 78 29 98 58 FF FF FF C5 78 29 A0 48 FF FF FF C5 78 29 A8 38 FF FF FF C5 78 29 B0 28 FF FF FF C5 78 29 B8 18 FF FF FF 49 8B D9 49 8B F0 C5 78 28 F9 4C 8B E9 48 8B 49 18 48 8B 89 C8 00 00 00 E8 ?? ?? ?? ?? 0F B6 F8 4D 8B 55 20 49 8D 52 08 33 C0 4D 85 D2 48 0F 44 D0 48 8B 12 48 8D 4C 24 30 E8",
+          "ops": [
+            "expect 48 8B C4 4C 89 48 20"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3663 and 1.0.0.3732, starting from the stored 1.0.0.3732 address (anchor run 2026-11-23)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Anchor run (the 1.0.0.3732 address was given, 1.0.0.3663 was found without it): A function with exactly two direct callers on each build: 3732 0xbfe720 (in 0xbfe570) and 0xbffaee (in 0xbff8b0); 3663 0xbfdcd0 and 0xbff09e. Its prologue saves xmm6-15 and calls 0x9b44d0 on [[rcx+0x18]+0xc8]. Prologue and opening are unique on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1915,
+      "name": "Unclassified::StageChartUIControlRegistrationOffset",
+      "kind": "offset",
+      "description": "Member offset that the StageChartUIControl registration uses inside its owner (0x9B0 on 2976, 0xA38 later), read from the wrapper-append sequence next to the name. Private Storage Master uses it. Wrapper lifetime and safe posting are unknown. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Used by Private Storage Master (byte pattern; from CDAL's research records, commit 27037c21). 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): on 1.0.0.3840 the registration uses lea rcx,[rsi+0xA48] right after the \"StageChartUIControl\" string; signatures 2 and 3 read 0xA30 and 0xA38 there, both wrong, and were dropped.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "48 8D 8E ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 89 85 A0 0E 00 00 48 8D 95 A0 0E 00 00 49 8B CE E8 ?? ?? ?? ?? 48 8D 8E ?? ?? ?? ?? E8 ?? ?? ?? ?? 4C 89 78 10 41 B8 01 00 00 00 48 8D 15 ?? ?? ?? ?? 48 8D 8D D4 03 00 00 E8 ?? ?? ?? ??",
+          "ops": [
+            "read u32 37"
+          ],
+          "source": "Codex mapping review 2026-11-03 (focused B01), re-resolved on eight builds"
+        },
+        {
+          "pattern": "48 8D 8E ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 89 85 B0 0D 00 00 48 8D 95 B0 0D 00 00 49 8B CE E8 ?? ?? ?? ?? 48 8D 8E ?? ?? ?? ?? E8 ?? ?? ?? ?? 4C 89 78 10 41 B8 01 00 00 00 48 8D 15 ?? ?? ?? ?? 48 8D 8D 90 03 00 00 E8 ?? ?? ?? ??",
+          "ops": [
+            "read u32 37"
+          ],
+          "source": "Codex mapping review 2026-11-03 (focused B01), re-resolved on eight builds"
+        },
+        {
+          "pattern": "str StageChartUIControl",
+          "ops": [
+            "add 0x16",
+            "expect 48 8D 8E ?? ?? ?? ?? E8",
+            "read u32 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: an independent RE pass, checked again with diff-query on 1.0.0.3732 and 1.0.0.3840 (2026-11-28)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Re-anchored on 1.0.0.3840 to signature 2 after the old game-code signature stopped finding it there: on 1.0.0.3840 the registration uses lea rcx,[rsi+0xA48] right after the \"StageChartUIControl\" string; signatures 2 and 3 read 0xA30 and 0xA38 there, both wrong, and were dropped", "checked_builds": ["1.0.0.3663", "1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 1916,
+      "name": "GameClock::ClientFrameBaseMillisecondsStorage",
+      "kind": "data",
+      "description": "Direct storage (not a pointer slot) of the client frame clock's base value, read next to ID 333. Multiplayer Together and Waypoint Route read it; one branch interprets it as milliseconds. Not a universal time or synchronization contract. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Used by Multiplayer Together, Waypoint Route (byte pattern; from CDAL's research records, commit 27037c21).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "80 3D ?? ?? ?? ?? 00 75 ?? 65 48 8B 04 25 58 00 00 00 BA ?? ?? 00 00 48 8B 08 80 3C 0A 00 75 ?? 4C 8B 05 ?? ?? ?? ?? 4D 85 C0 74 ?? 48 8B 0D ?? ?? ?? ?? 48 B8 77 BE 9F 1A 2F DD 24 06",
+          "ops": [
+            "add 0x20",
+            "rip 3 7"
+          ],
+          "source": "Codex mapping review 2026-11-03 (focused A03), re-resolved on eight builds"
+        },
+        {"pattern": "74 ?? 48 8B 0D ?? ?? ?? ?? 48 B8 ?? ?? ?? ?? ?? ?? ?? ?? 48 F7 E1 48 2B CA 48 D1 E9 48 8D", "ops": ["add -0xa", "expect 4C 8B 05 ?? ?? ?? ?? 4D 85 C0", "rip 3 7"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The field-time method calls the client millisecond getter, which reads this qword into R8. Its frame-clock branch adds R8 to the other clock qword divided by 1,000.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1917,
+      "name": "GameClock::ClientFrameAccumulatedMicrosecondsStorage",
+      "kind": "data",
+      "description": "Direct storage of the client frame clock's accumulated value, read by the same code as the base value. Its distance from the base differs by build (+8 on 2976, -8 on 3446, +16 elsewhere), so derive it from this ID, never from the base. One branch interprets it as microseconds. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Used by Multiplayer Together, Waypoint Route (byte pattern; from CDAL's research records, commit 27037c21).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "80 3D ?? ?? ?? ?? 00 75 ?? 65 48 8B 04 25 58 00 00 00 BA ?? ?? 00 00 48 8B 08 80 3C 0A 00 75 ?? 4C 8B 05 ?? ?? ?? ?? 4D 85 C0 74 ?? 48 8B 0D ?? ?? ?? ?? 48 B8 77 BE 9F 1A 2F DD 24 06",
+          "ops": [
+            "add 0x2c",
+            "rip 3 7"
+          ],
+          "source": "Codex mapping review 2026-11-03 (focused A03), re-resolved on eight builds"
+        },
+        {"pattern": "74 ?? 48 8B 0D ?? ?? ?? ?? 48 B8 ?? ?? ?? ?? ?? ?? ?? ?? 48 F7 E1 48 2B CA 48 D1 E9 48 8D", "ops": ["add 2", "rip 3 7"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The millisecond getter reads this qword into RCX and divides it by 1,000 with a multiply-high and shifts before adding the base. The getter and its inlined copy both show a separation of +0x8 in 3663 and +0x10 in 3732.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1918,
+      "name": "FieldTime::ClientClockBias",
+      "kind": "data",
+      "description": "Signed 64-bit storage read before the call to ID 333 (GameClock::GetMilliseconds). Longer Days and Multiplayer Together consume it. The returned address is the storage, not its value. No safe write or snapshot contract follows. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Used by Longer Days, Multiplayer Together (byte pattern; from CDAL's research records, commit 27037c21).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "8B 1D ?? ?? ?? ?? 40 38 34 08 48 0F 45 DE E8 ?? ?? ?? ?? 48 8D 0C 18 48 8B 47 40",
+          "ops": [
+            "rip 2 6"
+          ],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "48 8B 1D ?? ?? ?? ?? 33 C9 84 C0 48 0F 45 D9 C5 F8 77 E8 ?? ?? ?? ??",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "Codex mapping review 2026-11-03 (focused A03), re-resolved on eight builds"
+        },
+        {
+          "pattern": "80 BB 7C 01 00 00 00 C5 FC 11 44 24 ?? C5 FC 11 44 24 ?? 75 ?? 48 8B 1D ?? ?? ?? ?? 33 C9 84 C0",
+          "ops": [
+            "add 0x15",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The native callback registered as getCurrentFieldTime reads this qword into RBX before calling the client millisecond getter. It conditionally zeroes the bias and adds it to the returned clock value in LEA R9,[RAX+RBX].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1919,
+      "name": "PhysicsQuery::WorldCastRay",
+      "kind": "function",
+      "description": "Enclosing function of Telemetry's world ray-cast witness (TtWorldCastRay label and the ray/shape table pairs). Distinct from lower-level ID 1070 and the shape wrapper ID 1200. No general physics API is implied. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. Used by CrimsonDesertTelemetry (byte pattern; from CDAL's research records, commit 27037c21).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "48 8D 05 ?? ?? ?? ?? 48 8B CB 48 89 44 24 20 48 8D 54 24 20 48 8D 05 ?? ?? ?? ?? 48 89 44 24 28 E8 ?? ?? ?? ?? 48 8B 8D 70 0B 00 00 45 33 C9 4C 8B C7 48 8B D6 48 8B 01 FF 90 C0 00 00 00",
+          "ops": [
+            "add -0x76",
+            "expect 48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 56 41 57 48 83 EC 30"
+          ],
+          "source": "Codex mapping review 2026-11-03 (focused A05), re-resolved on eight builds"
+        },
+        {
+          "pattern": "48 8B 8D ?? ?? ?? ?? 45 33 C9 4C 8B C7 48 8B D6 48 8B 01 FF 90 C0 00 00 00 48 85 DB 74 25",
+          "ops": [
+            "add -0x9B"
+          ],
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "48 8D 05 ?? ?? ?? ?? 48 89 44 24 ?? E8 ?? ?? ?? ?? 48 8B 8D ?? ?? ?? ?? 45 33 C9 4C 8B C7", "ops": ["add -0x8a"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The function emits the TtWorldCastRay begin/end label pair and forwards the ray arguments from RDX and R8 to the world query vtable at +0xC0. The adjacent TtWorldCastShape wrapper uses the separate +0xC8 dispatch.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1920,
+      "name": "AK::SoundEngine::PostEventSharedDispatch",
+      "kind": "function",
+      "description": "Shared dispatch that both public PostEvent overloads (IDs 1094 and 1095) call. Distinct from those overloads and from the game-side wrapper AudioEvent::PostEventGameWrapper. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "4C 8B CD 89 44 24 30 45 8B C6 48 8B 84 24 A0 00 00 00 49 8B D7 4C 89 5C 24 28 8B CB 48 89 44 24 20 E8 ?? ?? ?? ?? 8B D8 85 C0 75 11 39 84 24",
+          "ops": [
+            "add 0x21",
+            "expect E8 ?? ?? ?? ??",
+            "call"
+          ],
+          "source": "Codex mapping review 2026-11-03 (focused A04), re-resolved on eight builds"
+        },
+        {"pattern": "49 8B D6 4C 89 54 24 ?? 41 8B CF 48 89 44 24 ?? E8 ?? ?? ?? ?? 8B F0 85 C0 75 ?? 39 84", "ops": ["add 0x10", "call"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The PE exports name the numeric-ID, narrow-name and wide-name AK::SoundEngine::PostEvent overloads, and all three call this entry with the event ID in ECX. The name overloads compute that ID before the call.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1921,
+      "name": "pa::ConditionData_GetDifficultyOption::vftable",
+      "kind": "vtable",
+      "description": "Primary RTTI vtable of the difficulty-option condition. A food-difficulty mod hooks inside its slot 1. Table identity does not establish a food-only policy. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_GetDifficultyOption@pa@@",
+          "source": "Codex mapping review 2026-11-03 (focused A06), re-resolved on eight builds"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The offset-zero MSVC locator names pa::ConditionData_GetDifficultyOption. The adjacent executable pointers form its primary vtable, whose slot 1 implements the difficulty comparison.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1922,
+      "name": "ConditionData_GetDifficultyOption::Evaluate",
+      "kind": "function",
+      "description": "Slot 1 of the difficulty-option condition vtable; it compares the difficulty dword (ConditionData_GetDifficultyOption::ComparedDword) with 2 using CMP/CMOV. The name is descriptive; the return contract is not checked. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_GetDifficultyOption@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "expect BA 02 00 00 00 4C 8B C1 39 15 ?? ?? ?? ?? 0F 4C 15"
+          ],
+          "source": "Codex mapping review 2026-11-03 (focused A06 (slot 1)), re-resolved on eight builds"
+        },
+        {"pattern": "rtti .?AVConditionData_GetDifficultyOption@pa@@", "ops": ["ptr 8", "expect BA 02 00 00 00 4C 8B C1 39 15 ?? ?? ?? ?? 0F 4C 15 ?? ?? ?? ??"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Primary ConditionData_GetDifficultyOption slot 1 loads EDX with 2 and uses CMP and CMOVL with the same RIP-relative dword before evaluating the comparison operation encoded on the condition object.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1923,
+      "name": "ConditionData_GetDifficultyOption::ComparedDword",
+      "kind": "data",
+      "description": "Four-byte storage compared by slot 1 of the difficulty-option condition (two instructions in that body read the same dword). Its value meaning beyond the comparison with 2 is unknown. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_GetDifficultyOption@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "expect BA 02 00 00 00 4C 8B C1 39 15",
+            "add 8",
+            "rip 2 6"
+          ],
+          "source": "Codex mapping review 2026-11-03 (focused A06), re-resolved on eight builds"
+        },
+        {"pattern": "rtti .?AVConditionData_GetDifficultyOption@pa@@", "ops": ["ptr 8", "expect BA 02 00 00 00 4C 8B C1 39 15 ?? ?? ?? ?? 0F 4C 15 ?? ?? ?? ??", "add 8", "rip 2 6"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Both CMP and CMOVL in primary ConditionData_GetDifficultyOption slot 1 reference this same four-byte storage. EDX is initialized to 2 immediately before the comparison.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1924,
+      "name": "Unclassified::CameraGuardTable",
+      "kind": "data",
+      "description": "Table address that a renderer constructor stores to [rcx]; the ordered pointer pair [ID 1059, ID 1058] starts at table + 8. Fly Mode and CD Friendly HUD use it. Kind is data until a real RTTI identity is found; the renderer + 0x430 field they also use stays a private layout dependency. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Used by CD Friendly HUD (byte pattern; from CDAL's research records, commit 27037c21).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "48 8D 05 ?? ?? ?? ?? 48 89 01 48 8B 89 ?? ?? ?? ?? 49 8D 43 B8 49 89 43 10",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "Codex mapping review 2026-11-03 (focused A02), re-resolved on eight builds"
+        },
+        {"pattern": "48 8D 05 ?? ?? ?? ?? 48 89 07 49 8B 46 20 48 89 87 B8 02 00 00", "ops": ["rip 3 7"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732: a bytes anchor for the stored address, checked by a second review (2026-11-21)"}
+      ],
+      "game_code": {"signature": 1, "how": "Anchored from the stored address (bytes): Table at 0x6169B58 is stored with lea rax,[rip+disp]; mov [rdi],rax at +0x4A of constructor 0x3EA36D0 (rdi = this/rcx, then stores [rdi+0x2b8]=[r14+0x20]) and by its sibling destructor 0x3EA57F0. Table has no RTTI locator (slot -1 holds 1). Slots at table+8 are 0x3C48340 then 0x3EB1120, two code pointers as the contract states. Signature is the constructor's lea/store sequence with rip 3 7; this constructor has no string, only one caller.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1925,
+      "name": "Unclassified::StageChartRegistrationOwnerGlobal",
+      "kind": "data",
+      "description": "Global slot that holds the owner object passed to the initializer containing the StageChartUIControl registration; one dereference gives the object. Private Storage Master's source calls it EventManager. ID 1079 is the containing code, never this slot. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. Used by Private Storage Master (byte pattern; from CDAL's research records, commit 27037c21).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "48 8B 1D ?? ?? ?? ?? 48 89 5C 24 78 48 8B 03 48 8B CB FF 50 08 90 0F B7 06 66 89 44 24 60",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "Codex mapping review 2026-11-03 (focused B03), re-resolved on eight builds"
+        },
+        {"pattern": "48 89 41 38 48 89 51 40 4C 89 41 48 48 89 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 49 8B 8E F0 00 00", "ops": ["add 0xc", "rip 3 7"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The caller stores the owner pointer from RCX in this RIP-relative qword, then immediately passes that same RCX into the initializer containing the StageChartUIControl registration.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1926,
+      "name": "QuestInfoManager::PublishedPointerSlot",
+      "kind": "data",
+      "description": "Address of the eight-byte pointer storage published by slot 2 of the primary pa::QuestInfoManager vtable (a MOV [RIP+disp32],RCX; RET leaf). This is the storage address, not the stored pointer, the vtable, a definition row or player quest state. Key meaning, row identity, initialization order and pointer lifetime are unproven. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation. On 1.0.0.3840 the manager's vtable has 13 slots instead of 14 (the last one is gone, PF-074); slot 2 still stores RCX into this global and slot 3 clears it, and a second signature from a caller that loads the global for the table lookup gives the same address. The definition-table layout changed with it: the u32 row count is at +0x20, the entry array at +0x18, and each entry is 0x30 bytes with the row pointer at entry +0x20. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVQuestInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ??",
+            "rip 3 7"
+          ],
+          "source": "Codex mapping review 2026-11-03 (system pro01), re-resolved on eight builds"
+        },
+        {
+          "pattern": "rtti .?AVQuestInfoManager@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 0D ?? ?? ?? ?? C3",
+            "rip 3 7"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 15 ?? ?? ?? ?? 48 85 C0 48 0F 45 D0 8B 83 D0 00 00 00 48 8D 0C C0 48 03 C9 48 8B 82 10 01 00 00 44 39 7C C8 70",
+          "ops": [
+            "rip 2 6"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): a caller that loads the manager global before the table lookup"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Primary QuestInfoManager slot 2 is the leaf MOV [RIP+disp32],RCX followed by RET. The signature returns the address named by the store.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1927,
+      "name": "TrocTrUpdateQuestGaugeAck::Slot2",
+      "kind": "function",
+      "description": "Slot 2 of the primary pa::TrocTrUpdateQuestGaugeAck vtable. It checks packet framing, takes and releases native actor scopes and reaches a downstream handler. It is not a quest-completion signal. Preserve packet validation, scopes and all arguments; payload meaning and calling phase are unknown. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrUpdateQuestGaugeAck@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "Codex mapping review 2026-11-03 (system pro02), re-resolved on eight builds"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Primary TrocTrUpdateQuestGaugeAck slot 2 checks the size at R8+0x10 minus five against the word at payload +3. It acquires actor context, reaches a downstream handler, and releases the scoped references.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1928,
+      "name": "TrocTrMoveItemInventoryToOtherInventoryReq::Slot2",
+      "kind": "function",
+      "description": "Slot 2 of the request vtable that ID 153 names. It decodes the request, tests a native status and has an error/report path. Distinct from Unclassified::ClientMoveItem and from the placement IDs 146, 260, 261, 815 and 816. Transfer validation, rollback and completion are incomplete; no request synthesis follows. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrMoveItemInventoryToOtherInventoryReq@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "Codex mapping review 2026-11-03 (system pro03), re-resolved on eight builds"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The RTTI primary table for TrocTrMoveItemInventoryToOtherInventoryReq directly points here in slot 2. The entry reads the packet pointer from [R8+0x18] and compares the packet length before dispatching.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1929,
+      "name": "TrocTrRefreshSkillPointAck::Slot2",
+      "kind": "function",
+      "description": "Slot 2 of the primary pa::TrocTrRefreshSkillPointAck vtable, the skill-point refresh acknowledgement. Related to IDs 740, 746 and 89. Point and learned-state meaning, eligibility and success are not established. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrRefreshSkillPointAck@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "Codex mapping review 2026-11-03 (system pro04), re-resolved on eight builds"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The MSVC primary vtable for TrocTrRefreshSkillPointAck directly points here in slot 2. The entry loads its payload from [R8+0x18] and rejects a framing-length mismatch.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1930,
+      "name": "ClientFrameEventEaseAnimationSpeed::Slot1",
+      "kind": "function",
+      "description": "Slot 1 of the ease-animation-speed frame event vtable, a leaf in the animation frame-event family. Actor context and request/transition/completion behaviour are not established. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientFrameEventEaseAnimationSpeed@pa@@",
+          "ops": [
+            "ptr 0x8"
+          ],
+          "source": "Codex mapping review 2026-11-03 (system anim), re-resolved on eight builds"
+        },
+        {"pattern": "rtti .?AVClientFrameEventEaseAnimationSpeed@pa@@", "ops": ["ptr 8", "expect 4D 8B 48 08 41 B8 78 00 00 00"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "Primary ClientFrameEventEaseAnimationSpeed slot 1 reads four floats at +0xC, +0x10, +0x14, and +0x18 from the frame-event data reached through [R8+8].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1931,
+      "name": "AudioEvent::PostEventGameWrapper",
+      "kind": "function",
+      "description": "Game-side wrapper around posting an audio event (2976 and later builds have different frame sizes, so it has two signatures). It is not an alias of the Wwise dispatch AK::SoundEngine::PostEventSharedDispatch. Game-object registration, stop/unregister and callback lifetime are not established. Address-only: no prototype, owner, lifetime, calling thread or safe use is established. Checked offline with cdal resolve on all eight builds; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479, 1.0.0.3527",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 4C 89 48 20 4C 89 40 18 89 50 10 48 89 48 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D A8 B8 FD FF FF 48 81 EC 08 03 00 00 C5 F8 29 70 A8 4D 8B F1 4D 8B E0 44 8B EA 48 8B D9",
+          "source": "Codex mapping review 2026-11-03 (system audio), re-resolved on eight builds"
+        },
+        {
+          "pattern": "48 8B C4 4C 89 48 20 4C 89 40 18 89 50 10 48 89 48 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D A8 A8 FD FF FF 48 81 EC 18 03 00 00 C5 F8 29 70 A8 4D 8B F1 4D 8B E0 44 8B FA 48 8B D9",
+          "source": "Codex mapping review 2026-11-03 (system audio), re-resolved on eight builds"
+        },
+        {"pattern": "4C 8D 0D ?? ?? ?? ?? 45 8B C4 44 8B 75 ?? 41 8B CE E8 ?? ?? ?? ?? 89 44 24 ?? 41 BC", "ops": ["add -0x5ae"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "Both native call sites to the exported numeric-ID AK::SoundEngine::PostEvent are in this game-side function. It formats a .wem path, prepares the event ID and callback arguments, and passes them to that export.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

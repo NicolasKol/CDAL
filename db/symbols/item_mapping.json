@@ -1,0 +1,1158 @@
+{
+  "symbols": [
+    {
+      "id": 260,
+      "name": "Inventory::ApplyPlannedItem",
+      "kind": "function",
+      "description": "Checked by disassembly on 2976/3392/3424/3446/3460. int32_t* fn(holder RCX, int32_t* result RDX, const TrItemValue* plannedItem R8, int16_t slot R9W); four arguments, returns result. Selects the bucket using the item definition and holder context, then calls the bucket writer; zero result is success. This is the four-argument placement entry, not legacy ID 147. The entry is ordinary native code but the bucket writer jumps into protected code. It consumes a record produced by the insertion planner; it is not a proven standalone add-N primitive. Requires live holder/item ownership, correct game realm/allocator scope and serialized inventory access; thread, paired client/server publication and rollback remain unproven.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 ?? 56 57 41 56 48 83 EC 30 41 0F B7 58 08",
+          "ops": [],
+          "source": "CDAL d5-map-items: checked 2976/3392/3424/3446/3460 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 4C 89 44 24 ?? 55 56 57 48 83 EC 30 41 0F B7 59",
+          "ops": [],
+          "source": "XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:783 kSig_InvCommitPlacement; old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        },
+        {
+          "pattern": "44 0F B7 8F ?? ?? ?? ?? 4C 8B C7 48 8D 55 ?? 49 8B CF E8 ?? ?? ?? ?? 48 81 C7 ?? ?? ?? ??",
+          "ops": [
+            "add 0x12",
+            "call"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "holder",
+            "type": "ptr"
+          },
+          {
+            "name": "result",
+            "type": "out-pointer"
+          },
+          {
+            "name": "planned_item",
+            "type": "ptr"
+          },
+          {
+            "name": "slot",
+            "type": "i16"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "The insertion-plan loop at 0x2E3FDB0 on 3663 and 0x2E44840 on 3732 passes the record in R8 and its slot in R9W. The callee selects a bucket from the holder and item definition, returns the RDX status pointer, and passes the record and slot to the selected bucket writer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 261,
+      "name": "Inventory::RemoveAtSlot",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked by disassembly on 2976/3392/3424/3446/3460. int32_t* fn(holder RCX, int32_t* result RDX, uint16_t storage R8W, int16_t slot R9W, int64_t amount at entry RSP+0x28). Returns result, with zero on success. The entry jumps to a readable but partly obfuscated native body: selects storage, checks slot and existing quantity, subtracts amount through a protected helper, clears an emptied record and adjusts bucket occupancy. No positive-amount validation was observed: callers must require 0 < amount <= current quantity. This is not an item-row lookup or an atomic multi-slot transaction. Game thread/realm, item lifetime, mirror synchronization and rollback need live validation.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 20 56 57 41 56 48 83 EC 30 41 0F B7 58 08",
+          "ops": [
+            "add 0xe0",
+            "expect E9 ?? ?? ?? ??"
+          ],
+          "source": "CDAL d5-map-items: checked 2976 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 56 57 41 56 48 83 EC 30 41 0F B7 58 08",
+          "ops": [
+            "add 0xd0",
+            "expect E9 ?? ?? ?? ??"
+          ],
+          "source": "CDAL d5-map-items: checked 3392/3424/3446/3460 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {"pattern": "48 8B 43 ?? 48 8D 54 24 ?? 44 0F B7 8B D8 00 00 00 48 8B CD 48 89 44 24 ?? E8 ?? ?? ?? ??", "ops": ["add 0x19", "call", "expect E9"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "holder",
+            "type": "ptr"
+          },
+          {
+            "name": "result",
+            "type": "out-pointer"
+          },
+          {
+            "name": "storage",
+            "type": "u16"
+          },
+          {
+            "name": "slot",
+            "type": "i16"
+          },
+          {
+            "name": "amount",
+            "type": "i64"
+          }
+        ],
+        "stack_argument_count": 1,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "The slot-record loop passes the holder, writable dword status, mapped bucket tag, slot word and qword amount. Its call lands at the entry jump to the body that bounds-checks a 0xC8-byte item and subtracts the amount.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 263,
+      "name": "Inventory::FreePlannedItems",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Checked by disassembly on 2976/3392/3424/3446/3460. void fn(vector* RCX), where vector is {pointer data, uint32_t count, uint32_t capacity}. Destroys count elements with 0xE0 stride via UsableItem::Destroy (122), frees non-null data through the game allocator, and zeros pointer/count/capacity. This is the heap-vector cleanup compatible with the insertion planner record layout; unlike legacy FreePlacements (161), it does not use 0xD8 stride or recognize inline storage. Pass only a valid native-owned heap vector or an empty zero vector, in its owning allocator scope. Do not pass a stack/inline buffer. No live lifecycle validation is implied.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 57 48 83 EC 20 48 8B D9 48 83 39 00 74 57 33 FF 39 79 08 76 23 66 0F 1F 44 00 00 8B C7 48 69 C8 E0 00 00 00 48 03 0B 48 89 4C 24 30 E8",
+          "ops": [],
+          "source": "CDAL d5-map-items: checked 2976 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {
+          "pattern": "48 89 5C 24 10 57 48 83 EC 20 48 8B D9 48 83 39 00 74 5D 33 FF 39 79 08 76 23 66 0F 1F 44 00 00 8B C7 48 69 C8 E0 00 00 00 48 03 0B 48 89 4C 24 30 E8",
+          "ops": [],
+          "source": "CDAL d5-map-items: checked 3392/3424/3446/3460 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {"pattern": "8B C7 48 69 C8 E0 00 00 00 48 03 0B 48 89 4C 24 ?? E8 ?? ?? ?? ?? FF C7 3B 7B 08 72 ?? 48 8B 3B", "ops": ["add -0x20", "expect 48 89 5C 24 ?? 57 48 83 EC ?? 48 8B D9 48 83 39 00"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "void",
+        "arguments": [
+          {
+            "name": "vector",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "none",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "This cleanup takes the vector in RCX and calls the UsableItem destructor entry for each data+i*0xE0 up to the count at +8. It selects the native free routine using TLS and clears both descriptor qwords.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 264,
+      "name": "InventoryItem::Row",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by disassembly on 2976/3392/3424/3446/3460. Unsigned 16-bit ItemInfo row index in the 0xC8-byte inventory item, value 0x08. 0xFFFF is the empty sentinel. This is the compact row ordinal accepted by ItemInfo::GetByRow, not the ItemInfo external numeric key or an instance ID. Read only while the containing holder/slot is stable.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 70 4C 8B ?? 4C 8B ?? 48 C7 01 FF FF FF FF 0F B7 02 66 89 41 08",
+          "ops": [
+            "read u8 42"
+          ],
+          "source": "Codex static review (b7w5), checked by Claude on all nine images from 2976 to 3576 (one match, 0x8 each): reads the displacement of `mov [rcx+8], ax` after `movzx eax, word [rdx]`, the row copy itself. Replaces the CDAL d5-map-items signatures for 2976 and 3392-3460, whose `read u8 4` read the prologue's `[rsp+8]` displacement, which equals 8 only by chance."
+        },
+        {"pattern": "44 0F B7 8F ?? ?? ?? ?? 4C 8B C7 48 8D 55 ?? 49 8B CF E8 ?? ?? ?? ?? 48 81 C7 ?? ?? ?? ??", "ops": ["add 0x12", "call", "add 0x12", "expect 41 0F B7 58 ??", "read u8 4"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The apply entry loads the item's word at +8 and passes it by address to the definition lookup, which bounds-checks and indexes its table by that ordinal. The removal path tests the same word against 0xFFFF in each 0xC8-byte item.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 265,
+      "name": "InventoryItem::Amount",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by disassembly on 2976/3392/3424/3446/3460. Signed 64-bit item quantity in the 0xC8-byte inventory item, value 0x10. Nonpositive values are empty for the checked count traversal. This offset is for guarded observation, not direct writes: native mutation also maintains occupancy and owned item state.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "4C 89 41 10 33 DB 48 89 59 18 48 89 59 20 48 89 59 28 48 C7 41 30 FF FF FF FF 48 89 59 38",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "CDAL d5-map-items: checked 2976/3392/3424/3446/3460 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {"pattern": "48 8B 43 ?? 48 8D 54 24 ?? 44 0F B7 8B D8 00 00 00 48 8B CD 48 89 44 24 ?? E8 ?? ?? ?? ??", "ops": ["read u8 3"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The removal caller passes the qword from record+0x10 as amount. The removal body indexes the live item array by slot*0xC8, rejects a nonpositive qword at item+0x10 and compares it against the requested amount before subtraction.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 266,
+      "name": "InventoryItem::Durability",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by disassembly on 2976/3392/3424/3446/3460. 16-bit current durability in the 0xC8-byte inventory item, value 0x40. ItemDurability::ApplyDelta_Hook reads/writes this member and clamps a signed delta against zero and ItemInfo::MaxDurability; a maximum of 0xFFFF skips base-item durability. Sub-item durability is separate. Read only; this is not a permission to bypass the native update. 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): on 1.0.0.3840 still +0x40, read in ItemDurability::ApplyDelta (0x275FD23).",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "66 44 3B 70 0E 74 ?? 0F B7 7E 40 0F B7 C7 66 41 03 C4 66 89 46 40 79 ?? 33 C9 EB ??",
+          "ops": [
+            "add 0x12",
+            "read u8 3"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly (same operation on the same fields; see the patch-day evidence)"
+        },
+        {
+          "pattern": "66 44 3B B0 00 04 00 00 74 48 0F B7 7E 40 0F B7 C7 66 41 03 C4 66 89 46 40 79 04 33 C9 EB 26",
+          "ops": [
+            "add 0x15",
+            "read u8 3"
+          ],
+          "source": "CDAL d5-map-items: checked 2976 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {
+          "pattern": "66 44 3B 70 0E 74 45 0F B7 5E 40 0F B7 C3 66 41 03 C4 66 89 46 40 79 09 66 89 7E 40 0F B7 CF",
+          "ops": [
+            "add 0x12",
+            "read u8 3"
+          ],
+          "source": "CDAL d5-map-items: checked 3392/3424/3446/3460 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {
+          "pattern": "0F B7 7E ?? 0F B7 C7 66 41 03 C4 66 89 46 ?? 79 ?? 33 C9 EB ?? 48 8D 4E 08",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "0F B7 5E ?? 0F B7 C3 66 41 03 ?? 66 89 46 ?? 79 09 66 89 7E ??",
+          "ops": [
+            "expect 0F B7 5E ??",
+            "read u8 3"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: an independent RE pass, checked again with diff-query on 1.0.0.3732 and 1.0.0.3840 (2026-11-28)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The durability routine loads and rewrites item+0x40 as a word after adding DX and clamps it against zero and definition+0x0E. It skips the base-item update when that definition word is 0xFFFF.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 267,
+      "name": "ItemInfo::MaxStackCount",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by disassembly on 2976/3392/3424/3446/3460. Signed 64-bit serialized _maxStackCount member of an ItemInfo row: 0x18 on 2976, 0x10 on 3392/3424/3446/3460. Native effective stack limits also depend on holder mode and definition policy; this field alone is not the final insertion limit. Borrowed definition memory, no ownership acquired.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "48 8B 07 48 8D 56 18 41 B8 08 00 00 00 48 8B CF FF 50 08 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9",
+          "ops": [
+            "add 0x3",
+            "read u8 3"
+          ],
+          "source": "CDAL d5-map-items: checked 2976 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {
+          "pattern": "48 8D 56 10 48 8B 07 41 B8 08 00 00 00 48 8B CF FF 50 28 84 C0 75 0E 33 DB 48 8D 05 ?? ?? ?? ?? E9",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "CDAL d5-map-items: checked 3392/3424/3446/3460 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {"pattern": "66 89 54 24 ?? 57 48 83 EC ?? 48 8B F9 48 85 C9 48 8D 4C 24 ?? 75 ?? E8 ?? ?? ?? ?? 48 83 78 ?? 01 0F 9F C0", "ops": ["read u8 0x1F"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The ItemInfo decoder passes row+0x10 to reader slot +0x28 with size 8, and failure loads the Korean message naming _maxStackCount. The nullable-actor stack predicate compares the returned definition's signed qword at that displacement to 1.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 268,
+      "name": "ItemInfo::MaxDurability",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by disassembly on 2976/3392/3424/3446/3460. 16-bit serialized _maxEndurance member of an ItemInfo row: 0x400 on 2976, 0x0E on 3392/3424/3446/3460. 0xFFFF disables the base-item durability update. Used by item construction and the native durability updater. Borrowed definition memory. On 1.0.0.3840 the row header lost its 8-byte _stringKey and gained a u32 _staticInfoIndex at +4 (PF-074), so the reader stores _maxEndurance at +A there. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "48 8B 07 48 8D 96 00 04 00 00 41 B8 02 00 00 00 48 8B CF FF 50 08 84 C0 75 09 48 8D 05 ?? ?? ?? ?? EB 77",
+          "ops": [
+            "add 0x3",
+            "read u32 3"
+          ],
+          "source": "CDAL d5-map-items: checked 2976 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {
+          "pattern": "48 8D 56 0E 48 8B 07 41 B8 02 00 00 00 48 8B CF FF 50 28 84 C0 75 0E 33 DB 48 8D 05 ?? ?? ?? ?? E9",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "CDAL d5-map-items: checked 3392/3424/3446/3460 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {
+          "pattern": "0F B7 7E ?? 0F B7 C7 66 41 03 C4 66 89 46 ?? 79 ?? 33 C9 EB ?? 48 8D 4E 08",
+          "ops": [
+            "add -7",
+            "expect 66 44 3B 70 ??",
+            "read u8 4"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "str ItemInfo의 _maxEndurance를 읽어들이는데 실패했다.",
+          "ops": [
+            "add -0x19",
+            "expect 48 8D 56",
+            "read u8 3"
+          ],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the _maxEndurance read before ItemInfo's failure message, on 1.0.0.3732 and 1.0.0.3840"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The ItemInfo reader passes the row field to the reader (lea rdx, [reg+N]) just before the failure message that names _maxEndurance; the signature starts from that message's one use.", "checked_builds": ["1.0.0.3732", "1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 269,
+      "name": "ItemInfo::CategoryRow",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by disassembly on 2976/3392/3424/3446/3460. Unsigned 16-bit resolved _categoryInfo reference: 0xF4 on 2976, 0x5A on 3392/3424/3446/3460. The decoder maps a serialized category key to a compact row and writes 0xFFFF when missing. It is not a display string or a demonstrated stable category enum. Borrowed definition memory.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "FF 50 08 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 96 F4 00 00 00 48 8B CF E8 ?? ?? ?? ?? 84 C0",
+          "ops": [
+            "add 0x13",
+            "read u32 3"
+          ],
+          "source": "CDAL d5-map-items: checked 2976 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {
+          "pattern": "E9 ?? ?? ?? ?? 48 8D 56 5A 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 0E 33 DB 48 8D 05 ?? ?? ?? ?? E9",
+          "ops": [
+            "add 0x5",
+            "read u8 3"
+          ],
+          "source": "CDAL d5-map-items: checked 3392/3424/3446/3460 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {"pattern": "48 8D 56 5A 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 ?? 33 DB 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 56 5C", "ops": ["read u8 3"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The ItemInfo decoder's Korean _categoryInfo failure path names the helper receiving row+0x5A. The helper reads a two-byte key, resolves it through a keyed table, and writes the compact row or 0xFFFF as a word.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 270,
+      "name": "ItemInfo::DisplayName",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by disassembly on 2976/3392/3424/3446/3460. Embedded localized _itemName wrapper: 0x20 on 2976, 0x90 on 3392/3424/3446/3460. Relative to the wrapper: +0 cached provider pointer, +8 uint64 identifier, +0x10 byte kind, +0x18 string handle. This is not the internal string key such as Money_Copper and is not a char* at the field address. Provider resolution and text lifetime require the native localization contract.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "41 B8 08 00 00 00 48 8B CF FF 50 08 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8D 56 20 48 8B CF",
+          "ops": [
+            "add 0x1c",
+            "read u8 3"
+          ],
+          "source": "CDAL d5-map-items: checked 2976 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {
+          "pattern": "83 FD 03 72 D8 48 8D 96 90 00 00 00 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9",
+          "ops": [
+            "add 0x5",
+            "read u32 3"
+          ],
+          "source": "CDAL d5-map-items: checked 3392/3424/3446/3460 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {"pattern": "FF C5 83 FD 03 72 ?? 48 8D 96 ?? ?? ?? ?? 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 ?? 48 8D 05 ?? ?? ?? ??", "ops": ["add 7", "read u32 3"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The ItemInfo reader passes row+0x90 to the localization decoder and references the Korean _itemName message if it fails. The callee reads the kind at +0x10, identifier at +8 and string handle at +0x18, then caches the provider at +0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 271,
+      "name": "ItemInfo::PriceList",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by disassembly on 2976/3392/3424/3446/3460. Embedded _priceList vector: 0x258 on 2976, 0x190 on 3392/3424/3446/3460. Vector has data pointer +0, uint32 count +8/capacity +0xC and 0x18-byte entries. Entry +0 is a resolved item-row reference, +8 is the 64-bit _price, +0x10 is 32-bit _symNo, and +0x14 another resolved item-row reference. This list is not a single final vendor buy/sell value; price policy and context remain separate. Borrowed memory; bound traversal and do not mutate it. From 1.0.0.3527 on the vector is at 0x198 (checked on 1.0.0.3527, 3576, 3663 and 3732 on 2026-11-20 against the _priceList failure string); until then CDAL stored 0x190 for those builds, which is the neighbouring field.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "E9 ?? ?? ?? ?? 48 8D 96 58 02 00 00 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9",
+          "ops": [
+            "add 0x5",
+            "read u32 3"
+          ],
+          "source": "CDAL d5-map-items: checked 2976 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {
+          "pattern": "str ItemInfo의 _priceList를 읽어들이는데 실패했다.",
+          "ops": ["add -0x13", "expect 48 8D 96", "read u32 3"],
+          "source": "CDAL, from the game's code alone: the lea that loads this failure message, checked on 1.0.0.3392, 1.0.0.3527, 1.0.0.3663 and 1.0.0.3732 (2026-11-20)."
+        }
+      ],
+      "game_code": {"signature": 1, "how": "ItemInfo::ReadDefinition reads _priceList with lea rdx,[rsi+0x198] just before it loads the failure string \"ItemInfo의 _priceList를 읽어들이는데 실패했다.\" on 1.0.0.3527 to 1.0.0.3732; the read at +0x190 belongs to another field with its own failure string.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 272,
+      "name": "ItemInfo::ItemType",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by disassembly on 2976/3392/3424/3446/3460. Byte serialized _itemType member of an ItemInfo row: 0xA3 on 2976, 0x37 on 3392/3424/3446/3460. The byte width and field identity are checked; the complete enum meanings are not. CategoryRow is a different field. Borrowed definition memory. 0x38 on 1.0.0.3732 (checked on 2026-11-20 against the _itemType failure string); until then CDAL stored 0x37 for that build, which is _useDropSetTarget there.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 84 C0 75 0C 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 48 8B 07 48 8D 96 A2 00 00 00 41 B8 01 00 00 00",
+          "ops": [
+            "add 0x3e",
+            "read u32 3"
+          ],
+          "source": "CDAL d5-map-items: checked 2976 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {
+          "pattern": "str ItemInfo의 _itemType를 읽어들이는데 실패했다.",
+          "ops": ["add -0x19", "expect 48 8D 56", "read u8 3"],
+          "source": "CDAL, from the game's code alone: the lea that loads this failure message, checked on 1.0.0.3392, 1.0.0.3527, 1.0.0.3663 and 1.0.0.3732 (2026-11-20)."
+        }
+      ],
+      "game_code": {"signature": 1, "how": "ItemInfo::ReadDefinition reads _itemType with lea rdx,[rsi+0x38] on 1.0.0.3732 (+0x37 on 1.0.0.3663) just before it loads the failure string \"ItemInfo의 _itemType를 읽어들이는데 실패했다.\"; on 1.0.0.3732 the read at +0x37 is _useDropSetTarget.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 273,
+      "name": "InventoryPlacement::Stride",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by disassembly on 2976/3392/3424/3446/3460. Element byte stride, not a member offset: 0xE0 for the owned placement records appended by Inventory::InsertIntoHolder. Starts with a constructed/deep-copied 0xC8-byte TrItemValue; slot is InventoryPlacement::Slot. Do not use Inventory::FreePlacements (161), whose checked stride is 0xD8. Heap placement vectors use FreePlannedItems (263).",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "48 69 D8 E0 00 00 00 48 03 1F 48 89 5C 24 30 48 8B D6 48 8B CB E8 ?? ?? ?? ?? 90 0F B7 86 C8 00 00 00 66 89 83 C8 00 00 00 48 8B 86 D0 00 00 00 48 89 83 D0 00 00 00 0F B7 86 D8 00 00 00 66 89 83 D8 00 00 00 FF 47 08",
+          "ops": [
+            "read u32 3"
+          ],
+          "source": "CDAL d5-map-items: checked 2976 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {
+          "pattern": "48 69 D8 E0 00 00 00 48 03 1F 48 89 5C 24 30 48 8B D6 48 8B CB E8 ?? ?? ?? ?? 90 0F B7 86 C8 00 00 00 66 89 83 C8 00 00 00 0F B7 86 CA 00 00 00",
+          "ops": [
+            "read u32 3"
+          ],
+          "source": "CDAL d5-map-items: checked 3392/3424/3446/3460 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {"pattern": "44 0F B7 8F ?? ?? ?? ?? 4C 8B C7 48 8D 55 ?? 49 8B CF E8 ?? ?? ?? ?? 48 81 C7 ?? ?? ?? ??", "ops": ["read u32 0x1A"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The insertion-planner output supplies the data pointer and count for the plan loop. The loop calculates its end as data + count*0xE0, applies each record, advances by 0xE0 and passes the descriptor to the placement cleanup.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 274,
+      "name": "InventoryPlacement::Slot",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by disassembly on 2976/3392/3424/3446/3460. 16-bit destination slot field at +0xD8 in a 0xE0-byte insertion-plan record. The planner appender copies this member; ApplyPlannedItem consumes it separately in R9W as a signed slot. The leading 0xC8 bytes are the item value. Other plan metadata at +0xC8/+0xCA/+0xD0 is not fully identified; preserve it.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "48 89 83 D0 00 00 00 0F B7 86 D8 00 00 00 66 89 83 D8 00 00 00 FF 47 08 48 8B 5C 24 38 48 8B 74 24 40 48 83 C4 20 5F C3",
+          "ops": [
+            "add 0xe",
+            "read u16 3"
+          ],
+          "source": "CDAL d5-map-items: checked 2976/3392/3424/3446/3460 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {"pattern": "44 0F B7 8F ?? ?? ?? ?? 4C 8B C7 48 8D 55 ?? 49 8B CF E8 ?? ?? ?? ?? 48 81 C7 ?? ?? ?? ??", "ops": ["read u32 4"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The apply caller walks the plan vector with a stride of 0xE0 and loads the word at each record+0xD8 into R9D while passing the record in R8. The apply function preserves R9W and forwards it as the destination slot to the selected bucket writer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 275,
+      "name": "InventoryItem::EnchantLevel",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Checked by disassembly on 2976/3392/3424/3446/3460. 16-bit enchant-level member at +0x0A in a 0xC8-byte item. Construct initializes it from DropDefaultData::_dropEnchantLevel (inline in the 2976 definition, optional pointer with a default object on later builds); the decoder names and 16-bit read establish this identity. This does not establish the UI refinement scale, valid level range, recalculation side effects or a safe write API. Preserve the native value unless the owning upgrade transaction handles the change. 1.0.0.3840 (checked 2026-11-28 against 1.0.0.3732 with diff-query): on 1.0.0.3840 still +0xA, written in UsableItem::Construct (0x275BF9F).",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460",
+      "signatures": [
+        {
+          "pattern": "66 41 89 4C 24 0A 49 8B CE E8 ?? ?? ?? ?? 0F B7 48 0E 66 41 89 4C 24 40 48 8D 4D ??",
+          "ops": [
+            "read u8 5"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: same site instruction, surrounding code 1.00 alike, described offsets present on both builds"
+        },
+        {
+          "pattern": "66 41 89 4C 24 0A 49 8B CE E8 ?? ?? ?? ?? 0F B7 88 00 04 00 00 66 41 89 4C 24 40 48 8D 4D D8",
+          "ops": [
+            "read u8 5"
+          ],
+          "source": "CDAL d5-map-items: checked 2976 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {
+          "pattern": "66 41 89 4E 0A 41 0F B7 17 E8 ?? ?? ?? ?? 0F B7 48 0E 66 41 89 4E 40 48 8D 4D D8 66 66 0F 1F 84 00 00 00 00 00",
+          "ops": [
+            "read u8 4"
+          ],
+          "source": "CDAL d5-map-items: checked 3392/3424/3446/3460 instruction witness; all signature variants tested against all five supplied images."
+        },
+        {
+          "pattern": "4C 8B F8 0F B7 08 66 41 89 4C 24 ?? 49 8B CE E8 ?? ?? ?? ?? 0F B7 48 0E 66 41 89 4C 24 40",
+          "ops": [
+            "read u8 0xB"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 4C 8B E0 0F B7 08 66 41 89 4E ?? 41 0F B7 17",
+          "ops": [
+            "add 0xB",
+            "expect 66 41 89 4E ??",
+            "read u8 4"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840: an independent RE pass, checked again with diff-query on 1.0.0.3732 and 1.0.0.3840 (2026-11-28)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "The item constructor follows the definition's optional DropDefaultData reference, reads its first word (the reader's Korean _dropEnchantLevel failure field), and stores it at item+0x0A. The adjacent constructor code separately initializes durability at +0x40.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1007,
+      "name": "InventoryOperation::RemoveSlotRecords",
+      "kind": "function",
+      "description": "Walks slot records and calls the native inventory removal routine, checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is an operation object and RDX a writable four-byte result returned in RAX. It gets an actor's holder through ID 45, walks the array at object +0x18 with count at +0x20 and stride 0xE0, maps each record's +0xDA word through InventoryInfoManager (110), and calls Inventory::RemoveAtSlot (261) with the slot at record +0xD8 and amount at +0x10. It stops on the first nonzero result; an empty list or absent holder writes zero. The namespace is descriptive; the native operation class is unidentified. Rollback, transaction atomicity, ownership and calling thread are unproven. The calling shape was reviewed on each build listed in the prototype; see docs/research/PROTOTYPE_REVIEW.md. It does not establish a safe native or Lua call.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "operation",
+            "type": "ptr"
+          },
+          {
+            "name": "result",
+            "type": "out-pointer"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 56 57 41 56 48 83 EC 30 48 8B F9 4C 8B F2 48 8B 49 10 E8 ?? ?? ?? ?? 48 8B E8 48 85 C0 0F 84 ?? ?? ?? ?? 48 8B 5F 18",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 1)"
+        },
+        {"pattern": "48 8B 5F 18 8B 4F 20 48 69 F1 E0 00 00 00 48 03 F3 48 3B DE 0F 84 ?? ?? ?? ??", "ops": ["add -0x2D", "expect 48 89 5C 24 ?? 48 89 6C 24 ?? 56 57 41 56"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The operation retrieves the holder from its actor and walks +0x18 data/+0x20 count in steps of 0xE0. It resolves the +0xDA tag through the inventory-info manager, sends +0xD8 slot and +0x10 amount to the removal entry, and returns its caller's status pointer, stopping at the first error.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1031,
+      "name": "InventoryBucket::GetItemUnlessExcluded",
+      "kind": "function",
+      "description": "Returns an item record from an inventory bucket, or the shared empty-item sentinel when the signed 16-bit index in DX is out of range or the valid, occupied row is in the bucket exclusion list. RCX addresses the bucket: item array +0, signed index limit +0xC on 2976 and +8 on 3392/3424/3446/3460/3462/3479, exclusion array +0x20 and exclusion count +0x28. On 2976 the +0xC limit is distinct from the +8 traversal count in ID 208. The item stride is 0xC8, row is +8 and amount is +0x10; exclusion records have 12-byte stride. An invalid row or nonpositive amount may still return the physical record rather than the sentinel. RAX is a borrowed pointer; this function acquires no lifetime or read lock. The bucket interpretation uses the existing inventory layout IDs. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 8B 05 ?? ?? ?? ?? 66 85 D2 78 74 66 39 51 ?? 7E 6E 48 0F BF D2 4C 69 D2 C8 00 00 00 4C 03 11 49 3B C2 74 58 45 0F B7 5A 08 BA FF FF 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 2)"
+        },
+        {"pattern": "48 89 5C 24 ?? 48 8B 05 ?? ?? ?? ?? 66 85 D2 78 ?? 66 39 51 08 7E ?? 48 0F BF D2 4C 69 D2 C8 00 00 00", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The function checks signed DX against the bucket's +8 limit and addresses bucket[slot] with a 0xC8 stride. It compares the valid occupied row to the exclusion array at +0x20 with 12-byte records and returns either the item pointer or the empty sentinel.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1032,
+      "name": "Inventory::CanStackForActor",
+      "kind": "function",
+      "description": "Returns an AL decision used by item-stack code. RCX is a nullable actor and DX is the compact item-row ordinal. With no actor, the function obtains the item definition and compares its maximum-stack field against 1; with an actor, additional native holder and category checks can change the result. On 2976 it calls the pointer-taking definition lookup and reads +0x18; on 3392/3424/3446/3460/3462/3479 it passes the row by value to the worker behind ID 95 and reads +0x10. This descriptive name is inferred from the native callers and MaxStackCount field, not an official class name or a complete insertion limit. Checked offline only; no in-game validation. function moved; now loads the item table singleton into rcx before the lookup (still rcx nullable actor, dx row, compares max stack +0x10 with 1) on 1.0.0.3840",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "40 57 48 83 EC 20 48 8B F9 0F B7 D2 48 85 C9 48 8B 0D ?? ?? ?? ?? 75 ?? E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 48 85 C0 48 0F 45 C8 48 83 79 10 01 0F 9F C0 48 83 C4 20 5F C3 48 89 5C 24 30 E8 ?? ?? ?? ?? 48 8B 1D ?? ?? ?? ?? 48 85 C0 48 8B CF 48 0F 45 D8 E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B C8 E8 ?? ?? ?? ??",
+          "source": "function body bytes on 1.0.0.3840 (rip/call operands wildcarded), matched with the old function by the diff-query function matching"
+        },
+        {
+          "pattern": "0F B7 56 08 48 8B 4D ?? E8 ?? ?? ?? ?? 0F B7 4E 08 0F B7 53 08 84 C0 74 0F 66 3B CA 74 ?? 0F B7 43 0C 66 39 46 0A EB 03 66 3B CA 74 ?? 48 83 C3 28 49 3B DE 75 CA 48 8B 76 10 48 8B ?? B7",
+          "ops": [
+            "add 0x8",
+            "call"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 2, worker 2)"
+        },
+        {
+          "pattern": "66 89 54 24 ?? 57 48 83 EC ?? 48 8B F9 48 85 C9 48 8D 4C 24 ?? 75 ?? E8 ?? ?? ?? ?? 48 83 78 ?? 01 0F 9F C0",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "With RCX null it passes the saved DX row to the ItemInfo lookup and returns setg after comparing definition+0x10 against 1. With an actor, it obtains the holder and actor policy and branches through additional definition/category checks.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1078,
+      "name": "Inventory::GetHolderActorPolicyByte",
+      "kind": "function",
+      "description": "Offline disassembly checked on 1.0.0.2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is the holder used by Inventory::ApplyPlannedItem (260). That caller follows a jump stub to this body and passes its AL result as the fifth byte to InventoryBucket::WriteOrMergeItem (816). The body reads the actor at holder+8 and actor kind at [actor+0x88]+1. For kinds 1, 3-6 and 8-9 it looks up a definition through actor+0x68; the u16 link is +0xBE and returned byte is +0x24 on 2976, versus +0xA6 and +0x2A on later builds. Other kinds or the 0xFFFF link return zero. Actor policy is a descriptive label inferred from the caller; the byte meaning, ownership and calling thread are unproven. The return is a raw byte, not a proven Boolean. The switch targets and native callers were checked on all seven builds; the actor-policy meaning and safe calling thread remain unknown. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. function moved; now starts with push rbx; same actor-kind switch and u8 result on 1.0.0.3840",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "40 53 48 83 EC 20 4C 8B 41 08 49 8B 80 88 00 00 00 0F B6 50 01 8D 42 FD 83 F8 06 77 ?? 4C 8D 0D ?? ?? ?? ?? 48 98 41 8B 8C 81 60 7C 43 02 4C 01 C9 FF E1 80 FA 01 75 ?? 49 8B 40 68 48 8B 0D ?? ?? ?? ?? 48 8B 50 20 0F B7 5A 30 89 DA E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 48 85 C0 48 0F 45 C8 B8 FF FF 00 00",
+          "source": "function body bytes on 1.0.0.3840 (rip/call operands wildcarded), matched with the old function by the diff-query function matching"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 45 0F B7 CE 88 44 24 20 4C 8B C5 48 8B D7 48 8B CB E8 ?? ?? ?? ?? EB",
+          "ops": [
+            "call",
+            "expect E9 ?? ?? ?? ??",
+            "call"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w6)"
+        },
+        {
+          "pattern": "48 83 EC 28 4C 8B 41 08 49 8B 80 88 00 00 00 0F B6 50 01",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "48 85 DB 74 ?? 48 8B CE E8 ?? ?? ?? ?? 45 0F B7 CE 88 44 24 ?? 4C 8B C5 48 8B D7 48 8B CB E8",
+          "ops": [
+            "add 8",
+            "call",
+            "expect E9",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "40 53 48 83 EC ?? 4C 8B 41 08 49 8B 80 88 00 00 00 0F B6 50 01 8D 42 FD 83 F8 06 77 ?? 4C 8D 0D",
+          "source": "function prologue and holder-policy byte switch, checked with test-sig: unique on 1.0.0.3840 (0xCA4AE90) and 1.0.0.3850 (0xD14ACF0), same callers and body"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "u8",
+        "arguments": [
+          {
+            "name": "holder",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "game_code": {"signature": 3, "how": "The placement entry calls a thunk and copies its AL to the bucket writer's fifth argument. The thunk target reads holder+8 and the actor kind byte at [actor+0x88]+1, looks up the applicable definition, and reads its +0x2A policy byte.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1081,
+      "name": "InventoryBucket::ProcessItemEntries",
+      "kind": "function",
+      "description": "Offline disassembly checked on 1.0.0.2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is a bucket-like object, RDX is a writable four-byte status returned in RAX, R8 is an opaque context, and R9 describes an array of 0x28-byte entries; additional stack arguments are used. It checks item slots and quantities against 0xC8-byte values in the bucket, constructs and copies temporary items through UsableItem IDs 119/121/122 and the whole-item copy ID 137, and routes accepted entries to further helpers. The 2976 body and later bodies differ in register allocation and some checks. The exact operation, context ownership, thread, rollback and meaning of every status or argument remain unestablished; the name describes the observed list processing. Entry stack +0x28 supplies a writable native collected-record array; +0x30 and +0x38 are separate byte options. The actor-context pointer is used by a native resolver and may be null on that resolver path. No array ownership or safe mutation context is implied. On 1.0.0.3663 the 0xC8-byte bucket values, the 0x28-byte entries and the entry stack options are unchanged; one inner check of a definition field at +0xF0 is gone. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 4C 89 44 24 18 48 89 54 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 30 FD FF FF 48 81 EC D0 03 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w6)"
+        },
+        {"pattern": "4D 8B C2 48 8D 95 ?? ?? ?? ?? 48 8B C8 C5 F8 77 E8 ?? ?? ?? ?? 8B 00 85 C0 75 ?? 48 83 C3 18", "ops": ["add 0x10", "call"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "bucket",
+            "type": "ptr"
+          },
+          {
+            "name": "result",
+            "type": "out-pointer"
+          },
+          {
+            "name": "actor_context",
+            "type": "ptr"
+          },
+          {
+            "name": "entries",
+            "type": "ptr"
+          },
+          {
+            "name": "collected_records",
+            "type": "out-pointer"
+          },
+          {
+            "name": "limit_option",
+            "type": "u8"
+          },
+          {
+            "name": "item_option",
+            "type": "u8"
+          }
+        ],
+        "stack_argument_count": 3,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The group dispatcher passes the chosen bucket, status, context and its per-group list. The callee iterates R9's 0x28-byte entries, checks signed slot and quantity against the bucket's 0xC8-byte records, and uses temporary item constructors and destructors before returning the status pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1063,
+      "name": "InventoryOperation::ProcessActorSlot",
+      "kind": "function",
+      "description": "Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is an operation context with an object pointer at +8, RDX a writable dword status, R8 an actor, R9W a storage selector and the word at entry RSP+0x28 a slot. Further word and byte inputs are read from entry RSP+0x30/+0x38/+0x40. It compares the +0xA0 fields of the actor and the object at context+8, obtains the actor inventory holder and slot through IDs 45/46 under a read scope, copies a valid item with ID 137, runs additional operations and destroys temporary item values with ID 122. ID 147 calls this entry on all seven builds. The broader operation and the remaining inputs are not fully established; the name describes the observed actor/slot path. Preserve all arguments and native lifetime, realm and synchronization requirements; a returned status is not proof of a completed inventory change. On 1.0.0.3840 the function is at 0x2F26E30 with the same prologue; the existing caller-anchored signature (index 1) resolves it and disasm-pair agrees.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 48 8B F8 49 8B 47 68 48 8B 58 38 0F B7 56 60 48 8D 8D 70 03 00 00 E8 ?? ?? ?? ?? C6 44 24 38 00 C6 44 24 30 01 41 0F B7 14 24 66 89 54 24 28 0F B7 56 28 66 89 54 24 20 44 0F B7 08 4C 8B 47 08 48 8D 55 ?? 48 8B CB E8 ?? ?? ?? ??",
+          "ops": [
+            "add 0x4C",
+            "call"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w8)"
+        },
+        {
+          "pattern": "4C 8B 47 08 48 8D 55 ?? 48 8B CB E8 ?? ?? ?? ?? 8B 38 8B 85 ?? ?? ?? ??",
+          "ops": [
+            "add 0xB",
+            "call"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "The caller at 0x2E6F950 on 3663 and 0x2E740B0 on 3732 invokes this entry and the item-value path. The callee compares [R8+0xA0] with the +0xA0 field of the object from [RCX+8], looks up the actor's holder and requested slot under a read scope, then deep-copies the record and returns the RDX status pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 5692,
+      "name": "StoreBuy::CalcMaxBuyQuantity",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Computes how many units of a store item the player can buy. RCX is the purchase operation object (+8 the player context), RDX an int* result (0 on success, returned in RAX), R8D a u32 key looked up through a table, R9W a u16, and on the stack a u16, a pointer to the store entry (u16 StoreInfo row at +8; [+0x38]+0x38 the item row), a pointer to the int64 unit price and a pointer to the int64 output. It writes to the output the amount of the payment item the player holds divided by the unit price, then caps it by what fits in free inventory space unless the StoreInfo row's byte +0x31 is 1. Not established: what R8D, R9W and the u16 stack argument mean (both runs read the stack pointers from the decompiler). Values on 1.0.0.3663, 1.0.0.3732. Two independent research runs agreed on the address and contract; no in-game validation. function moved; same prologue and frame on 1.0.0.3840",
+      "seen_in": "1.0.0.3663, 1.0.0.3732",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 48 89 4C 24 08 55 41 54 41 55 41 56 41 57 48 8D 6C 24 80 48 81 EC 80 01 00 00 45 0F B7 F1 41 8B D8 4C 8B FA 4C 8B 61 08 33 C9 89 4C 24 68 4C 89 64 24 70 4C 8B AD D8 00 00 00 41 0F B7 7D 08 89 7C 24 6C 8B D7 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ??",
+          "source": "function body bytes on 1.0.0.3840 (rip/call operands wildcarded), matched with the old function by the diff-query function matching"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 48 89 4C 24 08 55 41 54 41 55 41 56 41 57 48 8D 6C 24 80 48 81 EC 80 01 00 00 45 0F B7 F9 41 8B D8 4C 8B E2 4C 8B 69 08",
+          "source": "written from the game's code by two independent research runs (Claude, with REA's Ghidra tools) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 48 89 4C 24 08 55 41 54 41 55 41 56 41 57 48 8D 6C 24 80 48 81 EC ?? ?? ?? ?? 45 0F B7 F9 41 8B D8 4C 8B E2 4C 8B 69 08 33 C9 89 4C 24 5C",
+          "source": "written from the game's code by two independent research runs (Claude, with REA's Ghidra tools) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "its own entry bytes (a unique prologue); it divides the held payment amount by the price and caps it with the inventory's free-space check", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 5687,
+      "name": "Unclassified::CollectEquippableItemsForSlot",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Lists the local player's inventory items that fit an equipment slot: the list the equipment quick-slot UI builds (called three times from UIGamePlayControlEquipmentItemQuickSlot::Slot168, 2848). RCX is not used, DX is the u16 equipment slot index (EquipmentSlots::GetDefinition for the local character), R8W the inventory bucket key to scan (the +0x10 selector of Inventory::GetItem, 46) and R9 an output vector (+0 data pointer, +8 u32 count, +0xC u32 capacity) of 0x100-byte elements. Under a read lock on the local player actor it appends, for each item whose equip type the slot accepts and that passes a second check, a copy of the 0xC8-byte UsableItem with the u16 bucket key at element +0xC8 and the u16 slot index at +0xCA, growing the vector as needed. No return value. Not established: what the second check tests and the rest of the element. Values on 1.0.0.3663, 1.0.0.3732. Two independent research runs agreed on the address and contract; no in-game validation. function moved; same prologue, frame size now 0x160 on 1.0.0.3840",
+      "seen_in": "1.0.0.3663, 1.0.0.3732",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 18 66 89 54 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 A0 48 81 EC 60 01 00 00 4D 8B E9 41 0F B7 F8 48 8D 54 24 30 48 8B 0D ?? ?? ?? ?? 48 8B 49 30 E8 ?? ?? ?? ?? 90 80 7C 24 40 00 0F 84 ?? ?? ?? ?? 48 8B 44 24 38 48 8B 50 68 48 8B 42 20 0F B7 50 30 48 8B 0D ?? ?? ?? ??",
+          "source": "function body bytes on 1.0.0.3840 (rip/call operands wildcarded), matched with the old function by the diff-query function matching"
+        },
+        {
+          "pattern": "48 89 5C 24 18 66 89 54 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 90 48 81 EC ?? ?? ?? ?? 4D 8B F1 41 0F B7 F8 48 8D 54",
+          "source": "written from the game's code by two independent research runs (Claude) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        },
+        {
+          "pattern": "48 89 5C 24 18 66 89 54 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 90 48 81 EC 70 01 00 00 4D 8B F1",
+          "source": "written from the game's code by two independent research runs (Claude) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "The prologue that saves DX (the u16 slot index) and RCX to their home slots, with a 0x170-byte frame; the function's three callers are in UIGamePlayControlEquipmentItemQuickSlot::Slot168 (2848).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 5686,
+      "name": "pa::ServerEquipSlotActorComponent::Slot46",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Slot 46 (+0x170) of the primary vtable of pa::ServerEquipSlotActorComponent: equips an inventory item of a given equip type into a named equipment slot, on the server side. RCX is this (the owner actor at +8), RDX an int* result (0 on success, else a game error code), also returned in RAX; R8 points to the u32 equip-slot name key (matched against the slot definition's +0x30), R9D is the occurrence of that slot name, and the fifth argument (stack) is a u32 equip type key, looked up in the EquipTypeInfoManager table (99). It finds an inventory item of that equip type that the slot accepts (EquipTypeList::ContainsEquivalentType, 1142) and the owner's character may wear (ItemInfo::MatchesCharacterEquipment, 1143), resolves the slot (CommonEquipSlotActorComponent::FindSlotByNameIndex, 282), moves the item with InventoryOperation::ProcessActorSlot (1063), calls this's slot 45 and sends an equip notification, under a read lock. Not established: the further stack arguments (forwarded to slot 45 and the notification) and thread requirements. Its signatures also find a function on 1.0.0.3576 that was not compared, so no value is stored there. Values on 1.0.0.3663, 1.0.0.3732. Two independent research runs agreed on the address and contract; no in-game validation.",
+      "seen_in": "1.0.0.3663, 1.0.0.3732",
+      "signatures": [
+        {
+          "pattern": "44 89 4C 24 20 4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 F9 48 81 EC ?? ?? ?? ?? 41 8B D9 49",
+          "source": "written from the game's code by two independent research runs (Claude) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        },
+        {
+          "pattern": "rtti .?AVServerEquipSlotActorComponent@pa@@",
+          "ops": [
+            "ptr 0x170",
+            "expect 44 89 4C 24 20 4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 56 57"
+          ],
+          "source": "written from the game's code by two independent research runs (Claude) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Slot 46 (+0x170) of the RTTI class pa::ServerEquipSlotActorComponent, checked with an expect on the prologue that saves R9, R8, RDX and RCX to their home slots.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 5693,
+      "name": "pa::ServerSequencerStage::Slot49",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Slot 49 (+0x188) of the primary vtable of pa::ServerSequencerStage: a server-side stage action that equips an item into the equip slot of its equip type, or swaps it with the item already there. RCX is the stage, RDX an int* result (0 on success, else a game error code), R9 the player object (Inventory::GetHolder, 45, must find its inventory), and the fifth (stack) argument the request record (the item's source slot word at +0x80). It finds the slot whose allowed list contains the item's equip type; when the item is already there it returns 0, otherwise it moves the item, or swaps it with the equipped one, and finishes the request. Not established: R8 and the record's other fields. Its RTTI signature also finds a function on 1.0.0.3576 that was not compared, so no value is stored there. Values on 1.0.0.3663, 1.0.0.3732. Two independent research runs agreed on the address and contract; no in-game validation. 1.0.0.3840: slot 49 (+0x188) is at 0x2D3F590; same prologue, R9 passed to Inventory::GetHolder first.",
+      "seen_in": "1.0.0.3663, 1.0.0.3732",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVServerSequencerStage@pa@@",
+          "ops": [
+            "ptr 0x188"
+          ],
+          "source": "written from the game's code by two independent research runs (Claude, with REA's Ghidra tools) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 41 54 41 55 41 56 41 57 48 8D AC 24 ?? ?? ?? ?? 48 81 EC ?? ?? ?? ?? 4D 8B E9 4C 8B F2 49 8B C9 E8 ?? ?? ?? ?? 48 85 C0 75 0E 8B 05 ?? ?? ?? ?? 41 89 06",
+          "source": "written from the game's code by two independent research runs (Claude, with REA's Ghidra tools) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "RTTI .?AVServerSequencerStage@pa@@, vtable slot 49 (+0x188)", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 5710,
+      "name": "pa::ServerProjectileActorComponent::Slot54",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Slot 54 (+0x1B0) of the primary vtable of pa::ServerProjectileActorComponent: spawns an item or object on the server for a projectile. RCX is the component (+8 the server actor scope), RDX an int* result (the created entity's key from its +0x60, or 0 on failure), R8 an int* incoming status (when not 0 it is copied to *RDX and returned), R9 a spawn descriptor (+0x94 item row key, +0x98 a second key, +0x9C a spawn-reason hash, defaulting to the hash of the game string \"spawnbyprojectile\"), and two pointers on the stack to a 12-byte position and a 16-byte vector. It resolves the key, builds a spawn request at unit scale and calls the server actor manager's spawn (its slot +0x88). Returns RDX. Not established: the second vector and thread rules. Its RTTI signature also finds a function on 1.0.0.3576 that was not compared, so no value is stored there. Values on 1.0.0.3663, 1.0.0.3732. Two independent research runs agreed on the address and contract; no in-game validation. 1.0.0.3840: slot 54 (+0x1B0) is at 0x3036390; the function was split, its entry still copies a nonzero R8 status into *RDX.",
+      "seen_in": "1.0.0.3663, 1.0.0.3732",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D AC 24 50 F9 FF FF",
+          "source": "written from the game's code by two independent research runs (Claude, with REA's Ghidra tools) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        },
+        {
+          "pattern": "rtti .?AVServerProjectileActorComponent@pa@@",
+          "ops": [
+            "ptr 0x1b0"
+          ],
+          "source": "written from the game's code by two independent research runs (Claude, with REA's Ghidra tools) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "RTTI .?AVServerProjectileActorComponent@pa@@, vtable slot 54 (+0x1B0); it uses the hash of the string \"spawnbyprojectile\"", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1064,
+      "name": "InventoryOperation::ProcessItemValue",
+      "kind": "function",
+      "description": "Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. RCX is an operation context, RDX a writable dword status, R8W a selector and R9 an item-value pointer. At entry RSP+0x28 is a copied u16 word and +0x30 a word used in a signed comparison. RSP+0x38 is a writable native list descriptor (pointer, count and capacity) to which a 0x28-byte record can be appended; +0x40 points to a 16-byte input descriptor. Their precise meanings and ownership are not established. It rejects the empty-item sentinel, row 0xFFFF at item+8 and a nonpositive quantity at item+0x10, builds temporary item descriptors, uses native read scopes and destroys temporary items with ID 122. It returns the status pointer in RAX. ID 147 calls it on all seven builds. The inventory role is inferred from that caller and the item fields; exact mutation, ownership, list, success and thread semantics remain unestablished. Preserve all inputs and native lifecycle; this is not a confirmed standalone add-item operation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 C0 F3 FF FF 48 81 EC 40 0D 00 00 4D 8B F9 41 0F B7 F8 4C 8B F2 4C 8B E1 4C 8B 69 08 4C 39 0D ?? ?? ?? ?? 0F 84 ?? ?? ?? ?? 41 0F B7 59 08 ?? FF FF 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop pass 2, w8)"
+        },
+        {"pattern": "4C 39 0D ?? ?? ?? ?? 0F 84 ?? ?? ?? ?? 41 0F B7 59 08 BE FF FF 00 00 66 3B DE 0F 84 ??", "ops": ["add -0x30", "expect 48 89 5C 24 ?? 55 56 57 41 54 41 55 41 56 41 57"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "operation",
+            "type": "ptr"
+          },
+          {
+            "name": "status",
+            "type": "out-pointer"
+          },
+          {
+            "name": "selector",
+            "type": "u16"
+          },
+          {
+            "name": "item",
+            "type": "ptr"
+          },
+          {
+            "name": "selector_word",
+            "type": "u16"
+          },
+          {
+            "name": "comparison_word",
+            "type": "i16"
+          },
+          {
+            "name": "record_list",
+            "type": "out-pointer"
+          },
+          {
+            "name": "input_descriptor",
+            "type": "ptr"
+          }
+        ],
+        "stack_argument_count": 4,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The caller at 0x2E6F950 on 3663 and 0x2E740B0 on 3732 passes R8W as the selector and a copied slot item in R9. The callee rejects the shared empty pointer, the 0xFFFF row and nonpositive amount, appends a 0x28-byte entry to the vector passed at entry RSP+0x38, and returns the written RDX status pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1100,
+      "name": "Inventory::RemoveAtSlotBody",
+      "kind": "function",
+      "description": "Protected native body reached by the Inventory::RemoveAtSlot entry jump (ID 261), published separately because mods locate and hook the body itself. This is the body of the same native function as ID 261, which points to its entry jump. Use 261 to observe calls through that entry; use 1100 to observe the body reached through the entry and any direct-body paths. Hooking both can observe the same call twice. On the checked builds RCX is the inventory holder, RDX writable four-byte status, R8W the bucket tag, R9W the signed slot index, and entry RSP+0x28 the amount. The code selects a bucket, checks a 0xC8-byte item and its amount, subtracts through ItemValue::AdjustAmount (ID 1103), directly or through its jump entry, clears an empty item and updates bucket occupancy. The bucket index limit is at +0xC on 2976 and +8 on later checked builds. See ID 261 for the incomplete positive-amount, ownership and synchronization contract. The code is in the protector's region; a mod-specific instruction patch belongs in its site pack. Offline review on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. The complete prototype shape was rechecked on all seven builds: the fifth argument is a signed 64-bit amount at entry RSP+0x28, and all returns carry the writable four-byte status pointer in RAX. The mutation, ownership and synchronization limitations still apply. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19. function moved; saves rdi instead of r14, same bucket scan on 1.0.0.3840",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "40 53 56 57 48 83 EC 30 48 8B 41 18 48 89 D7 44 8B 51 20 49 0F BF F1 4A 8D 14 D0 48 39 D0 74 ?? 48 8B 18 66 44 39 43 10 74 ?? 48 83 C0 08 48 39 D0 75 ?? 8B 05 ?? ?? ?? ?? 89 07 48 89 F8 48 83 C4 30 5F 5E 5B C3 48 85 DB 74 ?? 4C 89 64 24 58 48 89 6C 24 50 4C 89 74 24 28 E8 ?? ?? ?? ?? 44 0F B6 E0 66 85 F6",
+          "source": "function body bytes on 1.0.0.3840 (rip/call operands wildcarded), matched with the old function by the diff-query function matching"
+        },
+        {
+          "pattern": "40 53 56 57 48 83 EC 30 48 8B 41 18 48 89 D6 44 8B 51 20 49 0F BF D9 4A 8D 14 D0 48 39 D0 74 ?? 48 8B 38 66 44 39 47 10 74 ?? 48 83 C0 08 48 39 D0 75 ?? 8B 05 ?? ?? ?? ?? 89 06 48 89 F0 48 83 C4 30",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w1)"
+        },
+        {
+          "pattern": "40 53 56 41 56 48 83 EC 30 48 8B 41 18 49 89 D6 44 8B 51 20 49 0F BF D9 4A 8D 14 D0 48 39 D0 74 ?? 48 8B 30 66 44 39 46 10 74 ?? 48 83 C0 08 48 39 D0 75 ?? 8B 05 ?? ?? ?? ?? 41 89 06 4C 89 F0 48 83 C4 30 41 5E 5E 5B C3 48 85 F6 74 ?? 4C 89 6C 24 28",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w1)"
+        },
+        {
+          "pattern": "40 53 56 41 56 48 83 EC 30 48 8B 41 18 49 89 D6",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {
+          "pattern": "48 8B 43 ?? 48 8D 54 24 ?? 44 0F B7 8B D8 00 00 00 48 8B CD 48 89 44 24 ?? E8 ?? ?? ?? ??",
+          "ops": [
+            "add 0x19",
+            "call",
+            "expect E9",
+            "rip 1 5"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "holder",
+            "type": "ptr"
+          },
+          {
+            "name": "result",
+            "type": "out-pointer"
+          },
+          {
+            "name": "storage",
+            "type": "u16"
+          },
+          {
+            "name": "slot",
+            "type": "i16"
+          },
+          {
+            "name": "amount",
+            "type": "i64"
+          }
+        ],
+        "stack_argument_count": 1,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460",
+          "1.0.0.3462",
+          "1.0.0.3479"
+        ]
+      },
+      "game_code": {"signature": 4, "how": "The removal entry jumps here. The body matches R8W to the bucket tag, signs R9W, checks the 0xC8-byte slot and amount, negates the stack-passed qword for the amount adjustment, and clears emptied records and updates occupancy before returning the status pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1137,
+      "name": "Inventory::GroupAndProcessItemEntries",
+      "kind": "function",
+      "description": "Inventory entry grouping wrapper; Inventory is a descriptive label for the observed bucket-based operation, not a recovered native class. R9 points to an array descriptor with 0x28-byte entries. The body selects a 16-bit key per entry, groups entries by that key, looks up a matching bucket-like object and calls InventoryBucket::ProcessItemEntries (1081) for each group. RDX points to a writable four-byte status returned in RAX; R8 is forwarded to 1081. On 3479 a native caller passes the descriptor and checks the returned status. Item identity, full input and status semantics, rollback, ownership and calling thread are not established; this is not a permission to fabricate a request or call from FRAME. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 B8 48 81 EC 48 01 00 00 4D 8B D0 4C 8B F2",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w4)"
+        },
+        {
+          "pattern": "4C 89 44 24 ?? 48 89 54 24 ?? 48 89 4C 24 ?? 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 ?? 48 81 EC 48 01 00 00 4D 8B D0 48 8B D1",
+          "ops": [],
+          "source": "XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:595 kSig_InvCommit; old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        },
+        {
+          "pattern": "4C 89 44 24 18 48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 B8 48 81 EC 48 01 00 00 4D 8B D0 4C 8B F2",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Located the single-caller wrapper calling InventoryBucket::ProcessItemEntries (0x1C8E9F0 on 3732) and forwarding RDX status and R8 across both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1109,
+      "name": "PrefabData::ReadBinary",
+      "kind": "function",
+      "description": "Reads a PrefabData definition from a native binary reader into a native-owned destination. Game read-failure messages identify _scale, _prefabNames, _animationPathList, _equipSlotList, _tribeGenderList and other fields. ItemInfo::ReadPrefabDataList (1110) calls it for each element. RCX is the reader and RDX the destination; the reader vtable and field layout differ on 2976. The complete return, ownership and thread contract is unproven. Static disassembly and address checks on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 53 55 56 57 41 54 41 56 41 57 48 83 EC 60 4C 8B F2 48 8B F1 4C 8D 3D ?? ?? ?? ?? 4C 89 78 08 4C 8D 40 08 48 8B D1 48 8D 48 18 E8 ?? ?? ?? ?? 90 48 8B 06 41 B8 0C 00 00 00 49 8B D6 48 8B CE FF 50 28 84 C0 75 ?? 33 DB 48 8D 05 ?? ?? ?? ?? E9 ?? ?? ?? ?? 49 8D 56 10 48 8B CE E8 ?? ?? ?? ?? 84 C0",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w1)"
+        },
+        {
+          "pattern": "40 53 56 41 56 48 83 EC 70 48 8B 01 41 B8 0C 00 00 00 4C 8B F2 48 8B F1 FF 50 08 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? 33 DB 48 89 44 24 58 4C 8D 0D ?? ?? ?? ?? C7 44 24 50 06 00 00 00 B1 01 89 5C 24 48 4C 89 4C 24 40 89 5C 24 38 4C 89 4C 24 30 4C 89 4C 24 28 4C 89 4C 24 20 E8 ?? ?? ?? ?? 32 C0 48 83 C4 70",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w1)"
+        },
+        {"pattern": "C7 45 ?? FF FF 00 00 C6 45 ?? 05 48 8D 55 ?? 49 8B CE E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ??", "ops": ["add 0x12", "call"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The ItemInfo prefab-list reader calls this function with the reader in RCX and a temporary element in RDX. The callee reads 12 bytes for scale and has Korean failure messages naming PrefabData fields including _prefabNames, _equipSlotList and _tribeGenderList.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1110,
+      "name": "ItemInfo::ReadPrefabDataList",
+      "kind": "function",
+      "description": "Reads the _prefabDataList field of an ItemInfo definition. ItemInfo::ReadDefinition (641) calls it and names that field on a read failure; this function reads a count, grows the destination vector and calls PrefabData::ReadBinary (1109) for each temporary element before appending a 0x58-byte record. RCX is the reader and RDX the destination vector. The 2976 reader uses vtable +0x08 while later builds use +0x28. Partial reads can leave appended elements; output ownership, the full result and calling thread are not established. Static disassembly and address checks on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8B EC 48 81 EC 80 00 00 00 48 8B FA 4C 8B F1 45 33 FF 44 89 7D 30 48 8B 01 41 B8 04 00 00 00 48 8D 55 30 FF 50 28 84 C0 0F 84 ?? ?? ?? ?? 8B 55 30 03 57 08 48 8B CF E8 ?? ?? ?? ?? 41 8B F7 44 39 7D 30 0F 86 ?? ?? ?? ?? BB 01 00 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w1)"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8B EC 48 81 EC 80 00 00 00 48 8B DA 48 8B F1 45 33 F6 44 89 75 30 48 8B 01 41 B8 04 00 00 00 48 8D 55 30 FF 50 08 84 C0 0F 84 ?? ?? ?? ?? 8B 55 30 03 53 08 48 8B CB E8 ?? ?? ?? ?? 41 8B FE 44 39 75 30 0F 86 ?? ?? ?? ?? 41 BD 01 00 00 00",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w1)"
+        },
+        {"pattern": "48 8D 96 38 02 00 00 48 8B CF E8 ?? ?? ?? ?? 84 C0 75 ?? 48 8D 05 ?? ?? ?? ?? EB ?? 8B EB", "ops": ["add 0xA", "call"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "ItemInfo's Korean _prefabDataList failure message labels the call with the reader in RCX and the vector at row+0x238 in RDX. The callee reads a count, resizes the vector and repeatedly decodes then copies 0x58-byte PrefabData elements.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1196,
+      "name": "InventoryOperation::PrepareAndRunEntries",
+      "kind": "function",
+      "description": "Builds 0x28-byte descriptors from a list of 0x20-byte input records, looks up each record's 16-bit key at +0x18 through InventoryInfoManager::sInstance (ID 110), and calls InventoryOperation::RunCheckedSequence (ID 1116) through a native jump thunk with the constructed list and status storage. On 3479 a native caller is slot 2 of the RTTI-identified TrocTrRemoveItemToInventoryReq class and checks the returned status. InventoryOperation is a descriptive namespace; the full entry meanings, ownership, thread, rollback and completion semantics are not established. The checked sequence can do work before a later failure and must not be treated as atomic. Offline only; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 4C 89 4C 24 20 4C 89 44 24 18 48 89 54 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 E1 48 81 EC C0 00 00 00 4C 8B EA 45 33 C0 48 8B 41 08 48 89 45 6F 45 8B F8 4C 89 45 B7",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 4, b4w6)"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrRemoveItemToInventoryReq@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "find_in_func 48 8B 89 B8 00 00 00 E8 ?? ?? ?? ?? 8B 5D ?? 85 DB",
+            "add 7",
+            "call"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Slot 2 of TrocTrRemoveItemToInventoryReq calls this helper and tests the resulting status. The callee resolves the +0x18 word of each 0x20-byte input through the same inventory-info manager used by slot removal, builds 0x28-byte descriptors and passes the list to the checked sequence's jump entry.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1236,
+      "name": "Inventory::BucketWriteArguments",
+      "kind": "code",
+      "description": "Offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation. In Inventory::ApplyPlannedItem (260), this 4-byte movzx r9d,r14w begins setup for the selected bucket writer call. R14W holds the slot, RBX the selected bucket, RBP the planned item, RDI the status output, and AL the preceding actor-dependent helper's byte result. The following instructions place AL in the fifth argument, copy RBP/RDI/RBX into R8/RDX/RCX, and call the writer through its jump stub (body 816). A mid hook here runs before argument setup: changing R9 alone will be overwritten by this instruction; changing R14W changes the forwarded slot. The helper byte's meaning, ownership, thread, publication and rollback are not established; the call is not a complete insertion transaction. Re-checked from the game's code alone on 1.0.0.3663 and 1.0.0.3732 on 2026-11-19.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "45 0F B7 CE 88 44 24 20 4C 8B C5 48 8B D7 48 8B CB E8 ?? ?? ?? ??",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w2)"
+        },
+        {
+          "pattern": "45 0F B7 CE 88 44 24 ?? 4C 8B C5 48 8B D7 48 8B CB",
+          "source": "Written from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (2026-11-19); three independent runs agree on the address; unique on both builds"
+        },
+        {"pattern": "48 85 DB 74 ?? 48 8B CE E8 ?? ?? ?? ?? 45 0F B7 CE 88 44 24 ?? 4C 8B C5 48 8B D7 48 8B CB E8", "ops": ["add 0xD"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The preceding helper leaves its policy byte in AL. The instruction here is movzx r9d,r14w, followed by the AL stack store and the moves from RBP, RDI and RBX to R8, RDX and RCX for the bucket writer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1327,
+      "name": "Inventory::FreePlannedItems_NativeBody",
+      "kind": "function",
+      "description": "Native body reached by the placement cleanup call in an insertion-planner/apply caller; the caller first calls a jump thunk. This address is distinct from FreePlannedItems (263), whose separately located helper has the same observed vector contract; they are different hook sites. RCX points to a native-owned heap vector with data at +0 and u32 count at +8; the body destroys each 0xE0-byte placement with UsableItem::Destroy (122), frees the buffer in the native allocator realm, and clears the vector. Do not pass borrowed, shallow-copied or inline storage. The older Trinity pattern describes 0xD8-byte placements and does not match these builds. Checked offline on 2976/3392/3424/3446/3460/3462/3479, without in-game validation; ownership, thread and realm requirements still apply.",
+      "seen_in": "1.0.0.2976/3392/3424/3446/3460/3462/3479",
+      "signatures": [
+        {
+          "pattern": "89 F8 48 69 C8 E0 00 00 00 48 03 0B 48 89 4C 24 ?? E8 ?? ?? ?? ?? FF C7 3B 7B 08 72 ?? 48 8B 3B",
+          "ops": [
+            "add -0x20"
+          ],
+          "source": "written from the game's code after 1.0.0.3732 broke the earlier signatures; unique on 1.0.0.3663 and 1.0.0.3732"
+        },
+        {
+          "pattern": "48 89 5C 24 10 57 48 83 EC 20 48 89 CB 48 83 39 00 74 5D 31 FF 39 79 08 76 23 66 0F 1F 44 00 00 89 F8 48 69 C8 E0 00 00 00",
+          "source": "cdal suggest, 1.0.0.3663"
+        },
+        {
+          "pattern": "44 0F B7 ?? D8 00 00 00 4C 8B ?? 48 8D 55 ?? 49 8B CE E8 ?? ?? ?? ?? 48 81 ?? E0 00 00 00 48 3B ?? 75 ?? 48 8D 4D ?? E8 ?? ?? ?? ?? 90 48 8D 4D ?? E8",
+          "ops": [
+            "add 0x27",
+            "call",
+            "call"
+          ],
+          "source": "CDAL static analysis: 2976/3392/3424/3446/3460/3462/3479 planner-apply caller, cleanup jump thunk and destructor body"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 57 48 83 EC 20 48 89 CB 48 8B 09 48 85 C9 74 ?? 31 FF 39 7B ?? 76 ?? 0F 1F 40 ?? 89 F8 48 69 C8 D8 00 00 00",
+          "ops": [],
+          "source": "XeTrinityz/Trinity@70c9a00 (MIT) src/game/offsets.h:789 kSig_InvFreePlacements; old literal: matches none of 1.0.0.2976-1.0.0.3479, kept so mod scans recognise it"
+        },
+        {"pattern": "48 81 C7 E0 00 00 00 48 3B FE 75 ?? 48 8D 4D ?? E8 ?? ?? ?? ?? 90 48 8D 4D ?? E8 ?? ?? ?? ?? 90", "ops": ["add 0x10", "call", "expect E9", "rip 1 5"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 4, "how": "Immediately after the insertion-plan apply loop, the caller passes the plan vector to a jump thunk. The native body iterates its count with a 0xE0 stride, calls the item destructor body, frees the buffer by allocator realm and clears the descriptor.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

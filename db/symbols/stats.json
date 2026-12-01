@@ -1,0 +1,1168 @@
+{
+  "symbols": [
+    {
+      "id": 10,
+      "name": "StatusComponent::ApplyStatDelta",
+      "kind": "function",
+      "description": "Applies a signed 64-bit stat delta. Checked on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460: RCX = stat container; DX = u16 stat id (the HP-special branch compares it with the runtime definition); R8 = opaque 64-bit time argument (timestamp meaning inferred from callers); R9 = signed delta, zero returns without writing the output; entry [RSP+0x28] = nullable source ACTOR pointer, not a context containing an actor at +0x68. Direct callers pass null, a status component owner, a resolved actor or a forwarded actor argument. In the checked CommonActor paths, +0x68 is Actor::Components (195), a component-table pointer, not a source-actor decode. Forwarded argument roles are inferred from the native consumer; concrete runtime subclasses are not proven by static callers. No context variant or context tag was found in the checked callers. A conservative observer can recognize primary actor vptrs via IDs 6/62/83/203 and report other non-null pointers as unknown; never dereference source+0x68 to obtain an actor. [RSP+0x30], [RSP+0x38], [RSP+0x40], [RSP+0x48], [RSP+0x50] are five byte-sized flags/selectors (not all bools); [RSP+0x58] is a writable u64 result pointer. All eleven arguments must be forwarded untouched. Before-call observations do not establish an applied change or a valid output value. Offline disassembly only; see bsx/STAT_CHANGE.md for caller evidence and limits, and bsx/lua/CHANGES_CONTRACT.md for the Lua caller pattern.",
+      "seen_in": "1.00.02-1.01.03",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 49 8B C1 49 8B E8 0F B7 DA 48 8B F1 4D 85 C9",
+          "ops": [],
+          "source": "Orcax-1399/CrimsonDesert-player-status-modifier@b56b956 src/scanner.cpp:343"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 49 8B C1 49 8B E8 0F B7 DA 48 8B F1 4D 85 C9 0F 84 ?? ?? ?? ??",
+          "ops": [],
+          "source": "Orcax-1399/CrimsonDesert-player-status-modifier@b56b956 src/scanner.cpp:348"
+        },
+        {
+          "pattern": "rtti .?AVCommonVaryDataDefinedStatOtherDataDefineStatBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x38",
+            "find_in_func E8 ?? ?? ?? ?? 41 89 1F 49 8B C7",
+            "call",
+            "find_in_func 49 8B C1 49 8B E8 0F B7 DA 48 8B F1 4D 85 C9",
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to func_start by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "u8",
+        "arguments": [
+          {
+            "name": "stat_container",
+            "type": "ptr"
+          },
+          {
+            "name": "stat_id",
+            "type": "u16"
+          },
+          {
+            "name": "time",
+            "type": "u64"
+          },
+          {
+            "name": "delta",
+            "type": "i64"
+          },
+          {
+            "name": "source_actor",
+            "type": "ptr"
+          },
+          {
+            "name": "flag1",
+            "type": "u8"
+          },
+          {
+            "name": "flag2",
+            "type": "u8"
+          },
+          {
+            "name": "flag3",
+            "type": "u8"
+          },
+          {
+            "name": "flag4",
+            "type": "u8"
+          },
+          {
+            "name": "flag5",
+            "type": "u8"
+          },
+          {
+            "name": "result",
+            "type": "out-pointer"
+          }
+        ],
+        "stack_argument_count": 7,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "Buff processor slot 7 passes the stat container, DX key, R8 time, signed R9 delta, a separate source actor, five byte arguments and a qword output pointer. The callee returns early on zero delta and compares the key with the runtime HP definition before dispatch.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 11,
+      "name": "StatusComponent::GetStatEntry_Hook",
+      "kind": "code",
+      "description": "After the stat entry address is computed. rax = stat entry, rsi = status component. The entries are 0x90 bytes apart: the index is multiplied by 9 (lea rax,[idx+idx*8]) and then by 16 (shl rax,4). The index register is build-dependent: RDX on 1.0.0.2976 (lea rax,[rdx+rdx*8]) and RCX on 3392/3424/3446/3460/3462 (lea rax,[rcx+rcx*8]), checked offline on all six; the code at this ID, after the add, is the same on all of them. The computation's start is StatusComponent::GetStatEntry_Access (139) on 2976 and StatusComponent::GetStatEntry_IndexAccess (750) from 3392. On 1.0.0.3663 the index register is RDX again (`lea rax,[rdx+rdx*8]`); the 0x90 stride, RAX = stat entry, RSI = status component and the `add rax,[rsi+0x58]` before this ID are unchanged. Checked offline on 1.0.0.3663 against 1.0.0.3576; no in-game validation. On 1.0.0.3840 the post-index-computation site is at 0x19E0FB5 (function 0x19E0F10 +0xA5); existing signatures index 0 and 2 both resolve to it on 3840 and to the old value on 3732.",
+      "seen_in": "1.00.02-1.01.03",
+      "signatures": [
+        {
+          "pattern": "48 8D ?? ?? 48 C1 E0 04 48 03 46 58 ?? 8B ?? 24",
+          "ops": [
+            "add 12"
+          ],
+          "source": "Orcax-1399/CrimsonDesert-player-status-modifier@b56b956 src/scanner.cpp:650"
+        },
+        {
+          "pattern": "48 C1 E0 04 48 03 46 58",
+          "ops": [
+            "add 8"
+          ],
+          "source": "Orcax-1399/CrimsonDesert-player-status-modifier@b56b956 src/scanner.cpp:651"
+        },
+        {
+          "pattern": "48 8D 04 D2 48 C1 E0 04 48 03 46 58 48 8B 74 24 ?? 48 83 C4 ?? 5F C3",
+          "ops": [
+            "add 0xC"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "The instruction immediately after the LEA, SHL and ADD is the RSI restore. At its first byte RSI still holds the status container and RAX holds the computed stat entry.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 12,
+      "name": "StatusComponent::StatEntries",
+      "kind": "offset",
+      "description": "Offset of the stat entry array pointer inside a status component.",
+      "seen_in": "1.00.02-1.01.03",
+      "signatures": [
+        {
+          "pattern": "48 8D ?? ?? 48 C1 E0 04 48 03 46 58 ?? 8B ?? 24",
+          "ops": [
+            "read u8 11"
+          ],
+          "source": "Orcax-1399/CrimsonDesert-player-status-modifier@b56b956 src/scanner.cpp:650"
+        },
+        {"pattern": "48 8D 04 D2 48 C1 E0 04 48 03 46 58 48 8B 74 24 ?? 48 83 C4 ?? 5F C3", "ops": ["read u8 0xB"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The lookup scales the selected index by 0x90, adds the qword loaded from [RSI+0x58], and returns that address. RSI was copied from the incoming status container.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 13,
+      "name": "StatEntry::SetCurrent_Write",
+      "kind": "code",
+      "description": "mov [rdi+08],rbx on the shared HP/stamina/spirit write path. rdi = stat entry, rbx = new value (x1000 fixed point). Retired: 2.03 moved the store into code the protector virtualizes. Hook StatEntry::SetCurrent (id 79) instead. The same mov [rdi+08],rbx survives as StatEntry::SetCurrent_CurrentStore (id 1344) in the native body behind id 79, checked offline on 2976-3479, with its bookkeeping order changed.",
+      "seen_in": "1.00.02-1.01.03",
+      "signatures": [
+        {
+          "pattern": "48 2B 47 18 48 39 5F 18 48 0F 4F C2 48 89 47 20 48 FF 47 48 48 89 5F 08 48 8B 5C 24 48 48 89 77 38 66 89 6F 50",
+          "ops": [
+            "add 20"
+          ],
+          "source": "Orcax-1399/CrimsonDesert-player-status-modifier@b56b956 src/scanner.cpp:672"
+        },
+        {
+          "pattern": "48 FF 47 48 48 89 5F 08 48 8B 5C 24 48 48 89 77 38",
+          "ops": [
+            "add 4"
+          ],
+          "source": "Orcax-1399/CrimsonDesert-player-status-modifier@b56b956 src/scanner.cpp:677"
+        }
+      ],
+      "retired": true
+    },
+    {
+      "id": 14,
+      "name": "StatEntry::Current",
+      "kind": "offset",
+      "description": "Offset of the current value (int64, x1000 fixed point) in a stat entry.",
+      "seen_in": "1.00.02-1.01.03, 2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 8B 4E ?? 48 39 4E ?? 7F ?? 48 3B 6E ?? 76 ?? 4C 8D 4C 24",
+          "ops": [
+            "read u8 7"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+        },
+        {
+          "pattern": "48 2B 47 18 48 39 5F 18 48 0F 4F C2 48 89 47 20 48 FF 47 48 48 89 5F 08 48 8B 5C 24 48 48 89 77 38 66 89 6F 50",
+          "ops": [
+            "read u8 23"
+          ],
+          "source": "Orcax-1399/CrimsonDesert-player-status-modifier@b56b956 src/scanner.cpp:672"
+        },
+        {"pattern": "80 78 1A 02 74 ?? 48 8B 43 ?? 48 89 07 E9 ?? ?? ?? ?? 48 8B 43 38 48 3B F0 76 ??", "ops": ["read u8 9"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "GetValueAt copies this signed qword to the output on the unchanged path, and reads the same field as the base of the elapsed-time adjustment. SetCurrent writes the clamped fixed-point value back to that same displacement.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 15,
+      "name": "StatEntry::Max",
+      "kind": "offset",
+      "description": "Offset of the maximum value (int64, x1000 fixed point) in a stat entry. On 2.03 the game clamps a new value to max + the entry's +0x20 field.",
+      "seen_in": "1.00.02-1.01.03, 2.03.02",
+      "signatures": [
+        {
+          "pattern": "4D 8B 4E ?? 4D 03 4E ?? 4C 3B C9 7F ?? 4C 3B CB 74 ?? 4D 3B C8 4D 0F 4E C1",
+          "ops": [
+            "read u8 7"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+        },
+        {
+          "pattern": "48 2B 47 18 48 39 5F 18 48 0F 4F C2 48 89 47 20 48 FF 47 48 48 89 5F 08 48 8B 5C 24 48 48 89 77 38 66 89 6F 50",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "Orcax-1399/CrimsonDesert-player-status-modifier@b56b956 src/scanner.cpp:672"
+        },
+        {"pattern": "48 8B 43 ?? 48 03 43 20 49 3B C1 7F ?? 33 C0 66 41 89 06 48 8B 43 18 48 03 43 20", "ops": ["read u8 3"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "GetValueAt adds this qword to the entry's +0x20 adjustment and compares the sum to the candidate with a signed branch. SetCurrent uses the same sum as its upper clamp.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 16,
+      "name": "StatusComponent::ApplySpiritDelta_Call",
+      "kind": "code",
+      "description": "The call that applies a spirit change. rcx = spirit stat entry, r8 = signed delta. Lives in a high, protected code region. Registers changed on 1.0.0.3840 (rdx from rsi, rax kept in rbp, test al followed by je instead of jne); call is at 0xB5142B1.",
+      "seen_in": "1.00.02-1.01.03",
+      "signatures": [
+        {
+          "pattern": "49 89 D8 48 89 F2 48 89 C1 48 89 C5 E8 ?? ?? ?? ?? 84 C0 0F 84",
+          "ops": [
+            "add 12"
+          ],
+          "source": "call applying spirit change after GetStatEntry-like call 0x19E0F10 (old 0x194EBC0), mov r8,rbx; mov rdx,rsi; mov rcx,rax; mov rbp,rax; call; test al; je"
+        },
+        {
+          "pattern": "0F B7 FA 4C 89 CB 0F B7 D7 4C 89 C6 E8 ?? ?? ?? ?? 49 89 D8 48 89 F2 48 89 C1 48 89 C5 E8 ?? ?? ?? ?? 84 C0 74 ?? 89 FA",
+          "ops": [
+            "add 29"
+          ],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update)"
+        },
+        {
+          "pattern": "48 89 ?? 48 89 ?? E8 ?? ?? ?? ?? 84 C0 75 ?? 48 8B 5C 24 ?? 48 8B 74 24 ?? 48 83 C4 ?? 5F C3",
+          "ops": [
+            "add 6"
+          ],
+          "source": "Orcax-1399/CrimsonDesert-player-status-modifier@b56b956 src/scanner.cpp:624; matches 1.0.0.2976 only"
+        },
+        {
+          "pattern": "49 89 D8 48 89 FA 48 89 C1 48 89 C6 E8 ?? ?? ?? ?? 84 C0 75 ?? 48 8B 5C 24 30 48 8B 74 24 40 48 83 C4 20 5F C3",
+          "ops": [
+            "add 12"
+          ],
+          "source": "Orcax-1399/CrimsonDesert-player-status-modifier@b56b956 src/scanner.cpp:629; matches 1.0.0.2976 only"
+        },
+        {
+          "pattern": "rtti .?AVServerStatusActorComponent@pa@@",
+          "ops": [
+            "ptr 0x170",
+            "find_in_func E8 ?? ?? ?? ?? C7 86 AC 04 00 00 00 00 00 00",
+            "call",
+            "expect E9 ?? ?? ?? ??",
+            "rip 1 5",
+            "find_in_func 4C 89 CB 4C 89 C7 E8 ?? ?? ?? ?? 49 89 D8 48 89 FA 48 89 C1 48 89 C6 E8",
+            "add 0x17"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 2 builds"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "StatusInfoManager slot 8 binds the game's Mp key (gv_StatusKey_StatMP) at +0xE0, and the stat-reset caller forwards that key into the eligible branch of the shared delta helper. The protected call takes RCX from GetStatEntry and restores the signed delta to R8.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 17,
+      "name": "StatusComponent::ApplyStaminaNet_Hook",
+      "kind": "code",
+      "description": "Right after the stamina entry lookup. rax = stamina stat entry, rbx = net stamina delta for this tick.",
+      "seen_in": "1.00.02-1.01.03",
+      "signatures": [
+        {
+          "pattern": "0F B7 D7 49 8B CE E8 ?? ?? ?? ?? 48 8B F0 48 85 DB 74 ?? 33 C0 66 89 44 24 20 38 46 53",
+          "ops": [
+            "add 11"
+          ],
+          "source": "Orcax-1399/CrimsonDesert-player-status-modifier@b56b956 src/scanner.cpp:601"
+        },
+        {"pattern": "0F B7 D7 49 8B CE E8 ?? ?? ?? ?? 48 8B F0 48 85 DB 74 ?? 33 C0 66 89 44 24 ?? 38 46 53", "ops": ["add 0xB"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "The rate-update path saves incoming R9 in RBX and calls GetStatEntry with the u16 key. This is the first instruction after the call, where RAX is the entry and RBX is the signed rate delta.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 47,
+      "name": "StatusComponent::GetStatEntry",
+      "kind": "function",
+      "description": "Returns a stat entry of a status component. rcx = status component, dx = stat id; returns the entry. Ids 11 and 12 are a site inside it; Boss Ammo hooks its start. On 1.0.0.3840 the prototype is unchanged (RCX status component, DX stat id); the CharacterInfo and status-group row lookups are inlined calls to the new table lookups (PF-074), and the entry is still array base plus slot times 0x90. Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "0F B7 D7 49 8B CE E8 ?? ?? ?? ?? 48 8B F0 48 85 DB 74 ?? 33 C0 66 89 44 24 20 38 46 53",
+          "ops": [
+            "add 6",
+            "call"
+          ],
+          "source": "Orcax-1399/CrimsonDesert-player-status-modifier@b56b956 src/scanner.cpp:601 (the stamina site's call)"
+        },
+        {
+          "pattern": "48 8D 04 D2 48 C1 E0 04 48 03 46 58 48 8B 74 24 ?? 48 83 C4 ?? 5F C3",
+          "ops": [
+            "add -0x6F",
+            "expect 48 89 5C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 48 8B F1 0F B7 DA"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 74 24 ?? 57 48 83 EC ?? 48 8B 01 48 8B F1 48 8B 0D",
+          "ops": [],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the entry block: RCX saved as the container, the CharacterInfo table lookup"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "component",
+            "type": "ptr"
+          },
+          {
+            "name": "stat",
+            "type": "u16"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "The function saves RCX as the status component, looks up the owner's CharacterInfo row through the table lookup and its StatusGroupInfo (+0x3A6), and returns the array base plus slot times 0x90 for the stat id in DX.", "checked_builds": ["1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 77,
+      "name": "StatusComponent::ApplyStaminaNet",
+      "kind": "function",
+      "description": "Adds to a stat's regeneration rate; the stamina-specific name is historical. Checked offline on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460: RCX = StatusComponent, DX = u16 key, R8 = native timestamp, R9 = signed i64 rate delta, entry [RSP+0x28] = required writable Snapshot pointer covering at least 0x58 bytes. Returns bool in AL. It materializes current through GetValueAt/SetCurrent when needed, adds delta to entry +0x10/+0x88, refreshes the deadline and fills the snapshot. False for failed eligibility or zero delta. It does not acquire an owner scope or deliver owner callbacks itself. See docs/research/STAT_SYSTEM.md for the snapshot layout and surrounding protocol; thread/lifetime safety needs a live probe. Forward all five arguments; ID 17 is the site after its GetStatEntry call. Used by blizz3010/CrimsonDesertCoop, Orcax-1399/CrimsonDesert-player-status-modifier (byte pattern; from CDAL's research records, commit ed969f2f).",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 30 49 8B D9 49 8B E8 0F B7 FA 4C 8B F1 E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 0F B7 D7 49 8B CE E8",
+          "ops": [],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+        },
+        {
+          "pattern": "0F B7 FA 4C 8B F1 E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 0F B7 D7 49 8B CE E8 ?? ?? ?? ?? 48 8B F0 48 85 DB",
+          "ops": [
+            "add -0x20"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976), the body after the prologue"
+        },
+        {"pattern": "49 8B D9 49 8B E8 0F B7 FA 4C 8B F1 E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 0F B7 D7 49 8B CE", "ops": ["add -0x1A", "expect 48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ??"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "bool",
+        "arguments": [
+          {
+            "name": "component",
+            "type": "ptr"
+          },
+          {
+            "name": "key",
+            "type": "u16"
+          },
+          {
+            "name": "timestamp",
+            "type": "u64"
+          },
+          {
+            "name": "rate_delta",
+            "type": "i64"
+          },
+          {
+            "name": "snapshot",
+            "type": "out-pointer"
+          }
+        ],
+        "stack_argument_count": 1,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 2, "how": "The function checks eligibility and zero delta, then materializes the time-adjusted current value when needed. It adds R9 to the entry's +0x10 and +0x88 fields, refreshes the deadline, and sends the fifth argument to the snapshot writer before returning true in AL.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 79,
+      "name": "StatEntry::SetCurrent",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Sets a stat entry's current value. Checked on 1.0.0.2976, 1.0.0.3392 and 1.0.0.3424: rcx = StatEntry, rdx = timestamp, r8 = new fixed-point value, r9w = 16-bit remainder, not flags. The implementation clamps the value, writes the timestamp at +0x38, the remainder at +0x50 and the current value at +0x08. Its callers pass the remainder produced by StatEntry::GetValueAt. On all three builds the published entry is a rel32 jump to native machine code in the protected region; hook the published entry. It replaces write-site id 13.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "4C 8B 44 24 ?? 48 8B CE E8 ?? ?? ?? ?? EB ?? 48 FF 46 48 48 89 6E 38 48 01 5E 10",
+          "ops": [
+            "add 8",
+            "call"
+          ],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976): the call in StatusComponent::ApplyStaminaNet"
+        },
+        {"pattern": "44 0F B7 4C 24 ?? 48 8B D5 4C 8B 44 24 ?? 48 8B CE E8 ?? ?? ?? ?? EB ?? 48 FF 46 48", "ops": ["add 0x11", "call", "expect E9 ?? ?? ?? ??"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "void",
+        "arguments": [
+          {
+            "name": "entry",
+            "type": "ptr"
+          },
+          {
+            "name": "time",
+            "type": "u64"
+          },
+          {
+            "name": "value",
+            "type": "i64"
+          },
+          {
+            "name": "remainder",
+            "type": "u16"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "none",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "The rate-update function passes the entry, timestamp, new value, and GetValueAt's 16-bit remainder to this rel32 jump entry. Its target clamps the value and stores the timestamp at +0x38, remainder at +0x50 and current qword at +0x08.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 90,
+      "name": "pa::GameAudioEffectBuffData::vftable",
+      "kind": "vtable",
+      "description": "vtable of a buff that applies an audio effect. Buff instances start with this pointer, which tkhquang's Live Transmog compares to find muffling buffs. 12 slots on 2.03.02. RTTI .?AVGameAudioEffectBuffData@pa@@. Used by Live Transmog - Runtime Armor Appearance Swap (BETA) (byte pattern; from CDAL's research records, commit f0db7e51).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVGameAudioEffectBuffData@pa@@",
+          "source": "CDAL: the class's RTTI type name, read from a cdal-dump of game 2.03.02 (exe 1.0.0.2976)"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The game's decorated type descriptor and offset-zero complete object locator lead to the unique primary GameAudioEffectBuffData table, which has 12 code-pointer slots.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 139,
+      "name": "StatusComponent::GetStatEntry_Access",
+      "kind": "code",
+      "description": "In StatusComponent::GetStatEntry (+0x6F), the start of the stat entry address computation: lea rax,[rdx+rdx*8]; shl rax,4; add rax,[rsi+0x58]. rdx = stat index, rsi = status component; entries are 0x90 bytes apart. StatusComponent::GetStatEntry_Hook is 12 bytes later, after the add. Replaced by StatusComponent::GetStatEntry_IndexAccess (750) from 1.0.0.3392: later builds hold the index in rcx (lea rax,[rcx+rcx*8]), so a hook here reading rdx would get the wrong value. Used by blizz3010/CrimsonDesertCoop, Orcax-1399/CrimsonDesert-player-status-modifier (byte pattern; from CDAL's research records, commit 05b82969).",
+      "signatures": [
+        {
+          "pattern": "48 8D 04 D2 48 C1 E0 04 48 03 46 58",
+          "ops": [],
+          "source": "blizz3010/CrimsonDesertCoop STATS_ACCESS_PRIMARY; Orcax-1399/CrimsonDesert-player-status-modifier \"primary\""
+        },
+        {"pattern": "48 8D 04 D2 48 C1 E0 04 48 03 46 58 48 8B 74 24 ?? 48 83 C4 ?? 5F C3", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "seen_in": "2.03.02",
+      "game_code": {"signature": 1, "how": "The instruction is LEA RAX,[RDX+RDX*8] in GetStatEntry. It follows the -1 check on the index in EDX and precedes the shift by four and array-base addition.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 750,
+      "name": "StatusComponent::GetStatEntry_IndexAccess",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "In StatusComponent::GetStatEntry (47), the start of the stat entry address computation on 1.0.0.3392 and later: lea rax,[rcx+rcx*8]; shl rax,4; add rax,[rsi+0x58]. rcx = stat slot index read from the component's index table (it was -1 checked just before), rsi = status component; entries are 0x90 bytes apart. StatusComponent::GetStatEntry_Hook (11) is 12 bytes later, after the add, with rax = the entry. Replaces StatusComponent::GetStatEntry_Access (139) from 3392 on: the same computation, but 2976 holds the index in rdx. Checked offline on 3392/3424/3446/3460/3462: one match each, 12 bytes before ID 11. From 1.0.0.3663 on, use StatusComponent::GetStatEntry_Access (139).",
+      "signatures": [
+        {
+          "pattern": "48 8D 04 C9 48 C1 E0 04 48 03 46 58",
+          "ops": [],
+          "source": "CDAL missing-IDs pass, 2026-11-01: disassembly of StatusComponent::GetStatEntry on 2976/3392/3424/3446/3460/3462"
+        }
+      ],
+      "seen_in": "1.0.0.3392"
+    },
+    {
+      "id": 157,
+      "name": "StatEntry::GetValueAt",
+      "kind": "function",
+      "description": "Works out a stat entry's value at a given time: the stored value plus what it regenerated or drained since its last update, clamped. int64* fn(StatEntry* rcx, int64* out rdx, uint64 time r8, uint16* remainder r9), returns rdx. It writes current (+0x08) unchanged when the entry does not change over time, is held (+0x53), or time is not past its last update (+0x38); otherwise it adds the elapsed time times the rate at +0x10 (x1000 fixed point), clamps the result to the floor at +0x28 and to the maximum (+0x18 plus +0x20), and stores the sub-unit remainder in [r9]. StatEntry::SetCurrent calls it before it writes. Survival and stamina mods hook it to change regeneration (4 mods: CrimsonSurvival, Max All Skills, Super Glide, Player Status Modifier). Checked on 2976/3392/3424/3446/3460: time comparisons use unsigned branches; preserve the unsigned 64-bit argument. This does not establish its units. Used by CrimsonSurvival, Max All Skills . Unrestricted Dispatch, Super Glide - Free Flight Done Right, Player Status Modifier (Updated) (byte pattern; from CDAL's research records, commit 5ead8feb). On 1.0.0.3840 the prototype is unchanged (RCX entry, RDX out, R8 time, R9 remainder); the StatusInfo row is read through the table lookup with the entry's u16 at +0, and the type byte it tests is at row +0x16 (was +0x1A, PF-074). Checked offline on 1.0.0.3840 against 1.0.0.3732 (2026-11-27); no in-game validation.",
+      "seen_in": "2.03.02",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 20 48 8B FA 4D 8B F1 0F B7 11 49 8B F0 48 8B D9 E8 ?? ?? ?? ?? 80 78 1A 02 74 ??",
+          "ops": [],
+          "source": "CDAL, from the 1.0.0.3392 exe (DLC update)"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 20 4D 8B F1 49 8B F0 48 8B FA 48 8B D9 E8 ?? ?? ?? ?? 80 78 11 02",
+          "ops": [],
+          "source": "CDAL, from a cdal-dump of game 2.03.02 (exe 1.0.0.2976) at the function CrimsonSurvival, Max All Skills and Super Glide hook"
+        },
+        {
+          "pattern": "C4 E1 FB 2A 43 10 C5 FB 5E D3 C5 F8 57 C0 C4 E1 FB 2A 05 ?? ?? ?? ?? C5 FB 5E CB C5 EB 5E D1 C5 EB 59 DB C4 61 FB 2C DB 4D 85 C0 74 ??",
+          "ops": [
+            "add -0x73",
+            "expect 48 89 5C 24 10 48 89 74 24 18"
+          ],
+          "source": "Player Status Modifier (Updated) (Orcax1399, sreerajjay) pattern on Nexus, at the rate conversion 0x73 bytes in"
+        },
+        {
+          "pattern": "4D 8B F1 49 8B F0 48 8B FA 48 8B D9 E8 ?? ?? ?? ?? 80 78 1A 02 74 ?? 48 8B 43 08 48 89 07",
+          "ops": [
+            "add -0x15",
+            "expect 48 89 5C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 56 48 83 EC ??"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"
+        },
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 56 48 83 EC ?? 48 8B FA 48 8B D9 0F B7 11",
+          "ops": [],
+          "source": "CDAL repair for 1.0.0.3840, from the game's code alone (2026-11-27): the entry: RDX out, RCX entry, the stat's StatusInfo row through the lookup"
+        }
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "ptr",
+        "arguments": [
+          {
+            "name": "entry",
+            "type": "ptr"
+          },
+          {
+            "name": "value",
+            "type": "out-pointer"
+          },
+          {
+            "name": "time",
+            "type": "u64"
+          },
+          {
+            "name": "remainder",
+            "type": "out-pointer"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "RAX",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 4, "how": "StatEntry::SetCurrent's helper: RCX entry, RDX out, R8 time, R9 remainder; it reads the entry's u16 at +0 to look up its StatusInfo row and tests the row byte for the no-change type.", "checked_builds": ["1.0.0.3840"], "agreed_runs": 2}
+    },
+    {
+      "id": 197,
+      "name": "ActorComponents::Status",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Pointer member of the table reached through Actor::Components to the status actor component. Dereference once, then use CommonStatusActorComponent::StatContainer for the container passed to the StatusComponent stat functions. A stat-delta caller reads [R13+0x68], then [RAX+offset] at RVAs 0x62B907 / 0x6EA187 / 0x6EAA07 on 2976 / 3392 / 3424 (checked). Value 0x20 on all three. This component is not itself the stat container.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424",
+      "signatures": [
+        {
+          "pattern": "49 8B 45 68 48 8B 48 ?? 48 89 4C 24 70 48 8B 01 48 8D 54 24 60 FF 90 A0 01 00 00",
+          "ops": [
+            "add 4",
+            "expect 48 8B 48 ??",
+            "read u8 3"
+          ],
+          "source": "Checked by disassembly on 1.0.0.2976, 1.0.0.3392 and installed 1.0.0.3424; offline evidence only"
+        },
+        {
+          "pattern": "rtti .?AVConditionData_GetDataDefinedStaticStat@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "find_in_func 48 8B 82 28 08 00 00 48 8B 50 68 48 8B 42 ?? 48 8B 70 ??",
+            "read u8 0xE"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Slot 21 of ConditionData_GetDataDefinedStaticStat loads the actor from context+0x828 and its component table from actor+0x68. The next qword read, at table+0x20, yields the status actor component.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 198,
+      "name": "CommonStatusActorComponent::StatContainer",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Pointer member of the status actor component to its stat container (the object named StatusComponent by the existing stat-function IDs). Dereference once: Actor::Components -> ActorComponents::Status -> this member is three pointer reads from the actor. A native caller loads [R14+offset] into RCX immediately before StatusComponent::ApplyStatDelta at RVAs 0x62B9E1 / 0x6EA265 / 0x6EAAE5 on 2976 / 3392 / 3424 (checked). Value 0x18 on all three. The stat source argument in this caller is a separate actor pointer, not this container.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424",
+      "signatures": [
+        {
+          "pattern": "4D 8B C7 0F B7 52 78 49 8B 4E ?? E8 ?? ?? ?? ?? 41 F6 45 5E 10 74 ?? 49 8B CE E8 ?? ?? ?? ??",
+          "ops": [
+            "add 7",
+            "read u8 3"
+          ],
+          "source": "Codex proposal, 1.0.0.3663, checked by disassembly: mov rcx, [r14+0x18] before the call to ID 10 ApplyStatDelta"
+        },
+        {
+          "pattern": "4D 8B C7 0F B7 92 A0 00 00 00 49 8B 4E ?? E8 ?? ?? ?? ?? 41 F6 45 5E 10 74 ?? 49 8B CE E8 ?? ??",
+          "ops": [
+            "add 10",
+            "expect 49 8B 4E ??",
+            "read u8 3"
+          ],
+          "source": "Checked by disassembly on 1.0.0.2976, 1.0.0.3392 and installed 1.0.0.3424; offline evidence only"
+        },
+        {
+          "pattern": "rtti .?AVConditionData_GetDataDefinedStaticStat@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "find_in_func 48 8B 82 28 08 00 00 48 8B 50 68 48 8B 42 ?? 48 8B 70 ??",
+            "read u8 0x12"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20); moved to find_in_func by cdal migrate-signatures, checked on 10 builds"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Slot 21 of ConditionData_GetDataDefinedStaticStat performs the three pointer reads at +0x68, +0x20 and +0x18 before passing the result to the stat lookup path as RCX. The last read is from the status actor component to its stat container.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 223,
+      "name": "StatEntry::ApplyDelta",
+      "kind": "function",
+      "description": "Checked by offline disassembly on 1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446 and 1.0.0.3460; no in-game verification. Native entry that applies a signed delta to one stat entry. rcx = StatEntry, rdx = timestamp, r8 = signed 64-bit delta; returns bool in al. It obtains the time-adjusted value and 16-bit remainder through StatEntry::GetValueAt, clamps the delta result to the floor at +0x28 or maximum +0x18 plus +0x20, and calls the SetCurrent implementation with that remainder. Zero or already-clamped changes can return false. It also maintains the delay deadline at +0x40. This ID points to native code in the protected region, not the separate jump thunk (0x17B3E10 on 2976). Player Status Modifier and WayPoint Teleport hook the native entry. It is distinct from container-level StatusComponent::ApplyStatDelta and the rate-delta function ApplyStaminaNet. Used by Player Status Modifier (Updated), WayPoint Teleport (hooked in game; from CDAL's research records, commit 72454707).",
+      "seen_in": "1.0.0.2976",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 55 56 57 48 83 EC 20 31 C0 4C 89 C3 66 89 44 24 50 48 89 D5 48 89 CE 4D 85 C0 0F 84",
+          "ops": [],
+          "source": "CDAL, lab hooks by Player Status Modifier and WayPoint Teleport; native body, entry thunk, GetValueAt call, clamp and bool returns checked on all five images"
+        },
+        {"pattern": "48 89 5C 24 ?? 55 56 57 48 83 EC ?? 31 C0 4C 89 C3 66 89 44 24 ?? 48 89 D5 48 89 CE 4D 85 C0", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "prototype": {
+        "calling_convention": "win64",
+        "return_type": "bool",
+        "arguments": [
+          {
+            "name": "entry",
+            "type": "ptr"
+          },
+          {
+            "name": "time",
+            "type": "u64"
+          },
+          {
+            "name": "delta",
+            "type": "i64"
+          }
+        ],
+        "stack_argument_count": 0,
+        "return_register": "AL",
+        "checked_builds": [
+          "1.0.0.2976",
+          "1.0.0.3392",
+          "1.0.0.3424",
+          "1.0.0.3446",
+          "1.0.0.3460"
+        ]
+      },
+      "game_code": {"signature": 1, "how": "At this native entry RCX is the stat entry, RDX is the timestamp and R8 is the signed delta. After the zero check it calls GetValueAt, clamps current plus delta, passes the carry to SetCurrent, and maintains entry+0x40 before returning a boolean in AL.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1106,
+      "name": "pa::DamageBuffData::vftable",
+      "kind": "vtable",
+      "description": "Primary vtable of the RTTI-identified pa::DamageBuffData. The candidate's instruction initializes an object's vptr to this table inside a larger selector-driven native factory; on 3479 the selected branch allocates the object, sets this vptr and initializes its fields. The RTTI type identifies the table, not the meaning, lifetime or effect of every field, nor permission to manufacture a buff. An object stores this table address as its vptr; do not dereference the ID to obtain a singleton. The construction-site signature and RTTI agree offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVDamageBuffData@pa@@",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w1)"
+        },
+        {
+          "pattern": "48 8D 05 ?? ?? ?? ?? 48 89 07 C6 87 90 00 00 00 02 48 89 B7 98 00 00 00 48 89 B7 A0 00 00 00 48 89 B7 A8 00 00 00",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (laptop batch 3, b3w1)"
+        },
+        {"pattern": "rtti .?AVDamageBuffData@pa@@", "ops": [], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The game's decorated type descriptor and offset-zero complete object locator lead to the unique primary DamageBuffData vtable, whose first entry is a code pointer.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1251,
+      "name": "StatEntry::GetValueAt_RateRead",
+      "kind": "code",
+      "description": "The time-dependent calculation in StatEntry::GetValueAt converts the entry's signed 64-bit rate to double. The six-byte instruction is vcvtsi2sd xmm0,xmm0,qword ptr [rbx+0x10]; RBX is the stat entry, and XMM0 was cleared immediately before it. The result is scaled and used with elapsed time before the result is clamped. A mid hook can observe the entry on this path before the rate conversion; a patch here changes the rate calculation and is not limited to the controlled player or stamina. Unchanging, held and other early-return paths do not reach this point. Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "C4 E1 FB 2A 43 10 C5 FB 5E D3 C5 F8 57 C0 C4 E1 FB 2A 05 ?? ?? ?? ?? C5 FB 5E CB",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w3)"
+        },
+        {"pattern": "C5 F8 57 C0 C4 E1 FB 2A 43 10 C5 FB 5E D3 C5 F8 57 C0 C4 E1 FB 2A 05 ?? ?? ?? ??", "ops": ["add 4"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "GetValueAt clears XMM0 and converts the signed qword [RBX+0x10] with this six-byte instruction. RBX holds the stat entry and the subsequent rate scaling feeds the elapsed-time calculation.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1252,
+      "name": "StatEntry::GetValueAt_UpperBound",
+      "kind": "code",
+      "description": "The upper-bound calculation in StatEntry::GetValueAt after the lower-bound branch. The four-byte instruction is mov rax,[rbx+0x18]: RBX is the entry and R9 is the candidate signed value after the time-dependent adjustment. The next add incorporates entry+0x20, then a signed comparison with R9 selects either the computed upper bound or the candidate for the output at RDI; R14 points to the remainder output. A mid hook here can observe the candidate before the upper clamp; changing the calculation affects this time-dependent path, not every stat write or only the controlled player. Checked by offline disassembly on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462 and 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 8B 43 18 48 03 43 20 49 3B C1 7F 13 33 C0 66 41 89 06 48 8B 43 ?? 48 03 43 ?? 48 89 07 EB ?? 4D 85 DB",
+          "ops": [],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w3)"
+        },
+        {"pattern": "48 8B 43 ?? 48 03 43 20 49 3B C1 7F ?? 33 C0 66 41 89 06 48 8B 43 18 48 03 43 20", "ops": ["expect 48 8B 43 18"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "After the floor check, this MOV reads [RBX+0x18]. The next ADD includes [RBX+0x20] and the signed branch selects the bound or R9 for the value output addressed by RDI.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1374,
+      "name": "StatEntry::ApplyDelta_CurrentValue",
+      "kind": "code",
+      "description": "Five-byte mov rcx, [rsp+0x58] immediately after StatEntry::GetValueAt returns inside StatEntry::ApplyDelta (223). At this instruction RSI is the StatEntry, RBP is the input timestamp, RBX is the original nonzero signed 64-bit delta and [RSP+0x58] is the time-adjusted current value. The 16-bit carry output at [RSP+0x50] was initialized to zero before the call; GetValueAt may leave it unchanged. The next instruction forms current + delta in R8; the native code then selects the floor or maximum and may return without changing the entry. A mid hook here can observe the current value and delta before that calculation; changing either affects the following comparisons and clamp. The zero-delta entry path does not reach this site, and the entry alone does not identify a player, stat kind or completed change. Checked offline on 2976/3392/3424/3446/3460/3462/3479; no in-game validation.",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 48 8B 4C 24 58 4C 8D 04 19 48 C1 EB 3F 84 DB 74 ?? 48 8B 46 28 48 39 C1",
+          "ops": [
+            "add 5"
+          ],
+          "source": "Codex static review of Nexus mods' shared mid-function sites (laptop batch 5, b5w8)"
+        },
+        {"pattern": "4C 8D 4C 24 ?? 49 89 D0 48 8D 54 24 ?? E8 ?? ?? ?? ?? 48 8B 4C 24 ?? 4C 8D 04 19 48 C1 EB 3F", "ops": ["add 0x12", "expect 48 8B 4C 24 58"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "ApplyDelta initializes its 16-bit carry slot and passes pointers to both outputs to GetValueAt. This first instruction after the call loads [RSP+0x58] while RSI is the entry, RBP the timestamp and RBX the original delta used by the next LEA.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1344,
+      "name": "StatEntry::SetCurrent_CurrentStore",
+      "kind": "code",
+      "description": "The four-byte mov [rdi+0x08],rbx in the native body reached by StatEntry::SetCurrent (79). RDI is the stat entry and RBX is the clamped signed fixed-point value about to be stored. The body has already computed and stored entry+0x20, incremented entry+0x48, and written the timestamp at +0x38 and the 16-bit remainder at +0x50; changing RBX here does not recompute those earlier writes. It is the same store operation targeted by retired ID 13, but the surrounding instruction order changed; ID 13 stays retired. This site alone does not identify a controlled player or stat kind, prove a completed gameplay event, or establish safe mutation. Checked by offline disassembly and unique signature resolution on 1.0.0.2976, 3392, 3424, 3446, 3460, 3462 and 3479; no in-game validation. Used by Orcax-1399/CrimsonDesert-player-status-modifier (byte pattern; from CDAL's research records, commit 90cd57f1).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "48 FF 47 48 48 89 47 38 0F B7 84 24 88 00 00 00 66 89 47 50 48 89 5F 08 48 83 C4 40 41 5E 5F 5E 5D 5B C3",
+          "ops": [
+            "add 20"
+          ],
+          "source": "CDAL static review of Player Status Modifier stat-write site; native body on 1.0.0.2976, 3392, 3424, 3446, 3460, 3462 and 3479"
+        },
+        {"pattern": "48 FF 47 48 48 89 47 38 0F B7 84 24 ?? ?? ?? ?? 66 89 47 50 48 89 5F 08", "ops": ["add 0x14"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 1, "how": "In the native body reached by SetCurrent's jump entry, RDI is the entry and RBX is the clamped value. After storing +0x20 and writing the counter, timestamp and carry, this MOV writes RBX to [RDI+0x08].", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 1345,
+      "name": "ProgressRecord::ApplyDelta_CurrentStore",
+      "kind": "code",
+      "description": "The signed current-value store in a shared experience/progress delta path reached from ServerFrameEventVaryFriendly on 1.0.0.3479. On 2976 the instruction is mov [rbx+0x50],rax: RBX is the queued parent record, its previous value is at +0x50 and RAX is the computed value; the queued delta is at +0x20. On 3392 through 3479 the instruction is mov [rbx+0x08],rcx inside a separate protected native helper: RBX is the embedded progress record and RCX is the computed value; the helper receives the signed delta in R9 at entry. The preceding instruction clears a 32-bit field and mode-dependent flag stores follow. On 2976 this store is inline in the queued-event loop; on 3392 and later it is in a separately called helper that other paths also reach, so a hook here covers different callers on the two layouts. The ProgressRecord name and the experience, affinity and faction readings are inferred from the code; the exact event types and complete coverage are unverified. The reset/value/mode behavior is a current affinity-path lead for retired ID 23, but the old containing function has not been compared on its original build, so identity is not proven and the register contracts are not interchangeable. The path is shared with status and faction operations; the site does not identify the controlled player, prove an NPC-only gain or a completed change, or establish safe mutation. Checked by offline disassembly and unique signature resolution on 2976, 3392, 3424, 3446, 3460, 3462 and 3479; no in-game validation. Used by Orcax-1399/CrimsonDesert-player-status-modifier (byte pattern; from CDAL's research records, commit 90cd57f1).",
+      "seen_in": "1.0.0.2976, 1.0.0.3392, 1.0.0.3424, 1.0.0.3446, 1.0.0.3460, 1.0.0.3462, 1.0.0.3479",
+      "signatures": [
+        {
+          "pattern": "44 89 43 48 48 89 43 50 EB B4 C6 43 36 01",
+          "ops": [
+            "add 4"
+          ],
+          "source": "CDAL static PSM affinity-path review, 1.0.0.2976"
+        },
+        {
+          "pattern": "44 89 33 48 89 4B 08 0F B6 4D 77 83 E9 01 74 0A 83 F9 01 75 09 88 4B 67 EB 04 C6 43 66 01",
+          "ops": [
+            "add 3"
+          ],
+          "source": "CDAL static PSM affinity-path review, 1.0.0.3392 through 1.0.0.3479"
+        },
+        {"pattern": "48 0F 4C C8 44 89 33 48 89 4B 08 0F B6 4D ?? 83 E9 01 74 ?? 83 F9 01 75 ?? 88 4B 67", "ops": ["add 7"], "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-20)"}
+      ],
+      "game_code": {"signature": 2, "how": "The direct call chain from ServerFrameEventVaryFriendly slot 1 reaches this protected helper through an E9 thunk, with the queued delta in R9 and the embedded record in RCX. The helper clamps the signed result, clears the dword at [RBX], stores RCX at [RBX+0x08], and branches on mode to update bytes at +0x66 and +0x67.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3571,
+      "name": "StatusComponent::GetBaseMaximumByKey",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Gets a stat's base maximum. RCX is the stat container, RDX a pointer to an i64 output, R8W the stat; it returns RDX in RAX. For a regenerating stat that StatusComponent::CanChangeStat (ID 292) accepts, it gets the entry (StatusComponent::GetStatEntry, ID 47) and writes its +0x18 (StatEntry::Max, ID 15), without the overcap at +0x20 (ID 691). For other stats it writes the +0x10 of the stat's 0x20-byte record, and a fallback value when the stat is not mapped (no separate error). It takes no lock; the game's callers hold the actor's read scope. Same on 1.0.0.3576 and 1.0.0.3663. That this is the maximum the HUD shows, and the calling thread, are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds. Function moved to 0x19E0960 on 1.0.0.3840.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_GetDataDefinedRegenerateStatPercent@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "add 0xEB",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5c 24 10 48 89 74 24 18 41 56 48 83 ec 20 48 8b f2 41 0f b7 d8 41 0f b7 d0 4c 8b f1 e8 ?? ?? ?? ?? 0f b7 d3 49 8b ce 84 c0 74 20 e8 ?? ?? ?? ?? 48 8b 48 18",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched StatusComponent::GetBaseMaximumByKey prologue through its StatEntry lookup and output pointer read on both builds. Unique 1-of-1 byte match on both 1.0.0.3732 and 1.0.0.3663.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3572,
+      "name": "StatEntry::RegenRate",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Offset 0x10 of the signed 64-bit regeneration rate in a stat entry (negative drains). StatEntry::GetValueAt (ID 157) converts it to double, divides it by StatEntry::RateDivisor (ID 299) and applies it over the elapsed time within the floor and maximum; StatusComponent::ApplyStaminaNet (ID 77) adds to it. 0x10 on 1.0.0.3576 and 1.0.0.3663. A units-per-second conversion for every stat is not established, and the game recomputes this field, so writing it directly may not last. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "C5 F8 57 C0 C4 E1 FB 2A 43 ?? C5 FB 5E D3 C5 F8 57 C0 C4 E1 FB 2A 05 ?? ?? ?? ??",
+          "ops": [
+            "read u8 9"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "4c 8b 43 40 48 8d 4b 28 48 89 6c 24 30 c5 f8 57 c0 c4 e1 fb 2a 43 ?? c5 fb 5e d3",
+          "ops": [
+            "read u8 0x16"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched StatEntry::GetValueAt instructions loading [rbx+0x40], zeroing xmm0, converting i64 [rbx+offset] to double, and dividing by [rbx] divisor, reading the u8 struct offset at +0x16. Resolves to 0x10 on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3573,
+      "name": "StatEntry::RegenHoldCount",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Offset 0x53 of the signed byte that counts holds on regeneration in a stat entry. While it is above 0, StatEntry::GetValueAt (ID 157) does not add regeneration over time; StatusComponent::AdjustRegenHold (ID 297) adds 1 for each hold and takes 1 away when it ends, and reaching 0 restarts the time base. It is a count, not a flag. 0x53 on 1.0.0.3576 and 1.0.0.3663. Overflow handling and whether a mod may change it directly are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "80 7B ?? 00 7F ?? 4C 8B 53 ?? 4C 8B 4B 08 4D 3B CA 7F ?? 48 3B 73 ?? 76 ??",
+          "ops": [
+            "read u8 2"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8b 43 38 48 3b f0 76 eb 80 7b ?? 00 7f e5 4c 8b 53 28 4c 8b 4b 08",
+          "ops": [
+            "read u8 0x0b"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched the StatEntry::GetValueAt loop guard comparing byte ptr [rbx+offset], 0 before applying regeneration, reading the u8 struct offset at +0x0B. Resolves to 0x53 on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3574,
+      "name": "StatEntry::Floor",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Offset 0x28 of the signed 64-bit lower bound of a regenerating stat entry. StatEntry::GetValueAt (ID 157) clamps its result to it and uses it for the delay after the stat reaches its floor (StatEntry::RegenDelayDeadline, ID 3575). It is not always 0. 0x28 on 1.0.0.3576 and 1.0.0.3663. How each stat gets its floor and whether a mod may change it are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "80 7B ?? 00 7F ?? 4C 8B 53 ?? 4C 8B 4B 08 4D 3B CA 7F ?? 48 3B 73 ?? 76 ??",
+          "ops": [
+            "read u8 9"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8b 43 38 48 3b f0 76 eb 80 7b 53 00 7f e5 4c 8b 53 ?? 4c 8b 4b 08",
+          "ops": [
+            "read u8 0x12"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched StatEntry::GetValueAt clamping comparison against [rbx+0x28] after the +0x53 hold check, reading the u8 struct offset at +0x12. Resolves to 0x28 on both 1.0.0.3732 and 1.0.0.3663.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3575,
+      "name": "StatEntry::RegenDelayDeadline",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Offset 0x40 of the u64 game time until which a stat at or below its floor does not regenerate. When the stored value is at or below StatEntry::Floor (ID 3574) and the time asked for is at or before this deadline, StatEntry::GetValueAt (ID 157) returns the stored value; when the deadline falls between the last update and the time asked for, it counts the regeneration from the floor at the deadline. It is a time, not a duration. 0x40 on 1.0.0.3576 and 1.0.0.3663. The game time's units and origin and whether a mod may change it are not established. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "80 7B ?? 00 7F ?? 4C 8B 53 ?? 4C 8B 4B 08 4D 3B CA 7F ?? 48 3B 73 ?? 76 ??",
+          "ops": [
+            "read u8 22"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "4C 8B 4B 08 4D 3B CA 7F 06 48 3B 73 40",
+          "ops": [
+            "read u8 12"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): In StatEntry::GetValueAt (the function that tests StatusInfo+0x1A == 2, compares the time to entry+0x38 and reads the floor at +0x28) the time asked for is compared with qword [entry+0x40] when stored <= floor: cmp rsi,[rbx+0x40]; jbe returns stored value.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3592,
+      "name": "CommonBlockRegenerateStatBuffProcessor::ApplyDifference",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Win64 arguments are RCX processor, RDX i32* result, R8 nullable old buff record, R9 nullable new buff record, unused fifth argument, and sixth argument target actor. At function entry, the sixth argument is [RSP+0x30]. Each present record is resolved through ID 1150 and must have discriminator 0x5D; its stat ordinal is u16 data +0x90. The old record calls ID 297 with DL=0; the new record calls it with DL=1. It writes zero or a type-error value to the result and returns that result pointer in RAX. Not established: safe fabricated records, external balancing of hold counts, thread and lifetime; the operation is not atomic, and its result does not confirm a successful stat mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonBlockRegenerateStatBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663) reached the body in protected code (0xcd62ad0 on 1.0.0.3663, 0xc7a37e0 on 1.0.0.3732); the stored entry is a single jmp to it (PF-045). CDAL's signature `rtti .?AVCommonBlockRegenerateStatBuffProcessor@pa@@` with `ptr 0x10` finds the entry.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3593,
+      "name": "CommonBlockRegenerateStatBuffProcessor::CanApply",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the processor, unused by this implementation. RDX points to an application context containing a buff-record pointer at +0 and target actor at +0x10. Resolves the record’s data, requires its type byte at +0x08 to equal 0x5D, then tests the u16 stat ordinal at data+0x90 against the target’s stat container using existing CanChangeStat (292). Returns a Boolean in AL. This checks eligibility; it does not acquire a regeneration hold. Not established: context construction, resolved-data nullability guarantees, thread and lifetime. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. Function moved to 0x23A69F0 on 1.0.0.3840.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonBlockRegenerateStatBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x8"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663) reached the body in protected code (0xcd5fec0 on 1.0.0.3663, 0xc79ee70 on 1.0.0.3732); the stored entry is a single jmp to it (PF-045). CDAL's signature `rtti .?AVCommonBlockRegenerateStatBuffProcessor@pa@@` with `ptr 0x8` finds the entry.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3594,
+      "name": "CommonVaryDataDefinedRegenerateValueBuffProcessor::ApplyDifference",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Uses the same six-argument ABI as the preceding processor. Resolved buff data must have discriminator +0x08 == 0x0E; u16 +0x90 is the stat ordinal and signed i64 +0x98 is the contribution. It removes the old contribution and adds the new one through 0x194EB90 / 0x18E9420, forwarding native time, the fifth argument’s source/context and a skill-derived byte. It writes zero/type-error through RDX and returns that pointer. This updates a regeneration contribution, rather than directly applying an immediate heal. Not established: complete contribution-entry contract, source/context and skill-byte meaning, units, lifetime and thread; result zero does not establish the eventual gameplay effect. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. 1.0.0.3840: slot 2 of the class vtable is 0x239BD00, still a jmp stub into virtualized code; the rtti signature resolves it.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonVaryDataDefinedRegenerateValueBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663) reached the body in protected code (0xcd11400 on 1.0.0.3663, 0xc76b990 on 1.0.0.3732); the stored entry is a single jmp to it (PF-045). CDAL's signature `rtti .?AVCommonVaryDataDefinedRegenerateValueBuffProcessor@pa@@` with `ptr 0x10` finds the entry.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3595,
+      "name": "CommonVaryRegenerateValueBuffProcessor::ApplyDifference",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the processor; RDX is i32* result; R8/R9 are nullable old/new buff records. The fifth argument is forwarded as source/context; the sixth is the target actor. Resolved data must have discriminator +0x08 == 1. Byte +0x90 selects a predefined stat: the selector array begins at definition +0x78 on 3663 and +0xA0 on 3576. A helper evaluates data at +0x98 into a signed i64 amount. The function removes the old contribution and adds the new contribution through 0x194EB90 / 0x18E9420, forwarding adjusted native time, source/context and a skill-derived byte. It writes zero/type-error and returns the result pointer. Not established: full source/context type, meaning of the forwarded skill byte, complete amount-expression semantics, units and safe invocation; application is not atomic or proven successful by result zero. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. 1.0.0.3840: slot 2 of the class vtable is 0x239B340, still a jmp stub into virtualized code; the rtti signature resolves it.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVCommonVaryRegenerateValueBuffProcessor@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663) reached the body in protected code (0xcd07be0 on 1.0.0.3663, 0xc764ca0 on 1.0.0.3732); the stored entry is a single jmp to it (PF-045). CDAL's signature `rtti .?AVCommonVaryRegenerateValueBuffProcessor@pa@@` with `ptr 0x10` finds the entry.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3596,
+      "name": "StatEntry::LastUpdateTime",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "Eight-byte native timestamp at StatEntry+0x38. GetValueAt compares its incoming time against this field using an unsigned branch and returns stored current when time has not advanced. The setter stores its supplied time here; rate adjustment and release of the final regeneration hold also update it. It is distinct from regeneration deadline +0x40. Not established: universal clock epoch, cross-realm comparability, safe unsynchronized access or all writers. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 43 ?? 48 3B F0 76 ?? 80 7B 53 00 7F ?? 4C 8B 53 28 4C 8B 4B 08",
+          "ops": [
+            "read u8 3"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "80 78 1A 02 74 ?? 48 8B 43 08 48 89 07 E9 ?? ?? ?? ?? 48 8B 43 38 48 3B F0",
+          "ops": [
+            "read u8 21"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): StatEntry::GetValueAt: after the StatusInfo+0x1A==2 test it loads qword [entry+0x38] and returns the stored value when the time asked for (rsi) is not above it (jbe); the update path writes the supplied time to [rsi+0x38] (mov [rsi+0x38],rbp in the rate-add function).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3597,
+      "name": "StatusComponent::ApplyStaminaNet_RateAdd",
+      "kind": "code",
+      "found_by": "cdal",
+      "description": "Four-byte add qword ptr [rsi+0x10],rbx. RSI = stat entry; RBX = nonzero signed rate delta; RBP = incoming native timestamp; R14 = stat container; DI = selector. Eligibility has passed. Current-value materialization or timestamp bookkeeping has already occurred; the rate addition has not. Native code next refreshes the deadline, adds the same delta to entry +0x88, fills the snapshot and returns true. Applies to eligible regenerating stats generally, despite the historical stamina name. Not established: actor identity, thread, safe register mutation or completed owner notifications. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 01 5E 10 48 8B D5 48 8B CE E8 ?? ?? ?? ?? 4C 8B 44 24 ?? 0F B7 D7 48 01 9E 88 00 00 00",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 01 5E 10 48 8B D5 48 8B CE E8 ?? ?? ?? ?? 4C 8B 44 24 60 0F B7 D7 48 01 9E 88 00 00 00",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): The only add qword ptr [rsi+0x10],rbx in the build; it ends the function that, after the eligibility call, fetches the entry (RSI), stamps time (RBP), adds the delta, calls a refresh, adds the same delta to [rsi+0x88], calls the notify routine and returns 1.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3598,
+      "name": "StatusComponent::HasMappedStat",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX = stat container; DX = u16 stat selector; AL = whether the actor’s status-group definition maps that selector. For nonzero StatusInfo+0x1A, checks regenerating count group+0x18 and mapping array group+0x50. For zero, delegates to the static test using count +0x28 and mapping array +0x40. Mapping index comes from StatusInfo+0x2C; mapped value -1 means absent. This is broader than existing CanChangeStat ID 292. Not established: arbitrary-key validation, array bounds, lazy-loading safety, actor lifetime or lock ownership. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVConditionData_GetDataDefinedRegenerateStat@pa@@",
+          "ops": [
+            "ptr 0xA8",
+            "expect E9",
+            "rip 1 5",
+            "add 0x2F",
+            "expect E8 ?? ?? ?? ?? 84 C0 0F 84",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 08 66 89 54 24 10 57 48 83 EC 20 48 89 CF 0F B7 DA 48 8D 4C 24 38 E8 ?? ?? ?? ?? 80 78 1A 00 74 ?? 48 8D 4C 24 40 66 89 5C 24 40 E8 ?? ?? ?? ?? 80 78 1A 00 75",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Calls the StatusInfo lookup; if [+0x1A] is nonzero checks count [group+0x18] and mapping array [group+0x50] indexed by [StatusInfo+0x2C] != -1 (setne); when zero it tail-jumps to the static test that uses count +0x28 / array +0x40.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3599,
+      "name": "StatusComponent::MaterializeRegeneration",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the separate stat container, DX a compact u16 stat ordinal, and R8 the native timestamp. No stack arguments. Checks nonzero regeneration type and the actor-specific stat mapping, obtains a native owning/write scope, finds the entry, evaluates it at the supplied time, and passes the evaluated value plus fractional carry to StatEntry::SetCurrent. Builds a snapshot afterward. Owner callbacks run only when the saved stored value differs from the evaluated value. No meaningful scalar return is established; the inspected caller ignores RAX. Not established: calling thread, timestamp units, complete callback side effects, and safe external invocation. This is a descriptive analysis name. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. Frame size dropped from 0xD8 to 0xC8 on 1.0.0.3840 and the r8 timestamp is saved to rdi early; function at 0x19E1450.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "4C 89 44 24 18 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 E1 48 81 EC C8 00 00 00 49 8B F8 0F B7 DA 4C 8B E1 8B D3 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ??",
+          "source": "same prologue/frame (lea rbp,[rsp-0x1f]; sub rsp,0xC8), 0.70 body similarity over 150 instructions; first call fetches the actor mapping via global"
+        },
+        {
+          "pattern": "0F B7 54 24 ?? 48 8B 4D 18 4C 8D 04 18 E8 ?? ?? ?? ?? 48 8D 54 24 ?? 48 8B CD",
+          "ops": [
+            "add 13",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "4C 89 44 24 18 66 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 E1 48 81 EC D8 00 00 00 0F B7 DA 4C 8B E1 48 8D 4D 6F E8 ?? ?? ?? ?? 80 78 1A 00 0F 84",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called by the OnceTimer Execute right after native time is read: rcx container, dx ordinal, r8 time; checks StatusInfo [+0x1A] nonzero, the regeneration group count and mapping, takes the write scope, finds the entry, evaluates it, calls SetCurrent and builds a snapshot.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3600,
+      "name": "StatusInfo::RegenerateType",
+      "kind": "offset",
+      "found_by": "cdal",
+      "description": "One-byte _regenerateType member of a StatusInfo definition. Existing StatEntry::GetValueAt enters its time-extrapolation path only when this byte equals 2; otherwise it returns stored current. Other eligibility paths test nonzero, so “nonzero” and “time-extrapolated” must not be treated as equivalent. This is a definition-row offset, not a StatEntry offset. Not established: complete enum names, meaning of every other value, definition lifetime and safe mutation. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds. 1.0.0.3840: _regenerateType moved from +0x1A to +0x16 (GetValueAt now looks the definition up through an inlined manager lookup).",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "4C 0F 45 D0 41 80 7A ?? 02 74 ?? 48 8B 43 08 48 89 07 E9 ?? ?? ?? ?? 48 8B 43 38",
+          "ops": [
+            "read u8 7"
+          ],
+          "source": "StatEntry::GetValueAt on 1.0.0.3840 loads the definition through a manager lookup (cmovne r10,rax) and compares cmp byte [r10+0x16],2 where 1.0.0.3732 had cmp byte [rax+0x1A],2; same following code (mov rax,[rbx+8]; mov [rdi],rax; jmp; mov rax,[rbx+0x38])"
+        },
+        {
+          "pattern": "80 78 ?? 02 74 ?? 48 8B 43 08 48 89 07 E9 ?? ?? ?? ?? 48 8B 43 38",
+          "ops": [
+            "read u8 2"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 8B D9 E8 ?? ?? ?? ?? 80 78 1A 02 74 ??",
+          "ops": [
+            "read u8 10"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): StatEntry::GetValueAt calls the StatusInfo lookup and does cmp byte [info+0x1A],2; only then does it extrapolate by time, otherwise it returns the stored value. The materialise and mapped-stat functions test the same byte for nonzero.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3601,
+      "name": "TrocTrUpdateDataDefinedRegenerateOnceTimer::Execute",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the request object, unused locally; RDX is a writable i32 result; R8 is the native envelope. Envelope+0 supplies the actor and envelope+0x18 the payload. Reads an unaligned u32 external stat key at payload+3, resolves it through the StatusInfo key table to a compact u16 ordinal, obtains native time, and calls MaterializeRegeneration. Then invokes two status-component follow-up routines. Returns the result pointer. Missing actor/status produces zero without work; a zero external key produces an error. An unresolved nonzero key becomes ordinal 0xFFFF and still reaches the downstream calls. Not established: timer interval, envelope construction/length guarantees, thread, and complete follow-up effects. Zero result does not prove a stat changed. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrUpdateDataDefinedRegenerateOnceTimer@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 6C 24 10 48 89 74 24 20 57 48 83 EC 20 49 8B 00 48"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrUpdateDataDefinedRegenerateOnceTimer@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 6C 24 10 48 89 74 24 20 57 48 83 EC 20 49 8B 00"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Vtable slot 2: reads the actor from [r8]->[+0x68]->[+0x20] and the u32 key at [payload(r8+0x18)+3] (zero gives an error value), maps it through the status key table to a u16 ordinal (0xFFFF when unresolved), reads native time, calls the materialise function then two follow-up routines, writes 0 to [rdx], returns rdx.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 3602,
+      "name": "TrocTrUpdateRegenerateServerStatRepeatTimer::Execute",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX request, RDX writable i32 result, R8 native context/envelope; returns the original result pointer. The wrapper tests a global signed counter. If positive, it decrements it and returns zero without running the pass. Otherwise it sets the counter to 10, invokes the regeneration pass with a temporary result, copies that result, and resets the counter to zero. This does not establish “skip ten ordinary timer ticks”: the counter is cleared after the normal call. Not established: actual scheduling period, concurrency, why the guard uses 10, and complete pass coverage. Re-entry suppression is an interpretation, not a recovered native name. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract (the second was given only the proposed name), and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrUpdateRegenerateServerStatRepeatTimer@pa@@",
+          "ops": [
+            "ptr 0x10"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663) reached the body in protected code (0xed2c420 on 1.0.0.3663, 0xe5a8bb0 on 1.0.0.3732); the stored entry is a single jmp to it (PF-045). CDAL's signature `rtti .?AVTrocTrUpdateRegenerateServerStatRepeatTimer@pa@@` with `ptr 0x10` finds the entry.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

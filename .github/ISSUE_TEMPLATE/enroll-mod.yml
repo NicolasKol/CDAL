@@ -1,0 +1,33 @@
+name: Enroll a mod
+description: Add your mod built on CDAL to the mod status board, so players see after each game patch whether it keeps working
+title: "Enroll: "
+labels: ["enroll"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The easy way is the Discord form: in CDAL Studio click **Enroll**, then **Copy the enrollment code and open Discord** (`docs/guides/ENROLL.md`). Here, paste the enrollment code, or the file Studio or `tools\cdal-studio.exe enroll` saved.
+  - type: textarea
+    id: file
+    attributes:
+      label: Your mod's file
+      description: The enrollment code (it starts with CDAL-ENROLL-1:) or the file Studio or `enroll` wrote. Without either, list each feature and the CDAL IDs it passes to require(), e.g. "Fast travel = Travel::QueueCall1, SaveGame::LoadSlot".
+      render: json
+    validations:
+      required: true
+  - type: input
+    id: nexus
+    attributes:
+      label: Nexus Mods page (if it has one)
+      placeholder: https://www.nexusmods.com/crimsondesert/mods/1234
+  - type: input
+    id: discord
+    attributes:
+      label: Your Discord user ID (optional)
+      description: Only if you want to be mentioned when your mod's status changes. Discord, User Settings, Advanced, Developer Mode on, then right-click your name and Copy User ID.
+  - type: checkboxes
+    id: public_ids
+    attributes:
+      label: Public ID Explorer (optional)
+      options:
+        - label: "Show this mod's name next to its declared CDAL IDs on the public ID Explorer (public_ids: true)"

@@ -1,0 +1,9 @@
+{
+  "name": "Hello Lua",
+  "version": "1.0.0",
+  "lua_api": 1,
+  "native": false,
+  "needs_ids": ["Game::Update"],
+  "needs_plugins": [],
+  "packs": []
+}

@@ -1,0 +1,943 @@
+{
+  "symbols": [
+    {
+      "id": 4057,
+      "name": "pa::ClientFrameEventSetRagdollPreset::Slot1",
+      "kind": "function",
+      "description": "Function pointer in primary vtable slot 1 of the named frame event. RCX is the virtual receiver. RDX is a writable four-byte result, kept in RSI and returned in RAX. R8 points to native event data with pointers at +0x08 and +0x20. The fifth argument at entry [rsp+0x28] is a context pointer with an actor at +0, an early-exit state byte at +0x08 and a branch byte at +0x10. There is a status path for unavailable context and a dispatch through the actor's appearance/physics components. The incoming R9 contract, detailed event data layout, preset effects and safe invocation context are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 08 48 89 70 10 48 89 78 18 55 41 54 41 55 41 56 41 57 48 8D 68 A9 48 81 EC C0 00 00 00 C5 F8 29 70 C8 C5 F8 29 78 B8 48 8B F2",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "rtti .?AVClientFrameEventSetRagdollPreset@pa@@",
+          "ops": [
+            "ptr 0x08",
+            "expect 48 8b c4 48 89 58 08"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Anchored via pa::ClientFrameEventSetRagdollPreset RTTI vtable slot 1 (+0x08), confirmed to take writable result RDX returned in RAX, event data R8 (+0x08/+0x20), and context at [rsp+0x28]. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4058,
+      "name": "Appearance::RebuildItemSlotAppearance",
+      "kind": "function",
+      "description": "Function entry for an item-key-driven appearance rebuild. RCX is the equip-slot component, EDX is the 32-bit ItemInfo key, and R8W is the slot selector passed down from the same record used by EquipmentSlots::GetDefinition. The function reads the component's owner at +0x08, finds appearance state through [[owner+0x68]+0x40], resolves the item key and builds part lists for ID 78. The caller continues with a separate status write and ignores RAX. The usable return value, additional input contract, ownership and thread are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation. Same function; recompiled on 1.0.0.3840 with different registers or addresses.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5c 24 10 48 89 74 24 18 55 57 41 54 41 56 41 57 48 8d ac 24 50 ff ff ff 48 81 ec b0 01 00 00 45 0f b7 f0 48 8b f1 48 8b 41 08 48 8b 58 68 4c 8b 7b 40 4d 85 ff 0f 84 ?? ?? ?? ?? 48 8d 8d e0 00 00 00 e8 ?? ?? ?? ?? 0f b7 bd e0 00 00 00 81 ff ff ff 00 00 0f 84 ?? ?? ?? ?? 48 8b 43 20 0f b7 50 30 48 8b 0d ?? ?? ?? ??",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function body matched to 1.0.0.3732 by diff-query; checked with test-sig)"
+        },
+        {
+          "pattern": "83 7E 04 00 74 ?? 44 0F B7 06 48 8B CF 8B 56 04 E8 ?? ?? ?? ?? 48 8B 47 08",
+          "ops": [
+            "add 0x10",
+            "call"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (two independent runs on 1.0.0.3576 and 1.0.0.3663)"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 55 57 41 54 41 56 41 57 48 8D AC 24 50 FF FF FF 48 81 EC B0 01 00 00 41 0F B7 F8",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); finds 1.0.0.3663 only"
+        },
+        {
+          "pattern": "48 89 5c 24 10 48 89 74 24 18 55 57 41 54 41 56 41 57 48 8d ac 24 50 ff ff ff 48 81 ec b0 01 00 00 41 0f b7 f8 48 8b f1 48 8b 41 08 48 8b 58 68 4c 8b 73 40",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched Appearance::RebuildItemSlotAppearance prologue reading owner [rcx+8], appearance state [[owner+0x68]+0x40], resolving item keys and rebuilding part lists; caller (0xABADE8 on 3732) follows with a status write ignoring RAX. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4059,
+      "name": "EquipmentItemEffects::GetStatusContribution",
+      "kind": "function",
+      "description": "Function entry. RCX points to a native item record, DX is the compact StatusInfo row selector, and R8 points to a writable qword accumulator. Returns a signed 64-bit contribution in RAX. The path with a populated StatusInfo value list selects a qword using a signed byte index and divides it by 1000. The other path computes contributions from the item and may add to *R8. Game units, the exact interpretation of the selected level, and the safe calling context are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation. On 1.0.0.2976 the address 0X240F8D0 is where the mod lab saw Trinity - Mod Menu (Crimson Desert 2.03.00 Update) hook it (kept so the compat pages count that run); two independent research runs followed it to this ID's 1.0.0.3663 value. Same function; recompiled on 1.0.0.3840 with different registers or addresses.",
+      "seen_in": "1.0.0.2976, 1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5c 24 08 48 89 6c 24 10 56 57 41 56 48 83 ec 30 0f b7 da 48 8b e9 48 8b 0d ?? ?? ?? ?? 33 ff 8b d3 48 89 7c 24 68 4d 8b f0 8b f3 e8 ?? ?? ?? ?? 4c 8b 0d ?? ?? ?? ?? 48 85 c0 0f b7 d3 48 8b cd 4c 0f 45 c8 41 39 79 60 74 ?? e8 ?? ?? ?? ?? 48 8b 0d ?? ?? ?? ??",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function body matched to 1.0.0.3732 by diff-query; checked with test-sig)"
+        },
+        {
+          "pattern": "4C 8D 45 ?? 0F B7 D3 48 8B 4D ?? E8 ?? ?? ?? ?? 4C 8D 04 30 48 8B 75 ?? 49 03 F6 0F B6 45 ??",
+          "ops": [
+            "add 0xB",
+            "call"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (two independent runs on 1.0.0.3576 and 1.0.0.3663)"
+        },
+        {
+          "pattern": "48 89 5C 24 08 66 89 54 24 10 55 56 57 48 83 EC 30",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); finds 1.0.0.3663 only"
+        },
+        {
+          "pattern": "48 89 5c 24 08 66 89 54 24 10 55 56 57 48 83 ec 30 48 8b f1 33 ff 48 8d 4c 24 58 48 89 7c 24 68 49 8b e8 0f b7 da e8 ?? ?? ?? ?? 0f b7 d3",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched EquipmentItemEffects::GetStatusContribution prologue (takes item RCX, selector DX, accumulator R8; resolves StatusInfo via 0x3DAE70/0x3DAA60, divides value list entry by 1000 or computes fallback and adds to *R8). Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4060,
+      "name": "Unclassified::FrameContextUpdate",
+      "kind": "function",
+      "description": "Address-only: the two research runs agree on the address and on the argument use below, not on what the function is for. Function entry for a per-context frame update. RCX points to the context. The low 32 bits of XMM1 and XMM2 supply scalar inputs. R9B selects a branch, and the byte at entry [rsp+0x28] controls an update path and is forwarded to per-object helpers. The function walks the list at context +0x30E78, checks each object's +0xA0 pointer through a vcall, and dispatches updates around the queue processing. The context's native type, argument units, usable return and scheduling contract are unconfirmed. The proposed name describes the observed call path. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 10 44 88 48 20 C5 FA 11 50 18",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "48 8b c4 48 89 58 10 44 88 48 20 c5 fa 11 50 18 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 81 ec 90 00 00 00",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched Unclassified::FrameContextUpdate prologue saving r9b, xmm2, rcx, and xmm1 before walking context +0x30E78 and invoking each object's +0xA0 vcall around queue updates. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4061,
+      "name": "OwnedMercenaryMap::sEmptyRecord",
+      "kind": "data",
+      "description": "Data address of the inline fallback record selected on a null result from ID 732 OwnedMercenaryMap::FindByMercenaryNo. Use the resolved address directly. The captured record has u16 +0x24 = 0xFFFF, u64 +0x28 = 0xFFFFFFFFFFFFFFFF, and a null pointer at +0x128 on both builds. Ownership and mutation rules are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "8D 1D ?? ?? ?? ?? 48 85 C0 48 0F 45 D8 0F B7 53 24 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 48 85 C0 48 0F 45 C8 66 39 B1 A4 00 00 00 0F 84",
+          "ops": [
+            "rip 2 6"
+          ],
+          "source": "cdal auto-repair, 1.0.0.3840"
+        },
+        {
+          "pattern": "48 8D 1D ?? ?? ?? ?? 48 85 C0 48 0F 45 D8 48 8B BB 28 01 00 00 48 85 FF",
+          "ops": [
+            "rip 3 7"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (two independent runs on 1.0.0.3576 and 1.0.0.3663)"
+        },
+        {
+          "pattern": "8D 1D ?? ?? ?? ?? 48 85 C0 48 0F 45 D8 48 8D 4B 24 E8 ?? ?? ?? ?? 66 39 B0 A6 00 00 00 0F 84",
+          "ops": [
+            "rip 2 6"
+          ],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); finds 1.0.0.3663 only"
+        },
+        {
+          "pattern": "48 8d 4f 18 48 8b d3 e8 ?? ?? ?? ?? 4c 8d 3d ?? ?? ?? ?? 48 85 c0 4c 0f 45 f8 49 83 7f 28 ff",
+          "ops": [
+            "rip 0x0f 0x13"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Matched MercenaryClan::ComputeMemberCost's fallback lea r15, [rip+disp32] selected on null from OwnedMercenaryMap::FindByMercenaryNo and immediately checked for +0x28 == -1 and +0x24 == 0xFFFF. Unique 1-of-1 match on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4062,
+      "name": "UIGamePlayControlCommonGridList::RefreshVisibleCells",
+      "kind": "function",
+      "description": "RCX is the grid-list object. The refresh checks +0xE8 and derives row/column bounds from the item count at +0x100 and dimensions at +0x134 and +0x138, with +0x150 selecting the layout. It updates item controls through the object's virtual at +0x598 on item paths and can dispatch the virtual at +0x540 after the refresh. The checked grid caller uses the side effects and continues from its own object. Return convention and UI thread requirements are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "40 53 48 83 EC 20 83 B9 E8 00 00 00 00",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "40 53 48 83 EC 20 83 B9 E8 00 00 00 00 48 8B D9 0F 84 ?? ?? ?? ?? 8B 81 38 01 00 00",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Located in the UIGamePlayControlCommonGridList method cluster (near .?AVUIGamePlayControlCommonGridList@pa@@ vtable refs); checks +0xE8, reads +0x100, +0x134, +0x138, +0x150, and dispatches virtuals +0x598 and +0x540 identically on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4063,
+      "name": "pa::uiCommonScript::UIGamePlayControlRootDyeing::Slot17",
+      "kind": "function",
+      "description": "RCX is the dyeing root UI object. The slot runs setup calls, applies tab-header labels, and initializes screen state. For example, it clears the word at root +0x45A and byte at +0x510 on 3663. Additional argument use, return and whether this fires for every open or reinitialization are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 56 57 41 56 48 83 EC 50 48 8B F1",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlRootDyeing@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x88",
+            "expect 48 89 5C 24 08 48 89 6C 24 10 56 57"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Primary RTTI vtable slot 17 (+0x88) of .?AVUIGamePlayControlRootDyeing@uiCommonScript@pa@@; initializes screen state and clears word [rsi+0x45A] on both builds (and byte [rsi+0x510] on 3663).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4064,
+      "name": "Appearance::RequestCharacterTrimming",
+      "kind": "function",
+      "description": "RCX is the appearance receiver used by IDs 1155 and 1156. The function saves DL and R8B, keeps R9 as a pointer, and receives another pointer at entry [rsp+0x28]. It consults the state byte at receiver +0x7A, writes state 1 on the request path, and sets up a trimming task. Exact meanings of the two byte inputs and pointed-to structures, return convention and thread requirements are unconfirmed. The checked caller consumes its own local buffers after the call. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 20 44 88 44 24 18 88 54 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 A0 FD FF FF",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "48 89 5C 24 20 44 88 44 24 18 88 54 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 A0 FD FF FF",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Referenced via LEA xrefs to strings 'requestCharacterTrimming' and 'PendingTrimmingEmptyTaskName'; spills DL/R8B, keeps R9, checks [rcx+0x7A], and writes state 1 on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4065,
+      "name": "PhysicsBody::SubmitTransform",
+      "kind": "function",
+      "description": "RCX is the movement physics body. The function exits when the qword handle at body +0x38 is -1. Otherwise it builds a physics scope and sends that handle in RDX and the embedded transform at body +0x60 in R8 to the lower transform setter, with R9D equal to ([body+0x172] == 0). No call result is consumed by the checked movement caller. The scope and thread prerequisites for a direct call are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 57 48 83 EC 30 48 8B F9 48 83 79 38 FF",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "48 89 5C 24 08 57 48 83 EC 30 48 8B F9 48 83 79 38 FF 0F 84 ?? ?? ?? ?? 48 8D 05 ?? ?? ?? ?? 48 89 44 24 20",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Exits when [rcx+0x38] == -1, enters a physics scope, and forwards handle [rdi+0x38], embedded transform [rdi+0x60], and ([rdi+0x172] == 0) to the transform setter on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4066,
+      "name": "KnowledgeComponent::ApplyProgressValue",
+      "kind": "function",
+      "description": "Native knowledge-progress worker. RCX is the component passed from the fetch result's +0x10 field, RDX is a writable status dword returned in RAX, R8W is the knowledge row (0xFFFF is rejected), and R9D is the signed progress value written at row entry +0x00. The table pointer at component +0x18 points to 0x18-byte entries. Entry [rsp+0x28] is a reason byte, [rsp+0x30] is the field-time input pointer and [rsp+0x38] is a byte that skips the normal comparison and validation when nonzero. The worker fills the timestamp at row entry +0x08 when empty, sets row entry +0x10 to 1, and returns a zero status on the update path. The reason enum, thread and ownership requirements are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation. Same function; recompiled on 1.0.0.3840 with different registers or addresses.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "40 53 55 57 41 55 41 57 48 83 ec 20 41 0f b7 d8 45 89 cd 49 89 d7 48 89 cf 81 fb ff ff 00 00 75 ?? 8b 05 ?? ?? ?? ?? 89 02 48 89 d0 48 83 c4 20 41 5f 41 5d 5f 5d 5b c3 80 bc 24 80 00 00 00 00 44 0f b6 54 24 70",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function body matched to 1.0.0.3732 by diff-query; checked with test-sig)"
+        },
+        {
+          "pattern": "45 8B CF 44 0F B7 C3 48 8D 55 ?? 49 8B 4E 10 C5 F8 77 E8 ?? ?? ?? ?? 8B 5D ?? 85 DB",
+          "ops": [
+            "add 0x12",
+            "expect E8 ?? ?? ?? ??",
+            "rip 1 5",
+            "expect E9 ?? ?? ?? ??",
+            "rip 1 5"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (two independent runs on 1.0.0.3576 and 1.0.0.3663)"
+        },
+        {
+          "pattern": "40 53 57 41 55 41 57 48 83 EC 28 41 0F B7 D8",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); finds 1.0.0.3663 only"
+        },
+        {
+          "pattern": "40 53 57 41 55 41 57 48 83 EC 28 41 0F B7 D8 B8 FF FF 00 00",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Called by the Korean knowledge-sync failure handler ('서버에서 적용된 지식(%#)이 클라이언트에는 실패했습니다!'); rejects row 0xFFFF, indexes 0x18-byte entries at [rcx+0x18], fills timestamp +0x08 when zero, and sets +0x10 = 1.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4067,
+      "name": "StringKeyedMap::FindValue",
+      "kind": "function",
+      "description": "RCX points to the native string-key map and RDX to its native string-key wrapper. Map +0x04 is tested for emptiness. Hash lookup uses the divisor at +0x00, bucket storage at +0x10 and entry pointers at +0x18. On a hit RAX points to the mapped value slot at entry +0x10, and a miss returns zero. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 20 41 56 48 83 EC 20 83 79 04 00 4C 8B F2 48 8B D9 75 0E 33 C0",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "48 89 5C 24 20 41 56 48 83 EC 20 83 79 04 00 4C 8B F2 48 8B D9 75 ?? 33 C0",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Unique 2-arg hash-map lookup testing [rcx+4] == 0, hashing the native string-key wrapper in RDX, indexing divisor +0x00, 0x100-byte buckets +0x10, and entries +0x18, and returning &entry+0x10 in RAX (also called by 4068).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4068,
+      "name": "Appearance::ApplyEquipmentPartUpdate",
+      "kind": "function",
+      "description": "RCX is the equipment-side object whose +0x08 leads to the actor. RDX points to a counted list of 0x70-byte records, data pointer at +0x00 and count at +0x08. R8 points to a counted list of 8-byte handles with the same header layout. The routine populates a local part list, calls Appearance::NaturalPipeline, resolves the resulting resource names, and updates material bindings. Neither checked caller consumes a scalar return. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "4C 8B 6D ?? 4C 8D 45 ?? 48 8B 55 ?? 49 8B CD E8 ?? ?? ?? ?? 90 48 8B 7D ?? 8B 45 ?? 48 8D 1C C7",
+          "ops": [
+            "add 0xf",
+            "rip 1 5"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (two independent runs on 1.0.0.3576 and 1.0.0.3663)"
+        },
+        {
+          "pattern": "48 81 EC ?? ?? ?? ?? 4C 8B F2 4C 8B E9 48 8B 41 08 4C 8B 48 68 49 8B 71 40",
+          "ops": [
+            "add -0x1E"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (two independent runs on 1.0.0.3576 and 1.0.0.3663)"
+        },
+        {
+          "pattern": "48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 48 FF FF FF 48 81 EC B8 01 00 00 4C 8B F2",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); finds 1.0.0.3663 only"
+        },
+        {
+          "pattern": "48 89 54 24 10 48 89 4C 24 08 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 48 FF FF FF 48 81 EC B8 01 00 00 4C 8B F2",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Takes equipment object (actor via [rcx+8]), 0x70-byte record list in RDX, and 8-byte handle list in R8; calls NaturalPipeline, resolves keys via 4067, and calls 4069 (ApplyMaterialKeyBindings) on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4069,
+      "name": "Appearance::ApplyMaterialKeyBindings",
+      "kind": "function",
+      "description": "RCX is a borrowed appearance-side object. Its first pointer leads to the actor through [[RCX]+8] and its +0x70 holds a pointer to binding storage. The storage has a u32 count at +0x18 and a field at +0x20 passed with the count to the binding helper. The function selects keys from actor and character data, applies active bindings, and can dispatch the MaterialKeyBinding event. Checked callers discard the return. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "40 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 58 FF FF FF 48 81 EC A8 01 00 00 48 8B D9",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "40 55 53 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 58 FF FF FF 48 81 EC A8 01 00 00 48 8B D9",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Follows [[rcx]+8] to actor and [rcx+0x70] to binding storage (+0x18 count, +0x20 pointer) and dispatches the 'MaterialKeyBinding' event string on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4070,
+      "name": "pa::ClientGimmickActorComponent::vftable",
+      "kind": "vtable",
+      "description": "Address of the primary MSVC vtable for pa::ClientGimmickActorComponent, stored at offset zero of the object. Both images have 278 slots. The checked methods are slots 167 and 169. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientGimmickActorComponent@pa@@",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "rtti .?AVClientGimmickActorComponent@pa@@",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Primary vtable from the RTTI of pa::ClientGimmickActorComponent.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4071,
+      "name": "pa::TrocTrCharacterCustomizationAck::Handle",
+      "kind": "function",
+      "description": "RCX is the acknowledgment object, RDX is writable four-byte result storage, and R8 is a packet/dispatch context with length at +0x10, buffer pointer at +0x18 and a checked byte at +0x38. The worker checks the encoded payload length, parses the record and conditionally hands customization data to pa::CommonStatusActorComponent::ApplyCharacterCustomization. It writes the result and returns the result pointer in RAX. Result codes, dispatch policy and lifetimes are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 A0 FE FF FF 48 81 EC 70 02 00 00 49 8B F0",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrCharacterCustomizationAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 55 56 57 41 54 41 55"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Primary RTTI vtable slot 2 (+0x10) of .?AVTrocTrCharacterCustomizationAck@pa@@; reads packet context [r8+0x10]/[r8+0x18]/[r8+0x38], calls 4076 (ApplyCharacterCustomization), writes result to [rdx], and returns RDX in RAX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4072,
+      "name": "pa::uiCommonScript::UIGamePlayControlCommon_TabBar::Slot115",
+      "kind": "function",
+      "description": "RCX is the tab bar, RDX and R8 are checked UI object pointers, and R9B selects the path. A stack argument supplies a float pointer on a navigation branch. It compares three controls at +0xE0/+0xE8/+0xF0, updates direction/state bytes at +0x127/+0x128, and can dispatch a callback if the next index differs from the current value at +0x110. Remaining event fields and return semantics are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation. Prologue changed to mov [rsp+8],rbx / mov [rsp+0x10],rsi / push rdi; vtable slot 115 unchanged.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVUIGamePlayControlCommon_TabBar@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x398",
+            "expect 48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 30"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function body matched to 1.0.0.3732 by diff-query; checked with test-sig), slot via vtable-diff"
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlCommon_TabBar@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x398"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (two independent runs on 1.0.0.3576 and 1.0.0.3663)"
+        },
+        {
+          "pattern": "40 53 55 56 48 83 EC 30 49 8B F0 4C 8B C2",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); finds 1.0.0.3663 only"
+        },
+        {
+          "pattern": "rtti .?AVUIGamePlayControlCommon_TabBar@uiCommonScript@pa@@",
+          "ops": [
+            "ptr 0x398",
+            "expect 40 53 55 56 48 83 EC 30"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 3, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 115 of the TabBar RTTI vtable; the body was not read in detail, so the contract details are not confirmed.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4073,
+      "name": "UIGamePlayControlRootQuickSlot::GetSelectedControl",
+      "kind": "function",
+      "description": "RCX is the quick-slot root and DL selects the list. If DL is nonzero, index u16 [root+0x286] into the pointer array at [[root+0x210]+0xC8], with count at +0xD0 on that object. Otherwise, check root +0x1F8, select a 16-byte list header from the table at root +0x1F0 using the dword at [[root+0x180]+0x114], and use root +0x284 as the u16 element index. Returns the selected control pointer in RAX or zero at the checked failure exits. List lifetime and complete mode semantics are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 48 3B C6 75 58 49 8B 99 68 02 00 00",
+          "ops": [
+            "rip 1 5"
+          ],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "C4 30 05 00 00 41 5F 41 5E 41 5D 41 5C 5F 5E 5D C3 E9 ?? ?? ?? ??",
+          "ops": [
+            "add 0x11",
+            "expect E9"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3663 and 1.0.0.3732, starting from the stored 1.0.0.3732 address (anchor run 2026-11-23)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Anchor run (the 1.0.0.3732 address was given, 1.0.0.3663 was found without it): The address holds a 5-byte `jmp` thunk to the real body (0xA5B73E0 on 3732, 0xAA190F0 on 3663), and the body: DL!=0 indexes u16 [rcx+0x286] into the array at [[rcx+0x210]+0xC8] with count at +0xD0; otherwise [rcx+0x1F8] check, [[rcx+0x180]+0x114]<<4 into the table at [rcx+0x1F0], u16 [rcx+0x284] element index.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4074,
+      "name": "pa::engineScript::PoseModifierManipulatorIK::ApplyArguments",
+      "kind": "function",
+      "description": "RCX is the modifier, RDX a typed argument-list wrapper with count at +4 and a pointer array at +0x10. After per-argument type checks it copies a 12-byte value into modifier +0x74..+0x7F, a byte into +0x80 and a dword into +0x50. No uniform RAX result was established. Argument type numbers and scalar meanings are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "83 7A 04 00 76 25 48 8B 42 10 4C 8B 00 41 8B 40 1C 39 05 ?? ?? ?? ?? 75 12 C4 C1 7B 10 40 10 C5 FB 11 41 74",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "rtti .?AVPoseModifierManipulatorIK@engineScript@pa@@",
+          "ops": [
+            "ptr 0x2B8",
+            "expect 83 7A 04 00 76 25 48 8B 42 10 4C 8B 00"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Primary RTTI vtable slot 87 (+0x2B8) of .?AVPoseModifierManipulatorIK@engineScript@pa@@; checks typed argument list at [rdx+4]/[rdx+0x10] and writes modifier +0x74..+0x7F, +0x80, and +0x50 on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4075,
+      "name": "pa::engineScript::PoseModifierManipulatorIK::Update",
+      "kind": "function",
+      "description": "RCX is the modifier, XMM1 is a scalar accumulated into modifier state, and R9 is the pose/context pointer with +0x78 tested on entry. The routine checks modifier bytes +0x80, +0x81 and +0x82, accumulates a scalar at +0x58 on one timing path and writes transition state at +0x82. AL returns a state code including 3 on the checked early path. Scalar units, other inputs, result enumeration and scheduler ownership are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 08 48 89 70 10 48 89 78 18 55 41 54 41 55 41 56 41 57 48 81 EC 50 03 00 00 C5 F8 29 70 C8",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "rtti .?AVPoseModifierManipulatorIK@engineScript@pa@@",
+          "ops": [
+            "ptr 0x2D0",
+            "expect 48 8B C4 48 89 58 08 48 89 70 10 48 89 78 18"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Primary RTTI vtable slot 90 (+0x2D0) of .?AVPoseModifierManipulatorIK@engineScript@pa@@; checks modifier +0x80/+0x81/+0x82 and context [r9+0x78], accumulates scalar at +0x58, and returns state code including AL=3.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4076,
+      "name": "pa::CommonStatusActorComponent::ApplyCharacterCustomization",
+      "kind": "function",
+      "description": "RCX is the status component, with its owner pointer at +0x08. RDX is writable four-byte result storage, which the routine writes and returns in RAX. R8 points to the CharacterCustomizationData consumed by an owner virtual and ID 3372 under a native lock. Both checked call shapes clear R9D. A meaning for R9 and the conditions for a visible appearance update are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation. Exact place, read on 1.0.0.3663 and 1.0.0.3732 on 2026-11-24 (where the text above says otherwise, this holds): Slot 80 of the CommonStatusActorComponent vtable (a jmp thunk to the body that forwards R8 to the owner's virtual at +0x2A8 and then calls 0x1934E10); distinguished from slot 79 (also a thunk) by the body's +0x2A8 call.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "E8 ?? ?? ?? ?? 8B 44 24 20 85 C0 74 04 89 03",
+          "ops": [
+            "rip 1 5"
+          ],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "rtti .?AVCommonStatusActorComponent@pa@@",
+          "ops": [
+            "ptr 0x280",
+            "expect E9"
+          ],
+          "source": "CDAL, from the game's code on 1.0.0.3663 and 1.0.0.3732 (2026-11-24)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Anchor run (the 1.0.0.3732 address was given, 1.0.0.3663 was found without it): Vtable slot 80 (+0x280) of pa::CommonStatusActorComponent on both builds; it is a jmp thunk to a body (3732 0xB35BA80, 3663 0xB767BF0) that loads owner [rcx+8], calls owner vtable +0x2A8 with rdx=r8, then calls the neighbour 0x1934E10 (3663 0x1932F80). Both bodies have the same gs:[0x58] TLS lock check and the [rax+0x118] read.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4077,
+      "name": "pa::CommonSequencerStage_StageChartProcessor::Slot1",
+      "kind": "function",
+      "description": "Address-only: the two research runs agree on the address and on the argument use below, not on what the function is for. RCX is the chart processor and DL a byte mode copied at entry. It obtains a scope from the object at processor +0x10 and follows the scoped actor/context to update chart state. The 3663 body uses a nested object at [[scoped+0xA0]+0xD8] and calls its virtual +0xC0 with EDX 4 and R8D 0x10. It releases the scopes on exit. No usable scalar return is established and the mode enumeration is unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 A0 F7 FF FF",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "rtti .?AVCommonSequencerStage_StageChartProcessor@pa@@",
+          "ops": [
+            "ptr 0x8",
+            "expect 48 89 5C 24 10 55 56 57 41 54 41 55"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Primary RTTI vtable slot 1 (+0x08) of .?AVCommonSequencerStage_StageChartProcessor@pa@@; accesses processor +0x10 and calls [[scoped+0xA0]+0xD8] virtual +0xC0 with EDX=4, R8D=0x10 on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4078,
+      "name": "pa::CommonGimmickActorComponent::WriteState",
+      "kind": "function",
+      "description": "RCX is the component and RDX the writer. Calls its virtual +0x08 with pointer and size. Writes a one-byte presence marker before each checked optional field. For component +0xC0 it calls the existing writer helper ID 2734. No usable return is established. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 4C 24 08 55 53 57 41 56 48 8B EC",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "rtti .?AVCommonGimmickActorComponent@pa@@",
+          "ops": [
+            "ptr 0xC8",
+            "expect 48 89 4C 24 08 55 53 57 41 56 48 8B EC"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Primary RTTI vtable slot 25 (+0xC8) of .?AVCommonGimmickActorComponent@pa@@; calls writer [rdx]+0x08 with presence marker before optional fields and serializes [rcx+0xC0] via writer helper on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4079,
+      "name": "pa::CommonGimmickActorComponent::ReadState",
+      "kind": "function",
+      "description": "RCX is the gimmick component and RDX the reader. Uses the reader's virtual +0x28 with destination and byte count, checks AL on each read and returns a success/failure byte in AL. The two private code sites step into a record loop and assign a loaded string to component +0x68. The serialization version and allocation ownership are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 D9 48 81 EC A0 00 00 00 48 8B FA 48 8B F1 C6 45 6F 00",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "rtti .?AVCommonGimmickActorComponent@pa@@",
+          "ops": [
+            "ptr 0x58",
+            "expect 48 89 5C 24 08 55 56 57 41 54 41 55"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Primary RTTI vtable slot 11 (+0x58) of .?AVCommonGimmickActorComponent@pa@@; reads fields via reader [rdx]+0x28, checks AL, assigns loaded string to component +0x68, and returns success byte in AL.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4080,
+      "name": "GimmickEventHandlerData::MatchesEvent",
+      "kind": "function",
+      "description": "RCX is the handler record, RDX is the source context passed into a comparison wrapper, R8 is a target/context pointer that can be absent on checked branches, and R9 is a comparison/event parameter. A nonzero handler dword at +0x44 must equal [R9]. Optional comparison objects from handler +0x08, +0x10 and +0x18 can also reject. Returns AL 0 or 1. Full policy and argument lifetimes are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D AC 24 50 F8 FF FF",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D AC 24 50 F8 FF FF",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Shared base slot 7 (+0x38) of GimmickEventHandlerData subclasses (SendGimmickEvent, EffectSwitch, SearchNearLevelGimmick); checks [rcx+0x44] against [r9], evaluates +0x08/+0x10/+0x18 comparison objects, and returns AL 0/1.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4081,
+      "name": "pa::GimmickEventHandlerData_SendGimmickEvent::Execute",
+      "kind": "function",
+      "description": "RCX is the handler, RDX a writable four-byte result, and R9 an actor/context pointer. It calls through [[R9+0x68]+0x30], passing the handler in RDX and entry stack +0x28 in R8. The 3663 virtual displacement is +0x3C0. Writes zero to the result and returns the original result pointer in RAX. The incoming R8 meaning and success of the event's effects are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "40 53 48 83 EC 20 49 8B 41 68 48 8B DA 4C 8B 44 24 50 48 8B D1 48 8B 48 30 48 8B 01 FF 90 C0 03 00 00",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "rtti .?AVGimmickEventHandlerData_SendGimmickEvent@pa@@",
+          "ops": [
+            "ptr 0x20",
+            "expect 40 53 48 83 EC 20 49 8B 41 68 48 8B DA"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Primary RTTI vtable slot 4 (+0x20) of .?AVGimmickEventHandlerData_SendGimmickEvent@pa@@; calls [[r9+0x68]+0x30] virtual +0x3C0 with handler in RDX and entry [rsp+0x28] in R8, zeros [rdx], and returns RDX in RAX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4082,
+      "name": "pa::GimmickEventHandlerData_EffectSwitch::ReadDefinition",
+      "kind": "function",
+      "description": "RCX points to the EffectSwitch record, RDX the binary reader. Calls a base reader, then reads fields into the output, including strings at +0xA8, +0xB8 and +0xC0 on 3663. Checks each read and returns the success byte in AL. The record's field names and ownership are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 57 48 83 EC 20 48 8B DA 48 8B F9 E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 48 8D 97 A8 00 00 00",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "rtti .?AVGimmickEventHandlerData_EffectSwitch@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 57 48 83 EC 20 48 8B DA"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Primary RTTI vtable slot 2 (+0x10) of .?AVGimmickEventHandlerData_EffectSwitch@pa@@; calls base reader then reads strings into +0xA8, +0xB8, and +0xC0 via reader virtual +0x28 on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4083,
+      "name": "pa::GimmickEventHandlerData_SearchNearLevelGimmick::Execute",
+      "kind": "function",
+      "description": "RCX is the handler, RDX a writable four-byte result, and R8 and R9 are actor/context arguments. The byte at handler +0x58 selects a locked virtual dispatch involving R9 or a helper path. Both feed a subsequent call through the object reached from R8 +0x68, +0x30. Entry stack +0x28 supplies the subsequent call's argument. The handler returns RDX's original address in RAX after writing zero there. The practical search radius and result set are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation. Moved to a new vtable slot-4 body; dispatch restructured (helpers 0x1A33F90/0x1A34030) but same handler +0x58 test, R8 +0x68/+0x30 call and writable dword result.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVGimmickEventHandlerData_SearchNearLevelGimmick@pa@@",
+          "ops": [
+            "ptr 0x20",
+            "expect 48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function body matched to 1.0.0.3732 by diff-query; checked with test-sig), slot via vtable-diff"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 56 57 41 56 48 83 EC 30 49 8B D9 49 8B E8",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "rtti .?AVGimmickEventHandlerData_SearchNearLevelGimmick@pa@@",
+          "ops": [
+            "ptr 0x20",
+            "expect 48 89 5C 24 10 48 89 6C 24 18 56 57"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Primary RTTI vtable slot 4 (+0x20) of .?AVGimmickEventHandlerData_SearchNearLevelGimmick@pa@@; branches on byte [rcx+0x58], dispatches through [[r8+0x68]+0x30] with entry [rsp+0x28], zeros [rdx], and returns RDX in RAX.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4084,
+      "name": "ItemTiming::GetGimmickUsableCount",
+      "kind": "function",
+      "description": "RCX points to a count state with base u32 at +0, cap u32 at +4, tick interval u64 at +8 and next tick u64 at +0x10. DX is the ItemInfo row number. For row mode 0 the function adjusts the clock with the native client-bias path, returns base before the next tick, and otherwise returns min(cap, base + 1 + (now - next_tick) / interval) using the native integer widths. Mode 1 returns base. The other checked mode path returns zero. Result is EAX. The caller must supply the game's initialized count state, including a valid interval on the division path. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation. On 1.0.0.2976 the address 0X2409370 is where the mod lab saw CrimsonSurvival hook it (kept so the compat pages count that run); two independent research runs followed it to this ID's 1.0.0.3663 value. Same function; recompiled on 1.0.0.3840 with different registers or addresses.",
+      "seen_in": "1.0.0.2976, 1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5c 24 08 57 48 83 ec 20 0f b7 da 48 8b f9 48 8b 0d ?? ?? ?? ?? 8b d3 e8 ?? ?? ?? ?? 48 8b 15 ?? ?? ?? ?? 48 85 c0 48 0f 45 d0 80 7a 3c 00 75 ?? 65 48 8b 04 25 58 00 00 00 48 8b 1d ?? ?? ?? ?? ba fb 01 00 00 48 8b 08 33 c0 38 04 0a 48 0f 45 d8 e8 ?? ?? ?? ?? 48 8b 4f 10 48 03 c3 48 3b c1",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function body matched to 1.0.0.3732 by diff-query; checked with test-sig)"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 80 78 3B 02 73 ?? 48 8D 4B 28 0F B7 53 08 E8 ?? ?? ?? ??",
+          "ops": [
+            "add 0x13",
+            "expect E8",
+            "rip 1 5"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (two independent runs on 1.0.0.3576 and 1.0.0.3663)"
+        },
+        {
+          "pattern": "E8 ?? ?? ?? ?? 85 C0 75 ?? 32 DB EB ?? B3 01 48 8B 4D ?? 48 8B 01 B2 01 FF 50 20 84 DB 74",
+          "ops": [
+            "expect E8",
+            "rip 1 5"
+          ],
+          "source": "Codex static review of Nexus mods' gaps (two independent runs on 1.0.0.3576 and 1.0.0.3663)"
+        },
+        {
+          "pattern": "66 89 54 24 10 57 48 83 EC 20 48 8B F9 48 8D 4C 24 38",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); finds 1.0.0.3663 only"
+        },
+        {
+          "pattern": "66 89 54 24 10 57 48 83 EC 20 48 8B F9 48 8D 4C 24 38 E8 ?? ?? ?? ?? 80 78 ?? 00",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 4, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Looks up ItemInfo row DX; for mode 0 (+0x3C on 3732, +0x3B on 3663) adds client clock bias, returns base [rcx] before [rcx+0x10], or min(cap, base+1+(now-next)/interval); mode 1 returns base, else 0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4085,
+      "name": "AudioEvent::ResolveDefinition",
+      "kind": "function",
+      "description": "RCX points to a handle with a dword key at +0 and an optional definition pointer at +8. Returns the existing pointer if nonzero. Otherwise searches AudioEvent::sDefinitionRegistry by key and returns the matching record payload (row+8) in RAX, or returns zero for no key/no match. The raw definition layout beyond the checked fields and its lifetime are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 83 EC 08 48 8B 41 08 48 85 C0 0F 85 ?? ?? ?? ?? 44 8B 01 45 85 C0 0F 84 ?? ?? ?? ?? 4C 8B 1D ?? ?? ?? ?? 45 33 C9 45 39 8B D4 00 00 00",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "48 83 EC 08 48 8B 41 08 48 85 C0 0F 85 ?? ?? ?? ?? 44 8B 01 45 85 C0 0F 84 ?? ?? ?? ?? 4C 8B 1D ?? ?? ?? ?? 45 33 C9 45 39 8B D4 00 00 00",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Returns [rcx+8] if nonzero, else looks up dword key [rcx] in AudioEvent::sDefinitionRegistry (+0xD0 modulus, +0xD4 count, +0xE0 0x100-byte buckets, +0xE8 row array) and returns row+8 or 0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4086,
+      "name": "AudioEvent::sDefinitionRegistry",
+      "kind": "data",
+      "description": "Module address of a qword slot. Dereference it once for the registry used by AudioEvent::ResolveDefinition. On both builds the lookup reads bucket modulus +0xD0, an availability/count dword at +0xD4, bucket storage at +0xE0 and a row-pointer array at +0xE8. One bucket spans 0x100 bytes. The registry's native class, lifetime and writer synchronization are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "8B 05 ?? ?? ?? ?? 83 B8 38 03 00 00 2E 76 16",
+          "ops": [
+            "rip 2 6"
+          ],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "48 83 EC 08 48 8B 41 08 48 85 C0 0F 85 ?? ?? ?? ?? 44 8B 01 45 85 C0 0F 84 ?? ?? ?? ?? 4C 8B 1D ?? ?? ?? ?? 45 33 C9 45 39 8B D4 00 00 00",
+          "ops": [
+            "rip 0x20 0x24"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Global qword pointer loaded via RIP-relative mov r11, [rip+disp32] at +0x1D inside 4085 (AudioEvent::ResolveDefinition), pointing to the table with modulus +0xD0, count +0xD4, 0x100-byte buckets +0xE0, and rows +0xE8.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4087,
+      "name": "Actor::SetCustomRenderPass",
+      "kind": "function",
+      "description": "Leaf function entry. RCX is an actor with a component directory at +0x68, and DL is the render-pass value byte. It stores DL != 0 at [[RCX+0x68]+0xB0]+0x3E2, then reads the component's owner at +8 and dispatches by that owner's kind byte at [[owner+0x88]+1]. It forwards DL to kind-specific helpers on supported paths. The callers ignore RAX. Coverage of actor kinds and render-thread and lifetime requirements are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B 41 68 84 D2 48 8B 88 B0 00 00 00",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "48 8B 41 68 84 D2 48 8B 88 B0 00 00 00 0F 95 C0 4C 8B 49 08",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Leaf function storing DL != 0 into [[rcx+0x68]+0xB0]+0x3E2 and dispatching on owner kind byte [[owner+0x88]+1] into kind-specific helpers (including the caller of 4089) on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4088,
+      "name": "Crafting::CollectMatchingRecipesForItem",
+      "kind": "function",
+      "description": "Function entry. RCX is the actor, RDX supplies two filter words at +8/+0xA, and R8 is a mutable vector with pointer/count/capacity at +0/+8/+0xC. It walks the actor's tool list at [[RCX+0x68]+0x168]+0x368 with count +0x370, asks ID 3830 for the recipe ordinals for each tool, and appends ordinals for matching material records. The material records are 0x20 bytes and the compared words are at +0/+0x18. AL becomes 1 when a processed tool leaves the output count nonzero and is 0 when the loop is exhausted. Caller-side lock and allocation requirements are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation. On 1.0.0.3840 the function no longer derefs [[RCX+0x68]+0x168]: the tool list is read directly at [RCX+0x388] with count [RCX+0x390], so RCX is now the inner object that held +0x368/+0x370 before; the per-tool lookup also changed (call 0x5B2680 / 0x5B1810 instead of ID 3830's old helper). Caller-side contract unverified.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 54 41 55 41 56 41 57 48 83 EC 20 4C 8B B1 88 03 00 00 49 8B F8 8B 81 90 03 00 00 48 8B F2 4D 8D 3C 86",
+          "source": "Same prologue, 5 callers (old 0x5ED870 vs new 0x5A7A20), same loop lea r15,[r14+rax*4], same TLS flag test (gs:[0x58]+0x1eb -> 0x1fb); test-sig unique on 3840, not found on 3732"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 54 41 55 41 56 41 57 48 83 EC 20 48 8B 41 68",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 54 41 55 41 56 41 57 48 83 EC 20 48 8B 41 68",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Walks actor tools at [[rcx+0x68]+0x168]+0x368 (count +0x370), collects recipes matching filter words [rdx+8]/[rdx+0xA] across 0x20-byte material records (+0/+0x18) into R8 vector, and returns AL 1/0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4089,
+      "name": "SceneObject::SetCustomRenderPassTree",
+      "kind": "function",
+      "description": "Function entry. RDX points to the first render node, R8B supplies _customRenderValue, and the byte at entry [RSP+0x28] is passed to _customRenderMaxPriority. Entry RCX is overwritten before use. The R9B spill is overwritten with R8B != 0 for _useCustomRenderPass. The routine collects the node and linked nodes from the array/count at node +0x230/+0x238 into a thread-local vector and dispatches those properties. The caller uses no return value. Native node type and thread and ownership requirements are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 08 44 88 4C 24 20 44 88 44 24 18 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 30",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "48 89 5C 24 08 44 88 4C 24 20 44 88 44 24 18 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 30",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Called by actor custom render-pass path (4087); saves R8B (_customRenderValue) and R9B spill (overwritten with R8B != 0 for _useCustomRenderPass), gathers node +0x230/+0x238 into TLS vector, and dispatches properties.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4090,
+      "name": "pa::ClientField::Slot9",
+      "kind": "function",
+      "description": "Address-only: the two research runs agree on the address and on the argument use below, not on what the function is for. Function entry, primary pa::ClientField slot 9 (+0x48). RCX is the field. It passes the dword at +0x180 to a scoped lookup, takes another scope for an actor, and returns [[[actor+0x68]+0xA8]+0x18] in RAX or zero when a scope fails. Both temporary scopes have been released by return. One native caller acquires a new lock through the returned object's +8. Its concrete class, lifetime and the domain of the field selector are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 6C 24 18 56 57 41 56 48 83 EC 70 33 FF",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "rtti .?AVClientField@pa@@",
+          "ops": [
+            "ptr 0x48",
+            "expect 48 89 5C 24 10 48 89 6C 24 18 56 57"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Primary RTTI vtable slot 9 (+0x48) of .?AVClientField@pa@@; passes [rcx+0x180] to scoped lookup, scopes actor, and returns [[[actor+0x68]+0xA8]+0x18] or 0 on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4091,
+      "name": "ClientTransformSyncActorComponent::ConsumePendingTransform",
+      "kind": "function",
+      "description": "Function entry. RCX is the client transform-sync component. It locks the owner from [RCX+8], tests the pending byte at +0x51C, and decrements a positive signed byte at +0x523 before returning. When work is ready, it copies and clears the block at +0x518..+0x54F, may unpack the current position through ID 310, and dispatches with the copied block and a position vector. Its caller consumes no return value. Completion, thread and lock-phase requirements are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 8B C4 48 89 58 10 48 89 70 18 55 57 41 56 48 8D 68 C8 48 81 EC 20 01 00 00 C5 F8 29 70 D8 C5 F8 29 78 C8",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "48 8B C4 48 89 58 10 48 89 70 18 55 57 41 56 48 8D 68 C8 48 81 EC 20 01 00 00 C5 F8 29 70 D8 C5 F8 29 78 C8",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Locks owner [rcx+8], tests [rbx+0x51C], decrements positive signed byte [rbx+0x523], copies and clears +0x518..+0x54F, and dispatches copied block with unpacked position on both builds.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4092,
+      "name": "pa::ClientTransformSyncActorComponent::ResetPendingTransform",
+      "kind": "function",
+      "description": "Function entry, primary pa::ClientTransformSyncActorComponent slot 66 (+0x210). RCX is the component. The only destination writes are 32, 16 and 8 bytes at +0x518, +0x538, and +0x548, resetting the block consumed by pa::ClientTransformSyncActorComponent::ConsumePendingTransform. The initialization includes 0xFF at +0x523 and zero at +0x51C. The return register is incidental to initializing the block. Call timing and external state changes are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "40 55 48 8B EC 48 83 EC 40 C5 FB 10 05",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "rtti .?AVClientTransformSyncActorComponent@pa@@",
+          "ops": [
+            "ptr 0x210",
+            "expect 40 55 48 8B EC 48 83 EC 40"
+          ],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Primary RTTI vtable slot 66 (+0x210) of .?AVClientTransformSyncActorComponent@pa@@; writes 32/16/8 bytes at +0x518, +0x538, and +0x548, initializing +0x523 to 0xFF and +0x51C to 0.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4093,
+      "name": "CharacterCustomization::UpsertKeyedRecord",
+      "kind": "function",
+      "description": "Function entry. RCX owns a vector at +0x2A0, whose entries are 0x10 bytes with a dword key at +0 and a customization pointer at +8. RDX points to the source record with its key at +0 and the data passed to ID 3371 at +4. It assigns the matching record or allocates and constructs a customization through ID 3370 before adding it. The RTTI-identified batch caller advances input records by 0x114 and consumes no return value. The full input field map, calling thread and lifetime guarantees are unconfirmed. Checked by offline disassembly on 1.0.0.3576 and 1.0.0.3663 by two independent research runs that agree on the address; where their readings differed, this text keeps the more cautious one. No in-game validation. Same function; recompiled on 1.0.0.3840 with different registers or addresses.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5c 24 10 48 89 74 24 18 57 41 56 41 57 48 83 ec 40 4c 8b fa c7 44 24 20 00 00 00 00 4c 8d b1 c0 02 00 00 41 8b 4e 08 33 c0 85 c9 74 ?? 4d 8b 0e 44 8b 12 66 66 66 0f 1f 84 00 00 00 00 00 44 8b c0 4d 03 c0 47 39 14 c1 74 ?? ff c0 3b c1 72 ?? e8 ?? ?? ?? ??",
+          "source": "CDAL, from the game's code alone on 1.0.0.3840 (function body matched to 1.0.0.3732 by diff-query; checked with test-sig)"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 57 41 56 41 57 48 83 EC 40 4C 8B FA",
+          "ops": [],
+          "source": "cdal pack sign on 1.0.0.3663, from the Codex static review of Nexus mods' gaps (two independent runs); checked on 1.0.0.3576"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 57 41 56 41 57 48 83 EC 40 4C 8B FA",
+          "ops": [],
+          "source": "CDAL, written from the game's code alone (blind run, 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 2, "how": "Blind run from the name, kind and contract alone (Gemini, on the 1.0.0.3663 and 1.0.0.3732 game images): Called by .?AVTrocTrSyncLivingTogetherCharacterCustomizationListAck@pa@@ Handle in 0x114-byte stride loop; searches 0x10-byte entries in [rcx+0x2A0] by dword key [rdx] and updates/allocates customization record.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 5688,
+      "name": "CharacterCustomization::UpsertAndApplyToActor",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Stores a character customization record the server acknowledged and applies it to the live actor (its only caller is pa::TrocTrLivingTogetherCharacterCustomizationAck::Slot2, 4916). RCX is the customization record manager ([RCX+8] holds the lock owner), RDX an int* result (0 on success, else a game error code; also returned in RAX), R8W the u16 record key and R9 the new record (payload from +4). Under ReferencedLockScope::AcquireMode0 (1173) it finds the stored record (error if none), keeps that record's u32 actor key at +4 and stores the new one with CharacterCustomization::UpsertKeyedRecord (4093). For a non-zero actor key it finds the actor through ClientActorManager::FindActorScope (304) on WorldSystem (1)+0x30 (error if absent), builds a CharacterCustomizationData (3370) from R9+4 (3371) and calls virtual +0x280 of the component at [[actor+0x68]+0x20] with it; the first non-zero error goes to *RDX. Not established: the class of RCX (the name follows the IDs around it), the two error globals, and what slot +0x280 does inside. Values on 1.0.0.3576, 1.0.0.3663, 1.0.0.3732. Two independent research runs agreed on the address and contract; no in-game validation.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663, 1.0.0.3732",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 55 57 41 54 41 56 41 57 48 8D 6C 24 C9 48 81 EC 90 00 00 00 4D 8B F1 41 0F B7 D8 48 8B FA 48 8B F1 48 8B 41 08 48 8D 50 08 45 33 E4 48 85 C0 49 0F 44 D4 41 B0 01",
+          "source": "written from the game's code by two independent research runs (Claude) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 74 24 18 55 57 41 54 41 56 41 57 48 8D 6C 24 C9 48 81 EC 90 00 00 00 4D 8B F1 41",
+          "source": "written from the game's code by two independent research runs (Claude) on 1.0.0.3732; checked on the 1.0.0.3576, 1.0.0.3663 and 1.0.0.3732 dumps"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "The prologue with a 0x90-byte frame that moves R9 to R14 and R8W (the u16 record key) to EBX; its only caller is pa::TrocTrLivingTogetherCharacterCustomizationAck::Slot2 (4916).", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

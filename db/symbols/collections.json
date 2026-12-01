@@ -1,0 +1,228 @@
+{
+  "symbols": [
+    {
+      "id": 4047,
+      "name": "ClientSelfJournalActorComponent::ApplyJournalDataList",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the client journal component; DL and R8B are native mode bytes; R9 points to {record_pointer, u32 count}. Acquires the owner’s referenced lock scope. For R8B=1 and DL=1 or 4 it first clears existing views. Processes records with category byte +0x38: categories 0/1 append to component vector +0x18, category 2 to vector +0x28; other categories are skipped. Also maintains derived date/key aggregates. No useful scalar return established. Not established: mode enum names, complete record schema, aggregate interpretation, thread and reentrancy. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "4C 8D 4D ?? 44 0F B6 45 ?? 0F B6 55 ?? E8 ?? ?? ?? ?? 48 8B 75 ?? 33 FF 41 89 3F",
+          "ops": [
+            "add 0xD",
+            "expect E8",
+            "rip 1 5"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "48 89 5C 24 10 48 89 4C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 60 FF FF FF 48 81 EC A0 01 00 00 49 8B F1 41 0F B6 D8 0F B6 FA",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called by TrocTrJournalDataListAck::Execute with (component, DL mode, R8B mode, R9 list); R8B==1 and DL 1/4 clears; loops 64-byte records with category byte +0x38, appending to +0x18/+0x28 vectors.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4048,
+      "name": "MiniGameRecordState::ApplyGreaterRecord",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the native record-state owner; RDX points to {u32 key at +0, float value at +4}. Looks up the key in the dictionary rooted at owner +0x88. Inserts a missing entry and returns AL=1. For an existing entry, writes only when the incoming float is greater, returning AL=1 for the write and 0 otherwise. Stored nodes contain key at +4 and float at +8. Not established: owner’s RTTI class name, key semantics, safe standalone locking and persistence. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "40 53 56 57 48 83 EC ?? 83 B9 8C 00 00 00 00 4C 8B D2 48 8B F1 75 ?? 4C 8D 4A 04 EB ??",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "40 53 56 57 48 83 EC 50 83 B9 8C 00 00 00 00",
+          "ops": [],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Called per 8-byte pair in TrocTrMiniGameRecordListAck::Execute; hash lookup in dictionary at +0x88, inserts a missing key (AL=1), vcomiss writes only if greater.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4049,
+      "name": "PlatformAchievementInfo::ReadDefinition",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is a native binary reader; RDX is the destination achievement definition. Reads string handle +0, u32 key +8, blocked byte +0xC, type byte +0xD, quest-group index +0xE, mission reference +0x10, quest key +0x14, two eight-element string-handle arrays at +0x18 and +0x58, and a link list at +0x98. AL indicates decoding success; failure can leave partial output. Not established: full destination construction/destruction contract, reference ownership, type enum and thread. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "8B 84 24 ?? ?? ?? ?? 89 45 ?? 8B FB 66 0F 1F 84 00 00 00 00 00 8B C7 48 8D 55 ?? 48 8D 14 C2",
+          "ops": [
+            "add -0x14B",
+            "expect 48 8B C4"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str PlatformAchievementInfo의 _key를 읽어들이는데 실패했다.",
+          "ops": [
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21); moved to func_start by cdal migrate-signatures, checked on 3 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Only function loading the 'PlatformAchievementInfo ... _key/_stringKey/_type/_isBlocked/_questGroupkey/_missionInfo/_questkey/_platformAchievementIds' read-failure strings; fills dest at +0xC,+0xD,+0xE,+0x10,+0x14,+0x18,+0x58,+0x98.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4050,
+      "name": "PlatformAchievementManager_Steam::SubmitAchievement",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the Steam achievement manager. R8 points to a native string handle naming the achievement; R9D is forwarded as the stat value on the statistic route. The fifth argument, signed dword at entry RSP+0x28, selects that route when positive; otherwise it calls the achievement-setting interface slot. RDX is passed to RefCountedHandle::Release on exit, and the R8 handle is also cleaned up. Returns AL for native attempt handling, not confirmed platform completion. Not established: rDX object type and ownership protocol, fifth argument’s enum meaning, asynchronous completion and safe calling thread. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPlatformAchievementManager_Steam@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 44 89 4C 24 20 4C 89 44 24 18 48 89 54 24 10 55 53 56 57"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVPlatformAchievementManager_Steam@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 44 89 4C 24 20 4C 89 44 24 18 48 89"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 2 of PlatformAchievementManager_Steam: stack arg at entry+0x28 tested >0 for the stat route, else interface slot +0x30; R9D forwarded; releases RDX and the R8 handle on exit.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4051,
+      "name": "ServerJournalActorComponent::PushJournal",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "RCX is the server journal component; RDX is u32 result storage; R8 points to a journal record containing seven qwords at +0..+0x30 and a category byte at +0x38. Constructs and executes the native push operation. On its accepted path, copies the record into a one-entry list and invokes the native journal acknowledgement sender. Returns the result pointer in RAX. Not established: individual qword meanings, persistence atomicity, safe calling context and exactly-once delivery. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "48 89 5C 24 ?? 48 89 74 24 ?? 55 57 41 54 41 56 41 57 48 8B EC 48 83 EC ?? 49 8B F0 48 8B FA",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "str pa::ServerJournalActorComponent::pushJournal",
+          "ops": [
+            "func_start"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21); moved to func_start by cdal migrate-signatures, checked on 3 builds"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Loads the profiling string 'pa::ServerJournalActorComponent::pushJournal' and copies the record qwords and category byte +0x38 into a message.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4052,
+      "name": "TrocTrJournalDataListAck::Execute",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Slot-2 journal-list acknowledgement handler. RCX=native dispatch context, whose byte +0x21 can suppress processing; RDX=writable native error-result storage; R8=message wrapper, with payload pointer +0x18 and length +0x10. Returns the result-storage pointer in RAX. Decodes control bytes, actor key and journal records, then conditionally applies them to the resolved actor’s journal component. Not established: dispatch thread, complete control-byte meanings and whether any particular journal update was applied or persisted. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrJournalDataListAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 4C 89 44 24 18 55 56 57 41 54 41 55 41 56"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrJournalDataListAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 4C 89 44 24 18 55 56"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 2 of .?AVTrocTrJournalDataListAck@pa@@; decodes records and calls ApplyJournalDataList on the component at +0x148 of the actor's table.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4053,
+      "name": "TrocTrMiniGameRecordListAck::Execute",
+      "kind": "function",
+      "found_by": "cdal",
+      "description": "Slot-2 minigame-record acknowledgement handler. RCX=native dispatch context; RDX=writable error-result storage; R8=message wrapper. Validates framing, decodes a control byte and actor key followed by eight-byte record pairs, resolves the actor, then invokes the native maximum-record updater for its component at component-table+0x168. Returns RDX’s result-storage pointer in RAX. Not established: dispatch thread, record-key taxonomy, control-byte meaning and persistence or application confirmation from the handler result. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVTrocTrMiniGameRecordListAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 8D AC"
+          ],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        },
+        {
+          "pattern": "rtti .?AVTrocTrMiniGameRecordListAck@pa@@",
+          "ops": [
+            "ptr 0x10",
+            "expect 48 89 5C 24 08 55 56 57"
+          ],
+          "source": "CDAL, from the game's code alone on 1.0.0.3663 and 1.0.0.3732 (game-code proof 2026-11-21)"
+        }
+      ],
+      "game_code": {"signature": 1, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): Slot 2 of .?AVTrocTrMiniGameRecordListAck@pa@@; reads component table +0x168 and loops pairs calling the greater-record updater.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4054,
+      "name": "pa::ClientSelfJournalActorComponent::vftable",
+      "kind": "vtable",
+      "found_by": "cdal",
+      "description": "Primary, offset-zero vtable of the client self-journal component, containing 40 executable slots on both builds. It identifies a component object, not a singleton or journal-entry array. RTTI names CommonJournalActorComponent as its direct base. Not established: object acquisition, ownership, lifetime and synchronization. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVClientSelfJournalActorComponent@pa@@",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RTTI vtable of .?AVClientSelfJournalActorComponent@pa@@.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4055,
+      "name": "pa::PlatformAchievementInfoManager::vftable",
+      "kind": "vtable",
+      "found_by": "cdal",
+      "description": "Primary vtable of the achievement definition manager. RTTI identifies its direct StaticInfoManager2 specialization with PlatformAchievementKey, PlatformAchievementInfo and unsigned-int index type. 14 slots on 3663; 15 on 3576. Slots 0–8 retain their positions; later slot numbers must not be assumed interchangeable. Not established: complete virtual ABI, manager lifetime and row-access synchronization. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVPlatformAchievementInfoManager@pa@@",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RTTI vtable of .?AVPlatformAchievementInfoManager@pa@@.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    },
+    {
+      "id": 4056,
+      "name": "pa::ServerJournalActorComponent::vftable",
+      "kind": "vtable",
+      "found_by": "cdal",
+      "description": "Primary, offset-zero vtable of the server journal component, with 40 executable slots on both builds. CommonJournalActorComponent is its direct base. Slot 9 is the native journal-loading operation. Not established: safe object acquisition, owner equivalence to the controlled actor, lifetime and thread. Read on 1.0.0.3576 and 1.0.0.3663. Found from the game's code alone; two independent research runs gave the same address and contract, and the signature resolves to these values on both builds.",
+      "seen_in": "1.0.0.3576, 1.0.0.3663",
+      "signatures": [
+        {
+          "pattern": "rtti .?AVServerJournalActorComponent@pa@@",
+          "ops": [],
+          "source": "Found from the game's code alone (strings, RTTI, vtables and disassembly); two independent research runs agreed; checked by resolving on 1.0.0.3576 and 1.0.0.3663"
+        }
+      ],
+      "game_code": {"signature": 0, "how": "Blind run from the name, kind and contract alone (REA on 1.0.0.3732, the game code on 1.0.0.3663): RTTI vtable of .?AVServerJournalActorComponent@pa@@.", "checked_builds": ["1.0.0.3663", "1.0.0.3732"], "agreed_runs": 2}
+    }
+  ]
+}

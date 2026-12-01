@@ -1,0 +1,8 @@
+{
+  "name": "World Controller",
+  "version": "1.0.0",
+  "lua_api": 4,
+  "native": false,
+  "changes": true,
+  "uses": ["ui", "snapshots", "positions", "world", "server_commands", "bus"]
+}

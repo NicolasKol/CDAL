@@ -32,3 +32,4 @@ jobs:
           PYTHONPATH: python
           # Passed through the environment, never pasted into the command: the description is anyone's text.
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}

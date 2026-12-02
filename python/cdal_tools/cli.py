@@ -869,7 +869,8 @@ def cmd_inspect(args) -> int:
 
 def cmd_docs_check(args) -> int:
     body = args.body if args.body is not None else os.environ.get("PR_BODY", "")
-    return docs_check.run(args.base, args.head, body)
+    author = args.author if args.author is not None else os.environ.get("PR_AUTHOR", "")
+    return docs_check.run(args.base, args.head, body, author)
 
 
 def cmd_fixture(args) -> int:
@@ -2200,6 +2201,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--base", default="origin/main", help="the branch or commit the pull request goes into")
     p.add_argument("--head", default="HEAD", help="the pull request's last commit")
     p.add_argument("--body", help="the pull request's description (default: the PR_BODY environment variable)")
+    p.add_argument("--author", help="the pull request's author login (default: the PR_AUTHOR environment variable)")
     p.set_defaults(fn=cmd_docs_check)
 
     p = sub.add_parser("fixture", help="write the synthetic test image and databases")

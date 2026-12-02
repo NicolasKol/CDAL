@@ -29,12 +29,26 @@ def test_classify():
     assert docs_check.classify("include/cdal/ids.hpp") == "generated"
     assert docs_check.classify("db/builds/1.0.0.2976.json") == "exempt"
     assert docs_check.classify("python/tests/test_tools.py") == "exempt"
+    assert docs_check.classify("Cargo.lock") == "exempt"
+    assert docs_check.classify("command-center/Cargo.lock") == "exempt"
+    assert docs_check.classify("studio/app/package-lock.json") == "exempt"
+    assert docs_check.classify("command-center/app/package-lock.json") == "exempt"
 
 
 def test_data_and_guide_only_changes_pass():
     # A patch-day pull request: a new build and the regenerated catalog.
     assert not docs_check.check(["db/builds/1.0.0.3000.json", "docs/reference/ids.md", "docs/reference/ids.json"], False).errors
     assert not docs_check.check(["docs/guides/PACKS.md"], False).errors
+
+
+def test_lockfiles_and_dependabot_pass():
+    assert not docs_check.check(["Cargo.lock"], False).errors
+    assert not docs_check.check(["command-center/Cargo.lock"], False).errors
+    assert not docs_check.check(["studio/app/package-lock.json"], False).errors
+    r = docs_check.check(["Cargo.toml", "Cargo.lock"], False, author="dependabot[bot]")
+    assert not r.errors
+    assert any("dependabot[bot]" in n for n in r.notes)
+    assert len(docs_check.check(["Cargo.toml", "Cargo.lock"], False, author="someone").errors) == 2
 
 
 def test_code_needs_changelog_and_its_guide():

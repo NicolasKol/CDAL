@@ -12,9 +12,10 @@ Three rules. The first two are checked on the files a pull request changes:
    keep dated testing notes in `CDAL-dev`'s `bsx/STATUS.md`, `CHANGELOG.md`, or `docs/pitfalls/README.md`.
    This rule reads every tracked guide, not only the changed ones (`stale_claims`).
 
-Data (`db/`), tests and generated files don't count as code: patch-day and ID request pull requests
-pass without guide changes. A pull request that really needs no change says so in its description,
-with a reason, on a line of its own: `No changelog needed: <reason>` for rule 1,
+Data (`db/`), tests, lockfiles (`Cargo.lock`, `package-lock.json`) and generated files don't count as code:
+patch-day, ID request and lockfile-only pull requests pass without guide changes. Pull requests opened by
+`dependabot[bot]` skip rules 1 and 2 (rule 3 still runs). A pull request that really needs no change says
+so in its description, with a reason, on a line of its own: `No changelog needed: <reason>` for rule 1,
 `No guide change needed: <reason>` for rule 2.
 """
 
@@ -37,7 +38,8 @@ GUIDES = ["README.md", "CONTRIBUTING.md", "AGENTS.md", "CLAUDE.md", "llms.txt", 
           ".github/pull_request_template.md"]
 # Changes to these don't change what anyone does with CDAL, so they need no guide change.
 EXEMPT = ["db/*", "tests/*", "python/tests/*", "python/cdal_tools/fixture.py", "bsx/tests/*",
-          "docs/brand/*", ".gitignore"]
+          "docs/brand/*", ".gitignore", "Cargo.lock", "*/Cargo.lock", "package-lock.json", "*/package-lock.json"]
+BOT_AUTHORS = {"dependabot[bot]"}
 
 # Area -> the guides that describe it. Any one of them, or the README, satisfies rule 2.
 AREAS: list[tuple[list[str], list[str]]] = [
@@ -68,7 +70,7 @@ AREAS: list[tuple[list[str], list[str]]] = [
                                    "docs/guides/PACKS.md", "docs/guides/QUICKSTART.md", "docs/reference/FORMAT.md"]),
     (["examples/*"], ["docs/guides/MOD_AUTHORS.md", "docs/guides/QUICKSTART.md", "docs/agents/PORTING.md"]),
     (["bsx/*"], ["bsx/README.md", "ROADMAP.md"]),
-    (["studio/*", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml"], ["docs/guides/STUDIO.md"]),
+    (["studio/*", "Cargo.toml", "rust-toolchain.toml"], ["docs/guides/STUDIO.md"]),
     (["command-center/*"], ["command-center/README.md"]),
     (["python/cdal_tools/i18n.py", "python/cdal_tools/site_locales/*", "studio/locales/*"],
      ["docs/maintainers/TRANSLATING.md"]),
@@ -107,7 +109,7 @@ class Result:
     notes: list[str] = field(default_factory=list)
 
 
-def check(files: list[str], changelog_unreleased: bool, body: str = "") -> Result:
+def check(files: list[str], changelog_unreleased: bool, body: str = "", author: str = "") -> Result:
     """Checks one pull request: the files it changes, whether it adds to CHANGELOG's Unreleased
     section, and its description (for the explicit "no change needed" lines)."""
     r = Result()
@@ -115,6 +117,9 @@ def check(files: list[str], changelog_unreleased: bool, body: str = "") -> Resul
     guides = {f for f in files if classify(f) == "guide" and f != "CHANGELOG.md"}
     if not code:
         r.notes.append("No code changed (only guides, data, tests or generated files): nothing to check.")
+        return r
+    if author.strip().lower() in BOT_AUTHORS:
+        r.notes.append(f"Automated dependency pull request ({author.strip()}): changelog and guide checks skipped.")
         return r
 
     skip = NO_CHANGELOG.search(body or "")
@@ -228,9 +233,9 @@ def changelog_has_unreleased_entry(base: str, head: str) -> bool:
     return any(n in section for n in added_lines(diff))
 
 
-def run(base: str, head: str, body: str) -> int:
+def run(base: str, head: str, body: str, author: str = "") -> int:
     files = changed_files(base, head)
-    r = check(files, changelog_has_unreleased_entry(base, head), body)
+    r = check(files, changelog_has_unreleased_entry(base, head), body, author)
     claims = stale_claims()
     for c in claims:
         r.errors.append(f"{c} names a game build as the current one, which goes stale at the next game patch. "

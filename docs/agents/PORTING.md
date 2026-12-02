@@ -231,6 +231,8 @@ if (!g_apply.install(ids::StatusComponent::ApplyStatDelta, &Hooked, {"Half Damag
 - To skip the game's function, return without calling `original()`. That also skips every mod after yours in the chain; only do it if the old code did.
 - SafetyHook inline: `g_hook.call<R>(args...)` or `g_hook.original<Fn>()(args...)` becomes `g_apply.original()(args...)`.
 - Detours: `DetourTransactionBegin/Attach/Commit` becomes the one `install()` call; the "real" pointer becomes `original()`.
+- **Multi-hook rollback:** When one feature installs multiple hooks and a later `install()` fails, call `.reset()` on the hooks already installed for that feature and mark it off with `feature.off(err)`.
+- **Gradual migration and prologue checks:** `install_at(target, ...)` joins the same shared chain as `install(id, ...)` when moving hooks over one by one (final ports still remove private scanners in step 7). Use `cdal::hooks::read_original(target, n, &changed, &err)` (CDAL 0.6) to inspect original bytes at a target another CDAL mod may have hooked.
 
 ## Recipe 2. Mid-function hook (SafetyHook mid, or a hand-written jump stub)
 

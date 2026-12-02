@@ -11,6 +11,10 @@ Library and tool versions follow the `vX.Y.Z` release tags. Database updates for
   - Updated [PORTING.md](docs/agents/PORTING.md), [API.md](docs/agents/API.md), and [STUDIO.md](docs/guides/STUDIO.md) (and all 6 translated `STUDIO.md` guides) for empty-list `cdal_require`, immediate `cdal_hook_function` enabling, and `cdal-studio enroll`.
 - **Database Validation (`python/cdal_tools/sourcedb.py`):**
   - Relaxed `game_code.tools` validation from ID `5712` (`TOOLS_REQUIRED_FROM`) on so `cdal_tools validate` accepts any non-empty list of tools (such as IDA, Ghidra, x64dbg, or `cdal disasm`) instead of requiring `"rea"`, unblocking external contributors while keeping `"rea"` for maintainer AI research batches.
+- **Tooling & Contributor Docs (`python/cdal_tools/`, `CONTRIBUTING.md`, `docs/agents/ID_FINDING.md`):**
+  - Included `bsx/lua/ids.lua` in `cdal_tools gen` and `cdal_tools validate --check-generated` (`headergen.lua_editor_ids`) whenever `bsx/lua/` is present alongside `db/`, so contributors do not have to run `bsx/lua/generate_ids.py` separately to satisfy `test_lua_ids.py`.
+  - Documented external-contributor `found_by: "cdal"` / `source` conventions (avoiding PF-047 mod-name conflicts) and maintainer-side `tools/id-check.ps1` in [ID_FINDING.md](docs/agents/ID_FINDING.md), [CONTRIBUTING.md](CONTRIBUTING.md), [MAINTAINING.md](docs/maintainers/MAINTAINING.md), and [MAINTAINER_NOTES.md](docs/agents/MAINTAINER_NOTES.md).
+  - Documented gradual MinHook migration (`install_at`, `read_original`, and multi-hook rollback) in [MOD_AUTHORS.md](docs/guides/MOD_AUTHORS.md#migrating-gradually-from-minhook) and [PORTING.md](docs/agents/PORTING.md#recipe-1-minhook-or-safetyhook-inline-or-detours-function-hook).
 
 ## 0.8.0
 

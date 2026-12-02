@@ -71,7 +71,11 @@ def cmd_validate(args) -> int:
 
 def _generated(db: sourcedb.SourceDB, args) -> dict[Path, str]:
     inc = Path(args.include)
-    return {inc / "ids.hpp": headergen.cpp_header(db), inc / "ids.h": headergen.c_header(db), **catalog.generated(db)}
+    out = {inc / "ids.hpp": headergen.cpp_header(db), inc / "ids.h": headergen.c_header(db), **catalog.generated(db)}
+    lua_dir = Path(db.root).resolve().parent / "bsx" / "lua"
+    if lua_dir.is_dir():
+        out[lua_dir / "ids.lua"] = headergen.lua_editor_ids(db)
+    return out
 
 
 def cmd_gen(args) -> int:

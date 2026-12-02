@@ -42,3 +42,11 @@ def test_cpp_header_has_one_line_comments():
     assert stray == []
     catalog = json.loads((ROOT / "docs/reference/ids.json").read_text(encoding="utf-8"))
     assert [e["name"] for e in catalog["ids"] if "\n" in (e.get("description") or "")] == []
+
+
+def test_headergen_lua_editor_ids_matches_generate_ids():
+    from cdal_tools import headergen, sourcedb
+
+    catalog = json.loads((ROOT / "docs/reference/ids.json").read_text(encoding="utf-8"))
+    db = sourcedb.load(ROOT / "db")
+    assert headergen.lua_editor_ids(db) == generator.generate(catalog)

@@ -118,6 +118,7 @@ It is for everyone who handles a report or a patch: the maintainer, AI agents wo
 | [PF-088](#pf-088-clear-skies-under-rainsnow-weather-overrides-and-rockprop-clipping-in-resume-anywhere) | Clear skies under rain/snow weather overrides and rock/prop clipping in Resume Anywhere | contract | fixed |
 | [PF-089](#pf-089-weathercompose-overwrote-atmosphereconst2-cloud-overrides-and-dps-meter-hid-hostile-soldiers) | Weather::Compose overwrote AtmosphereConst2 cloud overrides and DPS Meter hid hostile soldiers | contract | fixed |
 | [PF-090](#pf-090-port-scanner-false-positives-and-empty-known-limits-blocked-clean-studio-ports) | Port scanner false positives and empty Known limits blocked clean Studio ports | tool | fixed |
+| [PF-091](#pf-091-ghidra-imports-ignored-the-heap-setting-and-were-killed-by-a-small-wsl-limit) | Ghidra imports ignored the heap setting and were killed by a small WSL limit | tool | fixed |
 
 Kinds: **layout** (struct offsets, row sizes, slots), **value** (an ID got the wrong address), **contract** (registers, arguments or meaning), **hook** (the hook manager), **tool** (CDAL's own tools), **process** (how we work), **other mod** (a clash with, or a bug in, another mod or loader).
 
@@ -1320,3 +1321,16 @@ Kinds: **layout** (struct offsets, row sizes, slots), **value** (an ID got the w
 - **Fix or workaround:** Expanded `SYSTEM_DLLS` (and handled `TEXT()`/`_T()` `LoadLibrary` calls), ignored quoted non-executable asset `RCDATA` lines and `RT_*` / distant / multi-line asset-only `FindResource` + write pairs, and rejected generic x64 prologue-only partial overlaps identically in `studio/core/src/scan.rs` and `python/cdal_tools/port_scan.py`; stopped `best_id()` from auto-picking ambiguous multi-address partial overlaps in `studio/core/src/plan.rs`; routed `## I could not do` into non-blocking `Report::notes` and recognized MinGW `libcdal*.a` in `studio/core/src/check.rs`, gated the Ship/Enroll mod-page box on actual disabled-feature lines in `studio/app/src/lib/WhatsLeft.svelte`, handled NTFS reparse-point files/dirs and surfaced copy skips cleanly in `studio/core/src/workcopy.rs` and `PortNext.svelte`, cleaned folder-derived mod names in `studio/app/src/lib/store.svelte.ts`, and clarified `PORTING.md`, `API.md`, and `STUDIO.md`.
 - **Check that catches it now:** Unit tests in `studio/core/src/scan.rs`, `studio/core/src/plan.rs`, `studio/core/src/check.rs`, `studio/core/src/workcopy.rs`, `python/tests/test_tools.py`, and `python/tests/test_studio_parity.py`.
 - **Lessons:** Never treat generic compiler prologues or non-executable `.rc` `RCDATA` assets as unique code/binary identities, and keep informational handover notes separate from blocking disabled-feature items that gate enrollment.
+
+### PF-091: Ghidra imports ignored the heap setting and were killed by a small WSL limit
+
+- **Status:** fixed
+- **Kind:** tool
+- **Reported:** 2026-12-02, when the maintainer laptop had no Ghidra project for `1.0.0.3840` or `1.0.0.3850` before an ID request batch.
+- **Builds:** none (the Ghidra tools)
+- **IDs:** none
+- **What broke:** Both imports on 2026-11-27 ended after 82 seconds with exit code 137 (the Java process was killed), and `setup-ghidra.ps1 -Check` showed the projects as not finished. Earlier imports had run on 2 GB of Java heap although the script asked for 14 GB.
+- **Root cause:** `tools/ghidra/cdal-ghidra.sh` passed the heap as `MAXMEM=`, which Ghidra 12.1.4's `analyzeHeadless` ignores (it reads `GHIDRA_HEADLESS_MAXMEM` or `GHIDRA_MAXMEM` and defaults to 2 GB). Separately, the laptop's `%USERPROFILE%\.wslconfig` limited WSL to `memory=2GB`, so the analysis ran out of memory, and `CDAL_GHIDRA_*` variables set in PowerShell never reached WSL.
+- **Fix or workaround:** The script now passes `GHIDRA_HEADLESS_MAXMEM` for imports, queries and Version Tracking, and `ghidra-common.ps1` forwards the `CDAL_GHIDRA_*` tuning variables through `WSLENV`. On the laptop WSL was raised to `memory=16GB` and `1.0.0.3840` re-imported with `CDAL_GHIDRA_MAXMEM=12G`.
+- **Check that catches it now:** `setup-ghidra.ps1 -Check` shows a project as not finished, and `~/rea-logs/import-<build>.time` records `rc=137`; `ps` inside WSL shows the `-Xmx` value Ghidra actually got.
+- **Lessons:** Check that a memory setting reaches the program (the `-Xmx` on the running Java process), and size WSL's `memory=` for the heap plus about 4 GB for the native decompiler before a multi-hour import.

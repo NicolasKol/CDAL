@@ -252,7 +252,7 @@ It exits 0 when the check finished (with or without a dump) and 1 when it couldn
 
 ### Ghidra in the background
 
-When the PC has Ghidra and REA set up in WSL ([GHIDRA.md](GHIDRA.md)), patch day also starts Ghidra's analysis of the new build in a hidden process, right after it keeps the copy of the exe in `dumps\`. It takes several hours and patch day doesn't wait for it. When it is done, Version Tracking from the previous build compares where Ghidra puts each function and code ID with the values the pull request stores, and writes `%LOCALAPPDATA%\CDAL\ghidrat-<previous>-<new>.md`. It changes no value: look at its disagreements before the next research batch. On a PC without WSL or Ghidra (a spare PC set up with `setup-patch-pc.ps1`) both are skipped, and `-NoGhidra` skips them on purpose.
+When the PC has Ghidra and REA set up in WSL ([GHIDRA.md](GHIDRA.md)), patch day also starts Ghidra's fast import of the new build in a hidden process, right after it keeps the copy of the exe in `dumps\`. When a fast project lacks deeper indirect references or parameter details, upgrade that build later with `.\tools\ghidra\import-build.ps1 -Image dumps\<new>.exe -Full` ([GHIDRA.md](GHIDRA.md#2-import-a-game-build)). Patch day doesn't wait for the import. When it is done, Version Tracking from the previous build compares where Ghidra puts each function and code ID with the values the pull request stores, and writes `%LOCALAPPDATA%\CDAL\ghidra\vt-<previous>-<new>.md`. It changes no value: look at its disagreements before the next research batch. On a PC without WSL or Ghidra (a spare PC set up with `setup-patch-pc.ps1`) both are skipped, and `-NoGhidra` skips them on purpose.
 
 ### Rehearsing before a patch
 

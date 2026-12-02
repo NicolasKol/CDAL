@@ -10,6 +10,7 @@ Mods built on CDAL whose authors listed the IDs each feature needs, and whether 
 | Mod | Author | Features | `1.0.0.2976` | `1.0.0.3392` | `1.0.0.3424` | `1.0.0.3446` | `1.0.0.3460` | `1.0.0.3462` | `1.0.0.3479` | `1.0.0.3527` | `1.0.0.3576` | `1.0.0.3663` | `1.0.0.3732` | `1.0.0.3840` | `1.0.0.3850` | In game |
 |---|---|---:|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | [Crimson FastLoad](https://www.nexusmods.com/crimsondesert/mods/3768) | Ratrider | 2 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | [world, 1.0.0.2976, 2026-10-28](compat/3768-Crimson-FastLoad.md) |
+| [KC - Start Menu Changer](https://www.nexusmods.com/crimsondesert/mods/4606) | Naesia | 4 | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ | – |
 
 ## IDs an enrollment doesn't list
 
@@ -24,5 +25,38 @@ Where each mod's game addresses come from. CDAL IDs are updated by CDAL after ev
 | Mod | CDAL IDs | Site pack | With a pattern | Without | Kept after an update |
 |---|---:|---:|---:|---:|---:|
 | [Crimson FastLoad](https://www.nexusmods.com/crimsondesert/mods/3768) | 32 | – | – | – | 100% |
+| [KC - Start Menu Changer](https://www.nexusmods.com/crimsondesert/mods/4606) | 10 | – | – | – | 100% |
 
 A `?` means the author hasn't given the pack's numbers yet: `cdal enroll --pack <pack folder>` adds them ([ENROLL.md](../guides/ENROLL.md)).
+
+## Off on `1.0.0.2976`
+
+- ⚠️ **KC - Start Menu Changer**: Game title video hidden behind Settings (no value for `UIClassList::Add`, `UIClassList::Remove`, `UIClassList::Sort`, `UIElement::RefreshClassStyle`)
+
+## Off on `1.0.0.3392`
+
+- ⚠️ **KC - Start Menu Changer**: Game title video hidden behind Settings (no value for `UIClassList::Add`, `UIClassList::Remove`, `UIClassList::Sort`, `UIElement::RefreshClassStyle`)
+
+## Off on `1.0.0.3424`
+
+- ⚠️ **KC - Start Menu Changer**: Game title video hidden behind Settings (no value for `UIClassList::Add`, `UIClassList::Remove`, `UIClassList::Sort`, `UIElement::RefreshClassStyle`)
+
+## Off on `1.0.0.3446`
+
+- ⚠️ **KC - Start Menu Changer**: Game title video hidden behind Settings (no value for `UIClassList::Add`, `UIClassList::Remove`, `UIClassList::Sort`, `UIElement::RefreshClassStyle`)
+
+## Off on `1.0.0.3460`
+
+- ⚠️ **KC - Start Menu Changer**: Game title video hidden behind Settings (no value for `UIClassList::Add`, `UIClassList::Remove`, `UIClassList::Sort`, `UIElement::RefreshClassStyle`)
+
+## Off on `1.0.0.3462`
+
+- ⚠️ **KC - Start Menu Changer**: Game title video hidden behind Settings (no value for `UIClassList::Add`, `UIClassList::Remove`, `UIClassList::Sort`, `UIElement::RefreshClassStyle`)
+
+## Off on `1.0.0.3479`
+
+- ⚠️ **KC - Start Menu Changer**: Game title video hidden behind Settings (no value for `UIClassList::Remove`)
+
+## Off on `1.0.0.3527`
+
+- ⚠️ **KC - Start Menu Changer**: Game title video hidden behind Settings (no value for `UIClassList::Remove`)

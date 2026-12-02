@@ -393,6 +393,175 @@
     "Inventory::GetHolder",
     "Inventory::GetItem"
    ]
+  },
+  {
+   "key": "kc-start-menu-changer",
+   "name": "KC - Start Menu Changer",
+   "author": "Naesia",
+   "nexus": "https://www.nexusmods.com/crimsondesert/mods/4606",
+   "discord": "1404381476329492521",
+   "features": [
+    {
+     "name": "Game title video hidden behind Settings",
+     "ids": [
+      "UIClassList::Add",
+      "UIClassList::Remove",
+      "UIClassList::Sort",
+      "UIElement::RefreshClassStyle",
+      "pa::IndexedStringA::Intern"
+     ]
+    },
+    {
+     "name": "Title menu, buttons and DLC logo",
+     "ids": [
+      "pa::IndexedStringA::Intern"
+     ]
+    },
+    {
+     "name": "Region, place and quest",
+     "ids": [
+      "pa::uiCommonScript::UIGamePlayControlRootMiniMap::vftable",
+      "pa::IndexedStringA::Intern"
+     ]
+    },
+    {
+     "name": "Game windows and loading watch",
+     "ids": [
+      "pa::uiCommonScript::UIGamePlayControlRootLoading::vftable",
+      "pa::uiCommonScript::UIGamePlayControlRootDataLoading::vftable",
+      "pa::uiCommonScript::UIGamePlayControlRootWorldMap::vftable",
+      "pa::uiCommonScript::UIGamePlayControlRootBarberShop::vftable"
+     ]
+    }
+   ],
+   "builds": {
+    "1.0.0.2976": {
+     "status": "partly",
+     "off": [
+      {
+       "feature": "Game title video hidden behind Settings",
+       "missing": [
+        "UIClassList::Add",
+        "UIClassList::Remove",
+        "UIClassList::Sort",
+        "UIElement::RefreshClassStyle"
+       ]
+      }
+     ]
+    },
+    "1.0.0.3392": {
+     "status": "partly",
+     "off": [
+      {
+       "feature": "Game title video hidden behind Settings",
+       "missing": [
+        "UIClassList::Add",
+        "UIClassList::Remove",
+        "UIClassList::Sort",
+        "UIElement::RefreshClassStyle"
+       ]
+      }
+     ]
+    },
+    "1.0.0.3424": {
+     "status": "partly",
+     "off": [
+      {
+       "feature": "Game title video hidden behind Settings",
+       "missing": [
+        "UIClassList::Add",
+        "UIClassList::Remove",
+        "UIClassList::Sort",
+        "UIElement::RefreshClassStyle"
+       ]
+      }
+     ]
+    },
+    "1.0.0.3446": {
+     "status": "partly",
+     "off": [
+      {
+       "feature": "Game title video hidden behind Settings",
+       "missing": [
+        "UIClassList::Add",
+        "UIClassList::Remove",
+        "UIClassList::Sort",
+        "UIElement::RefreshClassStyle"
+       ]
+      }
+     ]
+    },
+    "1.0.0.3460": {
+     "status": "partly",
+     "off": [
+      {
+       "feature": "Game title video hidden behind Settings",
+       "missing": [
+        "UIClassList::Add",
+        "UIClassList::Remove",
+        "UIClassList::Sort",
+        "UIElement::RefreshClassStyle"
+       ]
+      }
+     ]
+    },
+    "1.0.0.3462": {
+     "status": "partly",
+     "off": [
+      {
+       "feature": "Game title video hidden behind Settings",
+       "missing": [
+        "UIClassList::Add",
+        "UIClassList::Remove",
+        "UIClassList::Sort",
+        "UIElement::RefreshClassStyle"
+       ]
+      }
+     ]
+    },
+    "1.0.0.3479": {
+     "status": "partly",
+     "off": [
+      {
+       "feature": "Game title video hidden behind Settings",
+       "missing": [
+        "UIClassList::Remove"
+       ]
+      }
+     ]
+    },
+    "1.0.0.3527": {
+     "status": "partly",
+     "off": [
+      {
+       "feature": "Game title video hidden behind Settings",
+       "missing": [
+        "UIClassList::Remove"
+       ]
+      }
+     ]
+    },
+    "1.0.0.3576": {
+     "status": "ok",
+     "off": []
+    },
+    "1.0.0.3663": {
+     "status": "ok",
+     "off": []
+    },
+    "1.0.0.3732": {
+     "status": "ok",
+     "off": []
+    },
+    "1.0.0.3840": {
+     "status": "ok",
+     "off": []
+    },
+    "1.0.0.3850": {
+     "status": "ok",
+     "off": []
+    }
+   }
   }
  ]
 }

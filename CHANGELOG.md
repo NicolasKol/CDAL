@@ -11,6 +11,7 @@ Library and tool versions follow the `vX.Y.Z` release tags. Database updates for
   - Updated [PORTING.md](docs/agents/PORTING.md), [API.md](docs/agents/API.md), and [STUDIO.md](docs/guides/STUDIO.md) (and all 6 translated `STUDIO.md` guides) for empty-list `cdal_require`, immediate `cdal_hook_function` enabling, and `cdal-studio enroll`.
 - **Database Validation (`python/cdal_tools/sourcedb.py`):**
   - Relaxed `game_code.tools` validation from ID `5712` (`TOOLS_REQUIRED_FROM`) on so `cdal_tools validate` accepts any non-empty list of tools (such as IDA, Ghidra, x64dbg, or `cdal disasm`) instead of requiring `"rea"`, unblocking external contributors while keeping `"rea"` for maintainer AI research batches.
+- **Four new IDs for royal supply and trading (`db/symbols/store_prices.json`, `db/builds/1.0.0.3840.json`, `db/builds/1.0.0.3850.json`):** `RoyalSupply::RefreshOrders` (6147), `ServerContentsMiscActorComponent::HandleGameEvent` (6148, the game-event callback that rebuilds the royal open list), `RoyalSupply::Deliver` (6149) and `Inventory::ExchangeTradeItem` (6150). Found from the game's code alone and checked offline on 1.0.0.3840 and 1.0.0.3850; not hooked in game yet. The map is [docs/research/ROYAL_SUPPLY.md](docs/research/ROYAL_SUPPLY.md).
 
 ## 0.8.0
 

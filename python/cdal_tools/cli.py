@@ -1565,6 +1565,28 @@ def cmd_publish(args) -> int:
     return 0
 
 
+def cmd_take_pr(args) -> int:
+    try:
+        res = publish.take_pr(Path(args.repo), args.number, from_repo=args.from_repo, base=args.base,
+                              branch=args.branch)
+    except publish.PublishError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(f"PR #{res.number}: {res.title}")
+    print(f"Branch: {res.branch} ({res.commits} commit(s))")
+    print(f"Primary author: {res.primary_author[0]} <{res.primary_author[1]}>")
+    print("Co-authored-by trailers (keep when adding your own commits before squash-merge):")
+    print(f"  Co-authored-by: {res.primary_author[0]} <{res.primary_author[1]}>")
+    for name, email in res.coauthors:
+        print(f"  Co-authored-by: {name} <{email}>")
+    print("Next:")
+    print(f"  git push -u origin {res.branch}")
+    print("  gh pr create --base main --fill")
+    print(f"  # After squash-merge + publish, close {args.from_repo}#{res.number} with the clean commit link,")
+    print("  # and assign the Contributor role in Discord if you want to promote them.")
+    return 0
+
+
 def cmd_notes(args) -> int:
     tag = args.version.removeprefix("v")
     if tag != __version__:
@@ -1964,6 +1986,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--token-env", metavar="NAME", help="environment variable that holds the token for the clean repository")
     p.add_argument("--words-env", metavar="NAME", help="environment variable that holds the private word list (comma separated)")
     p.set_defaults(fn=cmd_publish)
+
+    p = sub.add_parser("take-pr", help="apply an external pull request from the clean repository onto a branch with "
+                                       "GitHub noreply authors")
+    p.add_argument("number", type=int, help="pull request number on --from-repo")
+    p.add_argument("--from-repo", default="cdal-dev/CDAL", help="public repository holding the pull request")
+    p.add_argument("--repo", default=str(REPO), help="work repository clone (default: this repository)")
+    p.add_argument("--base", default="origin/main", help="base ref for the new branch (default: origin/main)")
+    p.add_argument("--branch", help="branch name (default: take-<number>)")
+    p.set_defaults(fn=cmd_take_pr)
 
     p = sub.add_parser("notes", help="print the CHANGELOG.md section for a release tag")
     p.add_argument("version", help="the tag, e.g. v0.2.1; must match the tools version")

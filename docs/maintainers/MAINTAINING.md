@@ -687,15 +687,15 @@ The copy keeps no record of where it is. It finds the newest commit on `main` wh
 **A pull request from an author.** It arrives in the clean repository, from their fork. No checks run there.
 
 1. Read the whole diff on GitHub first, as for any fork ([below](#contributors-pull-requests-and-merging)).
-2. Take it into the work clone, on a branch, keeping the author:
+2. Take it into the work clone, on a branch, mapping every commit author to their GitHub noreply address (`<id>+<login>@users.noreply.github.com`) so `publish.py`'s noreply guard passes and GitHub credits them as a Contributor on `cdal-dev/CDAL` even if their local git email wasn't a noreply address or wasn't linked to GitHub:
    ```
-   git switch -c take-<number> origin/main
-   gh pr diff <number> --repo cdal-dev/CDAL --patch | git am
+   python -m cdal_tools take-pr <number>
    git push -u origin take-<number>
    gh pr create --base main --fill
    ```
-3. CI runs on your pull request in the work repository. Squash-merge it when it is green; GitHub adds the author as co-author.
-4. The Publish workflow copies the merged commit. Close the author's pull request with a comment that links the commit on the clean repository's `main`.
+   (Run `python -m cdal_tools take-pr` with `PYTHONPATH=python`.)
+3. CI runs on your pull request in the work repository. Squash-merge it when it is green; GitHub keeps the primary author (or, if you push follow-up commits onto the branch first, keep the `Co-authored-by:` lines that `take-pr` printed in the squash message).
+4. The Publish workflow copies the merged commit. Close the author's pull request with a comment that links the commit on the clean repository's `main`, and assign the **Contributor** role in Discord if you want to promote them.
 
 **Scripts.** The maintainer scripts take the work repository from the clone's `origin`, so they follow a rename: `tools/mod-watch.ps1` (its pull requests and AI review findings; mod reports are read from `-IssueRepo`, `cdal-dev/CDAL`), `command-center/setup-runner.ps1` and `command-center/automation.ps1` (the CI runner). `tools/setup-patch-pc.ps1` clones `cdal-dev/CDAL-dev` when it exists, otherwise `cdal-dev/CDAL`. After renaming the work repository, re-point each clone before the clean repository is created: `git remote set-url origin https://github.com/cdal-dev/CDAL-dev.git`.
 
@@ -845,6 +845,7 @@ Everything in the Python toolkit runs via `python -m cdal_tools` (Python 3.10+, 
 | `compile -o dist/CDAL` | Builds the runtime `.cdal` files (`--shipped`: only the builds players get, the newest and the two before it) |
 | `shipped-builds` | Prints the builds the data and release zips carry, newest first |
 | `publish --to <repo>` | Copies the new commits on `main` to the clean repository players and authors see ([The two repositories](#the-two-repositories)) |
+| `take-pr <number> [--from-repo R]` | Applies an external PR onto `take-<number>`, rewriting commit authors to `<id>+<login>@users.noreply.github.com` so `publish` keeps GitHub contributor credit ([A pull request from an author](#the-two-repositories)) |
 | `gen` / `lock` / `next-id` | Regenerates the ID headers, `docs/reference/ids.*`, `docs/reference/mods.*` and `docs/reference/compat/`; records new ids; prints the next free id |
 | `site [-o build/site]` | Writes the static 6-tab CDAL & BSX Hub (`index.html`, `docs.html`, `lua-api.html`, `examples.html`, `game-builds.html`, `mods.html`, `status.json`, and assets), without publishing ([STATUS_SITE.md](STATUS_SITE.md)) |
 | `site-flips <published db>` | Lists the mods a new export turns broken, not updated or places not found on the same game build, and exits with 3 when a person should check them first ([Check a change](STATUS_SITE.md#check-a-change)) |

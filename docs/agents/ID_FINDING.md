@@ -120,7 +120,7 @@ Who found an ID is history; whether the game's code alone finds it again is what
 - `how`: what in the code proves the address (the string, the class and slot, the caller and argument), in one or two sentences, so the proof can be done again on a new build.
 - `checked_builds`: the builds whose stored value that signature found. Each must have a value for the ID.
 - `agreed_runs`: how many independent runs found the same address from the game's code alone. Research batches need 2.
-- `tools`: the research tools the runs used, such as `rea` (the REA MCP), `ghidra headless` or `cdal disasm`. From ID 5712 on it is required and must list `rea`, because ID research uses the REA MCP ([PF-050](../pitfalls/README.md#pf-050-an-id-run-used-plain-ghidra-instead-of-the-rea-mcp)); `validate` refuses a record without it.
+- `tools`: the research tools the runs used, such as `ida`, `ghidra`, `x64dbg`, `rea` (the REA MCP), or `cdal disasm`. From ID 5712 on it is required as a non-empty list of the tools used (`validate` refuses a missing or empty list). Maintainer AI research batches still use the REA MCP and list `rea` ([PF-050](../pitfalls/README.md#pf-050-an-id-run-used-plain-ghidra-instead-of-the-rea-mcp)), while external contributors can list their own tooling.
 
 The rules:
 

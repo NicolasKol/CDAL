@@ -56,17 +56,19 @@ def test_new_ids_need_game_code(tmp_path):
     assert len(errors) == 1 and "A::New" in errors[0] and "needs a game_code record" in errors[0]
 
 
-def test_new_ids_name_rea_in_their_tools(tmp_path):
-    n = sourcedb.REA_REQUIRED_FROM
+def test_new_ids_list_their_tools(tmp_path):
+    n = sourcedb.TOOLS_REQUIRED_FROM
 
     runs = iter(range(100))
 
     def ids(game_code):
         return make_db(tmp_path / str(next(runs)), [{"id": n, "name": "A::New", "kind": "function", "game_code": game_code,
                                    "signatures": sig("CDAL, from the game's code")}])
-    assert any("must list \"rea\"" in e for e in sourcedb.validate(ids(record())))
-    assert any("must list \"rea\"" in e for e in sourcedb.validate(ids(record(tools=["ghidra query.ps1"]))))
+    assert any("must list the tools used" in e for e in sourcedb.validate(ids(record())))
     assert any("nonempty list" in e for e in sourcedb.validate(ids(record(tools=[]))))
+    assert any("nonempty list" in e for e in sourcedb.validate(ids(record(tools=[" "]))))
+    assert sourcedb.validate(ids(record(tools=["ida", "cdal disasm"]))) == []
+    assert sourcedb.validate(ids(record(tools=["ghidra"]))) == []
     assert sourcedb.validate(ids(record(tools=["REA", "cdal disasm"]))) == []
     old = make_db(tmp_path / "old", [{"id": n - 1, "name": "A::Old", "kind": "function", "game_code": record(),
                               "signatures": sig("CDAL, from the game's code")}])

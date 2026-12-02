@@ -84,7 +84,7 @@ You need [Git](https://git-scm.com/downloads) and the [GitHub CLI](https://cli.g
 
 1. No checks run on the pull request itself. That is expected: the maintainer reads your change, takes it into the work repository and runs the checks there. You don't need to do anything.
 2. If a check fails or the maintainer asks for changes, you get a comment on the pull request. Fix it on the same branch, commit, and `git push` again. The pull request updates by itself.
-3. When the change is in, it shows up as a commit on `main` here, with you named as its author or co-author. The maintainer closes your pull request with a link to that commit; GitHub shows it as closed, not merged. Your branch can then be deleted.
+3. When the change is in, it shows up as a commit on `main` here, with you named as its author or co-author using your GitHub noreply identity (so GitHub still lists you as a contributor on `cdal-dev/CDAL`). The maintainer closes your pull request with a link to that commit; GitHub shows it as closed, not merged. Your branch can then be deleted.
 
 ### Rules for every change
 

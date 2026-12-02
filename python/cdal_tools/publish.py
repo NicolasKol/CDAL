@@ -26,6 +26,7 @@ A refused commit stops the whole run; the clean repository is pushed once, at th
 from __future__ import annotations
 
 import base64
+import json
 import os
 import re
 import subprocess
@@ -446,13 +447,15 @@ def _hits(text: str, words: list[str]) -> list[str]:
     return [w for w in words if w.lower() in low]
 
 
-def _check(git: _Git, commit: str, old_tree: str | None, new_tree: str, message: str, email: str,
+def _check(git: _Git, commit: str, old_tree: str | None, new_tree: str, message: str, name: str, email: str,
            words: list[str]) -> None:
     short = commit[:7]
     if not email.lower().endswith(NOREPLY):
         raise PublishError(
             f"{short}: its author address is not a GitHub noreply address. The clean repository only takes "
-            f"commits whose author is one. Nothing was copied.")
+            f"commits whose author is one. For an external pull request, take it with "
+            f"'python -m cdal_tools take-pr <number>' (or rewrite the author / Co-authored-by to "
+            f"<id>+<login>@users.noreply.github.com). Nothing was copied.")
     local_hits: list[str] = []
     if old_tree is None:
         out = git.run("grep", "-I", "-i", "-E", r"[A-Za-z]:[/\\]+(Users|CLAUDETEST)[/\\]|OneDrive[/\\]+Backups", new_tree, check=False)
@@ -476,6 +479,8 @@ def _check(git: _Git, commit: str, old_tree: str | None, new_tree: str, message:
             f"Nothing was copied.")
     if not words:
         return
+    if found := _hits(f"{name} <{email}>", words):
+        raise PublishError(f"{short}: its author contains a private word ({len(found)} found). Nothing was copied.")
     found = _hits(message, words)
     if found:
         raise PublishError(f"{short}: its message contains a private word ({len(found)} found). Nothing was copied.")
@@ -576,7 +581,7 @@ def start(repo: Path, to: str, *, source: str = "origin/main", version: str = ""
     name, email, date, _ = _meta(git, source)
     tree = public_tree(git, source, exclude)
     title = f"CDAL {version}".strip() + ": start of this repository"
-    _check(git, git.run("rev-parse", source).strip(), None, tree, title, email, words or [])
+    _check(git, git.run("rev-parse", source).strip(), None, tree, title, name, email, words or [])
     new = _commit(git, tree, None, name, email, date, title + "\n")
     res = Result(head=new, copied=[(git.run("rev-parse", source).strip(), new, title)])
     log(f"first commit {new[:7]}: {title}")
@@ -637,7 +642,7 @@ def _sync(repo: Path, to: str, *, source: str, words: list[str] | None, exclude:
 
     def copy(rev: str, tree: str, name: str, email: str, date: str, message: str) -> None:
         nonlocal parent, parent_tree
-        _check(git, rev, parent_tree, tree, message, email, words or [])
+        _check(git, rev, parent_tree, tree, message, name, email, words or [])
         parent = _commit(git, tree, parent, name, email, date, message)
         parent_tree = tree
         title = message.split("\n", 1)[0]
@@ -695,3 +700,199 @@ def sha_for(repo: Path, to: str, rev: str, *, exclude: tuple[str, ...] = EXCLUDE
         if tree in wants:
             return sha
     raise PublishError(f"{rev[:12]} is not in the clean repository yet. Copy main first (cdal publish).")
+
+
+def github_noreply(user_id: int, login: str) -> str:
+    """GitHub's noreply address for a user id and login, so commits pass publish checks and credit the author."""
+    return f"{user_id}+{login}@users.noreply.github.com"
+
+
+def pr_identities(
+    pr: dict, commits: list[dict]
+) -> tuple[tuple[str, str], dict[str, tuple[str, str]], list[tuple[str, str]]]:
+    """Map PR commits to `(name, <id>+<login>@users.noreply.github.com)` identities.
+
+    Returns `(primary_author, by_sha, coauthors)` where `coauthors` lists distinct non-primary human authors.
+    """
+    user = pr.get("user") or {}
+    pr_uid = user.get("id")
+    pr_login = (user.get("login") or "").strip()
+    if not isinstance(pr_uid, int) or not pr_login:
+        raise PublishError("The pull request has no GitHub author.")
+
+    by_sha: dict[str, tuple[str, str]] = {}
+    primary_name = ""
+    unlinked: list[str] = []
+    for item in commits:
+        sha = (item.get("sha") or "").strip()
+        raw_name = (((item.get("commit") or {}).get("author") or {}).get("name") or "").strip()
+        author = item.get("author")
+        if author is None:
+            if sha:
+                unlinked.append(sha)
+            continue
+        uid = author.get("id")
+        login = (author.get("login") or "").strip()
+        if isinstance(uid, int) and login and not login.endswith("[bot]"):
+            display_name = raw_name or login
+            if not primary_name and login.casefold() == pr_login.casefold():
+                primary_name = display_name
+            if sha:
+                by_sha[sha] = (display_name, github_noreply(uid, login))
+
+    if not primary_name:
+        primary_name = (user.get("name") or "").strip() or pr_login
+    primary = (primary_name, github_noreply(pr_uid, pr_login))
+    for sha in unlinked:
+        by_sha[sha] = primary
+
+    coauthors: list[tuple[str, str]] = []
+    seen_emails = {primary[1].casefold()}
+    for name, email in by_sha.values():
+        key = email.casefold()
+        if key not in seen_emails:
+            seen_emails.add(key)
+            coauthors.append((name, email))
+    return primary, by_sha, coauthors
+
+
+_MBOX_FROM = re.compile(r"(?m)^From ([0-9a-f]{40}) ")
+
+
+def _format_mbox_from(name: str, email: str) -> str:
+    safe_name = name.replace("\r", "").replace("\n", "").strip()
+    if not safe_name:
+        safe_name = email.split("@", 1)[0]
+    if any(ch in safe_name for ch in '<>," :'):
+        escaped = safe_name.replace("\\", "\\\\").replace('"', '\\"')
+        safe_name = f'"{escaped}"'
+    return f"From: {safe_name} <{email}>"
+
+
+def _rewrite_section_header(section: str, author: tuple[str, str]) -> str:
+    newline = "\r\n" if "\r\n" in section else "\n"
+    sep = f"{newline}{newline}"
+    if sep in section:
+        header, rest = section.split(sep, 1)
+        has_body = True
+    else:
+        header, rest = section, ""
+        has_body = False
+
+    lines = header.splitlines()
+    out: list[str] = []
+    from_line = _format_mbox_from(*author)
+    replaced = False
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        if not replaced and line.startswith("From:"):
+            out.append(from_line)
+            replaced = True
+            i += 1
+            while i < len(lines) and lines[i][:1] in (" ", "\t"):
+                i += 1
+            continue
+        out.append(line)
+        i += 1
+    if not replaced:
+        insert_at = 1 if out else 0
+        out.insert(insert_at, from_line)
+
+    new_header = newline.join(out)
+    return f"{new_header}{sep}{rest}" if has_body else new_header
+
+
+def rewrite_patch_authors(
+    patch: str, by_sha: dict[str, tuple[str, str]], default_author: tuple[str, str]
+) -> str:
+    """Rewrite the `From:` header of every commit in an mbox patch to its GitHub noreply identity."""
+    matches = list(_MBOX_FROM.finditer(patch))
+    if not matches:
+        return patch
+    parts = [patch[: matches[0].start()]]
+    for idx, match in enumerate(matches):
+        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(patch)
+        sha = match.group(1)
+        section = patch[match.start() : end]
+        parts.append(_rewrite_section_header(section, by_sha.get(sha, default_author)))
+    return "".join(parts)
+
+
+@dataclass
+class TakePrResult:
+    branch: str
+    number: int
+    title: str
+    primary_author: tuple[str, str]
+    coauthors: list[tuple[str, str]]
+    commits: int
+
+
+def _run_gh(*args: str) -> str:
+    p = subprocess.run(["gh", *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if p.returncode:
+        raise PublishError(f"gh {' '.join(args)} failed: {p.stderr.strip() or p.stdout.strip()}")
+    return p.stdout
+
+
+def _parse_json_list(text: str) -> list[dict]:
+    """Parse one or more concatenated JSON arrays returned by `gh api --paginate`."""
+    decoder = json.JSONDecoder()
+    idx = 0
+    length = len(text)
+    out: list[dict] = []
+    while idx < length:
+        while idx < length and text[idx].isspace():
+            idx += 1
+        if idx >= length:
+            break
+        chunk, idx = decoder.raw_decode(text, idx)
+        if isinstance(chunk, list):
+            out.extend(chunk)
+        else:
+            out.append(chunk)
+    return out
+
+
+def take_pr(
+    repo: Path,
+    number: int,
+    *,
+    from_repo: str = "cdal-dev/CDAL",
+    base: str = "origin/main",
+    branch: str | None = None,
+    log: Callable[[str], None] = print,
+) -> TakePrResult:
+    """Apply an external PR onto a new branch, rewriting commit authors to GitHub noreply addresses."""
+    git = _Git(repo)
+    if git.run("status", "--porcelain", "--untracked-files=no").strip():
+        raise PublishError("The working tree has uncommitted changes to tracked files. Commit or stash them first.")
+    pr = json.loads(_run_gh("api", f"repos/{from_repo}/pulls/{number}"))
+    commits = _parse_json_list(_run_gh("api", "--paginate", f"repos/{from_repo}/pulls/{number}/commits"))
+    patch = _run_gh("pr", "diff", str(number), "--repo", from_repo, "--patch")
+    primary, by_sha, coauthors = pr_identities(pr, commits)
+    rewritten = rewrite_patch_authors(patch, by_sha, primary)
+    target_branch = branch or f"take-{number}"
+    git.run("switch", "-c", target_branch, base)
+    am = subprocess.run(
+        ["git", "-C", str(repo), "am", "--3way"],
+        input=rewritten,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        capture_output=True,
+    )
+    if am.returncode:
+        subprocess.run(["git", "-C", str(repo), "am", "--abort"], capture_output=True)
+        raise PublishError(f"git am failed: {am.stderr.strip() or am.stdout.strip()}")
+    count = int(git.run("rev-list", "--count", f"{base}..HEAD").strip())
+    log(f"applied {count} commit(s) from {from_repo}#{number} onto {target_branch}")
+    return TakePrResult(
+        branch=target_branch,
+        number=number,
+        title=(pr.get("title") or "").strip(),
+        primary_author=primary,
+        coauthors=coauthors,
+        commits=count,
+    )

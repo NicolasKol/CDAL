@@ -265,10 +265,12 @@ def found_by(s: Symbol) -> str:
 # is the index of CDAL's own signature that finds it from a game-code anchor, "how" says what in the code proves
 # the address, "checked_builds" the builds its value was checked on and "agreed_runs" how many independent runs
 # found the same address. Every ID from GAME_CODE_REQUIRED_FROM on must have one. "tools" (optional before
-# REA_REQUIRED_FROM) lists the research tools the runs used; from REA_REQUIRED_FROM on it is required and must name
-# "rea", because ID research uses the REA MCP (docs/pitfalls/README.md, PF-050).
+# TOOLS_REQUIRED_FROM) lists the research tools the runs used; from TOOLS_REQUIRED_FROM on it is required and must
+# be a non-empty list of tool names (maintainer AI research runs use "rea" per docs/pitfalls/README.md PF-050,
+# while external contributors list their own tooling).
 GAME_CODE_REQUIRED_FROM = 5665
-REA_REQUIRED_FROM = 5712
+TOOLS_REQUIRED_FROM = 5712
+REA_REQUIRED_FROM = TOOLS_REQUIRED_FROM
 GAME_CODE_FIELDS = {"signature", "how", "checked_builds", "agreed_runs"}
 GAME_CODE_OPTIONAL = {"tools"}
 
@@ -300,12 +302,15 @@ def _validate_game_code(s: Symbol, db: SourceDB) -> list[str]:
                 + " (and optionally " + ", ".join(sorted(GAME_CODE_OPTIONAL)) + ")"]
     errors = []
     tools = g.get("tools")
-    if tools is not None and (not isinstance(tools, list) or not tools
-                              or any(not isinstance(t, str) or not t.strip() for t in tools)):
-        errors.append("game_code.tools must be a nonempty list of tool names, such as [\"rea\", \"cdal disasm\"]")
-    elif s.id >= REA_REQUIRED_FROM and not any(isinstance(t, str) and t.strip().lower() == "rea" for t in tools or []):
-        errors.append(f"game_code.tools: an ID from {REA_REQUIRED_FROM} on must list \"rea\": ID research uses the "
-                      "REA MCP, not only Ghidra scripts (docs/agents/ID_FINDING.md#proving-an-id-from-game-code)")
+    if tools is None:
+        if s.id >= TOOLS_REQUIRED_FROM:
+            errors.append(
+                f"game_code.tools: an ID from {TOOLS_REQUIRED_FROM} on must list the tools used, such as "
+                "[\"ida\"], [\"ghidra\"] or [\"rea\", \"cdal disasm\"] "
+                "(docs/agents/ID_FINDING.md#proving-an-id-from-game-code)"
+            )
+    elif not isinstance(tools, list) or not tools or any(not isinstance(t, str) or not t.strip() for t in tools):
+        errors.append('game_code.tools must be a nonempty list of tool names, such as ["ida"], ["ghidra"] or ["rea", "cdal disasm"]')
     sig = game_code_signature(s)
     if sig is None:
         errors.append("game_code.signature must be the index of one of the ID's signatures")

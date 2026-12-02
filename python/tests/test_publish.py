@@ -515,3 +515,95 @@ def test_pre_public_changelog_sections_are_dropped_in_clean_repo(repos):
     assert "## 0.2.1" not in pub_text and "Earliest." not in pub_text
     assert publish.public_changelog(pub_text) == pub_text
     assert "## 0.7.8" in (work / "CHANGELOG.md").read_text(encoding="utf-8")
+
+
+def test_external_contributor_noreply_and_human_coauthor_preserve_github_credit(repos):
+    work, clean = repos
+    publish.start(work, str(clean), source="main", log=quiet)
+    alice = ("Alice", "4242+alice@users.noreply.github.com")
+    commit(work, "External fix (#44)", {"a.txt": "from alice\n"}, who=alice, date="2026-11-04T10:00:00+00:00")
+    commit(
+        work,
+        "Squash with maintainer polish (#45)\n\n"
+        "Co-authored-by: Alice <4242+alice@users.noreply.github.com>\n"
+        "Co-authored-by: Claude <noreply@anthropic.com>\n",
+        {"b.txt": "polished\n"},
+        who=ME,
+        date="2026-11-05T10:00:00+00:00",
+    )
+    res = publish.sync(work, str(clean), source="main", log=quiet)
+    assert res.pushed and len(res.copied) == 2
+    assert log(clean, "%an <%ae>")[:2] == [f"{ME[0]} <{ME[1]}>", f"{alice[0]} <{alice[1]}>"]
+    squashed_msg = git(clean, "show", "-s", "--format=%B", "main")
+    assert "Co-authored-by: Alice <4242+alice@users.noreply.github.com>" in squashed_msg
+    assert "anthropic.com" not in squashed_msg
+
+
+def test_private_word_in_author_name_or_email_stops_the_copy(repos):
+    work, clean = repos
+    words = ["Secretname"]
+    publish.start(work, str(clean), source="main", words=words, log=quiet)
+    before = log(clean, "%H")
+    commit(work, "Ok title", {"a.txt": "a\n"}, who=("Secretname", "99+user@users.noreply.github.com"))
+    with pytest.raises(publish.PublishError, match="author contains a private word") as exc:
+        publish.sync(work, str(clean), source="main", words=words, log=quiet)
+    assert "Secretname" not in str(exc.value)
+    assert log(clean, "%H") == before
+
+
+def test_pr_identities_and_rewrite_patch_authors_produce_publishable_commits(repos):
+    work, clean = repos
+    publish.start(work, str(clean), source="main", log=quiet)
+
+    # Simulate an external fork branch with non-noreply emails and mixed linked/unlinked commits.
+    base_sha = git(work, "rev-parse", "main").strip()
+    git(work, "checkout", "-q", "-b", "fork-pr")
+    c1 = commit(work, "First PR commit", {"pr1.txt": "1\n"}, who=("Alice Dev", "alice@example.com"),
+                date="2026-11-06T10:00:00+00:00")
+    c2 = commit(work, "Unlinked local email", {"pr2.txt": "2\n"}, who=("Alice Local", "dev@local"),
+                date="2026-11-06T11:00:00+00:00")
+    c3 = commit(work, "Second contributor commit", {"pr3.txt": "3\n"}, who=("Bob Helper", "bob@example.org"),
+                date="2026-11-06T12:00:00+00:00")
+    c4 = commit(work, "Bot formatting", {"pr4.txt": "4\n"}, who=("fmt-bot", "bot@example.com"),
+                date="2026-11-06T13:00:00+00:00")
+    patch = git(work, "format-patch", "--stdout", f"{base_sha}..HEAD")
+
+    pr_doc = {"number": 77, "title": "Add PR files", "user": {"id": 4242, "login": "alice", "name": "Alice"}}
+    commits_doc = [
+        {"sha": c1, "author": {"id": 4242, "login": "alice"}, "commit": {"author": {"name": "Alice Dev"}}},
+        {"sha": c2, "author": None, "commit": {"author": {"name": "Alice Local"}}},
+        {"sha": c3, "author": {"id": 7777, "login": "bob"}, "commit": {"author": {"name": "Bob Helper"}}},
+        {"sha": c4, "author": {"id": 9999, "login": "some-bot[bot]"}, "commit": {"author": {"name": "fmt-bot"}}},
+    ]
+    primary, by_sha, coauthors = publish.pr_identities(pr_doc, commits_doc)
+    assert primary == ("Alice Dev", "4242+alice@users.noreply.github.com")
+    assert by_sha[c1] == primary
+    assert by_sha[c2] == primary
+    assert by_sha[c3] == ("Bob Helper", "7777+bob@users.noreply.github.com")
+    assert c4 not in by_sha
+    assert coauthors == [("Bob Helper", "7777+bob@users.noreply.github.com")]
+
+    rewritten = publish.rewrite_patch_authors(patch, by_sha, primary)
+    git(work, "switch", "-q", "main")
+    git(work, "switch", "-q", "-c", "take-77", "main")
+    subprocess.run(
+        ["git", "-C", str(work), "am", "--3way"],
+        input=rewritten,
+        text=True,
+        encoding="utf-8",
+        check=True,
+        capture_output=True,
+        env={**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull,
+             "GIT_COMMITTER_NAME": ME[0], "GIT_COMMITTER_EMAIL": ME[1]},
+    )
+    git(work, "switch", "-q", "main")
+    git(work, "merge", "-q", "--ff-only", "take-77")
+
+    res = publish.sync(work, str(clean), source="main", log=quiet)
+    assert res.pushed and len(res.copied) == 4
+    assert log(clean, "%an <%ae>")[:4] == [
+        "Alice Dev <4242+alice@users.noreply.github.com>",
+        "Bob Helper <7777+bob@users.noreply.github.com>",
+        "Alice Dev <4242+alice@users.noreply.github.com>",
+        "Alice Dev <4242+alice@users.noreply.github.com>",
+    ]

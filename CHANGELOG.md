@@ -9,6 +9,8 @@ Library and tool versions follow the `vX.Y.Z` release tags. Database updates for
   - Stopped `plan::best_id` from auto-picking ambiguous multi-address partial overlaps, listed those candidate IDs instead of `"not in CDAL yet"` in `plan::render`, and updated the agent handover prompt so completed ports aren't marked `Partly ported` for routine post-port steps.
   - Separated `cdal-port-handover.md` `## I could not do` lines into non-blocking `Report::notes` so clean ports show **Fully ported** and Ship/Enroll only displays **Known limits in this version** when features are actually off; also added script build detection (`build*.{bat,cmd,ps1,sh}`, `Makefile`) and `libcdal*.a` linking, reparse-point file/dir handling and surfaced skipped-copy notices in `workcopy.rs` / `PortNext.svelte`, folder name suffix stripping (`-cdal`, `- Source`, dotted versions), and `{tab}` localization across `WhatsLeft.svelte`, `Ship.svelte`, and `App.svelte`.
   - Updated [PORTING.md](docs/agents/PORTING.md), [API.md](docs/agents/API.md), and [STUDIO.md](docs/guides/STUDIO.md) (and all 6 translated `STUDIO.md` guides) for empty-list `cdal_require`, immediate `cdal_hook_function` enabling, and `cdal-studio enroll`.
+- **Database Validation (`python/cdal_tools/sourcedb.py`):**
+  - Relaxed `game_code.tools` validation from ID `5712` (`TOOLS_REQUIRED_FROM`) on so `cdal_tools validate` accepts any non-empty list of tools (such as IDA, Ghidra, x64dbg, or `cdal disasm`) instead of requiring `"rea"`, unblocking external contributors while keeping `"rea"` for maintainer AI research batches.
 
 ## 0.8.0
 

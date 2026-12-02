@@ -4,6 +4,10 @@ Library and tool versions follow the `vX.Y.Z` release tags. Database updates for
 
 ## Unreleased
 
+## 0.8.1
+
+CDAL 0.8.1 updates **CDAL Studio 0.8.1** (`CDAL-Studio-v0.8.1-setup.exe`), the **SDK** (`CDAL-SDK-v0.8.1.zip`), and the Python tooling with port-scanner and handover fixes (`PF-090`), gradual MinHook migration docs, and external-contributor validation updates. Players already on CDAL 0.8.0 and BSX 0.4.0 do not need to update: `cdal.dll`, C API 8, hooks API 2, and BSX / BSX Lua / BSX Overlay 0.4.0 are unchanged.
+
 - **CDAL Studio & Port Scanner (`studio/`, `python/cdal_tools/port_scan.py`, [PF-090](docs/pitfalls/README.md#pf-090-port-scanner-false-positives-and-empty-known-limits-blocked-clean-studio-ports)):**
   - Added `mfreadwrite` and related Windows multimedia/graphics/runtime DLLs to `SYSTEM_DLLS` (plus `TEXT()`/`_T()` `LoadLibrary` parsing), ignored non-executable asset `RCDATA` lines (`.mp4`, images, fonts, shaders, text) and standard `RT_*` / distant / multi-line asset-only `FindResource` pairs, and rejected generic x64 prologue-only partial overlaps (such as `StatEntry::GetValueAt` false matches) identically in Rust and Python.
   - Stopped `plan::best_id` from auto-picking ambiguous multi-address partial overlaps, listed those candidate IDs instead of `"not in CDAL yet"` in `plan::render`, and updated the agent handover prompt so completed ports aren't marked `Partly ported` for routine post-port steps.

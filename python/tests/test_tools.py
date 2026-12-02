@@ -3718,3 +3718,29 @@ def test_cmd_gen_is_idempotent(tmp_path, capsys):
     assert (inc / "ids.h").stat().st_mtime_ns == mtime_h
     assert (inc / "ids.hpp").stat().st_mtime_ns == mtime_hpp
 
+
+def test_cmd_gen_and_validate_cover_bsx_lua_ids(tmp_path):
+    root = _tmp_db(tmp_path)
+    inc = tmp_path / "include" / "cdal"
+    lua_ids = tmp_path / "bsx" / "lua" / "ids.lua"
+    lua_ids.parent.mkdir(parents=True)
+    assert cli.main(["--db", str(root), "lock"]) == 0
+
+    assert cli.main(["--db", str(root), "validate", "--check-generated", "--include", str(inc)]) == 1
+    assert cli.main(["--db", str(root), "gen", "--include", str(inc)]) == 0
+    assert lua_ids.is_file()
+    text = lua_ids.read_text(encoding="utf-8")
+    first_id, first_name = fixture.SYMBOLS[0][0], fixture.SYMBOLS[0][1]
+    assert f'["{first_name}"] = "{first_name}"' in text
+    assert f" {first_id}" not in text
+    assert cli.main(["--db", str(root), "validate", "--check-generated", "--include", str(inc)]) == 0
+
+    lua_ids.write_text("-- stale\n", encoding="utf-8")
+    assert cli.main(["--db", str(root), "validate", "--check-generated", "--include", str(inc)]) == 1
+    assert cli.main(["--db", str(root), "gen", "--include", str(inc)]) == 0
+    assert cli.main(["--db", str(root), "validate", "--check-generated", "--include", str(inc)]) == 0
+    mtime_lua = lua_ids.stat().st_mtime_ns
+    time.sleep(0.02)
+    assert cli.main(["--db", str(root), "gen", "--include", str(inc)]) == 0
+    assert lua_ids.stat().st_mtime_ns == mtime_lua
+

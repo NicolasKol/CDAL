@@ -4,6 +4,10 @@ Library and tool versions follow the `vX.Y.Z` release tags. Database updates for
 
 ## Unreleased
 
+## 0.8.1
+
+CDAL 0.8.1 updates **CDAL Studio 0.8.1** (`CDAL-Studio-v0.8.1-setup.exe`), the **SDK** (`CDAL-SDK-v0.8.1.zip`), and the Python tooling with port-scanner and handover fixes (`PF-090`), gradual MinHook migration docs, and external-contributor validation updates. Players already on CDAL 0.8.0 and BSX 0.4.0 do not need to update: `cdal.dll`, C API 8, hooks API 2, and BSX / BSX Lua / BSX Overlay 0.4.0 are unchanged.
+
 - **CDAL Studio & Port Scanner (`studio/`, `python/cdal_tools/port_scan.py`, [PF-090](docs/pitfalls/README.md#pf-090-port-scanner-false-positives-and-empty-known-limits-blocked-clean-studio-ports)):**
   - Added `mfreadwrite` and related Windows multimedia/graphics/runtime DLLs to `SYSTEM_DLLS` (plus `TEXT()`/`_T()` `LoadLibrary` parsing), ignored non-executable asset `RCDATA` lines (`.mp4`, images, fonts, shaders, text) and standard `RT_*` / distant / multi-line asset-only `FindResource` pairs, and rejected generic x64 prologue-only partial overlaps (such as `StatEntry::GetValueAt` false matches) identically in Rust and Python.
   - Stopped `plan::best_id` from auto-picking ambiguous multi-address partial overlaps, listed those candidate IDs instead of `"not in CDAL yet"` in `plan::render`, and updated the agent handover prompt so completed ports aren't marked `Partly ported` for routine post-port steps.
@@ -12,6 +16,10 @@ Library and tool versions follow the `vX.Y.Z` release tags. Database updates for
 - **Database Validation (`python/cdal_tools/sourcedb.py`):**
   - Relaxed `game_code.tools` validation from ID `5712` (`TOOLS_REQUIRED_FROM`) on so `cdal_tools validate` accepts any non-empty list of tools (such as IDA, Ghidra, x64dbg, or `cdal disasm`) instead of requiring `"rea"`, unblocking external contributors while keeping `"rea"` for maintainer AI research batches.
 - **Four new IDs for royal supply and trading (`db/symbols/store_prices.json`, `db/builds/1.0.0.3840.json`, `db/builds/1.0.0.3850.json`):** `RoyalSupply::RefreshOrders` (6147), `ServerContentsMiscActorComponent::HandleGameEvent` (6148, the game-event callback that rebuilds the royal open list), `RoyalSupply::Deliver` (6149) and `Inventory::ExchangeTradeItem` (6150). Found from the game's code alone and checked offline on 1.0.0.3840 and 1.0.0.3850; not hooked in game yet. The map is [docs/research/ROYAL_SUPPLY.md](docs/research/ROYAL_SUPPLY.md).
+- **Tooling & Contributor Docs (`python/cdal_tools/`, `CONTRIBUTING.md`, `docs/agents/ID_FINDING.md`):**
+  - Included `bsx/lua/ids.lua` in `cdal_tools gen` and `cdal_tools validate --check-generated` (`headergen.lua_editor_ids`) whenever `bsx/lua/` is present alongside `db/`, so contributors do not have to run `bsx/lua/generate_ids.py` separately to satisfy `test_lua_ids.py`.
+  - Documented external-contributor `found_by: "cdal"` / `source` conventions (avoiding PF-047 mod-name conflicts) and maintainer-side `tools/id-check.ps1` in [ID_FINDING.md](docs/agents/ID_FINDING.md), [CONTRIBUTING.md](CONTRIBUTING.md), [MAINTAINING.md](docs/maintainers/MAINTAINING.md), and [MAINTAINER_NOTES.md](docs/agents/MAINTAINER_NOTES.md).
+  - Documented gradual MinHook migration (`install_at`, `read_original`, and multi-hook rollback) in [MOD_AUTHORS.md](docs/guides/MOD_AUTHORS.md#migrating-gradually-from-minhook) and [PORTING.md](docs/agents/PORTING.md#recipe-1-minhook-or-safetyhook-inline-or-detours-function-hook).
 
 ## 0.8.0
 

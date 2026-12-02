@@ -21,7 +21,7 @@ LIMITS = {
     "QUICKSTART.md": 2900,
     "PACKS.md": 4000,
     "STUDIO.md": 5900,  # raised from 5760 (+140) for Tweak Pack editor, Visual Flow Builder, and Live Game Inspector
-    "MOD_AUTHORS.md": 5200,  # raised from 4900 (+300) for License & continuity FAQ under What to ship
+    "MOD_AUTHORS.md": 5500,  # raised from 5200 (+300) for gradual MinHook migration, rollback, and read_original guidance
 }
 
 

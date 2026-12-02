@@ -252,7 +252,7 @@ It exits 0 when the check finished (with or without a dump) and 1 when it couldn
 
 ### Ghidra in the background
 
-When the PC has Ghidra and REA set up in WSL ([GHIDRA.md](GHIDRA.md)), patch day also starts Ghidra's analysis of the new build in a hidden process, right after it keeps the copy of the exe in `dumps\`. It takes several hours and patch day doesn't wait for it. When it is done, Version Tracking from the previous build compares where Ghidra puts each function and code ID with the values the pull request stores, and writes `%LOCALAPPDATA%\CDAL\ghidrat-<previous>-<new>.md`. It changes no value: look at its disagreements before the next research batch. On a PC without WSL or Ghidra (a spare PC set up with `setup-patch-pc.ps1`) both are skipped, and `-NoGhidra` skips them on purpose.
+When the PC has Ghidra and REA set up in WSL ([GHIDRA.md](GHIDRA.md)), patch day also starts Ghidra's fast import of the new build in a hidden process, right after it keeps the copy of the exe in `dumps\`. When a fast project lacks deeper indirect references or parameter details, upgrade that build later with `.\tools\ghidra\import-build.ps1 -Image dumps\<new>.exe -Full` ([GHIDRA.md](GHIDRA.md#2-import-a-game-build)). Patch day doesn't wait for the import. When it is done, Version Tracking from the previous build compares where Ghidra puts each function and code ID with the values the pull request stores, and writes `%LOCALAPPDATA%\CDAL\ghidra\vt-<previous>-<new>.md`. It changes no value: look at its disagreements before the next research batch. On a PC without WSL or Ghidra (a spare PC set up with `setup-patch-pc.ps1`) both are skipped, and `-NoGhidra` skips them on purpose.
 
 ### Rehearsing before a patch
 
@@ -446,7 +446,7 @@ Step by step, from the repository root, with `PYTHONPATH=python` (PowerShell: `$
 2. Add the entry to the `db/symbols/*.json` file for its area (actor, items, engine...). Write the description for someone who has never seen the code: what the game does there and, for a `code` site, which registers hold what. Name the mod or person who found it in `source`.
 3. Check the signature on the current game: `python -m cdal_tools resolve dumps\<build>.cddump --build <build>`. The new ID must print `ok` with one match. This also writes its value into `db/builds/<build>.json`, keeping the other values and the file's `source` text. Without a dump, run `.\tools\patch-day.ps1 -Rehearse -AlwaysDump`, which starts the game and makes a dump.
 4. Run `python -m cdal_tools lock`, then `python -m cdal_tools gen`, then `python -m cdal_tools validate --check-generated`.
-5. Commit the symbol file, `db/builds/<build>.json`, `db/ids.lock.json` and the regenerated headers, and open a pull request. CI fails if the lock or the headers are stale.
+5. Commit the symbol file, `db/builds/<build>.json`, `db/ids.lock.json` and the regenerated headers, catalogs and `bsx/lua/ids.lua`, and open a pull request. CI fails if the lock or any generated file is stale.
 6. Merging it refreshes the `CDAL-data-<build>.zip` releases (`data-release.yml`). Nothing else is needed for players.
 
 Ops are applied to the match position in order:
@@ -834,7 +834,7 @@ Everything in the Python toolkit runs via `python -m cdal_tools` (Python 3.10+, 
 
 | Command | Does |
 |---|---|
-| `validate --check-generated` | Checks ids, names, signatures, build files, the id lock and generated headers |
+| `validate --check-generated` | Checks ids, names, signatures, build files, the id lock, and generated headers, catalogs and `bsx/lua/ids.lua` |
 | `resolve <exe or dump> --build <exe version>` | Resolves every signature, reports FAIL loudly, writes `db/builds/<exe version>.json` |
 | `disasm <exe or dump> <rva> [--function] [-n N]` | Prints the instructions at an address, read-only, naming the CDAL IDs and strings that calls, jumps and data references reach (needs `capstone`) |
 | `xrefs <exe or dump> <rva> [--limit N]` | Lists the code that calls, jumps to or reads an address, with the function each is in, and the vtable slots that point to it, read-only (needs `capstone` and `numpy`) |

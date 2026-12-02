@@ -225,6 +225,42 @@ The C API is `cdal/hooks.h`. It has the same functions for C, Rust or any other 
 
 Prefer `offset` IDs over literal struct offsets. Layouts move between patches too, and CDAL reads them out of the game's own instructions. Where there is no `offset` ID and you read a table or manager through a `data` ID, take the field offsets from that ID's description for the build that is running. An ID's address can still be right on a new build while the layout behind it moved: for example, table managers such as `CharacterInfoManager::sInstance` (52) and `ItemInfoManager::sInstance` (92) have moved their row count and row-entry layout across game patches, so a mod that reads old hardcoded offsets gets the wrong count and fails to find the row. Updating CDAL doesn't change offsets written into your mod. Where CDAL has a lookup function for the table, such as `CharacterInfo::GetByRow` (53) or `ItemInfo::GetByRow` (95), call it instead of reading the table yourself. Where a description says a field is "not re-checked" on the build that is running, don't read that field. The [pitfalls register](../pitfalls/README.md) lists layout changes found so far ([PF-003](../pitfalls/README.md#pf-003-table-manager-descriptions-still-give-the-pre-205-layout)).
 
+### Migrating gradually from MinHook
+
+You can move an existing MinHook plugin onto CDAL's shared hook chain one hook at a time:
+
+- **Gradual migration with `install_at`:** Every hook and patch API has both an ID form (`FunctionHook::install`, `MidHook::create`, `Patch::create`; C: `cdal_hook_function_id`) and a raw-address form (`install_at`, `create_at`; C: `cdal_hook_function`). Hooks placed by address join the exact same shared chain, priority order, `CDAL/hooks.log`, and crash notes as ID-based hooks. Switch MinHook calls to `install_at` first, then move targets to shared CDAL IDs or a [site pack](PACKS.md) one by one.
+- **Validating original bytes behind existing hooks:** Use `cdal::hooks::read_original(target, size, &changed, &err)` (C: `cdal_read_original`, CDAL 0.6) instead of raw pointer reads to check prologues or operands. It returns the game's original bytes even where another CDAL hook or patch sits, and `changed` reports whether CDAL currently modifies that range. If a non-CDAL mod hooked `target` before CDAL saw it, `read_original` returns the bytes that mod left, and `HookInfo::foreign` names that module.
+- **Multi-hook rollback:** If a feature installs several hooks and a later one fails, call `.reset()` (C: `cdal_unhook`) on the earlier hooks in that group and mark the feature off with `feature.off(err)`.
+
+```cpp
+static cdal::hooks::FunctionHook<FnA> g_hook_a;
+static cdal::hooks::FunctionHook<FnB> g_hook_b;
+static cdal::Feature g_feature{"My Mod", "Feature"};
+
+bool install_group(std::uintptr_t resolved_b) {
+    std::string err;
+    const cdal::hooks::Options opts{"My Mod", /*priority=*/0};  // higher runs first
+
+    bool cdal_hooked = false;
+    auto bytes = cdal::hooks::read_original(resolved_b, 4, &cdal_hooked, &err);
+    if (bytes.size() != 4 || bytes[0] != 0x48) { g_feature.off("unexpected bytes"); return false; }
+
+    if (!g_hook_a.install(ids::StatusComponent::ApplyStatDelta, &detour_a, opts, &err)) {
+        g_feature.off(err);
+        return false;
+    }
+    if (!g_hook_b.install_at(resolved_b, &detour_b, opts, &err)) {
+        g_hook_a.reset();  // roll back earlier hooks in this group
+        g_feature.off(err);
+        return false;
+    }
+    return true;
+}
+```
+
+See [PORTING.md Recipe 1](../agents/PORTING.md#recipe-1-minhook-or-safetyhook-inline-or-detours-function-hook) for the full MinHook before/after steps.
+
 ### Player, component and loading offsets
 
 Each ID's description in [ids.md](../reference/ids.md) gives the exact registers and build values. Require every ID a feature uses, obtain member offsets with `cdal::value`, and check each pointer before following the next member. These are borrowed pointers; reading them does not acquire the game's lifetime protection.

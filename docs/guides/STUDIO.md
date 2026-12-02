@@ -180,7 +180,7 @@ Studio checks AGENTS.md's "Done means" list against your source when you open th
 - The build defines `CDAL_SHARED`, links `cdal.lib` and doesn't ship `cdal.dll`.
 - No other program is left unported, and no check of the game's file hash or version is left.
 
-At the top, Check says **Fully ported** or **Partly ported**, with a plain list of what's left: each ID still waiting for a value on your game build (**Request it** opens the request, filled in), each program not ported, site-pack work, and what the agent wrote in `cdal-port-handover.md` that it couldn't do. If the agent says fully ported while Check has red lines, Check says so first.
+At the top, Check shows **Fully ported** or **Partly ported** with what's left (IDs waiting for a value with **Request it**, unported programs, site-pack work, disabled features) plus non-blocking `cdal-port-handover.md` agent notes. Red lines override a "fully ported" handover.
 
 Red lines must be fixed before you publish. Yellow ones are worth a look. Each line names the file and line it found. The step also works out the **"Requires CDAL x.y"** line (e.g. `0.8` for `func_start` / `find_in_func`) for your mod page, and compares it with the `cdal.dll` in your game: if yours is older, it says so before you test. **Copy as a checklist** gives the list as Markdown for your pull request or your agent.
 
@@ -200,7 +200,7 @@ A mod built some other way (a script, another compiler) gets an error saying so:
 
 1. **The enrollment file**, filled from your source as in `cdal enroll --source` (from the Map plan while the source has no `require()` yet). Check the names, mark **Core** features and add your Nexus page; [ENROLL.md](ENROLL.md) says what enrolling gives you.
 2. **Status on every game build.** "Keeps working", "some features off" or "broken", worked out the same way as the [mod status board](ENROLL.md#what-the-status-means).
-3. **Send it**: **Copy enrollment code** for the Discord form, the **Enroll a mod** form (the link opens it filled in), or save `<key>.json`. A problem in the file, such as a forbidden character in a name, is listed in plain words and blocks saving until it's fixed. A partly ported mod can be sent only after you tick that its mod page lists what's left; Studio gives the text to copy.
+3. **Send it**: **Copy enrollment code** for Discord, use **Enroll a mod**, or save `<key>.json`. File errors (like forbidden characters) block saving until fixed. A partly ported mod needs a confirmation tick first, with ready mod-page text whenever features are off.
 4. **Test in game** (advanced mode only). The steps, with a button to the Live log.
 5. **After a game update** (advanced mode only). What you and your players do then: you nothing, players `Update CDAL.cmd` ([GAME_UPDATES.md](GAME_UPDATES.md)).
 

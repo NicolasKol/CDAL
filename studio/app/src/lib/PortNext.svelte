@@ -47,6 +47,12 @@
     }
   }
 
+  function skippedNote(skipped?: string[]): string {
+    if (!skipped?.length) return "";
+    const items = skipped.length > 5 ? `${skipped.slice(0, 5).join(", ")}…` : skipped.join(", ");
+    return t("Skipped {n} symlink or unreadable item(s) when copying: {items}.", { n: skipped.length, items });
+  }
+
   async function withAgent(a: Agent | null) {
     error = "";
     busy = a?.id ?? "copy";
@@ -60,7 +66,8 @@
         : r.how === "missing" ? t("{agent} isn't installed on this PC: open the copy in your AI tool and give it the prompt.", { agent: r.agent })
         : r.how === "failed" ? t("{error}. Open the copy in your AI tool and give it the prompt.", { error: r.error })
         : t("Open the copy in your AI tool and give it the prompt (it's in cdal-agent-prompt.txt).");
-      await openCopy(r.folder, `${t("Made a copy to port in: {folder} ({n} files).", { folder: r.folder, n: r.files })} ${next}`, r.how === "terminal" ? r.agent : null);
+      const warn = skippedNote(r.skipped);
+      await openCopy(r.folder, [t("Made a copy to port in: {folder} ({n} files).", { folder: r.folder, n: r.files }), next, warn].filter(Boolean).join(" "), r.how === "terminal" ? r.agent : null);
     } catch (e) {
       error = String(e);
     } finally {
@@ -75,8 +82,9 @@
       const r = await api.portSetup(source, plan);
       const did = r.steps.filter((x) => x.done).map((x) => x.title);
       const todo = r.steps.filter((x) => !x.done).length;
+      const warn = skippedNote(r.skipped);
       await openCopy(r.folder, [t("Studio set up a copy to port in: {folder}. Done: {steps}.", { folder: r.folder, steps: did.join("; ") }),
-        todo ? tn("{n} set-up steps it couldn't do are first in the list.", todo) : "", t("Your original folder is unchanged.")].filter(Boolean).join(" "));
+        todo ? tn("{n} set-up steps it couldn't do are first in the list.", todo) : "", t("Your original folder is unchanged."), warn].filter(Boolean).join(" "));
     } catch (e) {
       error = String(e);
     } finally {

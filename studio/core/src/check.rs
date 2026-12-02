@@ -36,6 +36,9 @@ pub struct Left {
     /// The feature it switches off, when known.
     #[serde(default)]
     pub feature: String,
+    /// Raw mod-page note when `kind == "agent"` (from `## Off until you do something`).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub mod_page_note: String,
     #[serde(default)]
     pub url: String,
     pub at: Vec<String>,
@@ -49,6 +52,9 @@ pub struct Report {
     pub verdict: String,
     /// What's left, one action per line, built from the items below and the agent's handover.
     pub left: Vec<Left>,
+    /// Non-blocking informational notes from the agent's handover (`## I could not do`).
+    #[serde(default)]
+    pub notes: Vec<Left>,
     pub items: Vec<Item>,
     pub requires_cdal: String,
     pub requires_reason: String,
@@ -93,8 +99,8 @@ fn res() -> &'static Res {
         .unwrap(),
         owner_const: Regex::new(r"\{\s*[A-Za-z_][\w:.]*\s*,\s*-?\d+\s*\}").unwrap(),
         hook_lib_build: Regex::new(r"(?i)minhook|safetyhook|detours|polyhook").unwrap(),
-        shared: Regex::new(r"\bCDAL_SHARED\b").unwrap(),
-        cdal_lib: Regex::new(r"(?i)\bcdal\.lib\b|\bcdal::cdal\b|target_link_libraries\([^)]*\bcdal\b").unwrap(),
+        shared: Regex::new(r"(?:\b|[-/]D)CDAL_SHARED\b").unwrap(),
+        cdal_lib: Regex::new(r"(?i)\bcdal\.lib\b|\bcdal::cdal\b|target_link_libraries\([^)]*\bcdal\b|-lcdal\b|\blibcdal(?:\.dll)?\.a\b").unwrap(),
         init: Regex::new(r"\bcdal::init\s*\(|\bcdal_init\s*\(").unwrap(),
         last_error: Regex::new(r"\blast_error\s*\(|\bcdal_last_error\s*\(").unwrap(),
         bsx_load: Regex::new(r"\bbsx_plugin_load\b").unwrap(),
@@ -130,11 +136,17 @@ const BUILD_FILES: &[&str] = &[
     "meson.build",
     "build.zig",
     "cargo.toml",
+    "makefile",
+    "gnumakefile",
 ];
 
 fn is_build_file(p: &Path) -> bool {
     let n = p.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
-    BUILD_FILES.contains(&n.as_str()) || n.ends_with(".vcxproj") || n.ends_with(".props") || n.ends_with(".cmake")
+    if BUILD_FILES.contains(&n.as_str()) || n.ends_with(".vcxproj") || n.ends_with(".props") || n.ends_with(".cmake") {
+        return true;
+    }
+    let is_script = n.ends_with(".bat") || n.ends_with(".cmd") || n.ends_with(".ps1") || n.ends_with(".sh");
+    is_script && (n.starts_with("build.") || n.starts_with("build_") || n.starts_with("build-"))
 }
 
 fn hit_at(b: &scan::BinaryHit) -> String {
@@ -573,6 +585,7 @@ pub fn run(cat: &Catalog, root: &Path) -> Result<Report> {
                 },
                 kind: "part".into(),
                 feature: String::new(),
+                mod_page_note: String::new(),
                 url: String::new(),
                 at: bs.iter().map(|b| hit_at(b)).collect(),
             });
@@ -591,6 +604,7 @@ pub fn run(cat: &Catalog, root: &Path) -> Result<Report> {
             text: tr("Remove the check of the game exe's hash or version: the mod would stop on every game update.", &[]),
             kind: "pin".into(),
             feature: String::new(),
+            mod_page_note: String::new(),
             url: String::new(),
             at: pins,
         });
@@ -633,7 +647,7 @@ pub fn run(cat: &Catalog, root: &Path) -> Result<Report> {
         };
         items.push(item("pack", &tr("Site pack code has a signed pack", &[]), state, detail, pack_code.clone()));
         if !todo.is_empty() {
-            left.push(Left { text: todo, kind: "pack".into(), feature: String::new(), url: String::new(), at: pack_code });
+            left.push(Left { text: todo, kind: "pack".into(), feature: String::new(), mod_page_note: String::new(), url: String::new(), at: pack_code });
         }
     }
 
@@ -695,31 +709,48 @@ pub fn run(cat: &Catalog, root: &Path) -> Result<Report> {
                 tr("{feature} is off on game build {build}, because CDAL has no address for {id} there. Request it, or wait for the next CDAL data update.", &[("feature", feature.clone()), ("build", latest.clone()), ("id", n.clone())])
             },
             kind: "request".into(),
+            mod_page_note: String::new(),
             url: crate::autoport::value_request_url(cat, n, &latest, &mod_name, &feature),
             feature,
             at: vec![],
         });
     }
     left.splice(0..0, requests);
+    let mut notes: Vec<Left> = Vec::new();
     let handover = crate::handover::read(root);
     if let Some(h) = &handover {
         for l in &h.off {
-            left.push(Left { text: tr("The agent says this is off: {line}", &[("line", l.clone())]), kind: "agent".into(), feature: String::new(), url: String::new(), at: vec![crate::plan::HANDOVER_FILE.into()] });
+            left.push(Left {
+                text: tr("The agent says this is off: {line}", &[("line", l.clone())]),
+                kind: "agent".into(),
+                feature: String::new(),
+                mod_page_note: l.clone(),
+                url: String::new(),
+                at: vec![crate::plan::HANDOVER_FILE.into()],
+            });
         }
         for l in &h.could_not {
-            left.push(Left { text: tr("The agent couldn't do this: {line}", &[("line", l.clone())]), kind: "agent".into(), feature: String::new(), url: String::new(), at: vec![crate::plan::HANDOVER_FILE.into()] });
+            notes.push(Left {
+                text: tr("The agent couldn't do this: {line}", &[("line", l.clone())]),
+                kind: "note".into(),
+                feature: String::new(),
+                mod_page_note: String::new(),
+                url: String::new(),
+                at: vec![crate::plan::HANDOVER_FILE.into()],
+            });
         }
     }
     let covered = ["binaries", "pin", "pack", "novalue"];
     let fails: Vec<&Item> = items.iter().filter(|i| i.state == State::Fail && !covered.contains(&i.id.as_str())).collect();
     for i in &fails {
-        left.push(Left { text: tr("Fix: {title}. {detail}", &[("title", i.title.clone()), ("detail", i.detail.clone())]), kind: "fix".into(), feature: String::new(), url: String::new(), at: i.at.clone() });
+        left.push(Left { text: tr("Fix: {title}. {detail}", &[("title", i.title.clone()), ("detail", i.detail.clone())]), kind: "fix".into(), feature: String::new(), mod_page_note: String::new(), url: String::new(), at: i.at.clone() });
     }
     if handover.as_ref().is_some_and(|h| h.says_fully) && items.iter().any(|i| i.state == State::Fail) {
         left.insert(0, Left {
             text: tr("The agent's handover says the mod is fully ported, but Check still finds red lines. Ask the agent to fix them.", &[]),
             kind: "agent".into(),
             feature: String::new(),
+            mod_page_note: String::new(),
             url: String::new(),
             at: vec![crate::plan::HANDOVER_FILE.into()],
         });
@@ -730,6 +761,7 @@ pub fn run(cat: &Catalog, root: &Path) -> Result<Report> {
         flavor: flavor.into(),
         verdict: verdict.into(),
         left,
+        notes,
         items,
         requires_cdal: ver.into(),
         requires_reason: why,
@@ -1714,13 +1746,14 @@ fn run_lua(cat: &Catalog, root: &Path, s: &features::Script, latest: &str) -> Re
     let left: Vec<Left> = items
         .iter()
         .filter(|i| i.state == State::Fail)
-        .map(|i| Left { text: tr("Fix: {title}. {detail}", &[("title", i.title.clone()), ("detail", i.detail.clone())]), kind: "fix".into(), feature: String::new(), url: String::new(), at: i.at.clone() })
+        .map(|i| Left { text: tr("Fix: {title}. {detail}", &[("title", i.title.clone()), ("detail", i.detail.clone())]), kind: "fix".into(), feature: String::new(), mod_page_note: String::new(), url: String::new(), at: i.at.clone() })
         .collect();
     let req_cdal = if api >= 4 || uses_snap || uses_server_cmd || uses_ui { "0.8" } else if api >= 3 { "0.7" } else { "0.6" };
     Report {
         flavor: "lua".into(),
         verdict: if left.is_empty() { "fully" } else { "partly" }.into(),
         left,
+        notes: vec![],
         items,
         requires_cdal: req_cdal.into(),
         requires_reason: tr(
@@ -2138,6 +2171,68 @@ mod tests {
         .unwrap();
         let hud_r = run(&cat, std::path::Path::new(&hud.folder)).unwrap();
         assert_eq!(hud_r.verdict, "fully", "{:?}", hud_r.left);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn handover_notes_do_not_make_clean_port_partly_and_script_builds_pass() {
+        let cat = Catalog::embedded().unwrap();
+        let dir = std::env::temp_dir().join(format!("studio-check-notes-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("build.bat"),
+            "cl /DCDAL_SHARED main.cpp /link cdal.lib\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("build_linux.sh"),
+            "x86_64-w64-mingw32-g++ -DCDAL_SHARED main.cpp -lcdal\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("main.cpp"),
+            "static bool in_game_process();\nBOOL WINAPI DllMain(HINSTANCE, DWORD, LPVOID) { if (in_game_process()) {} }\n\
+             void start() { if (!cdal::init()) log(cdal::last_error()); std::string m;\n\
+             // World\n if (!cdal::require({ids::WorldSystem::sInstance}, &m)) return;\n\
+             g.install(ids::WorldSystem::sInstance, &f, {\"My Mod\", 0}, &err); }\nFunctionHook<F> g;\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join(crate::plan::HANDOVER_FILE),
+            "## Verdict\n\nFully ported\n\n## Off until you do something\n\nNone.\n\n## I could not do\n\n1. Test in game.\n2. Run enroll (Python not installed).\n",
+        )
+        .unwrap();
+
+        let r = run(&cat, &dir).unwrap();
+        assert_eq!(r.items.iter().find(|i| i.id == "build").map(|i| i.state), Some(State::Ok));
+        assert_eq!(r.verdict, "fully", "{:?}", r.left);
+        assert!(r.left.is_empty(), "{:?}", r.left);
+        assert_eq!(r.notes.len(), 2, "{:?}", r.notes);
+        assert!(r.notes.iter().all(|n| n.kind == "note"));
+
+        // Off-until items stay in left with mod_page_note and mark partly.
+        std::fs::write(
+            dir.join(crate::plan::HANDOVER_FILE),
+            "## Verdict\n\nPartly ported\n\n## Off until you do something\n\n- Overlay: missing DX12 hook.\n\n## I could not do\n\nNone.\n",
+        )
+        .unwrap();
+        let r2 = run(&cat, &dir).unwrap();
+        assert_eq!(r2.verdict, "partly");
+        assert_eq!(r2.left.len(), 1);
+        assert_eq!(r2.left[0].kind, "agent");
+        assert_eq!(r2.left[0].mod_page_note, "Overlay: missing DX12 hook.");
+        assert!(r2.notes.is_empty());
+
+        // MinGW static/import library path (`libcdal.dll.a` / `libcdal.a`) also satisfies the build check.
+        let _ = std::fs::remove_file(dir.join("build.bat"));
+        std::fs::write(
+            dir.join("build_linux.sh"),
+            "x86_64-w64-mingw32-g++ -DCDAL_SHARED main.cpp lib/libcdal.dll.a\n",
+        )
+        .unwrap();
+        let r3 = run(&cat, &dir).unwrap();
+        assert_eq!(r3.items.iter().find(|i| i.id == "build").map(|i| i.state), Some(State::Ok));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

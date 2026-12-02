@@ -4,6 +4,12 @@ Library and tool versions follow the `vX.Y.Z` release tags. Database updates for
 
 ## Unreleased
 
+- **CDAL Studio & Port Scanner (`studio/`, `python/cdal_tools/port_scan.py`, [PF-090](docs/pitfalls/README.md#pf-090-port-scanner-false-positives-and-empty-known-limits-blocked-clean-studio-ports)):**
+  - Added `mfreadwrite` and related Windows multimedia/graphics/runtime DLLs to `SYSTEM_DLLS` (plus `TEXT()`/`_T()` `LoadLibrary` parsing), ignored non-executable asset `RCDATA` lines (`.mp4`, images, fonts, shaders, text) and standard `RT_*` / distant / multi-line asset-only `FindResource` pairs, and rejected generic x64 prologue-only partial overlaps (such as `StatEntry::GetValueAt` false matches) identically in Rust and Python.
+  - Stopped `plan::best_id` from auto-picking ambiguous multi-address partial overlaps, listed those candidate IDs instead of `"not in CDAL yet"` in `plan::render`, and updated the agent handover prompt so completed ports aren't marked `Partly ported` for routine post-port steps.
+  - Separated `cdal-port-handover.md` `## I could not do` lines into non-blocking `Report::notes` so clean ports show **Fully ported** and Ship/Enroll only displays **Known limits in this version** when features are actually off; also added script build detection (`build*.{bat,cmd,ps1,sh}`, `Makefile`) and `libcdal*.a` linking, reparse-point file/dir handling and surfaced skipped-copy notices in `workcopy.rs` / `PortNext.svelte`, folder name suffix stripping (`-cdal`, `- Source`, dotted versions), and `{tab}` localization across `WhatsLeft.svelte`, `Ship.svelte`, and `App.svelte`.
+  - Updated [PORTING.md](docs/agents/PORTING.md), [API.md](docs/agents/API.md), and [STUDIO.md](docs/guides/STUDIO.md) (and all 6 translated `STUDIO.md` guides) for empty-list `cdal_require`, immediate `cdal_hook_function` enabling, and `cdal-studio enroll`.
+
 ## 0.8.0
 
 First public release of **CDAL 0.8.0** and **CDAL Studio 0.8.0** (Public Beta), together with **BSX 0.4.0** and **BSX Lua 0.4.0** (Public Alpha), **BSX Overlay 0.4.0** (Experimental, default off), and the 6-tab **CDAL & BSX Hub**.

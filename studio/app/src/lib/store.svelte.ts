@@ -29,11 +29,19 @@ export interface UiFeature { name: string; core: boolean; findings: string[]; ex
 
 const folderName = (f: string) => f.split(/[\\/]/).filter(Boolean).pop() ?? "";
 
-/** A mod name from its folder: "Owner__My-Mod@1a2b3c4", "My-Mod-main" or "My-Mod-<commit>" (GitHub downloads) become "My-Mod". */
+/** A mod name from its folder: "Owner__My-Mod@1a2b3c4", "My-Mod-main", "My Mod 1.2.6 - Source-cdal" become "My-Mod" / "My Mod". */
 export function nameFromFolder(f: string): string {
   const raw = folderName(f);
-  // GitHub archives unpack as "Repo-main", "Repo-HEAD" or "Repo-<commit>".
-  let n = raw.replace(/@[0-9a-f]{6,40}$/i, "").replace(/-(main|master|HEAD|[0-9a-f]{40})$/i, "");
+  // Strip Studio work-copy suffix, GitHub archive suffixes, "- Source" / "- src", and trailing dotted version numbers.
+  let n = raw
+    .replace(/-cdal(?:-\d+)?$/i, "")
+    .replace(/@[0-9a-f]{6,40}$/i, "")
+    .replace(/-(main|master|HEAD|[0-9a-f]{40})$/i, "");
+  for (let i = 0; i < 2; i++) {
+    n = n
+      .replace(/(?:\s*-\s*|\s+|_)(?:source|src)$/i, "")
+      .replace(/(?:\s*-\s*|\s+|_)v?\d+\.\d+(?:\.\d+)*$/i, "");
+  }
   if (n.includes("__")) n = n.split("__").pop() ?? n;
   return n.trim() || raw;
 }

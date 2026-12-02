@@ -387,11 +387,17 @@ fn run(a: &Args) -> Result<ExitCode, String> {
                 print_json(&serde_json::json!({"copy": wc, "steps": saved.steps, "todo": list}));
             } else {
                 println!(
-                    "Copied the mod to {} ({} files); the original is unchanged.
-",
+                    "Copied the mod to {} ({} files); the original is unchanged.\n",
                     wc.folder.display(),
                     wc.files
                 );
+                if !wc.skipped.is_empty() {
+                    println!(
+                        "Note: skipped {} symlink or unreadable item(s) when copying: {}\n",
+                        wc.skipped.len(),
+                        wc.skipped.join(", ")
+                    );
+                }
                 for s in &saved.steps {
                     println!(
                         "{} {}{}: {}",
@@ -490,6 +496,15 @@ fn run(a: &Args) -> Result<ExitCode, String> {
                     }
                     if !l.url.is_empty() {
                         println!("     request: {}", l.url);
+                    }
+                }
+                if !r.notes.is_empty() {
+                    println!("\nNotes:");
+                    for (n, l) in r.notes.iter().enumerate() {
+                        println!("  {}. {}", n + 1, l.text);
+                        if !l.at.is_empty() {
+                            println!("     at {}", l.at.iter().take(4).cloned().collect::<Vec<_>>().join(", "));
+                        }
                     }
                 }
             }

@@ -32,7 +32,9 @@
   }
   // A partly ported mod ships only once the author ticks that they know what's off.
   let known = $state(false);
+  $effect(() => { void store.project; known = false; });
   const partly = $derived(store.check?.verdict === "partly");
+  const hasOff = $derived(!!store.check?.left.some((l) => l.feature || l.kind === "part" || l.kind === "pack" || l.mod_page_note));
   const blocked = $derived(partly && !known);
   $effect(() => {
     // Ship shows Check's verdict: check now if Check hasn't run on this folder.
@@ -56,7 +58,7 @@
         // Nothing ported yet, but Map has a plan: use it, and say so.
         if (!e.mod.features.length && store.plan && from === "source") {
           from = "plan";
-          store.toast(t("No require() calls in the source yet, so this uses the features from Map."));
+          store.toast(t("No require() calls in the source yet, so this uses the features from {tab}.", { tab }));
           return;
         }
       }
@@ -127,6 +129,7 @@
     }
   }
   // Basic mode shows the current game build only; Advanced every build CDAL knows.
+  const tab = $derived(store.advanced ? t("Map") : t("Port"));
   const statuses = $derived(!result ? [] : store.advanced ? result.statuses : result.statuses.slice(-1));
   const pill = (s: string) => (s === "ok" ? "ok" : s === "partly" ? "warn" : "fail");
   const words: Record<string, string> = $derived({ ok: t("keeps working"), partly: t("some features off"), broken: t("broken") });
@@ -151,7 +154,7 @@
       <button class="link" onclick={() => (store.page = store.advanced ? "start" : "home")}>{store.advanced ? t("Start") : t("Home")}</button>
     </div>
   {:else}
-    {#if store.check && store.check.verdict !== "fully"}<WhatsLeft report={store.check} ship bind:known />{/if}
+    {#if store.check && (store.check.verdict !== "fully" || (store.check.notes?.length ?? 0) > 0)}<WhatsLeft report={store.check} ship bind:known />{/if}
     <div class="card section">
       <div class="section-title">
         <h2 class="grow">{t("1. The enrollment file")}</h2>
@@ -160,7 +163,7 @@
           <button class:on={from === "plan"} onclick={() => (from = "plan")} disabled={!store.plan} title={store.plan ? t("Use the features from Map") : t("Map the mod first")}>{t("From the Map plan")}</button>
         </div>{/if}
       </div>
-      {#if error}<div class="error"><Icon name="warn" size={16} /><div>{error}{#if from === "source"}<br /><span class="muted">{t("No require() calls yet? Port the mod first, or use the Map plan.")}</span>{/if}</div></div>{/if}
+      {#if error}<div class="error"><Icon name="warn" size={16} /><div>{error}{#if from === "source"}<br /><span class="muted">{t("No require() calls yet? Port the mod first, or use the {tab} plan.", { tab })}</span>{/if}</div></div>{/if}
       {#if mod}
         <div class="grid">
           <label>{t("Mod name, as players know it")}<input bind:value={mod.name} /></label>
@@ -176,8 +179,8 @@
         {/if}
         {#if !mod.features.length}
           <div class="error"><Icon name="warn" size={16} /><div>{from === "source"
-            ? t("No features in the source yet. Studio looks for cdal::require({...}) calls and CDAL_ID_ arrays, the same as the enroll tool. Port the code first, or use the Map plan.")
-            : t("No feature in the Map plan has an ID yet. Add IDs to the features on Map.")}</div></div>
+            ? t("No features in the source yet. Studio looks for cdal::require({...}) calls and CDAL_ID_ arrays, the same as the enroll tool. Port the code first, or use the {tab} plan.", { tab })
+            : t("No feature in the {tab} plan has an ID yet. Add IDs to the features on {tab}.", { tab })}</div></div>
         {/if}
         <div class="tbl-wrap">
           <table>
@@ -221,7 +224,7 @@
           {#if store.advanced && result.code && !blocked}<CopyButton text={result.code} label={t("Copy enrollment code")} />{/if}
           {#if !store.advanced && result.code}<button class="primary" disabled={blocked} onclick={sendWithDiscord}><Icon name="external" size={16} />{t("Copy the enrollment code and open Discord")}</button>{/if}
         </div>
-        {#if blocked}<p class="muted"><Icon name="warn" size={14} /> {t("Some parts of this mod are off: tick the box at the top first.")}</p>{/if}
+        {#if blocked}<p class="muted"><Icon name="warn" size={14} /> {hasOff ? t("Some parts of this mod are off: tick the box at the top first.") : t("Some checks still need attention: tick the box at the top first.")}</p>{/if}
         {#if result.errors.length}
           <div class="error"><Icon name="warn" size={16} /><div><strong>{t("Fix these first:")}</strong><ul>{#each result.errors as e}<li>{e}</li>{/each}</ul></div></div>
         {/if}

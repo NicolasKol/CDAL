@@ -134,11 +134,23 @@ fn best_id(h: &crate::scan::PatternHit) -> (Option<String>, Vec<String>) {
     } else {
         live.clone()
     };
-    let best = pool
-        .iter()
-        .find(|m| m.how == How::Same)
-        .or(pool.first())
-        .map(|m| m.name.clone());
+    let best = if let Some(same) = pool.iter().find(|m| m.how == How::Same) {
+        Some(same.name.clone())
+    } else if pool.len() > 1 {
+        let mut distinct_vals: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+        for m in &pool {
+            if let Some(v) = m.value.as_deref() {
+                distinct_vals.insert(v);
+            }
+        }
+        if distinct_vals.len() >= 2 || distinct_vals.is_empty() {
+            None
+        } else {
+            pool.first().map(|m| m.name.clone())
+        }
+    } else {
+        pool.first().map(|m| m.name.clone())
+    };
     let alts = live
         .iter()
         .map(|m| m.name.clone())
@@ -170,13 +182,16 @@ pub fn findings(cat: &Catalog, rep: &Report) -> Vec<Finding> {
         } else {
             vec![]
         };
-        let action = match (&id, retired.first()) {
-            (Some(_), _) => "Replace the pattern with this ID; check the mod's own offset against the ID's recipe.".into(),
-            (None, Some(r)) => format!(
+        let action = match (&id, retired.first(), alternatives.is_empty()) {
+            (Some(_), _, _) => "Replace the pattern with this ID; check the mod's own offset against the ID's recipe.".into(),
+            (None, Some(r), _) => format!(
                 "These bytes are code the current game no longer has: CDAL retired {r} because of that, so this part of the mod \
                  doesn't work on current builds either. Its description says where the code went and what to use instead."
             ),
-            (None, None) => {
+            (None, None, false) => {
+                "This pattern partially overlaps several different CDAL IDs; check docs/reference/ids.md before choosing one.".into()
+            }
+            (None, None, true) => {
                 "No CDAL ID has these bytes: request one if other mods could use it, else put it in the site pack.".into()
             }
         };
@@ -795,6 +810,14 @@ pub fn render(cat: &Catalog, rep: &Report, plan: &Plan) -> Rendered {
             if x.kind == "pattern" && x.id.is_none() {
                 if let Some(r) = x.retired.first() {
                     asks.push(format!("`{}:{}` ({}): gone from the game. These bytes match the retired ID `{r}`: the current game no longer has this code, so this part of the mod is broken on current builds too. Read `{r}` in docs/reference/ids.md for where the code went and what to use instead; don't port the pattern.", x.file, x.line, f.name));
+                } else if !x.alternatives.is_empty() {
+                    let shown: Vec<&str> = x.alternatives.iter().take(5).map(String::as_str).collect();
+                    let list = if x.alternatives.len() > 5 {
+                        format!("{}, ...", shown.join(", "))
+                    } else {
+                        shown.join(", ")
+                    };
+                    asks.push(format!("`{}:{}` ({}): partially overlaps several CDAL IDs ({list}); check docs/reference/ids.md before choosing one, or request an ID / add it to the site pack if none fits.", x.file, x.line, f.name));
                 } else {
                     asks.push(format!("`{}:{}` ({}): not in CDAL yet. Request an ID (docs/guides/REQUEST_IDS.md) if other mods could use it, else add it to the site pack (docs/guides/PACKS.md).", x.file, x.line, f.name));
                 }
@@ -924,7 +947,7 @@ pub fn render(cat: &Catalog, rep: &Report, plan: &Plan) -> Rendered {
         "8. Don't invent addresses. A feature that waits for a CDAL ID or a site pack is not done: switch it off with off() and the reason, so hooks.log shows it, and list it in the handover. A site pack counts only when its pack.json exists and the code opens it.".into(),
         "9. I may not be a programmer. Ask me one question at a time, with numbered choices, and say exactly what to click or type.".into(),
         "10. Build it; if you can't build here, say so.".into(),
-        format!("11. At the end, write {HANDOVER_FILE} in this folder with these headings: \"## Verdict\" (one line: Fully ported, or Partly ported), \"## Works now\", \"## Off until you do something\" (one line per feature: the feature, the reason in one sentence, the one next step), \"## I could not do\", and \"## Done means\" (AGENTS.md's list, each item done, not done or not applicable). Studio's Check page reads this file. Then, if cdal-studio is on this PC, run `cdal-studio check .`, fix what it marks FAIL, and stop."),
+        format!("11. At the end, write {HANDOVER_FILE} in this folder with these headings: \"## Verdict\" (one line: Fully ported when every feature is ported in code and `cdal-studio check .` reports no FAIL lines, even when in-game testing still remains for the author, or Partly ported if any feature could not be ported), \"## Works now\", \"## Off until you do something\" (one line per feature: the feature, the reason in one sentence, the one next step), \"## I could not do\" (only unfinished porting work such as a failed build; do not list routine post-port steps the author always performs (testing in game, enrolling via Studio's Enroll tab or `cdal-studio enroll`, or fixes you already completed); write None.), and \"## Done means\" (AGENTS.md's list, each item done, not done or not applicable). Studio's Check page reads this file. Then, if cdal-studio is on this PC, run `cdal-studio check .`, fix what it marks FAIL, and stop."),
     ]
     .join("\n")
         + "\n"
@@ -1161,5 +1184,73 @@ mod tests {
         let r = render(&cat, &rep, &plan);
         assert!(r.markdown.contains("its source is in `parts/Tiny_Core/` in this copy, and its scan in `cdal-port-scan-Tiny_Core.md`"), "{}", r.markdown);
         assert!(r.agent_prompt.contains(HANDOVER_FILE) && r.agent_prompt.contains(IDS_FILE));
+    }
+
+    #[test]
+    fn best_id_rejects_ambiguous_partial_overlaps() {
+        use crate::scan::{How, Match, PatternHit};
+        let mk = |id: u32, name: &str, how: How, value: Option<&str>| Match {
+            id,
+            name: name.into(),
+            cpp: String::new(),
+            kind: "function".into(),
+            how,
+            offset: 0,
+            ops: vec![],
+            value: value.map(str::to_string),
+            status: Some("resolved".into()),
+            retired: false,
+        };
+        let h_ambig = PatternHit {
+            file: "a.cpp".into(),
+            line: 1,
+            pattern: String::new(),
+            matches: vec![
+                mk(10, "Foo::Bar", How::ModInsideSig, Some("0x1000")),
+                mk(20, "Baz::Qux", How::ModInsideSig, Some("0x2000")),
+            ],
+        };
+        assert_eq!(super::best_id(&h_ambig), (None, vec!["Foo::Bar".to_string(), "Baz::Qux".to_string()]));
+
+        // Exact match still wins over partial overlaps.
+        let h_exact = PatternHit {
+            matches: vec![
+                mk(10, "Foo::Bar", How::ModInsideSig, Some("0x1000")),
+                mk(20, "Baz::Qux", How::Same, Some("0x2000")),
+            ],
+            ..h_ambig.clone()
+        };
+        assert_eq!(super::best_id(&h_exact).0.as_deref(), Some("Baz::Qux"));
+
+        // Partial overlaps agreeing on one address still select it.
+        let h_same_addr = PatternHit {
+            matches: vec![
+                mk(10, "Foo::Bar", How::ModInsideSig, Some("0x1000")),
+                mk(20, "Baz::Qux", How::ModInsideSig, Some("0x1000")),
+            ],
+            ..h_ambig.clone()
+        };
+        assert_eq!(super::best_id(&h_same_addr).0.as_deref(), Some("Foo::Bar"));
+
+        // render() reports ambiguous partial overlaps accurately instead of claiming "not in CDAL yet".
+        let cat = Catalog::embedded().unwrap();
+        let rep = Report {
+            root: "x".into(),
+            files: 1,
+            patterns: vec![h_ambig],
+            game_check: true,
+            ..Default::default()
+        };
+        let fs = findings(&cat, &rep);
+        let plan = Plan {
+            mod_name: "My Mod".into(),
+            author: String::new(),
+            sdk: String::new(),
+            features: auto_features(&fs),
+            parts: vec![],
+        };
+        let r = render(&cat, &rep, &plan);
+        assert!(r.markdown.contains("partially overlaps several CDAL IDs (Foo::Bar, Baz::Qux)"), "{}", r.markdown);
+        assert!(!r.markdown.contains("not in CDAL yet"), "{}", r.markdown);
     }
 }

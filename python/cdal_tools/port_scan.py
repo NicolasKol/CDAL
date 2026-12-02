@@ -83,16 +83,31 @@ KNOWN_BINARIES = {"cdal.dll", "bsx.dll", "dinput8.dll", "version.dll", "winmm.dl
                   "d3dcompiler_47.dll"}
 # Windows and graphics-driver DLLs a mod may load by name: not another mod.
 SYSTEM_DLLS = {"kernel32", "kernelbase", "user32", "ntdll", "advapi32", "shell32", "shlwapi", "ole32", "oleaut32",
-               "ws2_32", "winmm", "version", "dbghelp", "psapi", "gdi32", "comctl32", "comdlg32", "bcrypt", "crypt32",
-               "wininet", "winhttp", "setupapi", "hid", "dwmapi", "uxtheme", "imm32", "opengl32", "vulkan-1",
-               "d3d9", "d3d11", "d3d12", "dxgi", "d3dcompiler_47", "dinput8", "xinput1_3", "xinput1_4",
-               "xinput9_1_0", "nvapi64", "amd_ags_x64", "steam_api64", "msvcrt", "ucrtbase", "vcruntime140",
-               "msvcp140", "dsound", "mf", "mfplat", "propsys", "secur32", "iphlpapi", "powrprof", "cdal", "bsx"}
+               "ws2_32", "winmm", "version", "dbghelp", "psapi", "gdi32", "gdiplus", "comctl32", "comdlg32", "combase",
+               "bcrypt", "crypt32", "wininet", "winhttp", "setupapi", "hid", "dwmapi", "uxtheme", "imm32", "opengl32",
+               "vulkan-1", "d3d9", "d3d10", "d3d10_1", "d3d11", "d3d11on12", "d3d12", "dxgi", "dxcore",
+               "d3dcompiler_43", "d3dcompiler_46", "d3dcompiler_47", "d2d1", "dwrite", "dcomp", "windowscodecs",
+               "dinput8", "xinput1_3", "xinput1_4", "xinput9_1_0", "xaudio2_9", "xaudio2_8", "xaudio2_7", "nvapi64",
+               "amd_ags_x64", "steam_api64", "msvcrt", "ucrtbase", "vcruntime140", "vcruntime140_1", "msvcp140",
+               "msvcp140_1", "concrt140", "dsound", "avrt", "mmdevapi", "mf", "mfcore", "mfplat", "mfreadwrite", "evr",
+               "dxva2", "propsys", "secur32", "iphlpapi", "powrprof", "shcore", "rpcrt4", "wintrust", "msimg32",
+               "cdal", "bsx"}
+ASSET_EXTS = (".mp4", ".webm", ".mkv", ".avi", ".mov", ".wmv", ".bik", ".bk2", ".m4v",
+              ".wav", ".mp3", ".ogg", ".flac", ".wem", ".bnk", ".aac", ".m4a", ".opus",
+              ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".ico", ".cur", ".dds", ".tga", ".svg", ".ktx", ".ktx2", ".hdr", ".exr",
+              ".ttf", ".otf", ".woff", ".woff2", ".ttc", ".fnt",
+              ".hlsl", ".glsl", ".fx", ".cso", ".spv", ".vert", ".frag", ".obj", ".fbx", ".gltf", ".glb",
+              ".txt", ".json", ".ini", ".cfg", ".toml", ".yaml", ".yml", ".xml", ".csv", ".tsv", ".md", ".html", ".css", ".lang", ".po", ".mo", ".log")
 EMBED_EXTS = {".rc", ".asm", ".s"}
-LOAD_RE = re.compile(r"""\bLoadLibrary(?:Ex)?[AW]?\s*\(\s*(?:(?:L|u8|u)?["']([^"']*)["'])?""")
+LOAD_RE = re.compile(r"""\bLoadLibrary(?:Ex)?[AW]?\s*\(\s*(?:(?:TEXT|_T)\s*\(\s*)?(?:(?:L|u8|u)?["']([^"']*)["'])?""")
 EMBED_RES = re.compile(r"""\bRCDATA\b|["'][^"']*\.(?:asi|dll)["']""", re.IGNORECASE)
 EMBED_SRC = re.compile(r"""^\s*#\s*embed\b|\bincbin\b|\{\s*0[xX]4[dD]\s*,\s*0[xX]5[aA]\s*,""", re.IGNORECASE)
 FIND_RESOURCE_RE = re.compile(r"\bFindResource(?:Ex)?[AW]?\s*\(")
+NON_BIN_RES_RE = re.compile(
+    r"\bRT_(?:ICON|GROUP_ICON|BITMAP|CURSOR|GROUP_CURSOR|FONT|FONTDIR|STRING|DIALOG|MENU|ACCELERATOR|MANIFEST|VERSION|HTML)\b",
+    re.IGNORECASE,
+)
+QUOTED_STR_RE = re.compile(r"""["']([^"']+)["']""")
 WRITE_FILE_RE = re.compile(r"\bWriteFile\s*\(|\bCreateFile[AW2]?\s*\(|\bstd::ofstream\b|\bfwrite\s*\(")
 PIN_LINE_RE = re.compile(r"\b(?:TimeDateStamp|SizeOfImage)\b.*(?:==|!=)|(?:==|!=).*\b(?:TimeDateStamp|SizeOfImage)\b|"
                          r"\bGetFileVersionInfo(?:Size)?(?:Ex)?[AW]?\s*\(")
@@ -282,6 +297,43 @@ def _fits(longer: list[int | None], shorter: list[int | None], at: int) -> bool:
     return True
 
 
+def _is_generic_prologue(pat: list[int | None]) -> bool:
+    n = len(pat)
+    if n == 0:
+        return False
+    i = 0
+    while i < n:
+        b0 = pat[i]
+        if b0 is not None and 0x50 <= b0 <= 0x57:
+            i += 1
+        elif b0 in (0x40, 0x41) and i + 1 < n and pat[i + 1] is not None and 0x50 <= pat[i + 1] <= 0x57:
+            i += 2
+        elif (
+            b0 in (0x48, 0x4C)
+            and i + 4 < n
+            and pat[i + 1] == 0x89
+            and pat[i + 2] is not None
+            and (pat[i + 2] & 0xC7) == 0x44
+            and pat[i + 3] == 0x24
+        ):
+            i += 5
+        elif (
+            b0 in (0x48, 0x4C)
+            and i + 3 < n
+            and pat[i + 1] == 0x89
+            and pat[i + 2] is not None
+            and (pat[i + 2] & 0xC7) == 0x40
+        ):
+            i += 4
+        elif b0 == 0x48 and i + 3 < n and pat[i + 1] == 0x83 and pat[i + 2] == 0xEC:
+            i += 4
+        elif b0 == 0x48 and i + 2 < n and pat[i + 1] == 0x8B and pat[i + 2] in (0xC4, 0xEC):
+            i += 3
+        else:
+            return False
+    return True
+
+
 def overlap(mod: list[int | None], sig: list[int | None]) -> tuple[str, int] | None:
     """How a mod's pattern relates to a CDAL signature: ("same" | "mod inside sig" | "sig inside mod", offset).
 
@@ -294,6 +346,8 @@ def overlap(mod: list[int | None], sig: list[int | None]) -> tuple[str, int] | N
     if len(mod) == len(sig) and _fits(mod, sig, 0):
         return ("same", 0)
     longer, shorter, how = (sig, mod, "mod inside sig") if len(sig) > len(mod) else (mod, sig, "sig inside mod")
+    if _is_generic_prologue(shorter):
+        return None
     for at in range(len(longer) - len(shorter) + 1):
         if _fits(longer, shorter, at) and fixed(longer, shorter, at) >= 6:
             return (how, at)
@@ -455,15 +509,50 @@ def _embed_files(root: Path):
                 yield p
 
 
+def _check_asset_line(line: str) -> tuple[bool, bool]:
+    has_asset = False
+    for m in QUOTED_STR_RE.finditer(line):
+        low = m.group(1).lower()
+        if low.endswith((".asi", ".dll", ".exe")):
+            return False, False
+        if low.endswith(ASSET_EXTS):
+            has_asset = True
+    return True, has_asset
+
+
+def _window_asset_only(code: list[tuple[int, str]], lo: int, hi: int) -> bool:
+    has_asset = False
+    for ln, l in code:
+        if lo <= ln <= hi:
+            ok, asset = _check_asset_line(l)
+            if not ok:
+                return False
+            has_asset = has_asset or asset
+    for ln, l in reversed(code):
+        if ln >= lo:
+            continue
+        if lo - ln > 5 or "}" in l:
+            break
+        ok, asset = _check_asset_line(l)
+        if not ok:
+            return False
+        has_asset = has_asset or asset
+    return has_asset
+
+
 def binary_hits(rel: str, lines: list[str], resource: bool = False) -> list[BinaryHit]:
     """The other-program and version-pin lines of one file. `resource`: a .rc or assembly file."""
     out: list[BinaryHit] = []
     code = [(n, l) for n, l in enumerate(lines, 1) if not comment_line(l)]
     if resource:
         for n, line in code:
-            if EMBED_RES.search(line) or EMBED_SRC.search(line):
+            src_hit = bool(EMBED_SRC.search(line))
+            if EMBED_RES.search(line) or src_hit:
                 m = ASI_NAME_RE.search(line) or re.search(r"""["']([^"']*\.dll)["']""", line, re.IGNORECASE)
-                out.append(BinaryHit(rel, n, "embed", _base(m.group(m.lastindex)) if m else "", line.strip()[:160]))
+                name = _base(m.group(m.lastindex)) if m else ""
+                if not src_hit and not name and _window_asset_only([(n, line)], n, n):
+                    continue
+                out.append(BinaryHit(rel, n, "embed", name, line.strip()[:160]))
         return out
     writes = [n for n, l in code if MEMORY_WRITE_RE.search(l)]
     loads = set()
@@ -481,8 +570,15 @@ def binary_hits(rel: str, lines: list[str], resource: bool = False) -> list[Bina
         if n not in loads and any(abs(n - w) <= 3 for w in writes):
             for m in ASI_NAME_RE.finditer(line):
                 out.append(BinaryHit(rel, n, "other_mod", m.group(2), line.strip()[:160]))
-    found = next(((n, l) for n, l in code if FIND_RESOURCE_RE.search(l)), None)
-    if found and any(WRITE_FILE_RE.search(l) for _, l in code):
+    file_writes = [n for n, l in code if WRITE_FILE_RE.search(l)]
+    found = next(
+        ((n, l) for n, l in code
+         if FIND_RESOURCE_RE.search(l) and not NON_BIN_RES_RE.search(l)
+         and any(abs(n - w) <= 40 and not _window_asset_only(code, min(n, w), max(n, w))
+                 for w in file_writes)),
+        None,
+    )
+    if found:
         out.append(BinaryHit(rel, found[0], "extract", "", found[1].strip()[:160]))
     hashed = next(((n, l) for n, l in code if HASH_RE.search(l)), None)
     if hashed and any(EXE_NAME_RE.search(l) for _, l in code):

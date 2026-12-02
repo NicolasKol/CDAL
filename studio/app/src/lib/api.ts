@@ -113,10 +113,10 @@ export interface Todo {
   feature: string; title: string; detail: string; file: string; line: number; text: string;
   also: string[]; ids: string[]; code: string; note: string; fix: "" | "replace" | "request"; url: string; done: boolean;
 }
-export interface PortSetup { folder: string; files: number; steps: PortStep[]; todo: Todo[] }
+export interface PortSetup { folder: string; files: number; skipped?: string[]; steps: PortStep[]; todo: Todo[] }
 export interface Agent { id: string; name: string; path: string; terminal: boolean }
 /** What "Port it with an AI agent" did: `how` is "copy", "missing", "terminal", "editor" or "failed". */
-export interface AgentStart { folder: string; files: number; launched: boolean; how: string; agent: string; error: string }
+export interface AgentStart { folder: string; files: number; skipped?: string[]; launched: boolean; how: string; agent: string; error: string }
 export interface ScanResult { report: ScanReport; findings: Finding[]; features: PlanFeature[]; markdown: string; millis: number }
 export interface Feature { name: string; ids: string[]; core?: boolean; at?: string | null }
 export interface Mod {
@@ -129,9 +129,9 @@ export interface BuildStatus { build: string; status: "ok" | "partly" | "broken"
 export interface Enrollment { key: string; file: string; text: string; errors: string[]; statuses: BuildStatus[]; code: string | null; mod: Mod }
 export interface Rendered { markdown: string; cpp: string; agent_prompt: string; enrollment: Mod; enrollment_errors: string[] }
 export interface CheckItem { id: string; title: string; state: State; detail: string; at: string[] }
-/** One line of the Check page's "What's left". kind: request, pack, part, pin, agent or fix. */
-export interface Left { text: string; kind: string; feature: string; url: string; at: string[] }
-export interface CheckReport { flavor: string; verdict: "fully" | "partly" | "not"; left: Left[]; items: CheckItem[]; requires_cdal: string; requires_reason: string; mod_page_line: string; ids_used: string[] }
+/** One line of the Check page's "What's left". kind: request, pack, part, pin, agent, note or fix. */
+export interface Left { text: string; kind: string; feature: string; mod_page_note?: string; url: string; at: string[] }
+export interface CheckReport { flavor: string; verdict: "fully" | "partly" | "not"; left: Left[]; notes?: Left[]; items: CheckItem[]; requires_cdal: string; requires_reason: string; mod_page_line: string; ids_used: string[] }
 export type Flavor = "cpp" | "bsx" | "lua";
 export interface ScaffoldOptions { flavor: Flavor; name: string; author: string; parent: string; sdk?: string | null; template?: string | null; features?: string[] | null }
 export interface Created { folder: string; files: string[]; next_steps: string[] }

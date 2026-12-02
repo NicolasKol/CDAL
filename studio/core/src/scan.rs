@@ -103,11 +103,21 @@ pub const KNOWN_BINARIES: &[&str] = &[
 /// Windows and graphics-driver DLLs a mod may load by name: not another mod.
 const SYSTEM_DLLS: &[&str] = &[
     "kernel32", "kernelbase", "user32", "ntdll", "advapi32", "shell32", "shlwapi", "ole32", "oleaut32", "ws2_32", "winmm",
-    "version", "dbghelp", "psapi", "gdi32", "comctl32", "comdlg32", "bcrypt", "crypt32", "wininet", "winhttp",
-    "setupapi", "hid", "dwmapi", "uxtheme", "imm32", "opengl32", "vulkan-1", "d3d9", "d3d11", "d3d12", "dxgi",
-    "d3dcompiler_47", "dinput8", "xinput1_3", "xinput1_4", "xinput9_1_0", "nvapi64", "amd_ags_x64", "steam_api64",
-    "msvcrt", "ucrtbase", "vcruntime140", "msvcp140", "dsound", "mf", "mfplat", "propsys", "secur32", "iphlpapi",
-    "powrprof", "cdal", "bsx",
+    "version", "dbghelp", "psapi", "gdi32", "gdiplus", "comctl32", "comdlg32", "combase", "bcrypt", "crypt32", "wininet", "winhttp",
+    "setupapi", "hid", "dwmapi", "uxtheme", "imm32", "opengl32", "vulkan-1", "d3d9", "d3d10", "d3d10_1", "d3d11", "d3d11on12",
+    "d3d12", "dxgi", "dxcore", "d3dcompiler_43", "d3dcompiler_46", "d3dcompiler_47", "d2d1", "dwrite", "dcomp",
+    "windowscodecs", "dinput8", "xinput1_3", "xinput1_4", "xinput9_1_0", "xaudio2_9", "xaudio2_8", "xaudio2_7", "nvapi64",
+    "amd_ags_x64", "steam_api64", "msvcrt", "ucrtbase", "vcruntime140", "vcruntime140_1", "msvcp140", "msvcp140_1",
+    "concrt140", "dsound", "avrt", "mmdevapi", "mf", "mfcore", "mfplat", "mfreadwrite", "evr", "dxva2", "propsys",
+    "secur32", "iphlpapi", "powrprof", "shcore", "rpcrt4", "wintrust", "msimg32", "cdal", "bsx",
+];
+const ASSET_EXTS: &[&str] = &[
+    ".mp4", ".webm", ".mkv", ".avi", ".mov", ".wmv", ".bik", ".bk2", ".m4v",
+    ".wav", ".mp3", ".ogg", ".flac", ".wem", ".bnk", ".aac", ".m4a", ".opus",
+    ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".webp", ".ico", ".cur", ".dds", ".tga", ".svg", ".ktx", ".ktx2", ".hdr", ".exr",
+    ".ttf", ".otf", ".woff", ".woff2", ".ttc", ".fnt",
+    ".hlsl", ".glsl", ".fx", ".cso", ".spv", ".vert", ".frag", ".obj", ".fbx", ".gltf", ".glb",
+    ".txt", ".json", ".ini", ".cfg", ".toml", ".yaml", ".yml", ".xml", ".csv", ".tsv", ".md", ".html", ".css", ".lang", ".po", ".mo", ".log",
 ];
 pub const EMBED_EXTS: &[&str] = &[".rc", ".asm", ".s"];
 
@@ -136,6 +146,8 @@ struct Res {
     embed_src: Regex,
     dll_name: Regex,
     find_resource: Regex,
+    non_bin_res: Regex,
+    quoted_str: Regex,
     write_file: Regex,
     pin_line: Regex,
     hash: Regex,
@@ -174,11 +186,16 @@ fn res() -> &'static Res {
         game_check: Regex::new(r#"(?i)L?["']CrimsonDesert\.exe["']|\bin_game_process\s*\("#).unwrap(),
         comment: Regex::new(r"^\s*(//|/\*|\*|#|;|--)").unwrap(),
         note: Regex::new(r"^\s*(//|/\*|\*(?:\s|/|$)|;|--)").unwrap(),
-        load: Regex::new(r#"\bLoadLibrary(?:Ex)?[AW]?\s*\(\s*(?:(?:L|u8|u)?["']([^"']*)["'])?"#).unwrap(),
+        load: Regex::new(r#"\bLoadLibrary(?:Ex)?[AW]?\s*\(\s*(?:(?:TEXT|_T)\s*\(\s*)?(?:(?:L|u8|u)?["']([^"']*)["'])?"#).unwrap(),
         embed_res: Regex::new(r#"(?i)\bRCDATA\b|["'][^"']*\.(?:asi|dll)["']"#).unwrap(),
         embed_src: Regex::new(r"(?i)^\s*#\s*embed\b|\bincbin\b|\{\s*0[xX]4[dD]\s*,\s*0[xX]5[aA]\s*,").unwrap(),
         dll_name: Regex::new(r#"(?i)["']([^"']*\.dll)["']"#).unwrap(),
         find_resource: Regex::new(r"\bFindResource(?:Ex)?[AW]?\s*\(").unwrap(),
+        non_bin_res: Regex::new(
+            r"(?i)\bRT_(?:ICON|GROUP_ICON|BITMAP|CURSOR|GROUP_CURSOR|FONT|FONTDIR|STRING|DIALOG|MENU|ACCELERATOR|MANIFEST|VERSION|HTML)\b",
+        )
+        .unwrap(),
+        quoted_str: Regex::new(r#"["']([^"']+)["']"#).unwrap(),
         write_file: Regex::new(r"\bWriteFile\s*\(|\bCreateFile[AW2]?\s*\(|\bstd::ofstream\b|\bfwrite\s*\(").unwrap(),
         pin_line: Regex::new(
             r"\b(?:TimeDateStamp|SizeOfImage)\b.*(?:==|!=)|(?:==|!=).*\b(?:TimeDateStamp|SizeOfImage)\b|\bGetFileVersionInfo(?:Size)?(?:Ex)?[AW]?\s*\(",
@@ -374,6 +391,42 @@ pub enum How {
     SigInsideMod,
 }
 
+fn is_generic_prologue(pat: &[Option<u8>]) -> bool {
+    let n = pat.len();
+    if n == 0 {
+        return false;
+    }
+    let mut i = 0;
+    while i < n {
+        let b0 = pat[i];
+        if matches!(b0, Some(0x50..=0x57)) {
+            i += 1;
+        } else if matches!(b0, Some(0x40 | 0x41)) && i + 1 < n && matches!(pat[i + 1], Some(0x50..=0x57)) {
+            i += 2;
+        } else if matches!(b0, Some(0x48 | 0x4C))
+            && i + 4 < n
+            && pat[i + 1] == Some(0x89)
+            && pat[i + 2].is_some_and(|m| (m & 0xC7) == 0x44)
+            && pat[i + 3] == Some(0x24)
+        {
+            i += 5;
+        } else if matches!(b0, Some(0x48 | 0x4C))
+            && i + 3 < n
+            && pat[i + 1] == Some(0x89)
+            && pat[i + 2].is_some_and(|m| (m & 0xC7) == 0x40)
+        {
+            i += 4;
+        } else if b0 == Some(0x48) && i + 3 < n && pat[i + 1] == Some(0x83) && pat[i + 2] == Some(0xEC) {
+            i += 4;
+        } else if b0 == Some(0x48) && i + 2 < n && pat[i + 1] == Some(0x8B) && matches!(pat[i + 2], Some(0xC4 | 0xEC)) {
+            i += 3;
+        } else {
+            return false;
+        }
+    }
+    true
+}
+
 /// How a mod's pattern relates to a CDAL signature, and where the shorter starts inside the longer.
 /// At least 6 fixed bytes must agree, so short generic patterns don't match everything.
 pub fn overlap(m: &[Option<u8>], sig: &[Option<u8>]) -> Option<(How, usize)> {
@@ -385,7 +438,7 @@ pub fn overlap(m: &[Option<u8>], sig: &[Option<u8>]) -> Option<(How, usize)> {
     } else {
         (m, sig, How::SigInsideMod)
     };
-    if shorter.len() > longer.len() {
+    if shorter.len() > longer.len() || is_generic_prologue(shorter) {
         return None;
     }
     for at in 0..=(longer.len() - shorter.len()) {
@@ -736,6 +789,40 @@ fn system_dll(name: &str) -> bool {
     SYSTEM_DLLS.contains(&b.strip_suffix(".dll").unwrap_or(&b))
 }
 
+fn check_asset_line(r: &Res, line: &str, has_asset: &mut bool) -> bool {
+    for c in r.quoted_str.captures_iter(line) {
+        let low = c[1].to_lowercase();
+        if low.ends_with(".asi") || low.ends_with(".dll") || low.ends_with(".exe") {
+            return false;
+        }
+        if ASSET_EXTS.iter().any(|ext| low.ends_with(ext)) {
+            *has_asset = true;
+        }
+    }
+    true
+}
+
+fn window_asset_only(r: &Res, code: &[(usize, &str)], lo: usize, hi: usize) -> bool {
+    let mut has_asset = false;
+    for (ln, l) in code {
+        if *ln >= lo && *ln <= hi && !check_asset_line(r, l, &mut has_asset) {
+            return false;
+        }
+    }
+    for (ln, l) in code.iter().rev() {
+        if *ln >= lo {
+            continue;
+        }
+        if lo - *ln > 5 || l.contains('}') {
+            break;
+        }
+        if !check_asset_line(r, l, &mut has_asset) {
+            return false;
+        }
+    }
+    has_asset
+}
+
 /// The other-program and version-pin lines of one file; `resource`: a .rc or assembly file. Same as port_scan.py.
 pub fn binary_hits(rel: &str, content: &str, resource: bool) -> Vec<BinaryHit> {
     let r = res();
@@ -752,13 +839,17 @@ pub fn binary_hits(rel: &str, content: &str, resource: bool) -> Vec<BinaryHit> {
     let mut out = Vec::new();
     if resource {
         for (n, line) in &code {
-            if r.embed_res.is_match(line) || r.embed_src.is_match(line) {
+            let src_hit = r.embed_src.is_match(line);
+            if r.embed_res.is_match(line) || src_hit {
                 let name = r
                     .asi_name
                     .captures(line)
                     .map(|c| c[2].to_string())
                     .or_else(|| r.dll_name.captures(line).map(|c| base_name(&c[1])))
                     .unwrap_or_default();
+                if !src_hit && name.is_empty() && window_asset_only(r, &[(*n, *line)], *n, *n) {
+                    continue;
+                }
                 out.push(hit(*n, "embed", name, line));
             }
         }
@@ -787,10 +878,19 @@ pub fn binary_hits(rel: &str, content: &str, resource: bool) -> Vec<BinaryHit> {
             }
         }
     }
-    if let Some((n, line)) = code.iter().find(|(_, l)| r.find_resource.is_match(l)) {
-        if code.iter().any(|(_, l)| r.write_file.is_match(l)) {
-            out.push(hit(*n, "extract", String::new(), line));
-        }
+    let file_writes: Vec<usize> = code
+        .iter()
+        .filter(|(_, l)| r.write_file.is_match(l))
+        .map(|(n, _)| *n)
+        .collect();
+    if let Some((n, line)) = code.iter().find(|(n, l)| {
+        r.find_resource.is_match(l)
+            && !r.non_bin_res.is_match(l)
+            && file_writes
+                .iter()
+                .any(|w| w.abs_diff(*n) <= 40 && !window_asset_only(r, &code, (*n).min(*w), (*n).max(*w)))
+    }) {
+        out.push(hit(*n, "extract", String::new(), line));
     }
     if let Some((n, line)) = code.iter().find(|(_, l)| r.hash.is_match(l)) {
         if code.iter().any(|(_, l)| r.exe_name.is_match(l)) {
@@ -1351,6 +1451,67 @@ mod tests {
         assert!(!rep.game_check);
         let md = to_markdown(&rep, &cat);
         assert!(md.contains("No CrimsonDesert.exe check found"));
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn system_dlls_rc_assets_and_prologue_overlaps_do_not_false_positive() {
+        let dir = std::env::temp_dir().join(format!("studio-fp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        std::fs::create_dir_all(dir.join("res")).unwrap();
+        std::fs::write(
+            dir.join("src/video.cpp"),
+            "#include <windows.h>\n\
+             void init() { LoadLibraryA(\"mfreadwrite.dll\"); LoadLibraryW(L\"d2d1.dll\"); LoadLibraryW(TEXT(\"mfplat.dll\")); LoadLibraryW(L\"windowscodecs.dll\"); }\n\
+             void custom() { LoadLibraryA(\"custom_helper.dll\"); LoadLibrary(_T(\"custom2.dll\")); }\n\
+             void res_icon(HMODULE m) { FindResourceW(m, L\"A\", RT_FONT); }\n\
+             void write_log() { std::ofstream f(\"mod.log\"); }\n\
+             void write_video_multiline(HMODULE m, const std::wstring& dir) {\n\
+               HRSRC h = FindResourceW(m, MAKEINTRESOURCEW(101), RT_RCDATA);\n\
+               std::wstring p = dir + L\"\\\\intro.mp4\";\n\
+               HANDLE f = CreateFileW(p.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);\n\
+               DWORD w; WriteFile(f, h, 4, &w, nullptr);\n\
+             }\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("res/assets.rc"),
+            "101 RCDATA \"videos\\\\intro.mp4\"\n\
+             102 RCDATA \"fonts/ui.ttf\"\n\
+             103 RCDATA \"images/bg.png\"\n\
+             104 RCDATA \"shaders/menu.hlsl\"\n\
+             105 RCDATA \"config/menu.json\"\n\
+             106 RCDATA \"payload.bin\"\n\
+             107 RCDATA \"bin\\\\helper.dll\"\n\
+             108 RCDATA \"bin\\\\core.asi\"\n\
+             109 RCDATA \"bin\\\\tool.exe\"\n",
+        )
+        .unwrap();
+        let cat = Catalog::embedded().unwrap();
+        let rep = scan(&cat, &dir, false).unwrap();
+        let loads: Vec<_> = rep.binaries.iter().filter(|b| b.kind == "load").map(|b| b.name.as_str()).collect();
+        assert_eq!(loads, vec!["custom_helper.dll", "custom2.dll"]);
+        assert!(rep.binaries.iter().all(|b| b.kind != "extract"), "{:?}", rep.binaries);
+        let embeds: Vec<_> = rep.binaries.iter().filter(|b| b.kind == "embed").map(|b| b.line).collect();
+        assert_eq!(embeds, vec![6, 7, 8, 9], "{:?}", rep.binaries);
+
+        // Generic x64 prologue must not partial-overlap StatEntry::GetValueAt, while exact match still works.
+        let prologue = parse_pattern("48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 20");
+        let get_val = cat.by_name("StatEntry::GetValueAt").unwrap();
+        let get_val_sig = parse_pattern(&get_val.signatures[0].pattern);
+        assert_eq!(overlap(&prologue, &get_val_sig), None);
+        assert_eq!(overlap(&prologue, &prologue), Some((How::Same, 0)));
+
+        // Genuine nearby non-RT_* FindResource + non-asset write (single-line, multi-line .asi, or unextended variable) still flags extract.
+        for sample in [
+            "void f(HMODULE m) {\n  HRSRC h = FindResourceW(m, MAKEINTRESOURCEW(1), RT_RCDATA);\n  HANDLE f = CreateFileW(L\"core.asi\", GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);\n}\n",
+            "void f(HMODULE m, const std::wstring& dir) {\n  HRSRC h = FindResourceW(m, MAKEINTRESOURCEW(1), RT_RCDATA);\n  std::wstring p = dir + L\"\\\\core.asi\";\n  HANDLE f = CreateFileW(p.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);\n  DWORD w; WriteFile(f, h, 4, &w, nullptr);\n}\n",
+            "void f(HMODULE m, const wchar_t* path) {\n  HRSRC h = FindResourceW(m, MAKEINTRESOURCEW(1), RT_RCDATA);\n  HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);\n}\n",
+        ] {
+            let hits = binary_hits("extract.cpp", sample, false);
+            assert!(hits.iter().any(|h| h.kind == "extract"), "{sample} -> {hits:?}");
+        }
         std::fs::remove_dir_all(dir).ok();
     }
 }

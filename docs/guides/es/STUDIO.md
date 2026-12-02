@@ -1,4 +1,4 @@
-<!-- translated from STUDIO.md @ d5fdf76d -->
+<!-- translated from STUDIO.md @ 0e0a0c22 -->
 # CDAL Studio: porta o empieza un mod en una sola ventana
 
 > Esta página se tradujo automáticamente. La [versión en inglés](../STUDIO.md) es la referencia; avisa de un error en #porting-help en el Discord de CDAL. Las páginas enlazadas están en inglés, salvo las marcadas en español.
@@ -183,7 +183,7 @@ Studio comprueba la lista «Done means» de AGENTS.md contra tu código cuando a
 - La compilación define `CDAL_SHARED`, enlaza `cdal.lib` y no incluye `cdal.dll`.
 - No queda ningún otro programa sin portar ni ninguna comprobación del hash o la versión del archivo del juego.
 
-Arriba, Comprobar dice **Portado por completo** o **Portado en parte**, con una lista sencilla de lo que queda: cada ID que aún espera un valor en tu build del juego (**Pedirla** abre la petición ya rellenada), cada programa sin portar, el trabajo del site pack y lo que el agente escribió en `cdal-port-handover.md` que no pudo hacer. Si el agente dice que está todo portado mientras Comprobar tiene líneas rojas, Comprobar lo dice primero.
+Arriba, Comprobar muestra **Portado por completo** o **Portado en parte** con lo que falta (ID que esperan un valor con **Pedirla**, programas sin portar, trabajo del paquete de direcciones, funciones desactivadas) y notas no bloqueantes del agente en `cdal-port-handover.md`. Las líneas rojas prevalecen sobre una entrega marcada como «totalmente portada».
 
 Las líneas rojas hay que arreglarlas antes de publicar. Las amarillas merecen un vistazo. Cada línea nombra el archivo y la línea donde lo encontró. El paso también calcula la línea **«Requires CDAL x.y»** para la página de tu mod a partir de las funciones que usas, y la compara con el `cdal.dll` de tu juego: si el tuyo es más antiguo, lo dice antes de que pruebes. **Copiar como lista de comprobación** da la lista en Markdown para tu pull request o tu agente.
 
@@ -203,7 +203,7 @@ Un mod que se compila de otra forma (un script, otro compilador) recibe un error
 
 1. **El archivo de inscripción**, rellenado a partir de tu código como en `cdal enroll --source` (a partir del plan de Mapa mientras el código aún no tiene `require()`). Revisa los nombres, marca las funciones **Principal** y añade tu página de Nexus Mods; [ENROLL.md](ENROLL.md) (en español) explica qué te da inscribir el mod.
 2. **Estado en cada build del juego.** «Sigue funcionando», «algunas funciones desactivadas» o «roto», calculado igual que en el [tablero de estado de mods](ENROLL.md#qué-significa-el-estado) (en español).
-3. **Envíalo**: **Copiar código de inscripción** para el formulario de Discord, el formulario **Enroll a mod** (el enlace lo abre ya rellenado), o guarda `<key>.json`. Un problema en el archivo, como un carácter prohibido en un nombre, se enumera con palabras sencillas y bloquea el guardado hasta que se arregle. Un mod portado en parte solo se puede enviar después de marcar que su página del mod enumera lo que queda; Studio da el texto para copiar.
+3. **Envíalo**: **Copiar código de inscripción** para Discord, usa **Enroll a mod**, o guarda `<key>.json`. Los errores en el archivo (como caracteres prohibidos) bloquean el guardado hasta corregirse. Un mod portado en parte requiere primero marcar la casilla de confirmación, con texto listo para la página del mod siempre que haya funciones desactivadas.
 4. **Pruébalo en el juego** (solo en modo avanzado). Los pasos, con un botón al registro en directo.
 5. **Después de una actualización del juego** (solo en modo avanzado). Lo que haces tú y lo que hacen tus jugadores: tú nada, los jugadores `Update CDAL.cmd` ([GAME_UPDATES.md](GAME_UPDATES.md), en español).
 

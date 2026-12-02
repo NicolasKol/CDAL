@@ -1082,6 +1082,7 @@ async fn scripter_with_agent(
         Ok(AgentStart {
             folder: f.display().to_string(),
             files,
+            skipped: vec![],
             launched: how == "terminal" || how == "editor",
             how,
             agent: name,
@@ -1381,6 +1382,7 @@ async fn tail_file(st: State<'_, AppState>, path: String, max: usize) -> CmdResu
 struct PortSetup {
     folder: String,
     files: usize,
+    skipped: Vec<String>,
     steps: Vec<autoport::Step>,
     todo: Vec<autoport::Todo>,
 }
@@ -1403,6 +1405,7 @@ async fn port_setup(st: State<'_, AppState>, folder: String, plan: plan::Plan) -
         Ok(PortSetup {
             folder: wc.folder.display().to_string(),
             files: wc.files,
+            skipped: wc.skipped,
             steps: saved.steps,
             todo,
         })
@@ -1412,6 +1415,12 @@ async fn port_setup(st: State<'_, AppState>, folder: String, plan: plan::Plan) -
         "INFO",
         &format!("port setup: copy {} ({} files), {} to-do", r.folder, r.files, r.todo.len()),
     );
+    if !r.skipped.is_empty() {
+        st.log(
+            "WARN",
+            &format!("port setup skipped {} item(s): {}", r.skipped.len(), r.skipped.join(", ")),
+        );
+    }
     Ok(r)
 }
 
@@ -1435,6 +1444,7 @@ async fn port_agents(st: State<'_, AppState>) -> CmdResult<Vec<workcopy::Agent>>
 struct AgentStart {
     folder: String,
     files: usize,
+    skipped: Vec<String>,
     /// The agent was started (a terminal agent) or opened on the copy (an editor).
     launched: bool,
     /// What happened, for the window to say in the author's language: "copy" (no agent asked for),
@@ -1512,6 +1522,7 @@ async fn port_with_agent(st: State<'_, AppState>, folder: String, plan: plan::Pl
         Ok(AgentStart {
             folder: wc.folder.display().to_string(),
             files: wc.files,
+            skipped: wc.skipped,
             launched: how == "terminal" || how == "editor",
             how,
             agent: name,
@@ -1526,6 +1537,12 @@ async fn port_with_agent(st: State<'_, AppState>, folder: String, plan: plan::Pl
             r.folder, r.files, r.launched
         ),
     );
+    if !r.skipped.is_empty() {
+        st.log(
+            "WARN",
+            &format!("workcopy skipped {} item(s): {}", r.skipped.len(), r.skipped.join(", ")),
+        );
+    }
     Ok(r)
 }
 

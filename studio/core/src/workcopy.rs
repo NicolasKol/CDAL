@@ -31,6 +31,9 @@ pub struct WorkCopy {
     pub folder: PathBuf,
     pub files: usize,
     pub bytes: u64,
+    /// Relative paths skipped during copy (symlinks or unreadable/non-regular entries).
+    #[serde(default)]
+    pub skipped: Vec<String>,
 }
 
 /// The first free `<name>-cdal[-N]` folder next to `src`.
@@ -71,6 +74,7 @@ pub fn make_with(src: &Path, extra: &[(String, String)], parts: &[(String, PathB
         folder: dest.clone(),
         files: 0,
         bytes: 0,
+        skipped: vec![],
     };
     let mut r = copy_dir(src, &dest, &mut out);
     for (to, from) in parts {
@@ -102,6 +106,20 @@ pub fn make_with(src: &Path, extra: &[(String, String)], parts: &[(String, PathB
     Ok(out)
 }
 
+fn copy_regular_file(src: &Path, dst: &Path, len: u64, out: &mut WorkCopy) -> Result<(), String> {
+    out.files += 1;
+    out.bytes += len;
+    if out.files > MAX_FILES || out.bytes > MAX_BYTES {
+        return Err(tr(
+            "The folder is too big to copy (over 50,000 files or 2 GB). Choose the folder with just the mod's source.",
+            &[],
+        ));
+    }
+    std::fs::copy(src, dst)
+        .map(|_| ())
+        .map_err(|e| tr("Couldn't copy {file}: {error}", &[("file", src.display().to_string()), ("error", e.to_string())]))
+}
+
 fn copy_dir(from: &Path, to: &Path, out: &mut WorkCopy) -> Result<(), String> {
     std::fs::create_dir_all(to).map_err(|e| tr("Couldn't make {folder}: {error}", &[("folder", to.display().to_string()), ("error", e.to_string())]))?;
     let rd = std::fs::read_dir(from).map_err(|e| tr("Couldn't read {file}: {error}", &[("file", from.display().to_string()), ("error", e.to_string())]))?;
@@ -111,7 +129,13 @@ fn copy_dir(from: &Path, to: &Path, out: &mut WorkCopy) -> Result<(), String> {
         let name = entry.file_name();
         let src = entry.path();
         let dst = to.join(&name);
+        let rel = dst
+            .strip_prefix(&out.folder)
+            .unwrap_or(&dst)
+            .to_string_lossy()
+            .replace('\\', "/");
         if ft.is_symlink() {
+            out.skipped.push(rel);
             continue;
         }
         if ft.is_dir() {
@@ -120,15 +144,19 @@ fn copy_dir(from: &Path, to: &Path, out: &mut WorkCopy) -> Result<(), String> {
             }
             copy_dir(&src, &dst, out)?;
         } else if ft.is_file() {
-            out.files += 1;
-            out.bytes += entry.metadata().map(|m| m.len()).unwrap_or(0);
-            if out.files > MAX_FILES || out.bytes > MAX_BYTES {
-                return Err(tr(
-                    "The folder is too big to copy (over 50,000 files or 2 GB). Choose the folder with just the mod's source.",
-                    &[],
-                ));
+            copy_regular_file(&src, &dst, entry.metadata().map(|m| m.len()).unwrap_or(0), out)?;
+        } else {
+            // Windows NTFS reparse points / OneDrive Files On-Demand cloud placeholders have !is_symlink(),
+            // and may report !is_file() / !is_dir() on DirEntry::file_type().
+            match std::fs::metadata(&src) {
+                Ok(md) if md.is_file() => copy_regular_file(&src, &dst, md.len(), out)?,
+                Ok(md) if md.is_dir() => {
+                    if !SKIP.iter().any(|s| name.to_string_lossy().eq_ignore_ascii_case(s)) {
+                        copy_dir(&src, &dst, out)?;
+                    }
+                }
+                _ => out.skipped.push(rel),
             }
-            std::fs::copy(&src, &dst).map_err(|e| tr("Couldn't copy {file}: {error}", &[("file", src.display().to_string()), ("error", e.to_string())]))?;
         }
     }
     Ok(())
@@ -275,6 +303,14 @@ mod tests {
 
         let b = make(&src, &[]).unwrap();
         assert_eq!(b.folder, root.join("MyMod-cdal-2"));
+
+        // Media files such as source/videos/*.mp4 are copied intact and skipped stays empty.
+        std::fs::create_dir_all(src.join("source/videos")).unwrap();
+        std::fs::write(src.join("source/videos/intro.mp4"), b"mp4data").unwrap();
+        let c = make(&src, &[]).unwrap();
+        assert_eq!(c.folder, root.join("MyMod-cdal-3"));
+        assert_eq!(std::fs::read(c.folder.join("source/videos/intro.mp4")).unwrap(), b"mp4data");
+        assert!(c.skipped.is_empty(), "{:?}", c.skipped);
         assert!(make(&src, &[("../x".into(), String::new())]).is_err());
         let _ = std::fs::remove_dir_all(&root);
     }

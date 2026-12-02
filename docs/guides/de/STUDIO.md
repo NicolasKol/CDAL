@@ -1,4 +1,4 @@
-<!-- translated from STUDIO.md @ d5fdf76d -->
+<!-- translated from STUDIO.md @ 0e0a0c22 -->
 # CDAL Studio: einen Mod in einem Fenster portieren oder neu beginnen
 
 > Diese Seite wurde automatisch übersetzt. Maßgeblich ist die [englische Fassung](../STUDIO.md); melde Fehler in #porting-help auf dem CDAL-Discord. Die verlinkten Seiten sind auf Englisch, außer die als deutsch markierten.
@@ -183,7 +183,7 @@ Studio prüft die „Done means“-Liste aus AGENTS.md gegen deinen Quellcode, w
 - Der Build definiert `CDAL_SHARED`, linkt `cdal.lib` und liefert keine `cdal.dll` mit.
 - Kein anderes Programm bleibt unportiert, und keine Prüfung des Hashs oder der Version der Spieldatei bleibt übrig.
 
-Oben sagt Prüfen **Vollständig portiert** oder **Teilweise portiert**, mit einer einfachen Liste dessen, was übrig ist: jede ID, die auf deinem Spiel-Build noch auf einen Wert wartet (**Anfordern** öffnet die Anfrage ausgefüllt), jedes nicht portierte Programm, Arbeit am Site-Pack und was der Agent in `cdal-port-handover.md` als nicht machbar notiert hat. Sagt der Agent, alles sei portiert, während Prüfen rote Zeilen hat, sagt Prüfen das zuerst.
+Oben zeigt Prüfen **Vollständig portiert** oder **Teilweise portiert** mit dem, was noch fehlt (IDs, die auf einen Wert warten mit **Anfordern**, unportierte Programme, Adresspaket-Arbeit, deaktivierte Funktionen), sowie nicht blockierende Agenten-Hinweise aus `cdal-port-handover.md`. Rote Zeilen überstimmen eine „vollständig portiert“-Übergabe.
 
 Rote Zeilen müssen vor dem Veröffentlichen behoben sein. Gelbe sind einen Blick wert. Jede Zeile nennt die Datei und Zeile, die sie gefunden hat. Der Schritt ermittelt auch die Zeile **„Requires CDAL x.y“** für deine Mod-Seite aus den Funktionen, die du nutzt, und vergleicht sie mit der `cdal.dll` in deinem Spiel: Wenn deine älter ist, sagt er es, bevor du testest. **Als Checkliste kopieren** gibt die Liste als Markdown für deinen Pull Request oder deinen Agenten.
 
@@ -203,7 +203,7 @@ Ein Mod, der anders gebaut wird (ein Skript, ein anderer Compiler), bekommt eine
 
 1. **Die Anmeldedatei**, aus deinem Quellcode ausgefüllt wie bei `cdal enroll --source` (aus dem Plan von Karte, solange der Quellcode noch kein `require()` hat). Prüf die Namen, markiere **Kern**-Funktionen und füge deine Nexus-Seite hinzu; [ENROLL.md](ENROLL.md) (deutsch) sagt, was dir die Anmeldung bringt.
 2. **Status auf jedem Spiel-Build.** „Funktioniert weiter“, „einige Funktionen aus“ oder „kaputt“, genauso ermittelt wie auf der [Statusübersicht](ENROLL.md#was-der-status-bedeutet) (deutsch).
-3. **Abschicken**: **Anmeldecode kopieren** für das Discord-Formular, das Formular **Enroll a mod** (der Link öffnet es ausgefüllt) oder `<key>.json` speichern. Ein Problem in der Datei, etwa ein verbotenes Zeichen in einem Namen, wird in einfachen Worten aufgelistet und blockiert das Speichern, bis es behoben ist. Eine teilweise portierte Mod lässt sich erst abschicken, wenn du abhakst, dass ihre Mod-Seite auflistet, was übrig ist; Studio gibt dir den Text zum Kopieren.
+3. **Abschicken**: **Anmeldecode kopieren** für Discord, **Enroll a mod** nutzen oder `<key>.json` speichern. Dateifehler (etwa verbotene Zeichen) blockieren das Speichern bis zur Korrektur. Eine teilweise portierte Mod braucht zuerst ein Bestätigungshäkchen – mit fertigem Mod-Seitentext, sobald Funktionen deaktiviert sind.
 4. **Im Spiel testen** (nur im erweiterten Modus). Die Schritte, mit einem Button zum Live-Log.
 5. **Nach einem Spielupdate** (nur im erweiterten Modus). Was du und deine Spieler dann tun: du nichts, die Spieler `Update CDAL.cmd` ([GAME_UPDATES.md](GAME_UPDATES.md), deutsch).
 

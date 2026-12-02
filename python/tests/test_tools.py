@@ -1389,6 +1389,74 @@ def test_pattern_overlap():
     assert overlap(parse_pattern("48 85 C0 74 ?? 48 8B 48 20"), sig) == ("mod inside sig", 7)
     assert overlap(parse_pattern("90 90 48 8B 05 11 22 33 44 48 85 C0 74 05 48 8B 48 20"), sig) == ("sig inside mod", 2)
     assert overlap(parse_pattern("48 85 C0 74 ?? 48"), sig) is None  # 5 fixed bytes are too few
+    prologue = parse_pattern("48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 20")
+    get_val = parse_pattern("48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 20 48 8B FA 4D 8B F1")
+    assert overlap(prologue, get_val) is None
+    assert overlap(prologue, prologue) == ("same", 0)
+
+
+def test_port_scan_skips_system_dlls_and_rc_assets(tmp_path):
+    from cdal_tools import port_scan
+
+    (tmp_path / "src").mkdir()
+    (tmp_path / "res").mkdir()
+    (tmp_path / "src" / "video.cpp").write_text(
+        '#include <windows.h>\n'
+        'void init() { LoadLibraryA("mfreadwrite.dll"); LoadLibraryW(L"d2d1.dll"); LoadLibraryW(TEXT("mfplat.dll")); LoadLibraryW(L"windowscodecs.dll"); }\n'
+        'void custom() { LoadLibraryA("custom_helper.dll"); LoadLibrary(_T("custom2.dll")); }\n'
+        'void res_icon(HMODULE m) { FindResourceW(m, L"A", RT_FONT); }\n'
+        'void write_log() { std::ofstream f("mod.log"); }\n'
+        'void write_video_multiline(HMODULE m, const std::wstring& dir) {\n'
+        '  HRSRC h = FindResourceW(m, MAKEINTRESOURCEW(101), RT_RCDATA);\n'
+        '  std::wstring p = dir + L"\\\\intro.mp4";\n'
+        '  HANDLE f = CreateFileW(p.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);\n'
+        '  DWORD w; WriteFile(f, h, 4, &w, nullptr);\n'
+        '}\n',
+        encoding="utf-8",
+    )
+    (tmp_path / "res" / "assets.rc").write_text(
+        '101 RCDATA "videos\\\\intro.mp4"\n'
+        '102 RCDATA "fonts/ui.ttf"\n'
+        '103 RCDATA "images/bg.png"\n'
+        '104 RCDATA "shaders/menu.hlsl"\n'
+        '105 RCDATA "config/menu.json"\n'
+        '106 RCDATA "payload.bin"\n'
+        '107 RCDATA "bin\\\\helper.dll"\n'
+        '108 RCDATA "bin\\\\core.asi"\n'
+        '109 RCDATA "bin\\\\tool.exe"\n',
+        encoding="utf-8",
+    )
+    db = sourcedb.load(REPO / "db")
+    rep = port_scan.scan(db, tmp_path)
+    loads = [b.name for b in rep.binaries if b.kind == "load"]
+    assert loads == ["custom_helper.dll", "custom2.dll"]
+    assert not any(b.kind == "extract" for b in rep.binaries)
+    embeds = [b.line for b in rep.binaries if b.kind == "embed"]
+    assert embeds == [6, 7, 8, 9], embeds
+    for sample in [
+        [
+            "void f(HMODULE m) {",
+            "  HRSRC h = FindResourceW(m, MAKEINTRESOURCEW(1), RT_RCDATA);",
+            '  HANDLE f = CreateFileW(L"core.asi", GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);',
+            "}",
+        ],
+        [
+            "void f(HMODULE m, const std::wstring& dir) {",
+            "  HRSRC h = FindResourceW(m, MAKEINTRESOURCEW(1), RT_RCDATA);",
+            '  std::wstring p = dir + L"\\\\core.asi";',
+            "  HANDLE f = CreateFileW(p.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);",
+            "  DWORD w; WriteFile(f, h, 4, &w, nullptr);",
+            "}",
+        ],
+        [
+            "void f(HMODULE m, const wchar_t* path) {",
+            "  HRSRC h = FindResourceW(m, MAKEINTRESOURCEW(1), RT_RCDATA);",
+            "  HANDLE f = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);",
+            "}",
+        ],
+    ]:
+        hits = port_scan.binary_hits("extract.cpp", sample)
+        assert any(h.kind == "extract" for h in hits), sample
 
 
 # --- Nexus Mods library -------------------------------------------------------------------------------

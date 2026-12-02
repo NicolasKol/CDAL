@@ -131,7 +131,7 @@
 <svelte:window onkeydown={keys} onfocus={() => inTauri && store.catalog && store.refreshOnReturn()} />
 
 {#if dragging}
-  <div class="drop"><div class="dropbox"><Icon name="folder" size={28} /><strong>{t("Drop the mod's source folder, or a built .asi")}</strong><span class="muted">{t("A folder opens on Map; an .asi shows what it uses. Nothing in either changes.")}</span></div></div>
+  <div class="drop"><div class="dropbox"><Icon name="folder" size={28} /><strong>{t("Drop the mod's source folder, or a built .asi")}</strong><span class="muted">{t("A folder opens on {tab}; an .asi shows what it uses. Nothing in either changes.", { tab: store.advanced ? t("Map") : t("Port") })}</span></div></div>
 {/if}
 
 <div class="shell">

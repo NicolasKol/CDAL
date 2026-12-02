@@ -117,7 +117,7 @@ IDs are `std::uint32_t` constants: `cdal::ids::<Class>::<member>` (C++, `cdal/id
 | `std::uintptr_t cdal::address(std::string_view name)` | same, by name such as `"WorldSystem::sInstance"` | 0 |
 | `template <class T> T cdal::ptr(std::uint32_t id)` | `reinterpret_cast<T>(address(id))` | a null `T` |
 | `std::optional<std::uint64_t> cdal::value(std::uint32_t id)` | the value of an `offset` ID | `std::nullopt` (also for a non-offset ID) |
-| `bool cdal::require({ids...}, std::string* missing = nullptr)` | true when every ID resolves | false; `*missing` = `"Name: reason; Name: reason"` |
+| `bool cdal::require({ids...}, std::string* missing = nullptr)` | true when every ID resolves (empty list returns true) | false; `*missing` = `"Name: reason; Name: reason"` |
 | `std::string cdal::last_error()` | shared mode: the last error on this thread; header-only: the library initialization error. For lookup failures use `require(..., &missing)` or `Library::lookup(id).error` | |
 | `std::string cdal::build()` | the build name of the database in use, e.g. `"1.0.0.xxxx"`; `""` if none | |
 | `std::uintptr_t cdal::find_vtable(std::string_view type)` | primary vtable of a class by RTTI name, `"pa::Foo"` or `".?AVFoo@pa@@"` | 0. The first call per name scans the game once (under a second); call it from a worker thread. Shared mode needs `cdal.dll` 0.3 |
@@ -157,8 +157,8 @@ A `Pack` can't be copied: keep it as a global or static. The generated header's 
 | Call | Does | Reports to `cdal.dll` |
 |---|---|---|
 | `bool f.require({ids...}, std::string* missing = nullptr)` | `cdal::require()` for the feature's IDs | on, or off with `missing on <build>: <missing>` |
-| `void f.off(std::string_view reason)` | marks the feature off after its `require()`: a failed hook (rule 7), a check that didn't pass | off with `reason` |
-| `void f.on()` | marks it on again | on |
+| `void f.off(std::string_view reason)` | marks the feature off after its `require()`: a failed hook (rule 7), a check that didn't pass (also usable without IDs) | off with `reason` |
+| `void f.on()` | marks it on again (also usable without IDs) | on |
 | `bool f.is_on()`, `const std::string& f.reason()`, `owner()`, `name()` | the last state | |
 
 It finds `cdal_report_feature` in the loaded `cdal.dll` with `GetProcAddress` and does nothing when that is missing, so it works in shared and header-only builds, on every `cdal.dll`, and never raises the CDAL version a mod needs. `cdal.dll` keeps one row per module, owner and feature, logs each change once (`feature off: <owner> / <feature> (<module>): <reason>`, `feature on: ...`), and lists the rows in `session.json` and crash notes. A failed `cdal_require` or `cdal_pack_require` is recorded even without `cdal::Feature`: once per calling module and ID set, as `<module>: require failed on <build>: <missing>`, and a `cdal::Feature` report for the same IDs from that module names that row. The module is the one that called, so plugins whose calls go through a loader (BSX, the BSX Lua host) show as the loader.
@@ -169,7 +169,7 @@ It finds `cdal_report_feature` in the loaded `cdal.dll` with `GetProcAddress` an
 
 | Type | Create | Use | Remove |
 |---|---|---|---|
-| `FunctionHook<Fn>` (must be a global or static; not copyable or movable) | `bool install(id, Fn detour, Options, std::string* err)`; `install_at(std::uintptr_t, ...)` for an address | `original()` returns the next hook in the chain, then the game; valid at once and forever | `reset()` or destruction |
+| `FunctionHook<Fn>` (must be a global or static; not copyable or movable) | `bool install(id, Fn detour, Options, std::string* err)`; `install_at(std::uintptr_t, ...)` for an address | `original()` returns the next hook in the chain, then the game; valid at once and forever (`cdal_hook_function` enables the hook immediately after writing `*original`, so pass the live detour slot directly) | `reset()` or destruction |
 | `MidHook` (movable) | `static MidHook create(id, std::function<void(cdal_context&)>, Options, std::string* err)`; `create_at(address, ...)` | the callback gets the registers and may change them | `reset()` or destruction; a call another thread is already making finishes safely, later calls skip it, and a callback may `reset()` a hook that runs after it at the same address |
 | `Patch` (movable) | `static Patch create(id, std::ptrdiff_t offset, std::vector<std::uint8_t> bytes, Options, std::string* err)`; `create_at(address, bytes, ...)` | bytes are written at once | `reset()` or destruction tries to restore the original bytes; later writes are left alone |
 | `std::vector<std::uint8_t> read_original(std::uintptr_t at, std::size_t n, bool* changed = nullptr, std::string* err = nullptr)` (CDAL 0.6) | the `n` bytes at `at` as the game had them: bytes under a CDAL hook's jump or patch come from CDAL's saved copy, the rest from memory; `*changed` says whether CDAL changes any of them now | read instructions at a hooked function's start, or check bytes before you patch | empty on failure (unreadable range, `n` 0) |
